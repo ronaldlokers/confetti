@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
-import { $fetch, createPage, setup } from '@nuxt/test-utils/e2e'
+import { createPage, setup } from '@nuxt/test-utils/e2e'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 import { createDatabase } from '../../server/database'
 import { user } from '../../server/database/schema/auth'
+import { createTestAccount } from '../../test/fixtures/auth'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -69,22 +70,11 @@ describe('login page', async () => {
 
   test('logs in and starts a session', async () => {
     const page = await createPage('/login')
-    const name = 'Confetti User'
-    const email = `${randomUUID()}@example.com`
-    const password = 'confetti-test-password'
-    registeredEmail = email
+    const account = await createTestAccount({ name: 'Confetti User' })
+    registeredEmail = account.email
 
-    await $fetch('/api/auth/sign-up/email', {
-      method: 'POST',
-      body: {
-        name,
-        email,
-        password
-      }
-    })
-
-    await page.getByLabel('Email address').fill(email)
-    await page.getByLabel('Password').fill(password)
+    await page.getByLabel('Email address').fill(account.email)
+    await page.getByLabel('Password').fill(account.password)
 
     await page.getByRole('button', {
       name: 'Log in'
@@ -101,8 +91,8 @@ describe('login page', async () => {
 
     expect(session).toMatchObject({
       user: {
-        name,
-        email
+        name: account.name,
+        email: account.email
       }
     })
 

@@ -6,6 +6,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 import { createDatabase } from '../../server/database'
 import { user } from '../../server/database/schema/auth'
+import { createTestAccount } from '../../test/fixtures/auth'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -91,21 +92,11 @@ describe('registration page', async () => {
 
   test('shows a generic error for an existing email address', async () => {
     const page = await createPage('/register')
-    const email = `${randomUUID()}@example.com`
-    registeredEmail = email
+    const account = await createTestAccount()
+    registeredEmail = account.email
 
-    await page.getByLabel('Name').fill('Confetti Tester')
-    await page.getByLabel('Email address').fill(email)
-    await page.getByLabel('Password').fill('confetti-test-password')
-    await page.getByRole('button', { name: 'Create account' }).click()
-
-    await expect.poll(
-      () => new URL(page.url()).pathname
-    ).toBe('/')
-
-    await page.goto(new URL('/register', page.url()).href)
     await page.getByLabel('Name').fill('Another Tester')
-    await page.getByLabel('Email address').fill(email)
+    await page.getByLabel('Email address').fill(account.email)
     await page.getByLabel('Password').fill('another-test-password')
     await page.getByRole('button', { name: 'Create account' }).click()
 

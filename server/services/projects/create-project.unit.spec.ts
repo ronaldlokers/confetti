@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
 
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { TransactionRollbackError } from 'drizzle-orm/errors'
 import { afterAll, expect, test } from 'vitest'
 
@@ -9,7 +9,7 @@ import { createDatabase, type Database } from '../../database'
 import { user } from '../../database/schema/auth'
 import { domainEvent } from '../../database/schema/domain-event'
 import { project } from '../../database/schema/project'
-import { createProject } from './create-project'
+import { createProject, ProjectPrefixConflictError } from './create-project'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -99,5 +99,24 @@ test('rolls back the project when its event cannot be stored', async () => {
       .where(eq(project.prefix, 'RB'))
 
     expect(createdProjects).toEqual([])
+  })
+})
+
+test('rejects a duplicate prefix for the same owner', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const actorId = await createActor(transaction)
+
+    await createProject(transaction, actorId, { name: 'Confetti', prefix: 'CF' })
+
+    await expect(
+      createProject(transaction, actorId, { name: 'Another project', prefix: 'CF' })
+    ).rejects.toBeInstanceOf(ProjectPrefixConflictError)
+
+    const projects = await transaction
+      .select()
+      .from(project)
+      .where(and(eq(project.ownerId, actorId), eq(project.prefix, 'CF')))
+
+    expect(projects).toHaveLength(1)
   })
 })
