@@ -1,0 +1,44 @@
+import { randomUUID } from 'node:crypto'
+
+import { $fetch } from '@nuxt/test-utils/e2e'
+import type { Page } from 'playwright-core'
+
+export type TestAccount = {
+  name: string
+  email: string
+  password: string
+}
+
+export async function createTestAccount(
+  overrides: Partial<TestAccount> = {}
+): Promise<TestAccount> {
+  const account = {
+    name: 'Confetti Tester',
+    email: `${randomUUID()}@example.com`,
+    password: 'confetti-test-password',
+    ...overrides
+  }
+
+  await $fetch('/api/auth/sign-up/email', {
+    method: 'POST',
+    body: account
+  })
+
+  return account
+}
+
+export async function loginTestAccount(page: Page, account: TestAccount) {
+  const status = await page.evaluate(async ({ email, password }) => {
+    const response = await fetch('/api/auth/sign-in/email', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    })
+
+    return response.status
+  }, account)
+
+  if (status !== 200) {
+    throw new Error(`Test account login failed with status ${status}`)
+  }
+}
