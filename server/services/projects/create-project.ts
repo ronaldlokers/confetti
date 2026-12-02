@@ -9,6 +9,13 @@ import { project } from '../../database/schema/project'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
+export class ProjectPrefixConflictError extends Error {
+  constructor() {
+    super('Project prefix is already in use')
+    this.name = 'ProjectPrefixConflictError'
+  }
+}
+
 export async function createProject(
   database: TransactionalDatabase,
   actorId: string,
@@ -20,10 +27,11 @@ export async function createProject(
     const [created] = await transaction
       .insert(project)
       .values({ ownerId: actorId, ...values })
+      .onConflictDoNothing({ target: [project.ownerId, project.prefix] })
       .returning()
 
     if (!created) {
-      throw new Error('Project was not returned after creation')
+      throw new ProjectPrefixConflictError()
     }
 
     const event = projectCreatedEventSchema.parse({

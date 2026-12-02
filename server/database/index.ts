@@ -1,7 +1,7 @@
 import { env } from 'node:process'
 import { drizzle } from 'drizzle-orm/node-postgres'
 
-let database: ReturnType<typeof drizzle> | undefined
+let database: ReturnType<typeof createDatabase> | undefined
 
 export function createDatabase(databaseUrl: string) {
   if (!databaseUrl) {
