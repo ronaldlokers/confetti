@@ -34,7 +34,17 @@ const navigation = computed(() => ({
       icon: 'i-tabler-home-filled',
       to: '/',
       onClick: closeMenu
-    }
+    },
+    ...(session.value.data
+      ? [
+          {
+            label: t('projects.create.submit'),
+            icon: 'i-tabler-plus',
+            to: '/projects/new',
+            onClick: closeMenu
+          }
+        ]
+      : [])
   ],
   sections: [
     {
