@@ -14,6 +14,22 @@
     "useDarkMode": "Use dark mode",
     "useLightMode": "Use light mode"
   },
+  "projects": {
+    "create": {
+      "title": "Create a project",
+      "description": "Give your project a name and a short prefix for card keys.",
+      "name": "Project name",
+      "prefix": "Project prefix",
+      "prefixDescription": "Use 2–10 letters or numbers, starting with a letter.",
+      "submit": "Create project",
+      "nameRequired": "Enter a project name.",
+      "nameTooLong": "Use no more than 100 characters.",
+      "prefixTooLong": "Use no more than 10 characters.",
+      "prefixInvalid": "Use 2–10 letters or numbers, starting with a letter.",
+      "prefixConflict": "That project prefix is already in use. Choose another prefix.",
+      "error": "We couldn't create your project. Check your details and try again."
+    }
+  },
   "auth": {
     "account": "Account",
     "register": {
