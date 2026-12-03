@@ -1,0 +1,91 @@
+import { randomUUID } from 'node:crypto'
+
+import { describe, expect, test } from 'vitest'
+
+import { cardResponseSchema, createCardSchema } from './card'
+
+describe('createCardSchema', () => {
+  test('normalizes valid card input', () => {
+    expect(createCardSchema.parse({ title: ' Create a card ' })).toEqual({
+      title: 'Create a card',
+      description: null,
+      backlogSection: 'inbox'
+    })
+
+    expect(createCardSchema.parse({
+      title: 'Document the API',
+      description: '',
+      backlogSection: 'ready'
+    })).toEqual({
+      title: 'Document the API',
+      description: null,
+      backlogSection: 'ready'
+    })
+  })
+
+  test('preserves Markdown description whitespace', () => {
+    const description = '  ## Context\n\nKeep this spacing.  '
+
+    expect(createCardSchema.parse({ title: 'Markdown', description }).description).toBe(description)
+  })
+
+  test.each([
+    { title: ' ' },
+    { title: 'C'.repeat(201) },
+    { title: 'Card', description: 'D'.repeat(10_001) },
+    { title: 'Card', backlogSection: 'invalid' },
+    { title: 'Card', status: 'done' },
+    { title: 'Card', number: 42 },
+    { title: 'Card', rank: 1 },
+    { title: 'Card', projectId: randomUUID() }
+  ])('rejects invalid or server-controlled card input', (input) => {
+    expect(createCardSchema.safeParse(input).success).toBe(false)
+  })
+})
+
+test('defines the public card response', () => {
+  const response = cardResponseSchema.parse({
+    id: randomUUID(),
+    projectId: randomUUID(),
+    number: 42,
+    key: 'CF-42',
+    title: 'Create a card',
+    description: null,
+    backlogSection: 'inbox',
+    status: 'todo',
+    rank: 1,
+    createdAt: '2026-12-03T12:00:00.000Z',
+    updatedAt: '2026-12-03T12:00:00.000Z'
+  })
+
+  expect(response).toEqual({
+    id: expect.any(String),
+    key: 'CF-42',
+    title: 'Create a card',
+    description: null,
+    backlogSection: 'inbox',
+    status: 'todo',
+    rank: 1,
+    createdAt: '2026-12-03T12:00:00.000Z',
+    updatedAt: '2026-12-03T12:00:00.000Z'
+  })
+})
+
+test.each([
+  { key: 'C-1', rank: 1 },
+  { key: 'cf-1', rank: 1 },
+  { key: 'CF-0', rank: 1 },
+  { key: 'CF-1', rank: 0 }
+])('rejects an invalid public card response', ({ key, rank }) => {
+  expect(cardResponseSchema.safeParse({
+    id: randomUUID(),
+    key,
+    title: 'Create a card',
+    description: null,
+    backlogSection: 'inbox',
+    status: 'todo',
+    rank,
+    createdAt: '2026-12-03T12:00:00.000Z',
+    updatedAt: '2026-12-03T12:00:00.000Z'
+  }).success).toBe(false)
+})
