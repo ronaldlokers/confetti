@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { z } from 'zod'
-import { authClient } from '../../lib/auth-client'
+import { authClient } from '~~/lib/auth-client'
 
 const { t } = useI18n()
 

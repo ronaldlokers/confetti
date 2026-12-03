@@ -5,11 +5,11 @@ import { createPage, setup } from '@nuxt/test-utils/e2e'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 
-import { createDatabase } from '../../../database'
-import { user } from '../../../database/schema/auth'
-import { domainEvent } from '../../../database/schema/domain-event'
-import { project } from '../../../database/schema/project'
-import { createTestAccount, loginTestAccount } from '../../../../test/fixtures/auth'
+import { createDatabase } from '#server/database'
+import { user } from '#server/database/schema/auth'
+import { domainEvent } from '#server/database/schema/domain-event'
+import { project } from '#server/database/schema/project'
+import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 

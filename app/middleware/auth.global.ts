@@ -1,4 +1,4 @@
-import { authClient } from '../../lib/auth-client'
+import { authClient } from '~~/lib/auth-client'
 
 export default defineNuxtRouteMiddleware(async (to) => {
   if (['/login', '/register'].includes(to.path)) return

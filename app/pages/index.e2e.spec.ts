@@ -5,10 +5,10 @@ import { createPage, setup } from '@nuxt/test-utils/e2e'
 import { inArray } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 
-import { createDatabase } from '../../server/database'
-import { user } from '../../server/database/schema/auth'
-import { project } from '../../server/database/schema/project'
-import { createTestAccount, loginTestAccount } from '../../test/fixtures/auth'
+import { createDatabase } from '~~/server/database'
+import { user } from '~~/server/database/schema/auth'
+import { project } from '~~/server/database/schema/project'
+import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 

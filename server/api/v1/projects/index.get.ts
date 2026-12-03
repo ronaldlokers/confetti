@@ -1,9 +1,9 @@
 import { defineEventHandler } from 'nuxt/server'
 
-import { projectListResponseSchema } from '../../../../shared/contracts/project'
-import { useDatabase } from '../../../database'
-import { listProjects } from '../../../services/projects/list-projects'
-import { requireUser } from '../../../utils/require-user'
+import { useDatabase } from '#server/database'
+import { listProjects } from '#server/services/projects/list-projects'
+import { requireUser } from '#server/utils/require-user'
+import { projectListResponseSchema } from '#shared/contracts/project'
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)

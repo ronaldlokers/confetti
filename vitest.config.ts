@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
 import { defineConfig } from 'vitest/config'
 
@@ -16,6 +17,13 @@ export default defineConfig(() => {
   }
 
   return {
+    resolve: {
+      alias: {
+        '~~': fileURLToPath(new URL('.', import.meta.url)),
+        '#server': fileURLToPath(new URL('./server', import.meta.url)),
+        '#shared': fileURLToPath(new URL('./shared', import.meta.url))
+      }
+    },
     test: {
       env: testEnv,
       projects: [

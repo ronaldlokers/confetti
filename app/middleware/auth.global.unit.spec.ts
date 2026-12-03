@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest'
-import { authClient } from '../../lib/auth-client'
+import { authClient } from '~~/lib/auth-client'
 
-vi.mock('../../lib/auth-client', () => ({
+vi.mock('~~/lib/auth-client', () => ({
   authClient: {
     useSession: vi.fn()
   }
