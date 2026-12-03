@@ -21,6 +21,12 @@
       "emptyDescription": "Create a project to start organizing your work.",
       "error": "We couldn't load your projects. Try again."
     },
+    "detail": {
+      "navigation": "Project navigation",
+      "backlog": "Backlog",
+      "backlogDescription": "Organize and refine the project's cards.",
+      "board": "Board"
+    },
     "create": {
       "title": "Create a project",
       "description": "Give your project a name and a short prefix for card keys.",
