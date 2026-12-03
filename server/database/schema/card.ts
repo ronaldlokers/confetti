@@ -1,5 +1,5 @@
 import { relations, sql } from 'drizzle-orm'
-import { check, index, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
+import { check, integer, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
 
 import {
   CARD_BACKLOG_SECTIONS,
@@ -16,6 +16,8 @@ export const card = pgTable(
     projectId: uuid('project_id')
       .notNull()
       .references(() => project.id, { onDelete: 'restrict' }),
+    number: integer('number').notNull(),
+    rank: integer('rank').notNull(),
     title: varchar('title', { length: 200 }).notNull(),
     description: text('description'),
     backlogSection: varchar('backlog_section', { length: 20 })
@@ -33,7 +35,10 @@ export const card = pgTable(
       .notNull()
   },
   table => [
-    index('card_project_id_idx').on(table.projectId),
+    uniqueIndex('card_project_id_number_unique').on(table.projectId, table.number),
+    uniqueIndex('card_project_id_rank_unique').on(table.projectId, table.rank),
+    check('card_number_positive', sql`${table.number} > 0`),
+    check('card_rank_positive', sql`${table.rank} > 0`),
     check('card_title_not_blank', sql`length(trim(${table.title})) > 0`),
     check(
       'card_backlog_section_valid',

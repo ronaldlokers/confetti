@@ -49,11 +49,13 @@ afterAll(async () => {
 test('stores minimal card content with default workflow state', async () => {
   const [created] = await database
     .insert(card)
-    .values({ projectId, title: 'Create a card', description: '**Useful context**' })
+    .values({ projectId, number: 1, rank: 1, title: 'Create a card', description: '**Useful context**' })
     .returning()
 
   expect(created).toMatchObject({
     projectId,
+    number: 1,
+    rank: 1,
     title: 'Create a card',
     description: '**Useful context**',
     backlogSection: 'inbox',
@@ -69,6 +71,8 @@ test('stores another valid workflow state', async () => {
     .insert(card)
     .values({
       projectId,
+      number: 1,
+      rank: 1,
       title: 'Finish a card',
       backlogSection: 'ready',
       status: 'done'
@@ -86,6 +90,8 @@ test.each([
   await expect(
     database.insert(card).values({
       projectId,
+      number: 1,
+      rank: 1,
       title,
       backlogSection: backlogSection as CardBacklogSection,
       status: status as CardStatus
@@ -94,7 +100,27 @@ test.each([
 })
 
 test('keeps a project referenced by a card', async () => {
-  await database.insert(card).values({ projectId, title: 'Keep my project' })
+  await database.insert(card).values({ projectId, number: 1, rank: 1, title: 'Keep my project' })
 
   await expect(database.delete(project).where(eq(project.id, projectId))).rejects.toThrow()
+})
+
+test.each([
+  { number: 0, rank: 1 },
+  { number: 1, rank: 0 }
+])('rejects non-positive card positions', async ({ number, rank }) => {
+  await expect(
+    database.insert(card).values({ projectId, number, rank, title: 'Invalid position' })
+  ).rejects.toThrow()
+})
+
+test('keeps card numbers and ranks unique within a project', async () => {
+  await database.insert(card).values({ projectId, number: 1, rank: 1, title: 'Existing card' })
+
+  await expect(
+    database.insert(card).values({ projectId, number: 1, rank: 2, title: 'Duplicate number' })
+  ).rejects.toThrow()
+  await expect(
+    database.insert(card).values({ projectId, number: 2, rank: 1, title: 'Duplicate rank' })
+  ).rejects.toThrow()
 })
