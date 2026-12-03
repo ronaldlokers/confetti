@@ -1,24 +1,24 @@
 import type { RequestEvent } from 'nuxt/server'
 import { beforeEach, expect, test, vi } from 'vitest'
 
-import { useDatabase } from '../../../database'
+import { useDatabase } from '#server/database'
 import {
   createProject,
   ProjectPrefixConflictError
-} from '../../../services/projects/create-project'
-import { requireUser } from '../../../utils/require-user'
+} from '#server/services/projects/create-project'
+import { requireUser } from '#server/utils/require-user'
 import handler from './index.post'
 
-vi.mock('../../../database', () => ({
+vi.mock('#server/database', () => ({
   useDatabase: vi.fn()
 }))
 
-vi.mock('../../../services/projects/create-project', () => ({
+vi.mock('#server/services/projects/create-project', () => ({
   createProject: vi.fn(),
   ProjectPrefixConflictError: class ProjectPrefixConflictError extends Error {}
 }))
 
-vi.mock('../../../utils/require-user', () => ({
+vi.mock('#server/utils/require-user', () => ({
   requireUser: vi.fn()
 }))
 

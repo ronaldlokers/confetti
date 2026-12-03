@@ -1,20 +1,20 @@
 import type { RequestEvent } from 'nuxt/server'
 import { beforeEach, expect, test, vi } from 'vitest'
 
-import { useDatabase } from '../../../database'
-import { listProjects } from '../../../services/projects/list-projects'
-import { requireUser } from '../../../utils/require-user'
+import { useDatabase } from '#server/database'
+import { listProjects } from '#server/services/projects/list-projects'
+import { requireUser } from '#server/utils/require-user'
 import handler from './index.get'
 
-vi.mock('../../../database', () => ({
+vi.mock('#server/database', () => ({
   useDatabase: vi.fn()
 }))
 
-vi.mock('../../../services/projects/list-projects', () => ({
+vi.mock('#server/services/projects/list-projects', () => ({
   listProjects: vi.fn()
 }))
 
-vi.mock('../../../utils/require-user', () => ({
+vi.mock('#server/utils/require-user', () => ({
   requireUser: vi.fn()
 }))
 

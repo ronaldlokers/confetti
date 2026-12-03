@@ -5,13 +5,13 @@ import {
   setResponseStatus
 } from 'nuxt/server'
 
-import { createProjectSchema, projectResponseSchema } from '../../../../shared/contracts/project'
-import { useDatabase } from '../../../database'
+import { useDatabase } from '#server/database'
 import {
   createProject,
   ProjectPrefixConflictError
-} from '../../../services/projects/create-project'
-import { requireUser } from '../../../utils/require-user'
+} from '#server/services/projects/create-project'
+import { requireUser } from '#server/utils/require-user'
+import { createProjectSchema, projectResponseSchema } from '#shared/contracts/project'
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)

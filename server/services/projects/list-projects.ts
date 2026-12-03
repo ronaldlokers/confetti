@@ -1,7 +1,7 @@
 import { asc, eq } from 'drizzle-orm'
 
-import type { Database } from '../../database'
-import { project } from '../../database/schema/project'
+import type { Database } from '#server/database'
+import { project } from '#server/database/schema/project'
 
 type ProjectDatabase = Pick<Database, 'select'>
 

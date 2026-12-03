@@ -5,10 +5,10 @@ import { and, eq, sql } from 'drizzle-orm'
 import { TransactionRollbackError } from 'drizzle-orm/errors'
 import { afterAll, expect, test } from 'vitest'
 
-import { createDatabase, type Database } from '../../database'
-import { user } from '../../database/schema/auth'
-import { domainEvent } from '../../database/schema/domain-event'
-import { project } from '../../database/schema/project'
+import { createDatabase, type Database } from '#server/database'
+import { user } from '#server/database/schema/auth'
+import { domainEvent } from '#server/database/schema/domain-event'
+import { project } from '#server/database/schema/project'
 import { createProject, ProjectPrefixConflictError } from './create-project'
 
 const databaseUrl = env.NUXT_DATABASE_URL

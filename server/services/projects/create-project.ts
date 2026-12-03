@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 
-import type { Database } from '../../database'
-import type { CreateProjectInput } from '../../../shared/contracts/project'
-import { createProjectSchema } from '../../../shared/contracts/project'
-import { projectCreatedEventSchema } from '../../../shared/events/project'
-import { domainEvent } from '../../database/schema/domain-event'
-import { project } from '../../database/schema/project'
+import type { Database } from '#server/database'
+import { domainEvent } from '#server/database/schema/domain-event'
+import { project } from '#server/database/schema/project'
+import type { CreateProjectInput } from '#shared/contracts/project'
+import { createProjectSchema } from '#shared/contracts/project'
+import { projectCreatedEventSchema } from '#shared/events/project'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 

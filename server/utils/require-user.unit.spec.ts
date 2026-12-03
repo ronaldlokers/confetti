@@ -1,9 +1,9 @@
 import type { RequestEvent } from 'nuxt/server'
 import { beforeEach, expect, test, vi } from 'vitest'
-import { auth } from '../../lib/auth'
+import { auth } from '~~/lib/auth'
 import { requireUser } from './require-user'
 
-vi.mock('../../lib/auth', () => ({
+vi.mock('~~/lib/auth', () => ({
   auth: {
     api: {
       getSession: vi.fn()
