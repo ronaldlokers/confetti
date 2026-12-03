@@ -14,6 +14,22 @@
     "useDarkMode": "Use dark mode",
     "useLightMode": "Use light mode"
   },
+  "errors": {
+    "notFound": {
+      "title": "Uh oh! This page left the party",
+      "description": "It may have moved, or you might not be on the guest list.",
+      "badge": "Missing",
+      "cardTitle": "Search party",
+      "checkedBacklog": "Checked the backlog",
+      "checkedBoard": "Checked every board",
+      "foundPage": "Still no sign of it"
+    },
+    "unexpected": {
+      "title": "Something went wrong",
+      "description": "We couldn't load this page. Try again."
+    },
+    "returnToProjects": "Back to projects"
+  },
   "projects": {
     "list": {
       "title": "Projects",
