@@ -21,7 +21,7 @@ This describes the intended product model. The first release deliberately implem
 - Cards belong to projects, not boards. Boards are filtered views of project cards.
 - A card has one canonical status and one project-wide rank, so changes appear consistently on every board.
 - Backlog sections are configurable. Cards selected for work retain their backlog section and rank so they can return to the same context.
-- Project prefixes produce card keys such as `CF-42`. Moving a card to another project assigns a new key while every previous key remains a permanent alias.
+- Project prefixes and project-local card numbers produce keys such as `CF-42`. Prefixes are immutable in V1, and card numbers are never reused. Moving a card to another project later assigns a new key while every previous key remains a permanent alias.
 - `Done`, `Archived` and `Deleted` are distinct lifecycle states. Normal deletion is recoverable; permanent deletion is a privileged privacy operation.
 - Sprints are project resources. A project has at most one active sprint, and unfinished work requires an explicit destination when the sprint completes.
 - Card types initially are Story, Bug and Task. Cards also support labels, multiple assignees, priority, an optional positive-integer estimate, a due date, ordered checklist tasks and card relationships.
