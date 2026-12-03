@@ -18,5 +18,7 @@ export const projectResponseSchema = z.object({
   updatedAt: z.iso.datetime()
 })
 
+export const projectListResponseSchema = z.array(projectResponseSchema)
+
 export type CreateProjectInput = z.output<typeof createProjectSchema>
 export type ProjectResponse = z.output<typeof projectResponseSchema>

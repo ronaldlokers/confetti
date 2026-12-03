@@ -15,6 +15,12 @@
     "useLightMode": "Use light mode"
   },
   "projects": {
+    "list": {
+      "title": "Projects",
+      "emptyTitle": "No projects yet",
+      "emptyDescription": "Create a project to start organizing your work.",
+      "error": "We couldn't load your projects. Try again."
+    },
     "create": {
       "title": "Create a project",
       "description": "Give your project a name and a short prefix for card keys.",

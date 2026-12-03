@@ -1,7 +1,79 @@
+<script setup lang="ts">
+import type { ProjectResponse } from '~~/shared/contracts/project'
+
+const { data: projects, error } = await useFetch<ProjectResponse[]>('/api/v1/projects', {
+  default: () => []
+})
+</script>
+
 <template>
-  <UPageHero
-    :title="$t('app.name')"
-    :description="$t('app.tagline')"
-    :ui="{ title: 'bg-[image:var(--confetti-gradient)] bg-clip-text text-transparent' }"
-  />
+  <UContainer class="py-16">
+    <div class="flex items-center justify-between gap-4">
+      <h1 class="text-3xl font-semibold">
+        {{ $t('projects.list.title') }}
+      </h1>
+      <UButton
+        v-if="projects.length"
+        to="/projects/new"
+        icon="i-tabler-plus"
+      >
+        {{ $t('projects.create.submit') }}
+      </UButton>
+    </div>
+
+    <UAlert
+      v-if="error"
+      class="mt-8"
+      color="error"
+      :description="$t('projects.list.error')"
+      role="alert"
+    />
+
+    <ul
+      v-else-if="projects.length"
+      class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+    >
+      <li
+        v-for="project in projects"
+        :key="project.id"
+      >
+        <UCard class="h-full">
+          <NuxtLink
+            :to="`/projects/${project.id}`"
+            class="flex items-center justify-between gap-4"
+          >
+            <h2 class="min-w-0 truncate font-semibold">
+              {{ project.name }}
+            </h2>
+            <UBadge
+              color="neutral"
+              variant="soft"
+            >
+              {{ project.prefix }}
+            </UBadge>
+          </NuxtLink>
+        </UCard>
+      </li>
+    </ul>
+
+    <UCard
+      v-else
+      class="mt-8"
+    >
+      <div class="py-8 text-center">
+        <h2 class="text-lg font-semibold">
+          {{ $t('projects.list.emptyTitle') }}
+        </h2>
+        <p class="mt-1 text-sm text-muted">
+          {{ $t('projects.list.emptyDescription') }}
+        </p>
+        <UButton
+          to="/projects/new"
+          class="mt-4"
+        >
+          {{ $t('projects.create.submit') }}
+        </UButton>
+      </div>
+    </UCard>
+  </UContainer>
 </template>

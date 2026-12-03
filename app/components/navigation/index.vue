@@ -1,10 +1,22 @@
 <script setup lang="ts">
 import { authClient } from '~~/lib/auth-client'
+import type { ProjectResponse } from '~~/shared/contracts/project'
 
 const { t } = useI18n()
 const colorMode = useColorMode()
 const session = authClient.useSession()
 const menuOpen = ref(false)
+const projects = ref<ProjectResponse[]>([])
+
+watch(menuOpen, async (open) => {
+  if (!open || !session.value.data) return
+
+  try {
+    projects.value = await $fetch<ProjectResponse[]>('/api/v1/projects')
+  } catch {
+    projects.value = []
+  }
+})
 
 defineShortcuts({
   j: () => {
@@ -47,6 +59,27 @@ const navigation = computed(() => ({
       : [])
   ],
   sections: [
+    ...(session.value.data
+      ? [
+          {
+            title: t('projects.list.title'),
+            items: [
+              {
+                label: t('projects.create.submit'),
+                icon: 'i-tabler-plus',
+                to: '/projects/new',
+                onClick: closeMenu
+              },
+              ...projects.value.map(project => ({
+                label: project.name,
+                icon: 'i-tabler-folder-filled',
+                to: `/projects/${project.id}`,
+                onClick: closeMenu
+              }))
+            ]
+          }
+        ]
+      : []),
     {
       title: t('navigation.settings'),
       items: [

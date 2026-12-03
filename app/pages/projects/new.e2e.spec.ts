@@ -68,7 +68,13 @@ describe('create project page', async () => {
     await page.goto(new URL('/', page.url()).href)
 
     await page.getByRole('button', { name: 'Open navigation' }).click()
-    await page.getByRole('link', { name: 'Create project' }).click()
+    const navigation = page
+      .getByRole('navigation', { name: 'Open navigation' })
+    await navigation
+      .getByRole('heading', { name: 'Projects' })
+      .locator('..')
+      .getByRole('link', { name: 'Create project' })
+      .click()
 
     await expect.poll(() => new URL(page.url()).pathname).toBe('/projects/new')
 
