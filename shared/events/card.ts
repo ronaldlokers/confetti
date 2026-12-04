@@ -1,0 +1,24 @@
+import { z } from 'zod'
+
+import { cardResponseSchema } from '../contracts/card'
+
+export const cardCreatedEventSchema = z.strictObject({
+  id: z.uuid(),
+  type: z.literal('card.created'),
+  version: z.literal(1),
+  actorId: z.string().min(1),
+  projectId: z.uuid(),
+  aggregateType: z.literal('card'),
+  aggregateId: z.uuid(),
+  payload: z.strictObject({
+    key: cardResponseSchema.shape.key,
+    title: cardResponseSchema.shape.title,
+    description: cardResponseSchema.shape.description,
+    backlogSection: cardResponseSchema.shape.backlogSection,
+    status: cardResponseSchema.shape.status,
+    rank: cardResponseSchema.shape.rank
+  }),
+  occurredAt: z.date()
+})
+
+export type CardCreatedEvent = z.output<typeof cardCreatedEventSchema>

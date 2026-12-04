@@ -17,6 +17,7 @@ const cardKeySchema = z.string().refine((value) => {
 export const createCardSchema = z.strictObject({
   title: cardTitleSchema,
   description: cardDescriptionSchema
+    .nullable()
     .optional()
     .transform(value => value === undefined || value === '' ? null : value),
   backlogSection: cardBacklogSectionSchema.default('inbox')
