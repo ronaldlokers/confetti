@@ -1,0 +1,128 @@
+/// <reference types="node" />
+import { env } from 'node:process'
+
+import { createPage, setup } from '@nuxt/test-utils/e2e'
+import { eq, sql } from 'drizzle-orm'
+import { afterAll, afterEach, describe, expect, test } from 'vitest'
+
+import { createDatabase } from '#server/database'
+import { user } from '#server/database/schema/auth'
+import { card } from '#server/database/schema/card'
+import { domainEvent } from '#server/database/schema/domain-event'
+import { project } from '#server/database/schema/project'
+import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+
+const databaseUrl = env.NUXT_DATABASE_URL
+
+if (!databaseUrl) {
+  throw new Error('NUXT_DATABASE_URL is required for E2E tests')
+}
+
+if (new URL(databaseUrl).pathname !== '/confetti_test') {
+  throw new Error('E2E tests require the confetti_test database')
+}
+
+const database = createDatabase(databaseUrl)
+let projectId: string | undefined
+let registeredEmail: string | undefined
+
+afterEach(async () => {
+  const createdProjectId = projectId
+  const email = registeredEmail
+  projectId = undefined
+  registeredEmail = undefined
+
+  if (createdProjectId) {
+    await database.transaction(async (transaction) => {
+      await transaction.execute(sql`set local session_replication_role = replica`)
+      await transaction.delete(domainEvent).where(eq(domainEvent.projectId, createdProjectId))
+    })
+    await database.delete(card).where(eq(card.projectId, createdProjectId))
+    await database.delete(project).where(eq(project.id, createdProjectId))
+  }
+
+  if (email) {
+    await database.delete(user).where(eq(user.email, email))
+  }
+})
+
+afterAll(async () => {
+  await database.$client.end()
+})
+
+describe('create card API', async () => {
+  await setup({ browser: true })
+
+  test('creates a card for an authenticated project owner', async () => {
+    const page = await createPage('/login')
+    const anonymousStatus = await page.evaluate(async () => {
+      return (await fetch('/api/v1/projects/1a8c4cb2-bcaa-45e9-930b-81a46cc86319/cards', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title: 'Anonymous card' })
+      })).status
+    })
+
+    expect(anonymousStatus).toBe(401)
+
+    const account = await createTestAccount({ name: 'Project Owner' })
+    registeredEmail = account.email
+    const [owner] = await database
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.email, account.email))
+
+    if (!owner) {
+      throw new Error('Project owner was not found')
+    }
+
+    const [createdProject] = await database
+      .insert(project)
+      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .returning({ id: project.id })
+
+    if (!createdProject) {
+      throw new Error('Project was not returned after creation')
+    }
+
+    projectId = createdProject.id
+    await loginTestAccount(page, account)
+
+    const response = await page.evaluate(async (projectId) => {
+      const response = await fetch(`/api/v1/projects/${projectId}/cards`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title: ' Create the card API ' })
+      })
+
+      return { status: response.status, body: await response.json() }
+    }, projectId)
+
+    expect(response).toMatchObject({
+      status: 201,
+      body: {
+        id: expect.any(String),
+        key: 'CF-1',
+        title: 'Create the card API',
+        description: null,
+        backlogSection: 'inbox',
+        status: 'todo',
+        rank: 1,
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String)
+      }
+    })
+
+    const [storedEvent] = await database
+      .select()
+      .from(domainEvent)
+      .where(eq(domainEvent.aggregateId, response.body.id as string))
+
+    expect(storedEvent).toMatchObject({
+      type: 'card.created',
+      actorId: owner.id,
+      projectId,
+      payload: { key: 'CF-1', title: 'Create the card API' }
+    })
+  })
+})

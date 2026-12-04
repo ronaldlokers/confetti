@@ -14,13 +14,16 @@ describe('createCardSchema', () => {
 
     expect(createCardSchema.parse({
       title: 'Document the API',
-      description: '',
+      description: null,
       backlogSection: 'ready'
     })).toEqual({
       title: 'Document the API',
       description: null,
       backlogSection: 'ready'
     })
+
+    expect(createCardSchema.parse({ title: 'Empty description', description: '' }).description)
+      .toBeNull()
   })
 
   test('preserves Markdown description whitespace', () => {

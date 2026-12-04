@@ -1,0 +1,118 @@
+import type { RequestEvent } from 'nuxt/server'
+import { beforeEach, expect, test, vi } from 'vitest'
+
+import { useDatabase } from '#server/database'
+import {
+  CardProjectNotFoundError,
+  createCard
+} from '#server/services/cards/create-card'
+import { requireUser } from '#server/utils/require-user'
+import handler from './index.post'
+
+vi.mock('#server/database', () => ({
+  useDatabase: vi.fn()
+}))
+
+vi.mock('#server/services/cards/create-card', () => ({
+  createCard: vi.fn(),
+  CardProjectNotFoundError: class CardProjectNotFoundError extends Error {}
+}))
+
+vi.mock('#server/utils/require-user', () => ({
+  requireUser: vi.fn()
+}))
+
+const projectId = '1a8c4cb2-bcaa-45e9-930b-81a46cc86319'
+const cardId = '4c7a097e-7539-4c7d-a216-8a63bca91432'
+const database = {}
+const authenticatedUser = { id: 'user-id' }
+
+function createEvent(body: unknown, id = projectId) {
+  const req = new Request(`http://localhost/api/v1/projects/${id}/cards`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body)
+  })
+
+  return {
+    req,
+    url: new URL(req.url),
+    res: {
+      status: 200,
+      headers: new Headers()
+    },
+    context: { params: { id } }
+  } satisfies RequestEvent
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  vi.mocked(useDatabase).mockReturnValue(database as never)
+  vi.mocked(requireUser).mockResolvedValue(authenticatedUser as never)
+})
+
+test('creates a card in an owned project', async () => {
+  const createdAt = new Date('2026-12-04T10:00:00.000Z')
+  const updatedAt = new Date('2026-12-04T10:00:01.000Z')
+
+  vi.mocked(createCard).mockResolvedValue({
+    id: cardId,
+    projectId,
+    number: 1,
+    rank: 1,
+    key: 'CF-1',
+    title: 'Create a card',
+    description: null,
+    backlogSection: 'inbox',
+    status: 'todo',
+    createdAt,
+    updatedAt
+  })
+
+  const event = createEvent({ title: ' Create a card ' })
+
+  await expect(handler(event)).resolves.toEqual({
+    id: cardId,
+    key: 'CF-1',
+    title: 'Create a card',
+    description: null,
+    backlogSection: 'inbox',
+    status: 'todo',
+    rank: 1,
+    createdAt: createdAt.toISOString(),
+    updatedAt: updatedAt.toISOString()
+  })
+  expect(event.res.status).toBe(201)
+  expect(createCard).toHaveBeenCalledWith(database, authenticatedUser.id, projectId, {
+    title: 'Create a card',
+    description: null,
+    backlogSection: 'inbox'
+  })
+})
+
+test('rejects anonymous requests before reading input', async () => {
+  const event = createEvent({ title: 'Create a card' })
+  const unauthorized = Object.assign(new Error('Unauthorized'), { status: 401 })
+
+  vi.mocked(requireUser).mockRejectedValue(unauthorized)
+
+  await expect(handler(event)).rejects.toBe(unauthorized)
+  expect(createCard).not.toHaveBeenCalled()
+})
+
+test.each([
+  { id: 'not-a-project-id', body: { title: 'Create a card' }, statusCode: 404 },
+  { id: projectId, body: { title: '' }, statusCode: 400 },
+  { id: projectId, body: { title: 'Create a card', status: 'done' }, statusCode: 400 }
+])('rejects an invalid project or body', async ({ id, body, statusCode }) => {
+  await expect(handler(createEvent(body, id))).rejects.toMatchObject({ statusCode })
+  expect(createCard).not.toHaveBeenCalled()
+})
+
+test('returns not found for a missing or foreign project', async () => {
+  vi.mocked(createCard).mockRejectedValue(new CardProjectNotFoundError())
+
+  await expect(handler(createEvent({ title: 'Create a card' }))).rejects.toMatchObject({
+    statusCode: 404
+  })
+})
