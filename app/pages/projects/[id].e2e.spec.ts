@@ -2,11 +2,13 @@
 import { env } from 'node:process'
 
 import { createPage, setup } from '@nuxt/test-utils/e2e'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 
 import { createDatabase } from '~~/server/database'
 import { user } from '~~/server/database/schema/auth'
+import { card } from '~~/server/database/schema/card'
+import { domainEvent } from '~~/server/database/schema/domain-event'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 
@@ -25,9 +27,18 @@ let projectId: string | undefined
 let email: string | undefined
 
 afterEach(async () => {
-  if (projectId) {
-    await database.delete(project).where(eq(project.id, projectId))
-    projectId = undefined
+  const createdProjectId = projectId
+  projectId = undefined
+
+  if (createdProjectId) {
+    await database.transaction(async (transaction) => {
+      await transaction.execute(sql`set local session_replication_role = replica`)
+      await transaction
+        .delete(domainEvent)
+        .where(eq(domainEvent.projectId, createdProjectId))
+    })
+    await database.delete(card).where(eq(card.projectId, createdProjectId))
+    await database.delete(project).where(eq(project.id, createdProjectId))
   }
 
   if (email) {
@@ -40,10 +51,10 @@ afterAll(async () => {
   await database.$client.end()
 })
 
-describe('project shell', async () => {
+describe('project page', async () => {
   await setup({ browser: true })
 
-  test('shows the project and its workflow entry points', async () => {
+  test('shows its workflow and creates a card', { timeout: 15_000 }, async () => {
     const page = await createPage('/login')
     const account = await createTestAccount({ name: 'Project Owner' })
     email = account.email
@@ -85,5 +96,73 @@ describe('project shell', async () => {
     await expect.poll(
       () => page.getByRole('link', { name: /Board/ }).getAttribute('href')
     ).toBe(`/projects/${projectId}/board`)
+
+    await page.keyboard.press('c')
+    await expect.poll(
+      () => page.getByRole('dialog', { name: 'Create a card' }).isVisible()
+    ).toBe(true)
+    await expect.poll(
+      () => page.getByLabel('Title').evaluate(element => element === document.activeElement)
+    ).toBe(true)
+
+    await page.getByRole('dialog', { name: 'Create a card' })
+      .getByRole('button', { name: 'Create card' })
+      .click()
+    await expect.poll(
+      () => page.getByText('Enter a card title.').isVisible()
+    ).toBe(true)
+
+    await page.getByLabel('Title').fill('Markdown editor')
+    const editor = page.locator(
+      '[contenteditable="true"][aria-labelledby="card-description-label"]'
+    )
+    await editor.fill('Acceptance criteria')
+    await page.getByRole('button', { name: 'Table' }).click()
+    await page.getByRole('menuitem', { name: 'Insert table' }).click()
+    await editor.locator('th').first().click()
+    await page.keyboard.type('Browser')
+    await page.keyboard.press('Tab')
+    await page.keyboard.type('Result')
+    await page.keyboard.press('Control+Enter')
+
+    await expect.poll(
+      () => page.getByText('CF-1 — Markdown editor', { exact: true }).isVisible()
+    ).toBe(true)
+    await expect.poll(
+      () => page.getByRole('dialog', { name: 'Create a card' }).isVisible()
+    ).toBe(false)
+
+    const [createdCard] = await database
+      .select({
+        number: card.number,
+        title: card.title,
+        description: card.description,
+        backlogSection: card.backlogSection
+      })
+      .from(card)
+      .where(eq(card.projectId, projectId))
+
+    expect(createdCard).toMatchObject({
+      number: 1,
+      title: 'Markdown editor',
+      backlogSection: 'inbox'
+    })
+    expect(createdCard?.description).toContain('Acceptance criteria')
+    expect(createdCard?.description).toContain('Browser')
+    expect(createdCard?.description).toContain('|')
+
+    await page.getByRole('button', { name: 'Create card' }).click()
+    await page.getByLabel('Title').fill('Keep this title')
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect.poll(
+      () => page.getByRole('dialog', { name: 'Discard this card?' }).isVisible()
+    ).toBe(true)
+    await page.getByRole('button', { name: 'Keep editing' }).click()
+    await expect.poll(() => page.getByLabel('Title').inputValue()).toBe('Keep this title')
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await page.getByRole('button', { name: 'Discard', exact: true }).click()
+    await expect.poll(
+      () => page.getByRole('dialog', { name: 'Create a card' }).isVisible()
+    ).toBe(false)
   })
 })
