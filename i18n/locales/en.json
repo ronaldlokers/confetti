@@ -58,6 +58,57 @@
       "error": "We couldn't create your project. Check your details and try again."
     }
   },
+  "cards": {
+    "create": {
+      "title": "Create a card",
+      "description": "Add a card to this project's inbox.",
+      "cardTitle": "Title",
+      "cardDescription": "Description",
+      "descriptionPlaceholder": "Add context, acceptance criteria, or notes…",
+      "submit": "Create card",
+      "cancel": "Cancel",
+      "shortcut": {
+        "label": "Control or Command plus Enter to create",
+        "action": "to create"
+      },
+      "titleRequired": "Enter a card title.",
+      "titleTooLong": "Use no more than 200 characters.",
+      "descriptionTooLong": "Use no more than 10,000 characters.",
+      "success": {
+        "title": "Card created",
+        "description": "{key} — {title}"
+      },
+      "error": "We couldn't create your card. Check your details and try again.",
+      "discard": {
+        "title": "Discard this card?",
+        "description": "The title and description you entered will be lost.",
+        "keepEditing": "Keep editing",
+        "confirm": "Discard"
+      },
+      "editor": {
+        "undo": "Undo",
+        "redo": "Redo",
+        "headings": "Headings",
+        "heading": "Heading {level}",
+        "lists": "Lists",
+        "bulletList": "Bullet list",
+        "orderedList": "Numbered list",
+        "blockquote": "Blockquote",
+        "codeBlock": "Code block",
+        "bold": "Bold",
+        "italic": "Italic",
+        "inlineCode": "Inline code",
+        "link": "Link",
+        "table": "Table",
+        "insertTable": "Insert table",
+        "addTableRow": "Add row below",
+        "addTableColumn": "Add column after",
+        "deleteTableRow": "Delete row",
+        "deleteTableColumn": "Delete column",
+        "deleteTable": "Delete table"
+      }
+    }
+  },
   "auth": {
     "account": "Account",
     "register": {

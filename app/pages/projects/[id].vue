@@ -73,12 +73,30 @@ useSeoMeta({ title: currentProject.name })
     </nav>
 
     <section class="mt-8">
-      <h2 class="text-xl font-semibold">
-        {{ $t('projects.detail.backlog') }}
-      </h2>
-      <p class="mt-1 text-sm text-muted">
-        {{ $t('projects.detail.backlogDescription') }}
-      </p>
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h2 class="text-xl font-semibold">
+            {{ $t('projects.detail.backlog') }}
+          </h2>
+          <p class="mt-1 text-sm text-muted">
+            {{ $t('projects.detail.backlogDescription') }}
+          </p>
+        </div>
+
+        <CardCreateModal :project-id="currentProject.id">
+          <UButton
+            icon="i-tabler-plus"
+            aria-keyshortcuts="C"
+          >
+            {{ $t('cards.create.submit') }}
+            <UKbd
+              value="c"
+              size="sm"
+              aria-hidden="true"
+            />
+          </UButton>
+        </CardCreateModal>
+      </div>
     </section>
   </UContainer>
 </template>
