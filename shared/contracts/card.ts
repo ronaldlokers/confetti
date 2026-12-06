@@ -23,6 +23,11 @@ export const createCardSchema = z.strictObject({
   backlogSection: cardBacklogSectionSchema.default('inbox')
 })
 
+export const moveCardSchema = z.strictObject({
+  backlogSection: cardBacklogSectionSchema,
+  beforeCardKey: cardKeySchema.nullable()
+})
+
 export const cardResponseSchema = z.object({
   id: z.uuid(),
   key: cardKeySchema,
@@ -49,6 +54,7 @@ export const cardSummaryResponseSchema = cardResponseSchema.omit({
 export const cardListResponseSchema = z.array(cardSummaryResponseSchema)
 
 export type CreateCardInput = z.output<typeof createCardSchema>
+export type MoveCardInput = z.output<typeof moveCardSchema>
 export type CardResponse = z.output<typeof cardResponseSchema>
 export type CardDetailResponse = z.output<typeof cardDetailResponseSchema>
 export type CardSummaryResponse = z.output<typeof cardSummaryResponseSchema>

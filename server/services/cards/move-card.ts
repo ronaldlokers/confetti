@@ -1,0 +1,165 @@
+import { randomUUID } from 'node:crypto'
+
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+
+import type { Database } from '#server/database'
+import { card } from '#server/database/schema/card'
+import { domainEvent } from '#server/database/schema/domain-event'
+import { project } from '#server/database/schema/project'
+import type { MoveCardInput } from '#shared/contracts/card'
+import { moveCardSchema } from '#shared/contracts/card'
+import { cardMovedEventSchema } from '#shared/events/card'
+
+type TransactionalDatabase = Pick<Database, 'transaction'>
+
+export class CardNotFoundError extends Error {
+  constructor() {
+    super('Card not found')
+    this.name = 'CardNotFoundError'
+  }
+}
+
+export class CardPositionTargetNotFoundError extends Error {
+  constructor() {
+    super('Position target not found')
+    this.name = 'CardPositionTargetNotFoundError'
+  }
+}
+
+export async function moveCard(
+  database: TransactionalDatabase,
+  actorId: string,
+  key: string,
+  input: MoveCardInput
+) {
+  const values = moveCardSchema.parse(input)
+  const separator = key.lastIndexOf('-')
+  const prefix = key.slice(0, separator)
+  const number = Number(key.slice(separator + 1))
+
+  return database.transaction(async (transaction) => {
+    const [existing] = await transaction
+      .select({ card, prefix: project.prefix })
+      .from(card)
+      .innerJoin(project, eq(card.projectId, project.id))
+      .where(and(
+        eq(project.ownerId, actorId),
+        eq(project.prefix, prefix),
+        eq(card.number, number)
+      ))
+      .limit(1)
+
+    if (!existing) {
+      throw new CardNotFoundError()
+    }
+
+    await transaction.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${existing.card.projectId}))`
+    )
+
+    const projectCards = await transaction
+      .select()
+      .from(card)
+      .where(eq(card.projectId, existing.card.projectId))
+      .orderBy(asc(card.rank))
+    const movedIndex = projectCards.findIndex(item => item.id === existing.card.id)
+
+    if (movedIndex < 0) {
+      throw new CardNotFoundError()
+    }
+
+    const [moved] = projectCards.splice(movedIndex, 1)
+
+    if (!moved) {
+      throw new CardNotFoundError()
+    }
+
+    let insertionIndex: number
+
+    if (values.beforeCardKey) {
+      const beforeSeparator = values.beforeCardKey.lastIndexOf('-')
+      const beforePrefix = values.beforeCardKey.slice(0, beforeSeparator)
+      const beforeNumber = Number(values.beforeCardKey.slice(beforeSeparator + 1))
+      insertionIndex = projectCards.findIndex(item =>
+        beforePrefix === prefix
+        && item.number === beforeNumber
+        && item.backlogSection === values.backlogSection
+      )
+
+      if (insertionIndex < 0) {
+        throw new CardPositionTargetNotFoundError()
+      }
+    } else {
+      const lastSectionIndex = projectCards.findLastIndex(
+        item => item.backlogSection === values.backlogSection
+      )
+      insertionIndex = lastSectionIndex < 0 ? projectCards.length : lastSectionIndex + 1
+    }
+
+    projectCards.splice(insertionIndex, 0, moved)
+
+    const changedRanks = projectCards
+      .map((item, index) => ({ id: item.id, previousRank: item.rank, rank: index + 1 }))
+      .filter(item => item.previousRank !== item.rank)
+    const newRank = projectCards.findIndex(item => item.id === moved.id) + 1
+    const sectionChanged = moved.backlogSection !== values.backlogSection
+
+    if (!changedRanks.length && !sectionChanged) {
+      return { ...moved, key }
+    }
+
+    if (changedRanks.length) {
+      const offset = projectCards.length + Math.max(...projectCards.map(item => item.rank))
+      const changedIds = changedRanks.map(item => item.id)
+
+      await transaction.execute(sql`
+        update ${card}
+        set "rank" = "rank" + ${offset}
+        where ${inArray(card.id, changedIds)}
+      `)
+      const newRanks = sql.join(
+        changedRanks.map(changed => sql`when ${card.id} = ${changed.id} then ${changed.rank}`),
+        sql.raw(' ')
+      )
+
+      await transaction.execute(sql`
+        update ${card}
+        set "rank" = case ${newRanks} else "rank" end
+        where ${inArray(card.id, changedIds)}
+      `)
+    }
+
+    const now = new Date()
+    const [updated] = await transaction
+      .update(card)
+      .set({ backlogSection: values.backlogSection, rank: newRank, updatedAt: now })
+      .where(eq(card.id, moved.id))
+      .returning()
+
+    if (!updated) {
+      throw new CardNotFoundError()
+    }
+
+    const event = cardMovedEventSchema.parse({
+      id: randomUUID(),
+      type: 'card.moved',
+      version: 1,
+      actorId,
+      projectId: moved.projectId,
+      aggregateType: 'card',
+      aggregateId: moved.id,
+      payload: {
+        key,
+        previousBacklogSection: moved.backlogSection,
+        backlogSection: updated.backlogSection,
+        previousRank: moved.rank,
+        rank: updated.rank
+      },
+      occurredAt: now
+    })
+
+    await transaction.insert(domainEvent).values(event)
+
+    return { ...updated, key }
+  })
+}

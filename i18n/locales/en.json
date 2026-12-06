@@ -61,7 +61,15 @@
   },
   "cards": {
     "backlog": {
-      "emptySection": "No cards in {section}."
+      "emptySection": "No cards in {section}.",
+      "move": "Move {key}",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "moveTo": "Move to {section}",
+      "moveError": {
+        "title": "Card not moved",
+        "description": "We couldn't move this card. Try again."
+      }
     },
     "detail": {
       "backToBacklog": "{project} backlog",

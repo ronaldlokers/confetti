@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { describe, expect, test } from 'vitest'
 
-import { cardResponseSchema, createCardSchema } from './card'
+import { cardResponseSchema, createCardSchema, moveCardSchema } from './card'
 
 describe('createCardSchema', () => {
   test('normalizes valid card input', () => {
@@ -43,6 +43,31 @@ describe('createCardSchema', () => {
     { title: 'Card', projectId: randomUUID() }
   ])('rejects invalid or server-controlled card input', (input) => {
     expect(createCardSchema.safeParse(input).success).toBe(false)
+  })
+})
+
+describe('moveCardSchema', () => {
+  test('accepts a section and relative position', () => {
+    expect(moveCardSchema.parse({
+      backlogSection: 'refined',
+      beforeCardKey: 'CF-12'
+    })).toEqual({
+      backlogSection: 'refined',
+      beforeCardKey: 'CF-12'
+    })
+    expect(moveCardSchema.parse({
+      backlogSection: 'ready',
+      beforeCardKey: null
+    }).beforeCardKey).toBeNull()
+  })
+
+  test.each([
+    { backlogSection: 'invalid', beforeCardKey: null },
+    { backlogSection: 'ready' },
+    { backlogSection: 'ready', beforeCardKey: 'invalid' },
+    { backlogSection: 'ready', beforeCardKey: null, rank: 1 }
+  ])('rejects invalid or server-controlled movement input', (input) => {
+    expect(moveCardSchema.safeParse(input).success).toBe(false)
   })
 })
 
