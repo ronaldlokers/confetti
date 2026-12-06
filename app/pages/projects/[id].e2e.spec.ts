@@ -150,6 +150,43 @@ describe('project page', async () => {
       () => page.getByText('Completed work').count()
     ).toBe(0)
 
+    await page.getByRole('button', { name: 'Move CF-3' }).click()
+    await page.getByRole('menuitem', { name: 'Move to Ready' }).click()
+    await expect.poll(
+      () => ready.getByRole('link').evaluateAll(
+        links => links.map(link => link.getAttribute('aria-label'))
+      )
+    ).toEqual([
+      'CF-2: Ready first',
+      'CF-1: Ready later',
+      'CF-3: Refined work, In progress'
+    ])
+
+    await page.getByRole('button', { name: 'Move CF-3' }).click()
+    await page.getByRole('menuitem', { name: 'Move up' }).click()
+    await expect.poll(
+      () => ready.getByRole('link').evaluateAll(
+        links => links.map(link => link.getAttribute('aria-label'))
+      )
+    ).toEqual([
+      'CF-2: Ready first',
+      'CF-3: Refined work, In progress',
+      'CF-1: Ready later'
+    ])
+
+    await page.getByRole('button', { name: 'Move CF-1' }).dragTo(
+      page.locator('[data-drop-before="CF-2"]')
+    )
+    await expect.poll(
+      () => ready.getByRole('link').evaluateAll(
+        links => links.map(link => link.getAttribute('aria-label'))
+      )
+    ).toEqual([
+      'CF-1: Ready later',
+      'CF-2: Ready first',
+      'CF-3: Refined work, In progress'
+    ])
+
     await page.keyboard.press('c')
     await expect.poll(
       () => page.getByRole('dialog', { name: 'Create a card' }).isVisible()
