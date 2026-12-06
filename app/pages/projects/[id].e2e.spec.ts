@@ -2,7 +2,7 @@
 import { env } from 'node:process'
 
 import { createPage, setup } from '@nuxt/test-utils/e2e'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 
 import { createDatabase } from '~~/server/database'
@@ -79,6 +79,37 @@ describe('project page', async () => {
     }
 
     projectId = created.id
+    await database.insert(card).values([
+      {
+        projectId,
+        number: 1,
+        rank: 3,
+        title: 'Ready later',
+        backlogSection: 'ready'
+      },
+      {
+        projectId,
+        number: 2,
+        rank: 1,
+        title: 'Ready first',
+        backlogSection: 'ready'
+      },
+      {
+        projectId,
+        number: 3,
+        rank: 2,
+        title: 'Refined work',
+        backlogSection: 'refined',
+        status: 'in_progress'
+      },
+      {
+        projectId,
+        number: 4,
+        rank: 4,
+        title: 'Completed work',
+        status: 'done'
+      }
+    ])
     await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
 
     await expect.poll(
@@ -96,6 +127,28 @@ describe('project page', async () => {
     await expect.poll(
       () => page.getByRole('link', { name: /Board/ }).getAttribute('href')
     ).toBe(`/projects/${projectId}/board`)
+
+    const ready = page.getByRole('region', { name: 'Ready' })
+    const refined = page.getByRole('region', { name: 'Refined' })
+    const inbox = page.getByRole('region', { name: 'Inbox' })
+
+    await expect.poll(
+      () => ready.getByRole('link').evaluateAll(
+        links => links.map(link => link.getAttribute('aria-label'))
+      )
+    ).toEqual(['CF-2: Ready first', 'CF-1: Ready later'])
+    await expect.poll(
+      () => ready.getByText('2', { exact: true }).isVisible()
+    ).toBe(true)
+    await expect.poll(
+      () => refined.getByText('In progress', { exact: true }).isVisible()
+    ).toBe(true)
+    await expect.poll(
+      () => inbox.getByText('No cards in Inbox.').isVisible()
+    ).toBe(true)
+    await expect.poll(
+      () => page.getByText('Completed work').count()
+    ).toBe(0)
 
     await page.keyboard.press('c')
     await expect.poll(
@@ -126,11 +179,16 @@ describe('project page', async () => {
     await page.keyboard.press('Control+Enter')
 
     await expect.poll(
-      () => page.getByText('CF-1 — Markdown editor', { exact: true }).isVisible()
+      () => page.getByText('CF-5 — Markdown editor', { exact: true }).isVisible()
     ).toBe(true)
     await expect.poll(
       () => page.getByRole('dialog', { name: 'Create a card' }).isVisible()
     ).toBe(false)
+    const createdCardLink = inbox.getByRole('link', { name: 'CF-5: Markdown editor' })
+    await expect.poll(() => createdCardLink.isVisible()).toBe(true)
+    await expect.poll(() => createdCardLink.getAttribute('href')).toBe('/cards/CF-5')
+    await expect.poll(() => createdCardLink.getAttribute('class')).toContain('bg-primary/10')
+    await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}`)
 
     const [createdCard] = await database
       .select({
@@ -140,10 +198,10 @@ describe('project page', async () => {
         backlogSection: card.backlogSection
       })
       .from(card)
-      .where(eq(card.projectId, projectId))
+      .where(and(eq(card.projectId, projectId), eq(card.number, 5)))
 
     expect(createdCard).toMatchObject({
-      number: 1,
+      number: 5,
       title: 'Markdown editor',
       backlogSection: 'inbox'
     })

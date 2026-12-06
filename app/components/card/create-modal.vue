@@ -13,6 +13,9 @@ import type { CardResponse } from '#shared/contracts/card'
 const props = defineProps<{
   projectId: string
 }>()
+const emit = defineEmits<{
+  created: [card: CardResponse]
+}>()
 
 const { t } = useI18n()
 const toast = useToast()
@@ -287,6 +290,7 @@ async function createCard(event: FormSubmitEvent<Schema>) {
       color: 'success'
     })
     close()
+    emit('created', card)
   } catch {
     error.value = t('cards.create.error')
   } finally {
