@@ -42,6 +42,13 @@ export const cardDetailResponseSchema = cardResponseSchema.extend({
   })
 })
 
+export const cardSummaryResponseSchema = cardResponseSchema.omit({
+  description: true
+})
+
+export const cardListResponseSchema = z.array(cardSummaryResponseSchema)
+
 export type CreateCardInput = z.output<typeof createCardSchema>
 export type CardResponse = z.output<typeof cardResponseSchema>
 export type CardDetailResponse = z.output<typeof cardDetailResponseSchema>
+export type CardSummaryResponse = z.output<typeof cardSummaryResponseSchema>
