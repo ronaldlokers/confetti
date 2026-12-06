@@ -38,7 +38,8 @@ export default defineConfig(() => {
           test: {
             name: 'e2e',
             include: ['**/*.e2e.spec.ts'],
-            environment: 'node'
+            environment: 'node',
+            fileParallelism: false
           }
         }
       ]

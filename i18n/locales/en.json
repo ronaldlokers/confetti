@@ -59,6 +59,24 @@
     }
   },
   "cards": {
+    "detail": {
+      "backToBacklog": "{project} backlog",
+      "emptyDescription": "No description yet.",
+      "details": "Card details",
+      "statusLabel": "Status",
+      "backlogSectionLabel": "Backlog section",
+      "projectLabel": "Project",
+      "status": {
+        "todo": "To do",
+        "in_progress": "In progress",
+        "done": "Done"
+      },
+      "backlogSection": {
+        "inbox": "Inbox",
+        "refined": "Refined",
+        "ready": "Ready"
+      }
+    },
     "create": {
       "title": "Create a card",
       "description": "Add a card to this project's inbox.",
