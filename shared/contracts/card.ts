@@ -7,7 +7,7 @@ const cardTitleSchema = z.string().trim().min(1).max(200)
 const cardDescriptionSchema = z.string().max(10_000)
 const cardBacklogSectionSchema = z.enum(CARD_BACKLOG_SECTIONS)
 const cardStatusSchema = z.enum(CARD_STATUSES)
-const cardKeySchema = z.string().refine((value) => {
+export const cardKeySchema = z.string().refine((value) => {
   const separator = value.lastIndexOf('-')
 
   return PROJECT_PREFIX_REGEX.test(value.slice(0, separator))
@@ -35,5 +35,13 @@ export const cardResponseSchema = z.object({
   updatedAt: z.iso.datetime()
 })
 
+export const cardDetailResponseSchema = cardResponseSchema.extend({
+  project: z.object({
+    id: z.uuid(),
+    name: z.string().trim().min(1).max(100)
+  })
+})
+
 export type CreateCardInput = z.output<typeof createCardSchema>
 export type CardResponse = z.output<typeof cardResponseSchema>
+export type CardDetailResponse = z.output<typeof cardDetailResponseSchema>
