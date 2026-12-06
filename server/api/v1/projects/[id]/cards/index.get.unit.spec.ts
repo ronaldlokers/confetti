@@ -1,0 +1,103 @@
+import type { RequestEvent } from 'nuxt/server'
+import { beforeEach, expect, test, vi } from 'vitest'
+
+import { useDatabase } from '#server/database'
+import { listBacklogCards } from '#server/services/cards/list-backlog-cards'
+import { requireUser } from '#server/utils/require-user'
+import handler from './index.get'
+
+vi.mock('#server/database', () => ({
+  useDatabase: vi.fn()
+}))
+
+vi.mock('#server/services/cards/list-backlog-cards', () => ({
+  listBacklogCards: vi.fn()
+}))
+
+vi.mock('#server/utils/require-user', () => ({
+  requireUser: vi.fn()
+}))
+
+const projectId = '1a8c4cb2-bcaa-45e9-930b-81a46cc86319'
+const cardId = '4c7a097e-7539-4c7d-a216-8a63bca91432'
+const database = {}
+const authenticatedUser = { id: 'user-id' }
+
+function createEvent(id = projectId) {
+  const req = new Request(`http://localhost/api/v1/projects/${id}/cards`)
+
+  return {
+    req,
+    url: new URL(req.url),
+    res: {
+      status: 200,
+      headers: new Headers()
+    },
+    context: { params: { id } }
+  } satisfies RequestEvent
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  vi.mocked(useDatabase).mockReturnValue(database as never)
+  vi.mocked(requireUser).mockResolvedValue(authenticatedUser as never)
+})
+
+test('lists compact backlog cards for an owned project', async () => {
+  const createdAt = new Date('2026-12-06T10:00:00.000Z')
+  const updatedAt = new Date('2026-12-06T11:00:00.000Z')
+
+  vi.mocked(listBacklogCards).mockResolvedValue([{
+    id: cardId,
+    projectId,
+    number: 1,
+    key: 'CF-1',
+    rank: 1,
+    title: 'Query the backlog',
+    description: 'Not returned in the list response',
+    backlogSection: 'ready',
+    status: 'in_progress',
+    createdAt,
+    updatedAt
+  }])
+
+  await expect(handler(createEvent())).resolves.toEqual([{
+    id: cardId,
+    key: 'CF-1',
+    rank: 1,
+    title: 'Query the backlog',
+    backlogSection: 'ready',
+    status: 'in_progress',
+    createdAt: createdAt.toISOString(),
+    updatedAt: updatedAt.toISOString()
+  }])
+  expect(listBacklogCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id)
+})
+
+test('returns an empty list for an owned project without unfinished cards', async () => {
+  vi.mocked(listBacklogCards).mockResolvedValue([])
+
+  await expect(handler(createEvent())).resolves.toEqual([])
+})
+
+test.each(['not-a-project-id', projectId])(
+  'returns not found without exposing project access for %s',
+  async (id) => {
+    await expect(handler(createEvent(id))).rejects.toMatchObject({ statusCode: 404 })
+
+    if (id === projectId) {
+      expect(listBacklogCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id)
+    } else {
+      expect(listBacklogCards).not.toHaveBeenCalled()
+    }
+  }
+)
+
+test('rejects anonymous requests before listing cards', async () => {
+  const unauthorized = Object.assign(new Error('Unauthorized'), { status: 401 })
+
+  vi.mocked(requireUser).mockRejectedValue(unauthorized)
+
+  await expect(handler(createEvent())).rejects.toBe(unauthorized)
+  expect(listBacklogCards).not.toHaveBeenCalled()
+})
