@@ -20,13 +20,6 @@ export class BacklogCardsNotFoundError extends Error {
   }
 }
 
-export class BacklogSectionsNotAdjacentError extends Error {
-  constructor() {
-    super('Backlog sections are not adjacent')
-    this.name = 'BacklogSectionsNotAdjacentError'
-  }
-}
-
 export class BacklogCardsConflictError extends Error {
   constructor() {
     super('Backlog changed before the cards could be moved')
@@ -55,8 +48,8 @@ export async function moveBacklogCards(
       throw new BacklogCardsNotFoundError()
     }
 
-    if (Math.abs(fromIndex - toIndex) !== 1) {
-      throw new BacklogSectionsNotAdjacentError()
+    if (fromIndex === toIndex) {
+      throw new BacklogCardsConflictError()
     }
 
     await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${projectId}))`)
@@ -75,15 +68,21 @@ export async function moveBacklogCards(
     }
 
     const movedCards = selectedCards.filter(item => item !== undefined)
+    const isSourceSection = (section: typeof values.fromSection) => {
+      const sectionIndex = CARD_BACKLOG_SECTIONS.indexOf(section)
+      return toIndex > fromIndex
+        ? sectionIndex <= fromIndex
+        : sectionIndex >= fromIndex
+    }
 
     if (movedCards.some(item =>
-      item.status === 'done' || item.backlogSection !== values.fromSection
+      item.status === 'done' || !isSourceSection(item.backlogSection)
     )) {
       throw new BacklogCardsConflictError()
     }
 
     const sourceCards = projectCards.filter(item =>
-      item.status !== 'done' && item.backlogSection === values.fromSection
+      item.status !== 'done' && isSourceSection(item.backlogSection)
     )
     const expectedCards = toIndex > fromIndex
       ? sourceCards.slice(0, movedCards.length)

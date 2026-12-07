@@ -9,7 +9,6 @@ import { useDatabase } from '#server/database'
 import {
   BacklogCardsConflictError,
   BacklogCardsNotFoundError,
-  BacklogSectionsNotAdjacentError,
   moveBacklogCards
 } from '#server/services/cards/move-backlog-cards'
 import { requireUser } from '#server/utils/require-user'
@@ -35,10 +34,6 @@ export default defineEventHandler(async (event) => {
   } catch (error) {
     if (error instanceof BacklogCardsNotFoundError) {
       throw createError({ statusCode: 404, statusMessage: error.message })
-    }
-
-    if (error instanceof BacklogSectionsNotAdjacentError) {
-      throw createError({ statusCode: 422, statusMessage: error.message })
     }
 
     if (error instanceof BacklogCardsConflictError) {

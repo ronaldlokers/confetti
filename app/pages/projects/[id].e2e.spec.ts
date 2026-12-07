@@ -36,9 +36,9 @@ afterEach(async () => {
       await transaction
         .delete(domainEvent)
         .where(eq(domainEvent.projectId, createdProjectId))
+      await transaction.delete(card).where(eq(card.projectId, createdProjectId))
+      await transaction.delete(project).where(eq(project.id, createdProjectId))
     })
-    await database.delete(card).where(eq(card.projectId, createdProjectId))
-    await database.delete(project).where(eq(project.id, createdProjectId))
   }
 
   if (email) {
@@ -54,7 +54,7 @@ afterAll(async () => {
 describe('project page', async () => {
   await setup({ browser: true })
 
-  test('shows its workflow and creates a card', { timeout: 15_000 }, async () => {
+  test('shows its workflow and creates a card', { timeout: 30_000 }, async () => {
     const page = await createPage('/login')
     const account = await createTestAccount({ name: 'Project Owner' })
     email = account.email
@@ -116,9 +116,6 @@ describe('project page', async () => {
       () => page.getByRole('heading', { name: 'Confetti', level: 1 }).isVisible()
     ).toBe(true)
     await expect.poll(
-      () => page.getByText('CF', { exact: true }).isVisible()
-    ).toBe(true)
-    await expect.poll(
       () => page.getByRole('link', { name: 'Projects' }).getAttribute('href')
     ).toBe('/')
     await expect.poll(
@@ -128,9 +125,10 @@ describe('project page', async () => {
       () => page.getByRole('link', { name: /Board/ }).getAttribute('href')
     ).toBe(`/projects/${projectId}/board`)
 
-    const ready = page.getByRole('region', { name: 'Ready' })
-    const refined = page.getByRole('region', { name: 'Refined' })
-    const inbox = page.getByRole('region', { name: 'Inbox' })
+    const backlog = page.locator('[data-backlog-list]')
+    const ready = backlog.locator('[data-backlog-section="ready"]')
+    const refined = backlog.locator('[data-backlog-section="refined"]')
+    const inbox = backlog.locator('[data-backlog-section="inbox"]')
 
     await expect.poll(
       () => ready.getByRole('link').evaluateAll(
@@ -144,11 +142,45 @@ describe('project page', async () => {
       () => refined.getByText('In progress', { exact: true }).isVisible()
     ).toBe(true)
     await expect.poll(
-      () => inbox.getByText('No cards in Inbox.').isVisible()
+      () => inbox.getByText('0', { exact: true }).isVisible()
     ).toBe(true)
     await expect.poll(
       () => page.getByText('Completed work').count()
     ).toBe(0)
+
+    const readySectionToggle = ready.getByRole('button', { name: /Ready/ })
+    await readySectionToggle.click()
+    await expect.poll(
+      () => ready.getByRole('link').first().isVisible()
+    ).toBe(false)
+    await readySectionToggle.click()
+    await expect.poll(
+      () => ready.getByRole('link').first().isVisible()
+    ).toBe(true)
+
+    const readyRefinedBoundary = page.locator('[data-backlog-boundary="ready-refined"]')
+    await readyRefinedBoundary.focus()
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(
+      () => ready.getByRole('link').evaluateAll(
+        links => links.map(link => link.getAttribute('aria-label'))
+      )
+    ).toEqual([
+      'CF-2: Ready first',
+      'CF-1: Ready later',
+      'CF-3: Refined work, In progress'
+    ])
+
+    await expect.poll(
+      () => page.getByRole('button', { name: 'Move CF-3' }).isEnabled()
+    ).toBe(true)
+
+    await page.keyboard.press('ArrowUp')
+    await expect.poll(
+      () => refined.getByRole('link').evaluateAll(
+        links => links.map(link => link.getAttribute('aria-label'))
+      )
+    ).toEqual(['CF-3: Refined work, In progress'])
 
     await page.getByRole('button', { name: 'Move CF-3' }).click()
     await page.getByRole('menuitem', { name: 'Move to Ready' }).click()
@@ -163,6 +195,11 @@ describe('project page', async () => {
     ])
 
     await page.getByRole('button', { name: 'Move CF-3' }).click()
+    await page.getByRole('menuitem', { name: 'Move to Refined' }).click()
+    await expect.poll(
+      () => page.getByRole('button', { name: 'Move CF-3' }).isEnabled()
+    ).toBe(true)
+    await page.getByRole('button', { name: 'Move CF-3' }).click()
     await page.getByRole('menuitem', { name: 'Move up' }).click()
     await expect.poll(
       () => ready.getByRole('link').evaluateAll(
@@ -170,22 +207,17 @@ describe('project page', async () => {
       )
     ).toEqual([
       'CF-2: Ready first',
-      'CF-3: Refined work, In progress',
-      'CF-1: Ready later'
-    ])
-
-    await page.getByRole('button', { name: 'Move CF-1' }).dragTo(
-      page.locator('[data-drop-before="CF-2"]')
-    )
-    await expect.poll(
-      () => ready.getByRole('link').evaluateAll(
-        links => links.map(link => link.getAttribute('aria-label'))
-      )
-    ).toEqual([
       'CF-1: Ready later',
-      'CF-2: Ready first',
       'CF-3: Refined work, In progress'
     ])
+
+    await page.getByRole('button', { name: 'Move CF-3' }).click()
+    await page.getByRole('menuitem', { name: 'Move to Refined' }).click()
+    await expect.poll(
+      () => refined.getByRole('link').evaluateAll(
+        links => links.map(link => link.getAttribute('aria-label'))
+      )
+    ).toEqual(['CF-3: Refined work, In progress'])
 
     await page.keyboard.press('c')
     await expect.poll(
@@ -259,5 +291,15 @@ describe('project page', async () => {
     await expect.poll(
       () => page.getByRole('dialog', { name: 'Create a card' }).isVisible()
     ).toBe(false)
+
+    await refined.locator('[data-card-row="CF-3"]').dragTo(
+      ready.locator('[data-card-row="CF-2"]').first()
+    )
+    await expect.poll(
+      () => ready.getByRole('link').first().getAttribute('aria-label')
+    ).toBe('CF-3: Refined work, In progress')
+    await expect.poll(
+      () => refined.getByRole('link').count()
+    ).toBe(0)
   })
 })

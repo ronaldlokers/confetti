@@ -5,7 +5,6 @@ import { useDatabase } from '#server/database'
 import {
   BacklogCardsConflictError,
   BacklogCardsNotFoundError,
-  BacklogSectionsNotAdjacentError,
   moveBacklogCards
 } from '#server/services/cards/move-backlog-cards'
 import { requireUser } from '#server/utils/require-user'
@@ -18,8 +17,7 @@ vi.mock('#server/database', () => ({
 vi.mock('#server/services/cards/move-backlog-cards', () => ({
   moveBacklogCards: vi.fn(),
   BacklogCardsConflictError: class BacklogCardsConflictError extends Error {},
-  BacklogCardsNotFoundError: class BacklogCardsNotFoundError extends Error {},
-  BacklogSectionsNotAdjacentError: class BacklogSectionsNotAdjacentError extends Error {}
+  BacklogCardsNotFoundError: class BacklogCardsNotFoundError extends Error {}
 }))
 
 vi.mock('#server/utils/require-user', () => ({
@@ -111,7 +109,6 @@ test.each([
 
 test.each([
   { error: new BacklogCardsNotFoundError(), statusCode: 404 },
-  { error: new BacklogSectionsNotAdjacentError(), statusCode: 422 },
   { error: new BacklogCardsConflictError(), statusCode: 409 }
 ])('maps movement errors to $statusCode', async ({ error, statusCode }) => {
   vi.mocked(moveBacklogCards).mockRejectedValue(error)
