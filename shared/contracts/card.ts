@@ -28,6 +28,12 @@ export const moveCardSchema = z.strictObject({
   beforeCardKey: cardKeySchema.nullable()
 })
 
+export const moveBacklogCardsSchema = z.strictObject({
+  fromSection: cardBacklogSectionSchema,
+  toSection: cardBacklogSectionSchema,
+  cardKeys: z.array(cardKeySchema).min(1).refine(keys => new Set(keys).size === keys.length)
+})
+
 export const cardResponseSchema = z.object({
   id: z.uuid(),
   key: cardKeySchema,
@@ -53,8 +59,13 @@ export const cardSummaryResponseSchema = cardResponseSchema.omit({
 
 export const cardListResponseSchema = z.array(cardSummaryResponseSchema)
 
+export const moveBacklogCardsResponseSchema = z.object({
+  cards: cardListResponseSchema
+})
+
 export type CreateCardInput = z.output<typeof createCardSchema>
 export type MoveCardInput = z.output<typeof moveCardSchema>
+export type MoveBacklogCardsInput = z.output<typeof moveBacklogCardsSchema>
 export type CardResponse = z.output<typeof cardResponseSchema>
 export type CardDetailResponse = z.output<typeof cardDetailResponseSchema>
 export type CardSummaryResponse = z.output<typeof cardSummaryResponseSchema>

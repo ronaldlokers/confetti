@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto'
 
 import { describe, expect, test } from 'vitest'
 
-import { cardResponseSchema, createCardSchema, moveCardSchema } from './card'
+import {
+  cardResponseSchema,
+  createCardSchema,
+  moveBacklogCardsSchema,
+  moveCardSchema
+} from './card'
 
 describe('createCardSchema', () => {
   test('normalizes valid card input', () => {
@@ -68,6 +73,31 @@ describe('moveCardSchema', () => {
     { backlogSection: 'ready', beforeCardKey: null, rank: 1 }
   ])('rejects invalid or server-controlled movement input', (input) => {
     expect(moveCardSchema.safeParse(input).success).toBe(false)
+  })
+})
+
+describe('moveBacklogCardsSchema', () => {
+  test('accepts ordered card keys between backlog sections', () => {
+    expect(moveBacklogCardsSchema.parse({
+      fromSection: 'refined',
+      toSection: 'ready',
+      cardKeys: ['CF-12', 'CF-13']
+    })).toEqual({
+      fromSection: 'refined',
+      toSection: 'ready',
+      cardKeys: ['CF-12', 'CF-13']
+    })
+  })
+
+  test.each([
+    { fromSection: 'invalid', toSection: 'ready', cardKeys: ['CF-12'] },
+    { fromSection: 'refined', toSection: 'invalid', cardKeys: ['CF-12'] },
+    { fromSection: 'refined', toSection: 'ready', cardKeys: [] },
+    { fromSection: 'refined', toSection: 'ready', cardKeys: ['invalid'] },
+    { fromSection: 'refined', toSection: 'ready', cardKeys: ['CF-12', 'CF-12'] },
+    { fromSection: 'refined', toSection: 'ready', cardKeys: ['CF-12'], rank: 1 }
+  ])('rejects invalid bulk movement input', (input) => {
+    expect(moveBacklogCardsSchema.safeParse(input).success).toBe(false)
   })
 })
 
