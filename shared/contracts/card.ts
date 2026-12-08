@@ -3,8 +3,8 @@ import { z } from 'zod'
 import { CARD_BACKLOG_SECTIONS, CARD_STATUSES } from '../constants/card'
 import { PROJECT_PREFIX_REGEX } from '../constants/project'
 
-const cardTitleSchema = z.string().trim().min(1).max(200)
-const cardDescriptionSchema = z.string().max(10_000)
+export const cardTitleSchema = z.string().trim().min(1).max(200)
+export const cardDescriptionSchema = z.string().max(10_000)
 const cardBacklogSectionSchema = z.enum(CARD_BACKLOG_SECTIONS)
 const cardStatusSchema = z.enum(CARD_STATUSES)
 export const cardKeySchema = z.string().refine((value) => {
@@ -27,6 +27,15 @@ export const moveCardSchema = z.strictObject({
   backlogSection: cardBacklogSectionSchema,
   beforeCardKey: cardKeySchema.nullable()
 })
+
+export const updateCardSchema = z.strictObject({
+  title: cardTitleSchema.optional(),
+  description: z.preprocess(
+    value => value === '' ? null : value,
+    cardDescriptionSchema.nullable().optional()
+  ),
+  status: cardStatusSchema.optional()
+}).refine(value => Object.values(value).some(value => value !== undefined), 'At least one card field is required')
 
 export const moveBacklogCardsSchema = z.strictObject({
   fromSection: cardBacklogSectionSchema,
@@ -65,6 +74,7 @@ export const moveBacklogCardsResponseSchema = z.object({
 
 export type CreateCardInput = z.output<typeof createCardSchema>
 export type MoveCardInput = z.output<typeof moveCardSchema>
+export type UpdateCardInput = z.output<typeof updateCardSchema>
 export type MoveBacklogCardsInput = z.output<typeof moveBacklogCardsSchema>
 export type CardResponse = z.output<typeof cardResponseSchema>
 export type CardDetailResponse = z.output<typeof cardDetailResponseSchema>
