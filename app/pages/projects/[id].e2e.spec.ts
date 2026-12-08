@@ -269,5 +269,18 @@ describe('project page', async () => {
     await expect.poll(
       () => refined.getByRole('link').count()
     ).toBe(0)
+
+    await page.getByRole('link', { name: 'CF-5: Inline card, To do' }).click()
+    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe('CF-5')
+    const cardDetail = page.locator('[data-card-detail]')
+    await expect.poll(() => cardDetail.getByText('Inline card', { exact: true }).isVisible()).toBe(true)
+    await expect.poll(
+      () => cardDetail.getByRole('link', { name: 'CF-5' }).getAttribute('href')
+    ).toBe('/cards/CF-5')
+    await page.getByRole('button', { name: 'Close card details' }).click()
+    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBeNull()
+    await page.getByRole('link', { name: 'CF-5: Inline card, To do' }).click()
+    await cardDetail.getByRole('link', { name: 'CF-5' }).click()
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/cards/CF-5')
   })
 })

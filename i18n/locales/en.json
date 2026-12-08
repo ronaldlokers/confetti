@@ -80,6 +80,8 @@
       "statusLabel": "Status",
       "backlogSectionLabel": "Backlog section",
       "projectLabel": "Project",
+      "close": "Close card details",
+      "loadError": "We couldn't load this card. Try again.",
       "status": {
         "todo": "To do",
         "in_progress": "In progress",

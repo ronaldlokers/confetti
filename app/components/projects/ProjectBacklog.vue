@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const props = defineProps<{ projectId: string }>()
+const emit = defineEmits<{ select: [cardKey: string] }>()
 const {
   addCreatedCard,
   backlogColumns,
@@ -101,9 +102,10 @@ const {
                     :ui="{
                       tbody: 'divide-y divide-default',
                       root: 'relative overflow-visible',
-                      base: 'min-w-full overflow-visible',
+                      base: 'min-w-[36rem] overflow-visible lg:min-w-full',
                       thead: 'h-0',
                       th: 'h-0 max-h-0 overflow-hidden p-0 text-[0px] leading-none',
+                      empty: 'p-0',
                       separator: 'hidden',
                       tr: 'group transition-colors hover:bg-elevated focus-within:bg-elevated'
                     }"
@@ -113,6 +115,7 @@ const {
                         class="relative flex min-w-0 cursor-grab items-center active:cursor-grabbing"
                         :data-card-row="row.original.key"
                         draggable="true"
+                        @click="emit('select', row.original.key)"
                         @dragstart="startDragging($event, row.original)"
                         @dragend="finishDragging"
                         @dragenter.prevent="showDropTarget(section, row.original.key)"
@@ -135,6 +138,7 @@ const {
                           :data-drop-before="row.original.key"
                           :aria-label="`${row.original.key}: ${row.original.title}, ${$t(`cards.detail.status.${row.original.status}`)}`"
                           class="flex min-w-0 flex-1 items-center gap-3 px-1 py-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+                          @click.stop.prevent="emit('select', row.original.key)"
                           @dragenter.prevent="showDropTarget(section, row.original.key)"
                           @dragover.prevent="showDropTarget(section, row.original.key)"
                           @drop.stop.prevent="dropCard(section, row.original.key, $event)"
@@ -171,7 +175,7 @@ const {
                       </UDropdownMenu>
                     </template>
                     <template #empty>
-                      <div class="px-4 py-3 text-sm text-muted">
+                      <div class="px-4 py-4 text-sm text-muted">
                         {{ $t('cards.backlog.emptySection', {
                           section: $t(`cards.detail.backlogSection.${section}`)
                         }) }}

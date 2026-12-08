@@ -136,13 +136,14 @@ const navigation = computed(() => ({
       aria-keyshortcuts="J"
       color="neutral"
       variant="ghost"
-      class="gap-2 px-3 rounded-full mt-2"
+      class="gap-0 rounded-full px-1 py-0"
     >
       <img
         src="/brand/confetti-icon-128.png"
         alt=""
-        width="48"
-        height="48"
+        width="40"
+        height="40"
+        class="block"
       >
       <span class="font-semibold text-lg">
         {{ $t('app.name') }}
@@ -150,7 +151,7 @@ const navigation = computed(() => ({
       <UKbd
         value="J"
         size="md"
-        class="hidden md:inline-flex"
+        class="mx-1 hidden md:inline-flex"
       />
       <UIcon
         name="i-tabler-chevron-down"

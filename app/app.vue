@@ -28,24 +28,18 @@ useSeoMeta({
 
 <template>
   <UApp>
-    <header>
-      <UContainer class="grid h-16 grid-cols-[1fr_auto_1fr] items-center">
-        <div class="col-start-2">
-          <Navigation />
-        </div>
-      </UContainer>
-    </header>
+    <div class="flex h-dvh flex-col overflow-hidden">
+      <header class="shrink-0 border-b border-default">
+        <UContainer class="grid h-14 grid-cols-[1fr_auto_1fr] items-center">
+          <div class="col-start-2 flex items-center">
+            <Navigation />
+          </div>
+        </UContainer>
+      </header>
 
-    <UMain>
-      <NuxtPage />
-    </UMain>
-
-    <UFooter>
-      <template #left>
-        <p class="text-sm text-muted">
-          {{ $t('app.tagline') }}
-        </p>
-      </template>
-    </UFooter>
+      <UMain class="min-h-0 flex-1 overflow-auto">
+        <NuxtPage />
+      </UMain>
+    </div>
   </UApp>
 </template>
