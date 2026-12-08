@@ -11,7 +11,6 @@ const {
   dropCard,
   dropTableCard,
   finishDragging,
-  highlightedCardId,
   isBoundaryPreviewEnd,
   isBoundaryPreviewLine,
   isDropTarget,
@@ -22,31 +21,13 @@ const {
   showDropTarget,
   startBoundaryDrag,
   startDragging,
-  tableDropTarget
+  tableDropTarget,
+  statusColor
 } = useProjectBacklog(props.projectId)
 </script>
 
 <template>
-  <section class="mt-8">
-    <div class="flex justify-end">
-      <CardCreateModal
-        :project-id="props.projectId"
-        @created="addCreatedCard"
-      >
-        <UButton
-          icon="i-tabler-plus"
-          aria-keyshortcuts="C"
-        >
-          {{ $t('cards.create.submit') }}
-          <UKbd
-            value="c"
-            size="sm"
-            aria-hidden="true"
-          />
-        </UButton>
-      </CardCreateModal>
-    </div>
-
+  <section class="mt-6">
     <UAlert
       v-if="backlogError"
       class="mt-6"
@@ -152,11 +133,8 @@ const {
                           :to="`/cards/${row.original.key}`"
                           :data-card-key="row.original.key"
                           :data-drop-before="row.original.key"
-                          :aria-label="row.original.status === 'in_progress'
-                            ? `${row.original.key}: ${row.original.title}, ${$t('cards.detail.status.in_progress')}`
-                            : `${row.original.key}: ${row.original.title}`"
+                          :aria-label="`${row.original.key}: ${row.original.title}, ${$t(`cards.detail.status.${row.original.status}`)}`"
                           class="flex min-w-0 flex-1 items-center gap-3 px-1 py-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
-                          :class="{ 'bg-primary/10': row.original.id === highlightedCardId }"
                           @dragenter.prevent="showDropTarget(section, row.original.key)"
                           @dragover.prevent="showDropTarget(section, row.original.key)"
                           @drop.stop.prevent="dropCard(section, row.original.key, $event)"
@@ -172,12 +150,11 @@ const {
                     </template>
                     <template #status-cell="{ row }">
                       <UBadge
-                        v-if="row.original.status === 'in_progress'"
-                        color="info"
+                        :color="statusColor(row.original.status)"
                         variant="soft"
                         size="sm"
                       >
-                        {{ $t('cards.detail.status.in_progress') }}
+                        {{ $t(`cards.detail.status.${row.original.status}`) }}
                       </UBadge>
                     </template>
                     <template #actions-cell="{ row }">
@@ -218,6 +195,11 @@ const {
                   </span>
                 </div>
               </div>
+              <CardInlineCreate
+                :project-id="props.projectId"
+                :backlog-section="section"
+                @created="addCreatedCard"
+              />
             </template>
           </UCollapsible>
         </section>

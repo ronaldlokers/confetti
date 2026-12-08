@@ -45,14 +45,6 @@ const pending = ref(false)
 const error = ref('')
 const dirty = computed(() => state.title.length > 0 || state.description.length > 0)
 
-defineShortcuts({
-  c: () => {
-    if (!document.querySelector('[role="dialog"]')) {
-      open.value = true
-    }
-  }
-})
-
 const editorExtensions = [TableKit]
 
 const tableHandlers = {
