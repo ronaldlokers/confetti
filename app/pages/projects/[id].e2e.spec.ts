@@ -119,11 +119,11 @@ describe('project page', async () => {
       () => page.getByRole('link', { name: 'Projects' }).getAttribute('href')
     ).toBe('/')
     await expect.poll(
-      () => page.getByRole('link', { name: /Backlog/ }).getAttribute('href')
-    ).toBe(`/projects/${projectId}`)
+      () => page.getByRole('tab', { name: /Backlog/ }).getAttribute('aria-selected')
+    ).toBe('true')
     await expect.poll(
-      () => page.getByRole('link', { name: /Board/ }).getAttribute('href')
-    ).toBe(`/projects/${projectId}/board`)
+      () => page.getByRole('tab', { name: /Board/ }).getAttribute('aria-selected')
+    ).toBe('false')
 
     const backlog = page.locator('[data-backlog-list]')
     const ready = backlog.locator('[data-backlog-section="ready"]')
@@ -134,13 +134,16 @@ describe('project page', async () => {
       () => ready.getByRole('link').evaluateAll(
         links => links.map(link => link.getAttribute('aria-label'))
       )
-    ).toEqual(['CF-2: Ready first', 'CF-1: Ready later'])
+    ).toEqual(['CF-2: Ready first, To do', 'CF-1: Ready later, To do'])
     await expect.poll(
       () => ready.getByText('2', { exact: true }).isVisible()
     ).toBe(true)
     await expect.poll(
       () => refined.getByText('In progress', { exact: true }).isVisible()
     ).toBe(true)
+    await expect.poll(
+      () => ready.getByText('To do', { exact: true }).count()
+    ).toBe(2)
     await expect.poll(
       () => inbox.getByText('0', { exact: true }).isVisible()
     ).toBe(true)
@@ -166,8 +169,8 @@ describe('project page', async () => {
         links => links.map(link => link.getAttribute('aria-label'))
       )
     ).toEqual([
-      'CF-2: Ready first',
-      'CF-1: Ready later',
+      'CF-2: Ready first, To do',
+      'CF-1: Ready later, To do',
       'CF-3: Refined work, In progress'
     ])
 
@@ -189,8 +192,8 @@ describe('project page', async () => {
         links => links.map(link => link.getAttribute('aria-label'))
       )
     ).toEqual([
-      'CF-2: Ready first',
-      'CF-1: Ready later',
+      'CF-2: Ready first, To do',
+      'CF-1: Ready later, To do',
       'CF-3: Refined work, In progress'
     ])
 
@@ -206,8 +209,8 @@ describe('project page', async () => {
         links => links.map(link => link.getAttribute('aria-label'))
       )
     ).toEqual([
-      'CF-2: Ready first',
-      'CF-1: Ready later',
+      'CF-2: Ready first, To do',
+      'CF-1: Ready later, To do',
       'CF-3: Refined work, In progress'
     ])
 
@@ -253,7 +256,7 @@ describe('project page', async () => {
     await expect.poll(
       () => page.getByRole('dialog', { name: 'Create a card' }).isVisible()
     ).toBe(false)
-    const createdCardLink = inbox.getByRole('link', { name: 'CF-5: Markdown editor' })
+    const createdCardLink = inbox.getByRole('link', { name: 'CF-5: Markdown editor, To do' })
     await expect.poll(() => createdCardLink.isVisible()).toBe(true)
     await expect.poll(() => createdCardLink.getAttribute('href')).toBe('/cards/CF-5')
     await expect.poll(() => createdCardLink.getAttribute('class')).toContain('bg-primary/10')
@@ -301,5 +304,12 @@ describe('project page', async () => {
     await expect.poll(
       () => refined.getByRole('link').count()
     ).toBe(0)
+
+    await inbox.getByRole('button', { name: 'Create' }).click()
+    await inbox.getByLabel('Title').fill('Inline card')
+    await inbox.getByLabel('Title').press('Enter')
+    await expect.poll(
+      () => inbox.getByRole('link', { name: 'CF-6: Inline card, To do' }).isVisible()
+    ).toBe(true)
   })
 })

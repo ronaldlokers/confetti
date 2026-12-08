@@ -3,6 +3,20 @@ import type { ProjectResponse } from '#shared/contracts/project'
 
 const route = useRoute()
 const projectId = String(route.params.id)
+const { t } = useI18n()
+const tabs = computed(() => [
+  {
+    label: t('projects.detail.backlog'),
+    value: 'backlog',
+    icon: 'i-tabler-list'
+  },
+  {
+    label: t('projects.detail.board'),
+    value: 'board',
+    icon: 'i-tabler-layout-kanban'
+  }
+])
+const activeTab = computed(() => route.path.endsWith('/board') ? 'board' : 'backlog')
 const { data: project, error } = await useFetch<ProjectResponse>(
   `/api/v1/projects/${projectId}`
 )
@@ -20,12 +34,16 @@ if (!project.value) {
   throw createError({ statusCode: 404, statusMessage: 'Project not found' })
 }
 
+function selectTab(value: string | number) {
+  return navigateTo(value === 'board' ? `/projects/${projectId}/board` : `/projects/${projectId}`)
+}
+
 const currentProject = project.value
 useSeoMeta({ title: currentProject.name })
 </script>
 
 <template>
-  <UContainer class="py-16">
+  <UContainer class="pt-8 pb-16">
     <UButton
       to="/"
       icon="i-tabler-arrow-left"
@@ -43,26 +61,16 @@ useSeoMeta({ title: currentProject.name })
     </header>
 
     <nav
-      class="mt-8 flex gap-2"
+      class="mt-6 border-b border-default"
       :aria-label="$t('projects.detail.navigation')"
     >
-      <UButton
-        :to="`/projects/${currentProject.id}`"
-        icon="i-tabler-list"
-        color="neutral"
-        variant="soft"
-        aria-current="page"
-      >
-        {{ $t('projects.detail.backlog') }}
-      </UButton>
-      <UButton
-        :to="`/projects/${currentProject.id}/board`"
-        icon="i-tabler-layout-kanban"
-        color="neutral"
-        variant="ghost"
-      >
-        {{ $t('projects.detail.board') }}
-      </UButton>
+      <UTabs
+        :items="tabs"
+        :model-value="activeTab"
+        variant="link"
+        :content="false"
+        @update:model-value="selectTab"
+      />
     </nav>
 
     <ProjectsProjectBacklog :project-id="currentProject.id" />

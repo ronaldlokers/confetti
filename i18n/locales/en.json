@@ -96,8 +96,13 @@
       "description": "Add a card to this project's inbox.",
       "cardTitle": "Title",
       "cardDescription": "Description",
-      "descriptionPlaceholder": "Add context, acceptance criteria, or notes…",
+      "descriptionPlaceholder": "Describe what needs to be done.",
       "submit": "Create card",
+      "inlineCreate": {
+        "label": "Create",
+        "placeholder": "What needs to be done?",
+        "submit": "Create"
+      },
       "cancel": "Cancel",
       "shortcut": {
         "label": "Control or Command plus Enter to create",

@@ -1,4 +1,4 @@
-import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
+import type { BadgeProps, DropdownMenuItem, TableColumn } from '@nuxt/ui'
 
 import { CARD_BACKLOG_DISPLAY_ORDER, type CardBacklogSection } from '#shared/constants/card'
 import type { CardResponse, CardSummaryResponse } from '#shared/contracts/card'
@@ -74,6 +74,12 @@ export function useProjectBacklog(projectId: string) {
     return cardsBySection.value[section]
   }
 
+  function statusColor(status: CardSummaryResponse['status']): NonNullable<BadgeProps['color']> {
+    if (status === 'done') return 'success'
+    if (status === 'in_progress') return 'info'
+    return 'neutral'
+  }
+
   function isBoundaryPreviewLine(section: CardBacklogSection, cardKey: string) {
     const drag = boundaryDrag.value
     if (!drag || drag.previewSection !== section || !drag.cardKeys.length) return false
@@ -100,11 +106,18 @@ export function useProjectBacklog(projectId: string) {
     row: { original: CardSummaryResponse }
   ): Record<string, string> {
     const isFirstCard = sectionCards(section)[0]?.id === row.original.id
-    return isDropTarget(section, row.original.key)
-      || isBoundaryPreviewLine(section, row.original.key)
-      || (isFirstCard && isDropTarget(section, null))
-      ? { boxShadow: 'inset 0 2px 0 var(--ui-primary)' }
+    const isHighlighted = row.original.id === highlightedCardId.value
+    const style: Record<string, string> = isHighlighted
+      ? { backgroundColor: 'color-mix(in srgb, var(--ui-primary) 10%, transparent)' }
       : {}
+
+    if (isDropTarget(section, row.original.key)
+      || isBoundaryPreviewLine(section, row.original.key)
+      || (isFirstCard && isDropTarget(section, null))) {
+      style.boxShadow = 'inset 0 2px 0 var(--ui-primary)'
+    }
+
+    return style
   }
 
   async function commitBoundaryMove(
@@ -431,6 +444,7 @@ export function useProjectBacklog(projectId: string) {
     movingCardId,
     sectionOrder,
     showDropTarget,
+    statusColor,
     startBoundaryDrag,
     startDragging,
     tableDropTarget,
