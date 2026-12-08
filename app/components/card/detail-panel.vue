@@ -2,7 +2,10 @@
 import type { CardDetailResponse } from '#shared/contracts/card'
 
 const props = defineProps<{ cardKey: string }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{
+  close: []
+  updated: [card: CardDetailResponse]
+}>()
 const { data: card, error, status } = await useFetch<CardDetailResponse>(
   () => `/api/v1/cards/${encodeURIComponent(props.cardKey)}`,
   { watch: [() => props.cardKey] }
@@ -39,6 +42,7 @@ const { data: card, error, status } = await useFetch<CardDetailResponse>(
       <CardDetail
         v-else
         :card="card"
+        @updated="emit('updated', $event)"
       />
     </div>
   </div>

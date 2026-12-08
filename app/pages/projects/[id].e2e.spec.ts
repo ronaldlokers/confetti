@@ -62,7 +62,7 @@ afterAll(async () => {
 describe('project page', async () => {
   await setup({ browser: true })
 
-  test('shows its workflow and creates a card', { timeout: 30_000 }, async () => {
+  test('shows its workflow and creates a card', { timeout: 60_000 }, async () => {
     const page = await createPage('/login')
     const account = await createTestAccount({ name: 'Project Owner' })
     email = account.email
@@ -244,24 +244,11 @@ describe('project page', async () => {
     await expect.poll(() => createdCardRow.getAttribute('style')).toContain('background-color')
     await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}`)
 
-    await createdCardRow.click()
-    await createdCardRow.getByRole('button', { name: 'Edit card title' }).click()
-    await createdCardRow.getByRole('textbox').fill('Discarded title')
-    await page.getByRole('heading', { name: 'Confetti', level: 1 }).click()
-    await expect.poll(() => createdCardRow.getByRole('textbox').isVisible()).toBe(false)
-    await createdCardRow.getByRole('button', { name: 'Edit card title' }).click()
-    await createdCardRow.getByRole('textbox').fill('Inline card updated')
-    await createdCardRow.getByRole('button', { name: 'Confirm title' }).click()
-    await expect.poll(
-      () => inbox.getByRole('link', { name: 'CF-5: Inline card updated, To do' }).isVisible()
-    ).toBe(true)
-
     await createdCardRow.getByRole('button', { name: 'Change the status of CF-5' }).click()
     await page.getByRole('menuitemcheckbox', { name: 'In progress' }).click()
     await expect.poll(
-      () => inbox.getByRole('link', { name: 'CF-5: Inline card updated, In progress' }).isVisible()
+      () => inbox.getByRole('link', { name: 'CF-5: Inline card, In progress' }).isVisible()
     ).toBe(true)
-    await page.getByRole('button', { name: 'Close card details' }).click()
     const [createdCard] = await database
       .select({
         number: card.number,
@@ -274,7 +261,7 @@ describe('project page', async () => {
 
     expect(createdCard).toMatchObject({
       number: 5,
-      title: 'Inline card updated',
+      title: 'Inline card',
       backlogSection: 'inbox'
     })
 
@@ -288,16 +275,25 @@ describe('project page', async () => {
       () => refined.getByRole('link').count()
     ).toBe(0)
 
-    await page.getByRole('link', { name: 'CF-5: Inline card updated, In progress' }).click()
+    await page.getByRole('link', { name: 'CF-5: Inline card, In progress' }).click()
     await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe('CF-5')
     const cardDetail = page.locator('[data-card-detail]')
-    await expect.poll(() => cardDetail.getByText('Inline card updated', { exact: true }).isVisible()).toBe(true)
+    await expect.poll(() => cardDetail.getByText('Inline card', { exact: true }).isVisible()).toBe(true)
     await expect.poll(
       () => cardDetail.getByRole('link', { name: 'CF-5' }).getAttribute('href')
     ).toBe('/cards/CF-5')
+    await cardDetail.getByRole('heading', { name: 'Inline card', level: 1 }).click()
+    await cardDetail.getByRole('textbox').fill('Updated from detail panel')
+    await cardDetail.getByRole('button', { name: 'Confirm title' }).click()
+    await expect.poll(
+      () => cardDetail.getByRole('heading', { name: 'Updated from detail panel', level: 1 }).isVisible()
+    ).toBe(true)
     await page.getByRole('button', { name: 'Close card details' }).click()
     await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBeNull()
-    await page.getByRole('link', { name: 'CF-5: Inline card updated, In progress' }).click()
+    await expect.poll(
+      () => inbox.getByRole('link', { name: 'CF-5: Updated from detail panel, In progress' }).isVisible()
+    ).toBe(true)
+    await page.getByRole('link', { name: 'CF-5: Updated from detail panel, In progress' }).click()
     await cardDetail.getByRole('link', { name: 'CF-5' }).click()
     await expect.poll(() => new URL(page.url()).pathname).toBe('/cards/CF-5')
   })

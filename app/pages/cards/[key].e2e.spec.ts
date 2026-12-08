@@ -2,12 +2,13 @@
 import { env } from 'node:process'
 
 import { createPage, setup } from '@nuxt/test-utils/e2e'
-import { eq } from 'drizzle-orm'
+import { eq, or, sql } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 
 import { createDatabase } from '~~/server/database'
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
+import { domainEvent } from '~~/server/database/schema/domain-event'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 
@@ -23,13 +24,27 @@ if (new URL(databaseUrl).pathname !== '/confetti_test') {
 
 const database = createDatabase(databaseUrl)
 let projectId: string | undefined
+let userId: string | undefined
 let email: string | undefined
 
 afterEach(async () => {
-  if (projectId) {
-    await database.delete(card).where(eq(card.projectId, projectId))
-    await database.delete(project).where(eq(project.id, projectId))
-    projectId = undefined
+  const createdProjectId = projectId
+  const createdUserId = userId
+  projectId = undefined
+  userId = undefined
+
+  if (createdProjectId || createdUserId) {
+    await database.transaction(async (transaction) => {
+      await transaction.execute(sql`set local session_replication_role = replica`)
+      await transaction.delete(domainEvent).where(or(
+        createdProjectId ? eq(domainEvent.projectId, createdProjectId) : undefined,
+        createdUserId ? eq(domainEvent.actorId, createdUserId) : undefined
+      ))
+      if (createdProjectId) {
+        await transaction.delete(card).where(eq(card.projectId, createdProjectId))
+        await transaction.delete(project).where(eq(project.id, createdProjectId))
+      }
+    })
   }
 
   if (email) {
@@ -45,7 +60,7 @@ afterAll(async () => {
 describe('card details', async () => {
   await setup({ browser: true })
 
-  test('shows an owned card with safe Markdown', { timeout: 15_000 }, async () => {
+  test('shows and edits an owned card with safe Markdown', { timeout: 60_000 }, async () => {
     const page = await createPage('/login')
     const account = await createTestAccount({ name: 'Project Owner' })
     email = account.email
@@ -59,6 +74,7 @@ describe('card details', async () => {
     if (!owner) {
       throw new Error('Project owner was not found')
     }
+    userId = owner.id
 
     const [createdProject] = await database
       .insert(project)
@@ -91,9 +107,12 @@ describe('card details', async () => {
     await expect.poll(
       () => page.getByRole('link', { name: 'Confetti backlog' }).getAttribute('href')
     ).toBe(`/projects/${projectId}`)
-    const details = page.getByRole('complementary', { name: 'Card details' })
-    await expect.poll(() => details.getByText('In progress').isVisible()).toBe(true)
-    await expect.poll(() => details.getByText('Ready').isVisible()).toBe(true)
+    const details = page.locator('[aria-labelledby="card-details-heading"]')
+    await expect.poll(() => details.isVisible()).toBe(true)
+    await expect.poll(() => page.getByText('In progress', { exact: true }).isVisible()).toBe(true)
+    await expect.poll(
+      () => details.getByRole('button', { name: 'Change the backlog section of CF-1' }).isVisible()
+    ).toBe(true)
     await expect.poll(
       () => details.getByRole('link', { name: 'Confetti' }).getAttribute('href')
     ).toBe(`/projects/${projectId}`)
@@ -104,6 +123,26 @@ describe('card details', async () => {
     expect(await page.locator('article script').count()).toBe(0)
     await expect.poll(() => page.getByText('<script>alert("unsafe")</script>').isVisible())
       .toBe(true)
+
+    await page.getByRole('heading', { name: 'Show card details', level: 1 }).click()
+    await page.getByRole('textbox').fill('Updated card details')
+    await page.getByRole('button', { name: 'Confirm title' }).click()
+    await expect.poll(
+      () => page.getByRole('heading', { name: 'Updated card details', level: 1 }).isVisible()
+    ).toBe(true)
+
+    await page.getByRole('heading', { name: 'Acceptance criteria', level: 2 }).click()
+    await page.locator('[contenteditable="true"]').fill('Updated description')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect.poll(() => page.getByText('Updated description', { exact: true }).isVisible()).toBe(true)
+
+    await details.getByRole('button', { name: 'Change the backlog section of CF-1' }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Inbox' }).click()
+    await expect.poll(() => details.getByText('Inbox', { exact: true }).isVisible()).toBe(true)
+    await page.getByRole('button', { name: 'Change the status of CF-1' }).click()
+    await page.getByText('Done', { exact: true }).last().click()
+    await expect.poll(() => page.getByText('Done', { exact: true }).isVisible()).toBe(true)
+    expect(await details.getByRole('button', { name: 'Change the backlog section of CF-1' }).count()).toBe(0)
 
     const malformedStatus = await page.evaluate(async () => {
       return (await fetch('/api/v1/cards/not-a-card-key')).status
