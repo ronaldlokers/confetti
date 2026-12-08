@@ -2,7 +2,7 @@
 import { env } from 'node:process'
 
 import { createPage, setup } from '@nuxt/test-utils/e2e'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, or, sql } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 
 import { createDatabase } from '~~/server/database'
@@ -24,20 +24,28 @@ if (new URL(databaseUrl).pathname !== '/confetti_test') {
 
 const database = createDatabase(databaseUrl)
 let projectId: string | undefined
+let userId: string | undefined
 let email: string | undefined
 
 afterEach(async () => {
   const createdProjectId = projectId
+  const createdUserId = userId
   projectId = undefined
+  userId = undefined
 
-  if (createdProjectId) {
+  if (createdProjectId || createdUserId) {
     await database.transaction(async (transaction) => {
       await transaction.execute(sql`set local session_replication_role = replica`)
       await transaction
         .delete(domainEvent)
-        .where(eq(domainEvent.projectId, createdProjectId))
-      await transaction.delete(card).where(eq(card.projectId, createdProjectId))
-      await transaction.delete(project).where(eq(project.id, createdProjectId))
+        .where(or(
+          createdProjectId ? eq(domainEvent.projectId, createdProjectId) : undefined,
+          createdUserId ? eq(domainEvent.actorId, createdUserId) : undefined
+        ))
+      if (createdProjectId) {
+        await transaction.delete(card).where(eq(card.projectId, createdProjectId))
+        await transaction.delete(project).where(eq(project.id, createdProjectId))
+      }
     })
   }
 
@@ -68,6 +76,7 @@ describe('project page', async () => {
     if (!owner) {
       throw new Error('Project owner was not found')
     }
+    userId = owner.id
 
     const [created] = await database
       .insert(project)
@@ -119,11 +128,11 @@ describe('project page', async () => {
       () => page.getByRole('link', { name: 'Projects' }).getAttribute('href')
     ).toBe('/')
     await expect.poll(
-      () => page.getByRole('link', { name: /Backlog/ }).getAttribute('href')
-    ).toBe(`/projects/${projectId}`)
+      () => page.getByRole('tab', { name: /Backlog/ }).getAttribute('aria-selected')
+    ).toBe('true')
     await expect.poll(
-      () => page.getByRole('link', { name: /Board/ }).getAttribute('href')
-    ).toBe(`/projects/${projectId}/board`)
+      () => page.getByRole('tab', { name: /Board/ }).getAttribute('aria-selected')
+    ).toBe('false')
 
     const backlog = page.locator('[data-backlog-list]')
     const ready = backlog.locator('[data-backlog-section="ready"]')
@@ -134,13 +143,16 @@ describe('project page', async () => {
       () => ready.getByRole('link').evaluateAll(
         links => links.map(link => link.getAttribute('aria-label'))
       )
-    ).toEqual(['CF-2: Ready first', 'CF-1: Ready later'])
+    ).toEqual(['CF-2: Ready first, To do', 'CF-1: Ready later, To do'])
     await expect.poll(
       () => ready.getByText('2', { exact: true }).isVisible()
     ).toBe(true)
     await expect.poll(
       () => refined.getByText('In progress', { exact: true }).isVisible()
     ).toBe(true)
+    await expect.poll(
+      () => ready.getByText('To do', { exact: true }).count()
+    ).toBe(2)
     await expect.poll(
       () => inbox.getByText('0', { exact: true }).isVisible()
     ).toBe(true)
@@ -166,8 +178,8 @@ describe('project page', async () => {
         links => links.map(link => link.getAttribute('aria-label'))
       )
     ).toEqual([
-      'CF-2: Ready first',
-      'CF-1: Ready later',
+      'CF-2: Ready first, To do',
+      'CF-1: Ready later, To do',
       'CF-3: Refined work, In progress'
     ])
 
@@ -189,8 +201,8 @@ describe('project page', async () => {
         links => links.map(link => link.getAttribute('aria-label'))
       )
     ).toEqual([
-      'CF-2: Ready first',
-      'CF-1: Ready later',
+      'CF-2: Ready first, To do',
+      'CF-1: Ready later, To do',
       'CF-3: Refined work, In progress'
     ])
 
@@ -206,8 +218,8 @@ describe('project page', async () => {
         links => links.map(link => link.getAttribute('aria-label'))
       )
     ).toEqual([
-      'CF-2: Ready first',
-      'CF-1: Ready later',
+      'CF-2: Ready first, To do',
+      'CF-1: Ready later, To do',
       'CF-3: Refined work, In progress'
     ])
 
@@ -219,44 +231,17 @@ describe('project page', async () => {
       )
     ).toEqual(['CF-3: Refined work, In progress'])
 
-    await page.keyboard.press('c')
-    await expect.poll(
-      () => page.getByRole('dialog', { name: 'Create a card' }).isVisible()
-    ).toBe(true)
-    await expect.poll(
-      () => page.getByLabel('Title').evaluate(element => element === document.activeElement)
-    ).toBe(true)
-
-    await page.getByRole('dialog', { name: 'Create a card' })
-      .getByRole('button', { name: 'Create card' })
-      .click()
-    await expect.poll(
-      () => page.getByText('Enter a card title.').isVisible()
-    ).toBe(true)
-
-    await page.getByLabel('Title').fill('Markdown editor')
-    const editor = page.locator(
-      '[contenteditable="true"][aria-labelledby="card-description-label"]'
-    )
-    await editor.fill('Acceptance criteria')
-    await page.getByRole('button', { name: 'Table' }).click()
-    await page.getByRole('menuitem', { name: 'Insert table' }).click()
-    await editor.locator('th').first().click()
-    await page.keyboard.type('Browser')
-    await page.keyboard.press('Tab')
-    await page.keyboard.type('Result')
-    await page.keyboard.press('Control+Enter')
+    await inbox.getByRole('button', { name: 'Create' }).click()
+    await page.getByLabel('Title').fill('Inline card')
+    await page.getByLabel('Title').press('Enter')
 
     await expect.poll(
-      () => page.getByText('CF-5 — Markdown editor', { exact: true }).isVisible()
+      () => inbox.getByRole('link', { name: 'CF-5: Inline card, To do' }).isVisible()
     ).toBe(true)
-    await expect.poll(
-      () => page.getByRole('dialog', { name: 'Create a card' }).isVisible()
-    ).toBe(false)
-    const createdCardLink = inbox.getByRole('link', { name: 'CF-5: Markdown editor' })
-    await expect.poll(() => createdCardLink.isVisible()).toBe(true)
+    const createdCardLink = inbox.getByRole('link', { name: 'CF-5: Inline card, To do' })
     await expect.poll(() => createdCardLink.getAttribute('href')).toBe('/cards/CF-5')
-    await expect.poll(() => createdCardLink.getAttribute('class')).toContain('bg-primary/10')
+    const createdCardRow = inbox.locator('[data-card-row="CF-5"]').locator('xpath=ancestor::tr')
+    await expect.poll(() => createdCardRow.getAttribute('style')).toContain('background-color')
     await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}`)
 
     const [createdCard] = await database
@@ -271,26 +256,9 @@ describe('project page', async () => {
 
     expect(createdCard).toMatchObject({
       number: 5,
-      title: 'Markdown editor',
+      title: 'Inline card',
       backlogSection: 'inbox'
     })
-    expect(createdCard?.description).toContain('Acceptance criteria')
-    expect(createdCard?.description).toContain('Browser')
-    expect(createdCard?.description).toContain('|')
-
-    await page.getByRole('button', { name: 'Create card' }).click()
-    await page.getByLabel('Title').fill('Keep this title')
-    await page.getByRole('button', { name: 'Cancel' }).click()
-    await expect.poll(
-      () => page.getByRole('dialog', { name: 'Discard this card?' }).isVisible()
-    ).toBe(true)
-    await page.getByRole('button', { name: 'Keep editing' }).click()
-    await expect.poll(() => page.getByLabel('Title').inputValue()).toBe('Keep this title')
-    await page.getByRole('button', { name: 'Cancel' }).click()
-    await page.getByRole('button', { name: 'Discard', exact: true }).click()
-    await expect.poll(
-      () => page.getByRole('dialog', { name: 'Create a card' }).isVisible()
-    ).toBe(false)
 
     await refined.locator('[data-card-row="CF-3"]').dragTo(
       ready.locator('[data-card-row="CF-2"]').first()

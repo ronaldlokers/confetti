@@ -11,6 +11,13 @@ export default defineNuxtConfig({
     enabled: true
   },
 
+  app: {
+    head: {
+      title: 'Confetti',
+      titleTemplate: '%s | Confetti'
+    }
+  },
+
   css: ['~/assets/css/main.css'],
 
   compatibilityDate: '2026-06-30',
