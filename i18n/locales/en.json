@@ -63,7 +63,6 @@
       "cardLabel": "Card",
       "emptySection": "No cards in {section}.",
       "changeStatus": "Change the status of {key}",
-      "editTitle": "Edit card title",
       "confirmTitle": "Confirm title",
       "cancelTitleEditing": "Cancel title editing",
       "move": "Move {key}",
@@ -84,7 +83,22 @@
     "detail": {
       "backToBacklog": "{project} backlog",
       "emptyDescription": "No description yet.",
-      "details": "Card details",
+      "details": "Details",
+      "editTitle": "Edit card title",
+      "confirmTitle": "Confirm title",
+      "cancelTitleEditing": "Cancel title editing",
+      "confirmDescription": "Save",
+      "cancelDescriptionEditing": "Cancel",
+      "changeStatus": "Change the status of {key}",
+      "changeBacklogSection": "Change the backlog section of {key}",
+      "moveError": {
+        "title": "Card not moved",
+        "description": "We couldn't move this card. Try again."
+      },
+      "updateError": {
+        "title": "Card not updated",
+        "description": "We couldn't update this card. Try again."
+      },
       "statusLabel": "Status",
       "backlogSectionLabel": "Backlog section",
       "projectLabel": "Project",
