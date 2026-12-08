@@ -39,5 +39,25 @@ export const cardMovedEventSchema = z.strictObject({
   occurredAt: z.date()
 })
 
+export const cardUpdatedEventSchema = z.strictObject({
+  id: z.uuid(),
+  type: z.literal('card.updated'),
+  version: z.literal(1),
+  actorId: z.string().min(1),
+  projectId: z.uuid(),
+  aggregateType: z.literal('card'),
+  aggregateId: z.uuid(),
+  payload: z.strictObject({
+    key: cardResponseSchema.shape.key,
+    changes: z.strictObject({
+      title: cardResponseSchema.shape.title.optional(),
+      description: cardResponseSchema.shape.description.optional(),
+      status: cardResponseSchema.shape.status.optional()
+    })
+  }),
+  occurredAt: z.date()
+})
+
 export type CardCreatedEvent = z.output<typeof cardCreatedEventSchema>
 export type CardMovedEvent = z.output<typeof cardMovedEventSchema>
+export type CardUpdatedEvent = z.output<typeof cardUpdatedEventSchema>
