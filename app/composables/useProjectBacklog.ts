@@ -1,7 +1,7 @@
 import type { BadgeProps, DropdownMenuItem, TableColumn } from '@nuxt/ui'
 
-import { CARD_BACKLOG_DISPLAY_ORDER, type CardBacklogSection } from '#shared/constants/card'
-import type { CardResponse, CardSummaryResponse } from '#shared/contracts/card'
+import { CARD_BACKLOG_DISPLAY_ORDER, CARD_STATUSES, type CardBacklogSection } from '#shared/constants/card'
+import type { CardResponse, CardSummaryResponse, UpdateCardInput } from '#shared/contracts/card'
 import { boundaryPreview, previewBoundaryMove } from '~/utils/backlog'
 
 export function useProjectBacklog(projectId: string) {
@@ -9,6 +9,9 @@ export function useProjectBacklog(projectId: string) {
   const { t } = useI18n()
   const highlightedCardId = ref<string>()
   const movingCardId = ref<string>()
+  const editingTitleCardKey = ref<string>()
+  const editingTitle = ref('')
+  const updatingCardKey = ref<string>()
   const draggedCardKey = ref<string>()
   const boundaryDrag = ref<{
     fromSection: CardBacklogSection
@@ -70,6 +73,73 @@ export function useProjectBacklog(projectId: string) {
     }, 2500)
   }
 
+  function startTitleEditing(card: CardSummaryResponse) {
+    if (movingCardId.value || updatingCardKey.value) return
+    editingTitleCardKey.value = card.key
+    editingTitle.value = card.title
+  }
+
+  function cancelTitleEditing() {
+    editingTitleCardKey.value = undefined
+    editingTitle.value = ''
+  }
+
+  async function updateCard(card: CardSummaryResponse, input: UpdateCardInput) {
+    if (updatingCardKey.value) return
+
+    const previousCards = cards.value
+    updatingCardKey.value = card.key
+    cards.value = cards.value.map(item => item.id === card.id ? { ...item, ...input } : item)
+
+    try {
+      const updated = await $fetch<CardResponse>(`/api/v1/cards/${card.key}`, {
+        method: 'PATCH',
+        body: input
+      })
+      cards.value = cards.value.map(item => item.id === updated.id ? updated : item)
+      return updated
+    } catch {
+      cards.value = previousCards
+      toast.add({
+        title: t('cards.backlog.updateError.title'),
+        description: t('cards.backlog.updateError.description'),
+        color: 'error'
+      })
+      throw new Error('Card update failed')
+    } finally {
+      updatingCardKey.value = undefined
+    }
+  }
+
+  async function saveTitle(card: CardSummaryResponse) {
+    if (editingTitleCardKey.value !== card.key) return
+
+    const title = editingTitle.value.trim()
+    if (!title) {
+      toast.add({
+        title: t('cards.backlog.updateError.title'),
+        description: t('cards.create.titleRequired'),
+        color: 'error'
+      })
+      return
+    }
+
+    cancelTitleEditing()
+    if (title === card.title) return
+    await updateCard(card, { title })
+  }
+
+  function statusItems(card: CardSummaryResponse): DropdownMenuItem[][] {
+    return [CARD_STATUSES.map(status => ({
+      label: t(`cards.detail.status.${status}`),
+      type: 'checkbox' as const,
+      checked: status === card.status,
+      color: statusColor(status),
+      disabled: status === card.status || Boolean(updatingCardKey.value),
+      onSelect: () => updateCard(card, { status })
+    }))]
+  }
+
   function sectionCards(section: CardBacklogSection) {
     return cardsBySection.value[section]
   }
@@ -103,13 +173,21 @@ export function useProjectBacklog(projectId: string) {
 
   function backlogRowStyle(
     section: CardBacklogSection,
-    row: { original: CardSummaryResponse }
+    row: { original: CardSummaryResponse },
+    selectedCardKey?: string
   ): Record<string, string> {
     const isFirstCard = sectionCards(section)[0]?.id === row.original.id
     const isHighlighted = row.original.id === highlightedCardId.value
-    const style: Record<string, string> = isHighlighted
-      ? { backgroundColor: 'color-mix(in srgb, var(--ui-primary) 10%, transparent)' }
-      : {}
+    const isSelected = row.original.key === selectedCardKey
+    const style: Record<string, string> = {}
+
+    if (isHighlighted || isSelected) {
+      style.backgroundColor = `color-mix(in srgb, var(--ui-primary) ${isSelected ? 18 : 10}%, transparent)`
+    }
+
+    if (isSelected) {
+      style.boxShadow = 'inset 0 0 0 1px var(--ui-primary)'
+    }
 
     if (isDropTarget(section, row.original.key)
       || isBoundaryPreviewLine(section, row.original.key)
@@ -435,6 +513,8 @@ export function useProjectBacklog(projectId: string) {
     dropCard,
     finishDragging,
     highlightedCardId,
+    editingTitle,
+    editingTitleCardKey,
     isBoundaryPreviewEnd,
     isBoundaryPreviewLine,
     isDropTarget,
@@ -444,10 +524,15 @@ export function useProjectBacklog(projectId: string) {
     movingCardId,
     sectionOrder,
     showDropTarget,
+    saveTitle,
+    cancelTitleEditing,
+    startTitleEditing,
+    statusItems,
     statusColor,
     startBoundaryDrag,
     startDragging,
     tableDropTarget,
-    dropTableCard
+    dropTableCard,
+    updatingCardKey
   }
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const props = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ select: [cardKey: string] }>()
+const selectedCardKey = ref<string>()
 const {
   addCreatedCard,
   backlogColumns,
@@ -9,9 +10,12 @@ const {
   backlogRowStyle,
   boundaryDrag,
   cardsBySection,
+  cancelTitleEditing,
   dropCard,
   dropTableCard,
   finishDragging,
+  editingTitle,
+  editingTitleCardKey,
   isBoundaryPreviewEnd,
   isBoundaryPreviewLine,
   isDropTarget,
@@ -19,12 +23,40 @@ const {
   moveItems,
   movingCardId,
   sectionOrder,
+  saveTitle,
   showDropTarget,
   startBoundaryDrag,
   startDragging,
+  startTitleEditing,
+  statusItems,
   tableDropTarget,
-  statusColor
+  statusColor,
+  updatingCardKey
 } = useProjectBacklog(props.projectId)
+
+function selectRow(cardKey: string) {
+  selectedCardKey.value = cardKey
+}
+
+function openCard(cardKey: string) {
+  selectRow(cardKey)
+  emit('select', cardKey)
+}
+
+function handleOutsideEdit(event: MouseEvent) {
+  if (!editingTitleCardKey.value) return
+
+  const target = event.target
+  if (target instanceof Element
+    && target.closest('[data-card-row]')?.getAttribute('data-card-row') === editingTitleCardKey.value) {
+    return
+  }
+
+  cancelTitleEditing()
+}
+
+onMounted(() => document.addEventListener('pointerdown', handleOutsideEdit))
+onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideEdit))
 </script>
 
 <template>
@@ -98,7 +130,7 @@ const {
                     :data="cardsBySection[section]"
                     :columns="backlogColumns"
                     :loading="backlogLoading"
-                    :meta="{ style: { tr: row => backlogRowStyle(section, row) } }"
+                    :meta="{ style: { tr: row => backlogRowStyle(section, row, selectedCardKey) } }"
                     :ui="{
                       tbody: 'divide-y divide-default',
                       root: 'relative overflow-visible',
@@ -112,10 +144,11 @@ const {
                   >
                     <template #card-cell="{ row }">
                       <div
-                        class="relative flex min-w-0 cursor-grab items-center active:cursor-grabbing"
+                        class="relative flex w-full min-w-0 cursor-grab items-center active:cursor-grabbing"
+                        :class="{ 'z-20': editingTitleCardKey === row.original.key }"
                         :data-card-row="row.original.key"
                         draggable="true"
-                        @click="emit('select', row.original.key)"
+                        @click="openCard(row.original.key)"
                         @dragstart="startDragging($event, row.original)"
                         @dragend="finishDragging"
                         @dragenter.prevent="showDropTarget(section, row.original.key)"
@@ -132,34 +165,103 @@ const {
                             {{ $t('cards.backlog.cardsToMove', boundaryDrag?.cardKeys.length ?? 0) }}
                           </span>
                         </div>
-                        <NuxtLink
-                          :to="`/cards/${row.original.key}`"
-                          :data-card-key="row.original.key"
-                          :data-drop-before="row.original.key"
-                          :aria-label="`${row.original.key}: ${row.original.title}, ${$t(`cards.detail.status.${row.original.status}`)}`"
-                          class="flex min-w-0 flex-1 items-center gap-3 px-1 py-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
-                          @click.stop.prevent="emit('select', row.original.key)"
-                          @dragenter.prevent="showDropTarget(section, row.original.key)"
-                          @dragover.prevent="showDropTarget(section, row.original.key)"
-                          @drop.stop.prevent="dropCard(section, row.original.key, $event)"
-                        >
-                          <span class="shrink-0 font-mono text-xs font-medium text-muted">
+                        <div class="flex w-full min-w-0 items-center gap-2 px-1 py-1">
+                          <span class="shrink-0 py-1 font-mono text-xs font-medium text-muted">
                             {{ row.original.key }}
                           </span>
-                          <span class="min-w-0 flex-1 truncate text-sm">
-                            {{ row.original.title }}
-                          </span>
-                        </NuxtLink>
+                          <div class="relative min-h-7 w-full min-w-0 flex-1 self-stretch">
+                            <div
+                              v-if="editingTitleCardKey === row.original.key"
+                              class="absolute inset-x-0 top-0 z-30"
+                            >
+                              <UTextarea
+                                v-model="editingTitle"
+                                autofocus
+                                class="w-full"
+                                :rows="1"
+                                autoresize
+                                size="sm"
+                                @click.stop
+                                @keydown.enter.prevent="saveTitle(row.original)"
+                                @keydown.esc.prevent="cancelTitleEditing"
+                              />
+                              <div class="flex justify-end gap-1 pt-1">
+                                <UButton
+                                  :aria-label="$t('cards.backlog.confirmTitle')"
+                                  icon="i-tabler-check"
+                                  color="neutral"
+                                  variant="outline"
+                                  size="xs"
+                                  class="size-7 justify-center"
+                                  @click.stop="saveTitle(row.original)"
+                                />
+                                <UButton
+                                  :aria-label="$t('cards.backlog.cancelTitleEditing')"
+                                  icon="i-tabler-x"
+                                  color="neutral"
+                                  variant="outline"
+                                  size="xs"
+                                  class="size-7 justify-center"
+                                  @click.stop="cancelTitleEditing"
+                                />
+                              </div>
+                            </div>
+                            <div
+                              v-else
+                              class="flex w-full min-w-0 items-center gap-2"
+                            >
+                              <NuxtLink
+                                :to="`/cards/${row.original.key}`"
+                                :data-card-key="row.original.key"
+                                :data-drop-before="row.original.key"
+                                :title="row.original.title"
+                                :aria-label="`${row.original.key}: ${row.original.title}, ${$t(`cards.detail.status.${row.original.status}`)}`"
+                                class="block w-0 min-w-0 flex-1 truncate py-1 text-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+                                @click.stop.prevent="openCard(row.original.key)"
+                                @dragenter.prevent="showDropTarget(section, row.original.key)"
+                                @dragover.prevent="showDropTarget(section, row.original.key)"
+                                @drop.stop.prevent="dropCard(section, row.original.key, $event)"
+                              >
+                                {{ row.original.title }}
+                              </NuxtLink>
+                              <UButton
+                                v-if="selectedCardKey === row.original.key && editingTitleCardKey !== row.original.key"
+                                :aria-label="$t('cards.backlog.editTitle')"
+                                icon="i-tabler-edit-filled"
+                                color="neutral"
+                                variant="ghost"
+                                size="xs"
+                                class="shrink-0"
+                                @click.stop="startTitleEditing(row.original)"
+                              />
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     </template>
                     <template #status-cell="{ row }">
-                      <UBadge
-                        :color="statusColor(row.original.status)"
-                        variant="soft"
-                        size="sm"
+                      <UDropdownMenu
+                        :items="statusItems(row.original)"
+                        @click.stop
                       >
-                        {{ $t(`cards.detail.status.${row.original.status}`) }}
-                      </UBadge>
+                        <UBadge
+                          as="button"
+                          type="button"
+                          :aria-label="$t('cards.backlog.changeStatus', { key: row.original.key })"
+                          :color="statusColor(row.original.status)"
+                          variant="soft"
+                          size="sm"
+                          class="cursor-pointer gap-1"
+                          :class="{ 'opacity-60': updatingCardKey === row.original.key }"
+                        >
+                          {{ $t(`cards.detail.status.${row.original.status}`) }}
+                          <UIcon
+                            name="i-tabler-chevron-down"
+                            class="size-3"
+                            aria-hidden="true"
+                          />
+                        </UBadge>
+                      </UDropdownMenu>
                     </template>
                     <template #actions-cell="{ row }">
                       <UDropdownMenu :items="moveItems(row.original)">
