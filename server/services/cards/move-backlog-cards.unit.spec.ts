@@ -13,7 +13,6 @@ import { project } from '#server/database/schema/project'
 import {
   BacklogCardsConflictError,
   BacklogCardsNotFoundError,
-  BacklogSectionsNotAdjacentError,
   moveBacklogCards
 } from './move-backlog-cards'
 
@@ -143,6 +142,29 @@ test('moves the exact top cards into the section above and stores an event per c
   })
 })
 
+test('moves cards across multiple sections into the section above', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId } = await createBacklog(transaction)
+
+    await moveBacklogCards(transaction, ownerId, projectId, {
+      fromSection: 'refined',
+      toSection: 'ready',
+      cardKeys: ['CF-4', 'CF-5', 'CF-6', 'CF-7']
+    })
+
+    const ordered = await orderedCards(transaction, projectId)
+    expect(ordered.map(item => ({ number: item.number, section: item.section }))).toEqual([
+      { number: 1, section: 'ready' },
+      { number: 2, section: 'ready' },
+      { number: 4, section: 'ready' },
+      { number: 5, section: 'ready' },
+      { number: 6, section: 'ready' },
+      { number: 7, section: 'ready' },
+      { number: 3, section: 'inbox' }
+    ])
+  })
+})
+
 test.each([
   {
     name: 'Ready into Refined',
@@ -183,7 +205,7 @@ test.each([
   })
 })
 
-test('rejects inaccessible, non-adjacent and stale moves without changing cards', async () => {
+test('rejects inaccessible and stale moves without changing cards', async () => {
   await inRollbackTransaction(async (transaction) => {
     const { ownerId, otherOwnerId, projectId } = await createBacklog(transaction)
     const input = {
@@ -194,12 +216,6 @@ test('rejects inaccessible, non-adjacent and stale moves without changing cards'
 
     await expect(moveBacklogCards(transaction, otherOwnerId, projectId, input))
       .rejects.toBeInstanceOf(BacklogCardsNotFoundError)
-    await expect(moveBacklogCards(transaction, ownerId, projectId, {
-      ...input,
-      fromSection: 'ready',
-      toSection: 'inbox',
-      cardKeys: ['CF-2']
-    })).rejects.toBeInstanceOf(BacklogSectionsNotAdjacentError)
     await expect(moveBacklogCards(transaction, ownerId, projectId, {
       ...input,
       cardKeys: ['CF-5']

@@ -40,7 +40,6 @@
     "detail": {
       "navigation": "Project navigation",
       "backlog": "Backlog",
-      "backlogDescription": "Organize and refine the project's cards.",
       "backlogError": "We couldn't load this project's backlog. Try again.",
       "board": "Board"
     },
@@ -61,11 +60,14 @@
   },
   "cards": {
     "backlog": {
+      "cardLabel": "Card",
       "emptySection": "No cards in {section}.",
       "move": "Move {key}",
+      "cardsToMove": "1 card | {count} cards",
       "moveUp": "Move up",
       "moveDown": "Move down",
-      "moveTo": "Move to {section}",
+    "moveTo": "Move to {section}",
+    "moveBoundary": "Move cards between {from} and {to}",
       "moveError": {
         "title": "Card not moved",
         "description": "We couldn't move this card. Try again."
