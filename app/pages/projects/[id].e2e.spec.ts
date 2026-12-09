@@ -160,6 +160,28 @@ describe('project page', async () => {
       () => page.getByText('Completed work').count()
     ).toBe(0)
 
+    await page.getByRole('tab', { name: /Board/ }).click()
+    const board = page.locator('[data-board-list]')
+    await expect.poll(() => board.isVisible()).toBe(true)
+    await expect.poll(() => page.locator('[data-backlog-list]').count()).toBe(0)
+    await expect.poll(() => board.locator('[draggable="true"]').count()).toBe(0)
+    await expect.poll(
+      () => board.locator('[data-board-column="todo"] [data-board-card]').evaluateAll(
+        cards => cards.map(card => card.getAttribute('data-board-card'))
+      )
+    ).toEqual(['CF-2', 'CF-1'])
+    await expect.poll(
+      () => board.locator('[data-board-column="in_progress"] [data-board-card]').count()
+    ).toBe(0)
+    await page.getByRole('tab', { name: /Backlog/ }).click()
+    await expect.poll(() => backlog.isVisible()).toBe(true)
+
+    await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href)
+    await expect.poll(() => page.locator('[data-board-list]').isVisible()).toBe(true)
+    await expect.poll(() => page.locator('[data-backlog-list]').count()).toBe(0)
+    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    await expect.poll(() => page.locator('[data-backlog-list]').isVisible()).toBe(true)
+
     const readySectionToggle = ready.getByRole('button', { name: /Ready/ })
     await readySectionToggle.click()
     await expect.poll(

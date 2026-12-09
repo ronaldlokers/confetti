@@ -39,6 +39,17 @@ describe('project store', () => {
     expect(store.cards).toEqual([card])
   })
 
+  test('loads ready cards for the board, including completed cards', async () => {
+    const completed = { ...card, status: 'done' as const, backlogSection: 'ready' as const }
+    apiFetch.mockResolvedValueOnce([completed])
+    const store = useProjectStore()
+
+    await store.loadBoard('project-a')
+
+    expect(store.boardCards).toEqual([completed])
+    expect(store.boardLoaded).toBe(true)
+  })
+
   test('restores a boundary move when the API fails', async () => {
     apiFetch.mockResolvedValueOnce([card]).mockRejectedValueOnce(new Error('offline'))
     const store = useProjectStore()
