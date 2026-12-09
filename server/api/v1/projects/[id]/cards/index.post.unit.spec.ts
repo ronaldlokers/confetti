@@ -61,6 +61,7 @@ test('creates a card in an owned project', async () => {
     type: 'issue',
     parentCardId: null,
     number: 1,
+    epicId: null,
     rank: 1,
     key: 'CF-1',
     title: 'Create a card',

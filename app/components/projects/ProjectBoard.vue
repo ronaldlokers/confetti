@@ -164,6 +164,16 @@ void store.loadBoard(props.projectId).catch(() => undefined)
             <div class="pt-5 text-base font-semibold leading-snug text-slate-100">
               {{ card.title }}
             </div>
+            <UBadge
+              v-if="card.epic"
+              icon="i-tabler-bolt"
+              color="neutral"
+              variant="soft"
+              size="sm"
+              :label="`${card.epic.key} ${card.epic.title}`"
+              :ui="{ label: 'wrap-anywhere whitespace-normal' }"
+              class="mt-1 max-w-full items-start"
+            />
             <div class="mt-3 flex items-center gap-2 text-[0.68rem] font-medium uppercase tracking-wide text-slate-300">
               <span class="flex items-center gap-1">
                 <UIcon

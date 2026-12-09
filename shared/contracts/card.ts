@@ -13,15 +13,23 @@ export const cardKeySchema = z.string().refine((value) => {
 
   return PROJECT_PREFIX_REGEX.test(value.slice(0, separator))
     && /^[1-9]\d*$/.test(value.slice(separator + 1))
+    && Number(value.slice(separator + 1)) <= 2_147_483_647
 })
 
-export const createCardSchema = z.strictObject({
+export const createEpicSchema = z.strictObject({
   title: cardTitleSchema,
   description: cardDescriptionSchema
     .nullable()
     .optional()
-    .transform(value => value === undefined || value === '' ? null : value),
+    .transform(value => value === undefined || value === '' ? null : value)
+})
+
+export const createCardSchema = createEpicSchema.extend({
   backlogSection: cardBacklogSectionSchema.default('inbox')
+})
+
+export const updateCardEpicSchema = z.strictObject({
+  epicKey: cardKeySchema.nullable()
 })
 
 export const createTaskSchema = z.strictObject({
@@ -68,18 +76,23 @@ export const cardResponseSchema = z.object({
   updatedAt: z.iso.datetime()
 })
 
+const epicReferenceSchema = cardResponseSchema.pick({ key: true, title: true }).nullable()
+
+export const cardSummaryResponseSchema = cardResponseSchema.omit({
+  description: true
+}).extend({
+  hasSubtasks: z.boolean().optional(),
+  epic: epicReferenceSchema.optional()
+})
+
 export const cardDetailResponseSchema = cardResponseSchema.extend({
   project: z.object({
     id: z.uuid(),
     name: z.string().trim().min(1).max(100)
   }),
-  tasks: z.array(cardResponseSchema.omit({ description: true })).default([])
-})
-
-export const cardSummaryResponseSchema = cardResponseSchema.omit({
-  description: true
-}).extend({
-  hasSubtasks: z.boolean().optional()
+  tasks: z.array(cardResponseSchema.omit({ description: true })).default([]),
+  epic: epicReferenceSchema.default(null),
+  issues: z.array(cardSummaryResponseSchema).default([])
 })
 
 export const cardListResponseSchema = z.array(cardSummaryResponseSchema)
@@ -89,6 +102,8 @@ export const moveBacklogCardsResponseSchema = z.object({
 })
 
 export type CreateCardInput = z.output<typeof createCardSchema>
+export type CreateEpicInput = z.output<typeof createEpicSchema>
+export type UpdateCardEpicInput = z.output<typeof updateCardEpicSchema>
 export type CreateTaskInput = z.output<typeof createTaskSchema>
 export type MoveTaskInput = z.output<typeof moveTaskSchema>
 export type MoveCardInput = z.output<typeof moveCardSchema>

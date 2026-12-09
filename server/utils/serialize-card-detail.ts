@@ -1,0 +1,15 @@
+import type { getCard } from '#server/services/cards/get-card'
+import { cardDetailResponseSchema } from '#shared/contracts/card'
+
+function serializeDates<T extends { createdAt: Date, updatedAt: Date }>(card: T) {
+  return { ...card, createdAt: card.createdAt.toISOString(), updatedAt: card.updatedAt.toISOString() }
+}
+
+export function serializeCardDetail(card: NonNullable<Awaited<ReturnType<typeof getCard>>>) {
+  return cardDetailResponseSchema.parse({
+    ...serializeDates(card),
+    tasks: card.tasks.map(serializeDates),
+    issues: card.issues.map(serializeDates),
+    project: { id: card.projectId, name: card.projectName }
+  })
+}

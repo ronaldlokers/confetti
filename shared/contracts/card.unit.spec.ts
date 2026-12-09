@@ -5,9 +5,25 @@ import { describe, expect, test } from 'vitest'
 import {
   cardResponseSchema,
   createCardSchema,
+  createEpicSchema,
   moveBacklogCardsSchema,
-  moveCardSchema
+  moveCardSchema,
+  updateCardEpicSchema
 } from './card'
+
+test('accepts epic content without exposing workflow controls', () => {
+  expect(createEpicSchema.parse({ title: ' Launch ', description: '' }))
+    .toEqual({ title: 'Launch', description: null })
+  expect(createEpicSchema.safeParse({ title: 'Launch', backlogSection: 'ready' }).success).toBe(false)
+})
+
+test('accepts only a card key or null for epic membership changes', () => {
+  expect(updateCardEpicSchema.parse({ epicKey: 'CF-12' })).toEqual({ epicKey: 'CF-12' })
+  expect(updateCardEpicSchema.parse({ epicKey: null })).toEqual({ epicKey: null })
+  for (const input of [{}, { epicKey: 'invalid' }, { epicKey: 'CF-2147483648' }, { epicKey: null, status: 'done' }]) {
+    expect(updateCardEpicSchema.safeParse(input).success).toBe(false)
+  }
+})
 
 describe('createCardSchema', () => {
   test('normalizes valid card input', () => {

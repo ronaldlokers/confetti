@@ -12,6 +12,7 @@ export const cardCreatedEventSchema = z.strictObject({
   aggregateId: z.uuid(),
   payload: z.strictObject({
     key: cardResponseSchema.shape.key,
+    type: z.literal('epic').optional(),
     title: cardResponseSchema.shape.title,
     description: cardResponseSchema.shape.description,
     backlogSection: cardResponseSchema.shape.backlogSection,
@@ -52,7 +53,8 @@ export const cardUpdatedEventSchema = z.strictObject({
     changes: z.strictObject({
       title: cardResponseSchema.shape.title.optional(),
       description: cardResponseSchema.shape.description.optional(),
-      status: cardResponseSchema.shape.status.optional()
+      status: cardResponseSchema.shape.status.optional(),
+      epicKey: cardResponseSchema.shape.key.nullable().optional()
     })
   }),
   occurredAt: z.date()

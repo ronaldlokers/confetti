@@ -13,6 +13,7 @@ vi.stubGlobal('useRequestFetch', () => apiFetch)
 const card = {
   id: '00000000-0000-4000-8000-000000000001',
   key: 'CF-1',
+  type: 'issue' as const,
   title: 'Original title',
   backlogSection: 'inbox' as const,
   status: 'todo' as const,
@@ -125,6 +126,25 @@ describe('project store', () => {
 
     expect(store.cards).toEqual([])
     expect(store.cardDetailByKey('CF-1')?.status).toBe('done')
+  })
+
+  test('keeps epic details out of the issue backlog and board', async () => {
+    apiFetch.mockResolvedValueOnce({
+      ...card,
+      type: 'epic',
+      backlogSection: 'ready',
+      description: null,
+      project: { id: 'project-a', name: 'Confetti' },
+      tasks: [],
+      issues: []
+    })
+    const store = useProjectStore()
+
+    await store.loadCard('CF-1')
+
+    expect(store.cardDetailByKey('CF-1')?.type).toBe('epic')
+    expect(store.cards).toEqual([])
+    expect(store.boardCards).toEqual([])
   })
 
   test('keeps the backlog list when a detail request resolves during loading', async () => {

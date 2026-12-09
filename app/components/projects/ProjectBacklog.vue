@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const props = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ select: [cardKey: string] }>()
+const epicLink = useContextualCardLink()
 const selectedCardKey = ref<string>()
 const {
   addCreatedCard,
@@ -253,6 +254,25 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                           aria-hidden="true"
                         />
                       </span>
+                    </template>
+                    <template #epic-cell="{ row }">
+                      <UTooltip
+                        v-if="row.original.epic"
+                        :text="row.original.epic.title"
+                        :ui="{ content: 'h-auto max-w-xs', text: 'wrap-anywhere whitespace-normal' }"
+                      >
+                        <NuxtLink
+                          :to="epicLink(row.original.epic.key)"
+                          class="inline-flex items-center gap-1 rounded font-mono text-xs whitespace-nowrap text-muted hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+                        >
+                          <UIcon
+                            name="i-tabler-bolt"
+                            class="size-4 shrink-0"
+                            aria-hidden="true"
+                          />
+                          {{ row.original.epic.key }}
+                        </NuxtLink>
+                      </UTooltip>
                     </template>
                     <template #status-cell="{ row }">
                       <UDropdownMenu

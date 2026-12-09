@@ -45,7 +45,8 @@ export async function moveCard(
       .where(and(
         eq(project.ownerId, actorId),
         eq(project.prefix, prefix),
-        eq(card.number, number)
+        eq(card.number, number),
+        eq(card.type, 'issue')
       ))
       .limit(1)
 
@@ -83,6 +84,7 @@ export async function moveCard(
       insertionIndex = projectCards.findIndex(item =>
         beforePrefix === prefix
         && item.number === beforeNumber
+        && item.type === 'issue'
         && item.backlogSection === values.backlogSection
       )
 
@@ -91,7 +93,7 @@ export async function moveCard(
       }
     } else {
       const lastSectionIndex = projectCards.findLastIndex(
-        item => item.backlogSection === values.backlogSection
+        item => item.type === 'issue' && item.backlogSection === values.backlogSection
       )
       insertionIndex = lastSectionIndex < 0 ? projectCards.length : lastSectionIndex + 1
     }

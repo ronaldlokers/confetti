@@ -10,7 +10,13 @@ const { t } = useI18n()
 const toast = useToast()
 const projectStore = useProjectStore()
 const route = useRoute()
+const epicLink = useContextualCardLink()
 const currentCard = computed(() => projectStore.cardDetailByKey(props.card.key) ?? props.card)
+const cardIcons = {
+  epic: 'i-tabler-bolt',
+  issue: 'i-tabler-file-description-filled',
+  task: 'i-tabler-checkbox'
+} as const
 const editingTitle = ref(false)
 const titleDraft = ref('')
 const editingDescription = ref(false)
@@ -151,13 +157,27 @@ function statusColor(status: CardStatus): NonNullable<BadgeProps['color']> {
   >
     <header class="space-y-2">
       <div class="flex items-center gap-2 text-sm font-medium">
+        <template v-if="currentCard.epic">
+          <NuxtLink
+            :to="epicLink(currentCard.epic.key)"
+            class="inline-flex items-center gap-1 rounded text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            <UIcon
+              :name="cardIcons.epic"
+              class="size-4 text-muted"
+              aria-hidden="true"
+            />
+            {{ currentCard.epic.key }}
+          </NuxtLink>
+          <span class="text-muted">/</span>
+        </template>
         <template v-if="currentCard.parentCardKey">
           <NuxtLink
             :to="cardLink(currentCard.parentCardKey)"
             class="inline-flex items-center gap-1 rounded text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
           >
             <UIcon
-              name="i-tabler-file-description-filled"
+              :name="cardIcons.issue"
               class="size-4 text-muted"
               aria-hidden="true"
             />
@@ -170,8 +190,7 @@ function statusColor(status: CardStatus): NonNullable<BadgeProps['color']> {
           class="inline-flex items-center gap-1 rounded text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
         >
           <UIcon
-            v-if="currentCard.type === 'task'"
-            name="i-tabler-checkbox"
+            :name="cardIcons[currentCard.type]"
             class="size-4 text-muted"
             aria-hidden="true"
           />
@@ -299,6 +318,10 @@ function statusColor(status: CardStatus): NonNullable<BadgeProps['color']> {
         :parent-card-key="currentCard.key"
         :tasks="currentCard.tasks"
       />
+      <CardEpicIssues
+        v-else-if="currentCard.type === 'epic'"
+        :issues="currentCard.issues"
+      />
 
       <aside
         class="border-t border-default pt-6"
@@ -312,7 +335,7 @@ function statusColor(status: CardStatus): NonNullable<BadgeProps['color']> {
         </h2>
 
         <dl class="mt-5 space-y-5">
-          <div>
+          <div v-if="currentCard.type !== 'epic'">
             <dt class="text-xs text-muted">
               {{ $t('cards.detail.backlogSectionLabel') }}
             </dt>
@@ -347,13 +370,19 @@ function statusColor(status: CardStatus): NonNullable<BadgeProps['color']> {
             </dd>
           </div>
 
+          <CardEpicPicker
+            v-if="currentCard.type === 'issue'"
+            :key="currentCard.id"
+            :card="currentCard"
+          />
+
           <div>
             <dt class="text-xs text-muted">
               {{ $t('cards.detail.projectLabel') }}
             </dt>
             <dd>
               <UButton
-                :to="`/projects/${currentCard.project.id}`"
+                :to="`/projects/${currentCard.project.id}${currentCard.type === 'epic' ? '/epics' : ''}`"
                 color="neutral"
                 variant="link"
                 class="px-0"

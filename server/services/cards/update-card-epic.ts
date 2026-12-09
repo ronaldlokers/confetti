@@ -1,0 +1,81 @@
+import { randomUUID } from 'node:crypto'
+
+import { and, eq, sql } from 'drizzle-orm'
+
+import type { Database } from '#server/database'
+import { card } from '#server/database/schema/card'
+import { domainEvent } from '#server/database/schema/domain-event'
+import { project } from '#server/database/schema/project'
+import { cardKeySchema, updateCardEpicSchema, type UpdateCardEpicInput } from '#shared/contracts/card'
+import { cardUpdatedEventSchema } from '#shared/events/card'
+import { getCard } from './get-card'
+import { CardNotFoundError } from './update-card'
+
+export class CardEpicValidationError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'CardEpicValidationError'
+  }
+}
+
+export async function updateCardEpic(database: Pick<Database, 'transaction'>, actorId: string, key: string, input: UpdateCardEpicInput) {
+  const { epicKey } = updateCardEpicSchema.parse(input)
+  if (!cardKeySchema.safeParse(key).success) throw new CardNotFoundError()
+  const separator = key.lastIndexOf('-')
+  const prefix = key.slice(0, separator)
+  const number = Number(key.slice(separator + 1))
+
+  return database.transaction(async (transaction) => {
+    const [ownedProject] = await transaction.select({ id: project.id }).from(project)
+      .where(and(eq(project.ownerId, actorId), eq(project.prefix, prefix)))
+      .limit(1)
+    if (!ownedProject) throw new CardNotFoundError()
+
+    // Take the project lock before row locks, matching the backlog/board reorder paths.
+    await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${ownedProject.id}))`)
+
+    const [existing] = await transaction.select().from(card)
+      .where(and(eq(card.projectId, ownedProject.id), eq(card.number, number)))
+      .limit(1)
+
+    if (!existing) throw new CardNotFoundError()
+    if (existing.type !== 'issue') {
+      throw new CardEpicValidationError('Only issues can be assigned to an epic')
+    }
+
+    let epicId = null
+    if (epicKey !== null) {
+      const epicSeparator = epicKey.lastIndexOf('-')
+      const [epic] = epicKey.slice(0, epicSeparator) === prefix
+        ? await transaction.select({ id: card.id }).from(card).where(and(
+            eq(card.projectId, existing.projectId),
+            eq(card.type, 'epic'),
+            eq(card.number, Number(epicKey.slice(epicSeparator + 1)))
+          )).limit(1)
+        : []
+
+      if (!epic) throw new CardEpicValidationError('Epic not found in this project')
+      epicId = epic.id
+    }
+
+    if (existing.epicId !== epicId) {
+      const now = new Date()
+      await transaction.update(card).set({ epicId, updatedAt: now }).where(eq(card.id, existing.id))
+      await transaction.insert(domainEvent).values(cardUpdatedEventSchema.parse({
+        id: randomUUID(),
+        type: 'card.updated',
+        version: 1,
+        actorId,
+        projectId: existing.projectId,
+        aggregateType: 'card',
+        aggregateId: existing.id,
+        payload: { key, changes: { epicKey } },
+        occurredAt: now
+      }))
+    }
+
+    const result = await getCard(transaction, key, actorId)
+    if (!result) throw new CardNotFoundError()
+    return result
+  })
+}

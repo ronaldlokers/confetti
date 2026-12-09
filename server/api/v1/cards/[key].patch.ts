@@ -6,7 +6,7 @@ import {
 } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
-import { CardNotFoundError, updateCard } from '#server/services/cards/update-card'
+import { CardNotFoundError, EpicStatusUpdateError, updateCard } from '#server/services/cards/update-card'
 import { requireUser } from '#server/utils/require-user'
 import { cardKeySchema, cardResponseSchema, updateCardSchema } from '#shared/contracts/card'
 
@@ -28,17 +28,15 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 404, statusMessage: error.message })
     }
 
+    if (error instanceof EpicStatusUpdateError) {
+      throw createError({ statusCode: 422, statusMessage: error.message })
+    }
+
     throw error
   }
 
   return cardResponseSchema.parse({
-    id: updated.id,
-    key: updated.key,
-    title: updated.title,
-    description: updated.description,
-    backlogSection: updated.backlogSection,
-    status: updated.status,
-    rank: updated.rank,
+    ...updated,
     createdAt: updated.createdAt.toISOString(),
     updatedAt: updated.updatedAt.toISOString()
   })

@@ -1,0 +1,162 @@
+/// <reference types="node" />
+import { env } from 'node:process'
+
+import { createPage, setup } from '@nuxt/test-utils/e2e'
+import { eq, or, sql } from 'drizzle-orm'
+import { afterAll, afterEach, describe, expect, test } from 'vitest'
+
+import { createDatabase } from '~~/server/database'
+import { user } from '~~/server/database/schema/auth'
+import { card } from '~~/server/database/schema/card'
+import { domainEvent } from '~~/server/database/schema/domain-event'
+import { project } from '~~/server/database/schema/project'
+import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+
+const databaseUrl = env.NUXT_DATABASE_URL
+
+if (!databaseUrl) {
+  throw new Error('NUXT_DATABASE_URL is required for E2E tests')
+}
+
+if (new URL(databaseUrl).pathname !== '/confetti_test') {
+  throw new Error('E2E tests require the confetti_test database')
+}
+
+const database = createDatabase(databaseUrl)
+let projectId: string | undefined
+let userId: string | undefined
+let email: string | undefined
+
+afterEach(async () => {
+  const createdProjectId = projectId
+  const createdUserId = userId
+  projectId = undefined
+  userId = undefined
+
+  if (createdProjectId || createdUserId) {
+    await database.transaction(async (transaction) => {
+      await transaction.execute(sql`set local session_replication_role = replica`)
+      await transaction.delete(domainEvent).where(or(
+        createdProjectId ? eq(domainEvent.projectId, createdProjectId) : undefined,
+        createdUserId ? eq(domainEvent.actorId, createdUserId) : undefined
+      ))
+      if (createdProjectId) {
+        await transaction.delete(card).where(eq(card.projectId, createdProjectId))
+        await transaction.delete(project).where(eq(project.id, createdProjectId))
+      }
+    })
+  }
+
+  if (email) {
+    await database.delete(user).where(eq(user.email, email))
+    email = undefined
+  }
+})
+
+afterAll(async () => {
+  await database.$client.end()
+})
+
+describe('project epics', async () => {
+  await setup({ browser: true })
+
+  test('creates an epic and manages issue membership from issue detail', { timeout: 60_000 }, async () => {
+    const page = await createPage('/login')
+    const account = await createTestAccount()
+    email = account.email
+    await loginTestAccount(page, account)
+    const [owner] = await database.select().from(user).where(eq(user.email, account.email))
+    if (!owner) throw new Error('Project owner was not found')
+    userId = owner.id
+    const [createdProject] = await database.insert(project)
+      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' }).returning()
+    if (!createdProject) throw new Error('Project was not returned')
+    projectId = createdProject.id
+    const [issue] = await database.insert(card).values({
+      projectId, number: 1, rank: 1, title: 'Review release notes', backlogSection: 'ready'
+    }).returning()
+    if (!issue) throw new Error('Issue was not returned')
+    await database.insert(card).values({
+      projectId, number: 2, rank: 2, title: 'Check links', type: 'task', parentCardId: issue.id
+    })
+
+    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    await page.getByRole('tab', { name: 'Epics' }).click({ timeout: 2000 })
+    await page.getByRole('textbox', { name: 'Epic title' }).fill('Launch')
+    await page.getByRole('button', { name: 'Create epic' }).click()
+    await page.getByRole('link', { name: /CF-3.*Launch/ }).waitFor()
+    await page.getByRole('textbox', { name: 'Epic title' }).fill('Follow-up')
+    await page.getByRole('button', { name: 'Create epic' }).click()
+    await page.getByRole('link', { name: /CF-4.*Follow-up/ }).waitFor()
+    await page.reload()
+    await page.getByRole('link', { name: /CF-4.*Follow-up/ }).waitFor()
+    await page.getByRole('link', { name: /CF-4.*Follow-up/ }).click()
+    await page.waitForURL(url => url.pathname === `/projects/${projectId}/epics` && url.searchParams.get('card') === 'CF-4')
+    await page.getByRole('dialog').getByRole('heading', { name: 'Follow-up' }).waitFor()
+    await page.getByRole('button', { name: 'Close card details' }).click()
+    await page.getByRole('tab', { name: 'Backlog' }).click()
+    expect(await page.locator('[data-backlog-list]').getByRole('link', { name: /Launch|Follow-up/ }).count()).toBe(0)
+    const backlogRow = page.locator('[data-card-row="CF-1"]').locator('xpath=ancestor::tr')
+    const launchEpic = backlogRow.getByRole('link', { name: 'CF-3', exact: true })
+    expect(await launchEpic.count()).toBe(0)
+    await page.getByRole('link', { name: /CF-1: Review release notes/ }).click()
+    const detail = page.locator('[data-card-detail]')
+    const header = detail.locator('header')
+    const issueKeyLink = header.getByRole('link', { name: 'CF-1', exact: true })
+    const headerKeys = async () => (await header.getByRole('link').allTextContents()).map(key => key.trim())
+    const picker = detail.getByRole('combobox', { name: 'Epic' })
+    await expect.poll(headerKeys).toEqual(['CF-1'])
+    await picker.selectOption({ label: 'CF-3 Launch' })
+    await expect.poll(headerKeys).toEqual(['CF-3', 'CF-1'])
+    expect(await detail.getByRole('link', { name: /CF-3/ }).count()).toBe(1)
+    expect(await header.getByRole('link', { name: 'CF-3', exact: true }).locator('[class*="bolt"]').count()).toBe(1)
+    expect(await issueKeyLink.locator('[class*="file-description-filled"]').count()).toBe(1)
+    await expect.poll(() => launchEpic.isVisible()).toBe(true)
+
+    await page.getByRole('button', { name: 'Close card details' }).click()
+    await page.waitForURL(url => !url.searchParams.has('card'))
+    await page.reload()
+    await launchEpic.hover()
+    await page.getByRole('tooltip', { name: 'Launch' }).waitFor()
+    await page.keyboard.press('Escape')
+    await page.getByRole('tooltip', { name: 'Launch' }).waitFor({ state: 'hidden' })
+    const issueLink = backlogRow.getByRole('link', { name: /CF-1: Review release notes/ })
+    await issueLink.focus()
+    await page.keyboard.press('Tab')
+    await page.getByRole('tooltip', { name: 'Launch' }).waitFor()
+    await issueLink.click()
+    await picker.selectOption('CF-4')
+    await backlogRow.getByRole('link', { name: 'CF-4', exact: true }).click()
+    await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}`)
+    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe('CF-4')
+    await page.getByText('0 of 1 issues completed').waitFor()
+    expect(await header.getByRole('link', { name: 'CF-4', exact: true }).locator('[class*="bolt"]').count()).toBe(1)
+    await page.getByRole('heading', { name: 'Follow-up', exact: true }).click()
+    await detail.getByRole('textbox').fill('Release follow-up')
+    await detail.getByRole('button', { name: 'Confirm title' }).click()
+    await page.getByRole('heading', { name: 'Release follow-up' }).waitFor()
+    await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href)
+    const boardCard = page.locator('[data-board-card="CF-1"]')
+    const epicBadge = boardCard.locator('[data-slot="base"]').filter({ hasText: 'CF-4 Release follow-up' })
+    await expect.poll(() => epicBadge.isVisible()).toBe(true)
+    await boardCard.click()
+    await header.getByRole('link', { name: 'CF-4', exact: true }).click()
+    await page.waitForURL(url => url.pathname === `/projects/${projectId}/board` && url.searchParams.get('card') === 'CF-4')
+    await page.getByRole('dialog').getByRole('heading', { name: 'Release follow-up' }).waitFor()
+    await detail.getByRole('link', { name: /CF-1.*Review release notes/ }).click()
+    await detail.getByRole('button', { name: 'Change the status of CF-1' }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Done' }).click()
+    await header.getByRole('link', { name: 'CF-4', exact: true }).click()
+    await page.getByText('1 of 1 issues completed').waitFor()
+    await detail.getByRole('link', { name: /CF-1.*Review release notes/ }).click()
+    await picker.selectOption('')
+    await expect.poll(headerKeys).toEqual(['CF-1'])
+    await page.getByRole('button', { name: 'Close card details' }).click()
+    await boardCard.waitFor()
+    expect(await epicBadge.count()).toBe(0)
+    await boardCard.click()
+    await detail.getByText('Check links', { exact: true }).waitFor()
+    const [updated] = await database.select().from(card).where(eq(card.id, issue.id))
+    expect(updated).toMatchObject({ backlogSection: 'ready', rank: 1, status: 'done' })
+  })
+})
