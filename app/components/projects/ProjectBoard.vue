@@ -9,6 +9,9 @@ const emit = defineEmits<{ select: [cardKey: string] }>()
 const store = useProjectStore()
 const { boardCards, boardError, boardLoading } = storeToRefs(store)
 const { t } = useI18n()
+const toast = useToast()
+const draggingCardKey = ref<string>()
+const dropTarget = ref<{ status: CardStatus, beforeCardKey: string | null }>()
 
 const cardsByStatus = computed(() => Object.fromEntries(
   CARD_STATUSES.map(status => [
@@ -38,6 +41,43 @@ function statusColor(status: CardStatus) {
   return 'neutral'
 }
 
+function startDragging(event: DragEvent, cardKey: string) {
+  draggingCardKey.value = cardKey
+  event.dataTransfer?.setData('text/plain', cardKey)
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+}
+
+function dragOverCard(status: CardStatus, beforeCardKey: string) {
+  if (!draggingCardKey.value || draggingCardKey.value === beforeCardKey) return
+  dropTarget.value = { status, beforeCardKey }
+}
+
+function dragOverColumn(status: CardStatus) {
+  if (!draggingCardKey.value) return
+  dropTarget.value = { status, beforeCardKey: null }
+}
+
+function stopDragging() {
+  draggingCardKey.value = undefined
+  dropTarget.value = undefined
+}
+
+async function dropCard(status: CardStatus, beforeCardKey: string | null) {
+  const key = draggingCardKey.value
+  stopDragging()
+  if (!key || key === beforeCardKey) return
+
+  try {
+    await store.moveBoardCard(key, { status, beforeCardKey })
+  } catch {
+    toast.add({
+      title: t('cards.backlog.moveError.title'),
+      description: t('cards.backlog.moveError.description'),
+      color: 'error'
+    })
+  }
+}
+
 void store.loadBoard(props.projectId).catch(() => undefined)
 </script>
 
@@ -63,6 +103,8 @@ void store.loadBoard(props.projectId).catch(() => undefined)
         class="max-h-[calc(100vh-13rem)] min-w-0 overflow-y-auto rounded-xl border border-default bg-elevated/50 p-3"
         :data-board-column="status"
         :aria-labelledby="`board-${status}`"
+        @dragover.prevent="dragOverColumn(status)"
+        @drop.prevent="dropCard(status, null)"
       >
         <header class="flex items-center justify-between gap-2 border-b border-inherit px-2 pb-3">
           <h2
@@ -98,9 +140,19 @@ void store.loadBoard(props.projectId).catch(() => undefined)
             :key="card.id"
             :to="`/cards/${card.key}`"
             :data-board-card="card.key"
-            class="relative block rounded-lg border border-default bg-[#101c24] p-3 text-slate-100 shadow-sm transition hover:border-primary/60 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary"
+            :draggable="true"
+            class="relative block cursor-grab rounded-lg border border-default bg-[#101c24] p-3 text-slate-100 shadow-sm transition hover:border-primary/60 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary active:cursor-grabbing"
             @click.prevent="openCard(card.key)"
+            @dragstart="startDragging($event, card.key)"
+            @dragover.prevent.stop="dragOverCard(status, card.key)"
+            @drop.prevent.stop="dropCard(status, card.key)"
+            @dragend="stopDragging"
           >
+            <div
+              v-if="dropTarget?.status === status && dropTarget.beforeCardKey === card.key"
+              class="pointer-events-none absolute inset-x-0 -top-2 z-10 h-0.5 rounded-full bg-primary"
+              aria-hidden="true"
+            />
             <div class="absolute start-0 top-0 flex items-center text-xs font-semibold uppercase tracking-wide">
               <UBadge
                 :color="statusColor(card.status)"
@@ -130,6 +182,11 @@ void store.loadBoard(props.projectId).catch(() => undefined)
               </span>
             </div>
           </NuxtLink>
+          <div
+            v-if="dropTarget?.status === status && dropTarget.beforeCardKey === null"
+            class="pointer-events-none h-0.5 rounded-full bg-primary"
+            aria-hidden="true"
+          />
           <p
             v-if="!boardLoading && cardsByStatus[status].length === 0"
             class="px-2 py-4 text-sm text-muted"

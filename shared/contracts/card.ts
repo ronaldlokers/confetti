@@ -6,7 +6,7 @@ import { PROJECT_PREFIX_REGEX } from '../constants/project'
 export const cardTitleSchema = z.string().trim().min(1).max(200)
 export const cardDescriptionSchema = z.string().max(10_000)
 const cardBacklogSectionSchema = z.enum(CARD_BACKLOG_SECTIONS)
-const cardStatusSchema = z.enum(CARD_STATUSES)
+export const cardStatusSchema = z.enum(CARD_STATUSES)
 export const cardKeySchema = z.string().refine((value) => {
   const separator = value.lastIndexOf('-')
 
@@ -25,7 +25,8 @@ export const createCardSchema = z.strictObject({
 
 export const moveCardSchema = z.strictObject({
   backlogSection: cardBacklogSectionSchema,
-  beforeCardKey: cardKeySchema.nullable()
+  beforeCardKey: cardKeySchema.nullable(),
+  status: cardStatusSchema.optional()
 })
 
 export const updateCardSchema = z.strictObject({

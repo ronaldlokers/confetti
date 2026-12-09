@@ -139,6 +139,25 @@ test('moves a card to the bottom of a section', async () => {
   })
 })
 
+test('changes status in the same transaction as a board move', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId } = await createProjectCards(transaction)
+
+    const moved = await moveCard(transaction, ownerId, 'CF-1', {
+      backlogSection: 'ready',
+      beforeCardKey: null,
+      status: 'done'
+    })
+    const events = await transaction
+      .select({ type: domainEvent.type })
+      .from(domainEvent)
+      .where(eq(domainEvent.projectId, projectId))
+
+    expect(moved.status).toBe('done')
+    expect(events.map(event => event.type)).toEqual(['card.moved', 'card.updated'])
+  })
+})
+
 test('does not expose another owner card or accept an invalid target', async () => {
   await inRollbackTransaction(async (transaction) => {
     const { ownerId, otherOwnerId } = await createProjectCards(transaction)
