@@ -8,7 +8,7 @@ import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import type { MoveCardInput } from '#shared/contracts/card'
 import { moveCardSchema } from '#shared/contracts/card'
-import { cardMovedEventSchema } from '#shared/events/card'
+import { cardMovedEventSchema, cardUpdatedEventSchema } from '#shared/events/card'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -103,8 +103,9 @@ export async function moveCard(
       .filter(item => item.previousRank !== item.rank)
     const newRank = projectCards.findIndex(item => item.id === moved.id) + 1
     const sectionChanged = moved.backlogSection !== values.backlogSection
+    const statusChanged = values.status !== undefined && moved.status !== values.status
 
-    if (!changedRanks.length && !sectionChanged) {
+    if (!changedRanks.length && !sectionChanged && !statusChanged) {
       return { ...moved, key }
     }
 
@@ -132,7 +133,12 @@ export async function moveCard(
     const now = new Date()
     const [updated] = await transaction
       .update(card)
-      .set({ backlogSection: values.backlogSection, rank: newRank, updatedAt: now })
+      .set({
+        backlogSection: values.backlogSection,
+        rank: newRank,
+        ...(values.status === undefined ? {} : { status: values.status }),
+        updatedAt: now
+      })
       .where(eq(card.id, moved.id))
       .returning()
 
@@ -140,25 +146,41 @@ export async function moveCard(
       throw new CardNotFoundError()
     }
 
-    const event = cardMovedEventSchema.parse({
-      id: randomUUID(),
-      type: 'card.moved',
-      version: 1,
-      actorId,
-      projectId: moved.projectId,
-      aggregateType: 'card',
-      aggregateId: moved.id,
-      payload: {
-        key,
-        previousBacklogSection: moved.backlogSection,
-        backlogSection: updated.backlogSection,
-        previousRank: moved.rank,
-        rank: updated.rank
-      },
-      occurredAt: now
-    })
+    if (changedRanks.length || sectionChanged) {
+      const event = cardMovedEventSchema.parse({
+        id: randomUUID(),
+        type: 'card.moved',
+        version: 1,
+        actorId,
+        projectId: moved.projectId,
+        aggregateType: 'card',
+        aggregateId: moved.id,
+        payload: {
+          key,
+          previousBacklogSection: moved.backlogSection,
+          backlogSection: updated.backlogSection,
+          previousRank: moved.rank,
+          rank: updated.rank
+        },
+        occurredAt: now
+      })
+      await transaction.insert(domainEvent).values(event)
+    }
 
-    await transaction.insert(domainEvent).values(event)
+    if (statusChanged) {
+      const event = cardUpdatedEventSchema.parse({
+        id: randomUUID(),
+        type: 'card.updated',
+        version: 1,
+        actorId,
+        projectId: moved.projectId,
+        aggregateType: 'card',
+        aggregateId: moved.id,
+        payload: { key, changes: { status: updated.status } },
+        occurredAt: now
+      })
+      await transaction.insert(domainEvent).values(event)
+    }
 
     return { ...updated, key }
   })

@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 
-import type { CardBacklogSection } from '#shared/constants/card'
+import type { CardBacklogSection, CardStatus } from '#shared/constants/card'
 import type {
   CardDetailResponse,
   CardResponse,
@@ -23,6 +23,11 @@ type ProjectState = {
   boardLoaded: boolean
   error?: ProjectStoreError
   boardError?: ProjectStoreError
+}
+
+type BoardMoveInput = {
+  status: CardStatus
+  beforeCardKey: string | null
 }
 
 export const useProjectStore = defineStore('project', () => {
@@ -339,6 +344,42 @@ export const useProjectStore = defineStore('project', () => {
     return moved
   }
 
+  async function moveBoardCard(key: string, input: BoardMoveInput) {
+    const currentCard = boardCards.value.find(card => card.key === key)
+    if (!currentCard) return
+
+    const previousCards = boardCards.value
+    const remainingCards = boardCards.value.filter(card => card.id !== currentCard.id)
+    const insertionIndex = input.beforeCardKey
+      ? remainingCards.findIndex(card => card.key === input.beforeCardKey)
+      : remainingCards.findLastIndex(card => card.status === input.status) + 1
+    if (insertionIndex < 0) return
+
+    remainingCards.splice(insertionIndex, 0, { ...currentCard, status: input.status })
+    boardCards.value = remainingCards
+
+    const mutationVersion = (mutationVersions.get(key) ?? 0) + 1
+    mutationVersions.set(key, mutationVersion)
+    try {
+      const moved = await apiFetch<CardResponse>(`/api/v1/cards/${encodeURIComponent(key)}/position`, {
+        method: 'PATCH',
+        body: { backlogSection: 'ready', ...input }
+      })
+      if (mutationVersions.get(key) === mutationVersion) {
+        upsertCard(moved)
+        if (details.value[key]) {
+          details.value = { ...details.value, [key]: { ...details.value[key], ...moved } }
+        }
+      }
+      return moved
+    } catch (cause) {
+      if (mutationVersions.get(key) === mutationVersion) boardCards.value = previousCards
+      throw cause
+    } finally {
+      finishMutation(key, mutationVersion)
+    }
+  }
+
   async function moveBoundary(nextProjectId: string, input: {
     fromSection: CardBacklogSection
     toSection: CardBacklogSection
@@ -414,6 +455,7 @@ export const useProjectStore = defineStore('project', () => {
     createCard,
     updateCard,
     moveCard,
+    moveBoardCard,
     moveBoundary,
     cardByKey,
     cardDetailByKey,

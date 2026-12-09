@@ -50,6 +50,26 @@ describe('project store', () => {
     expect(store.boardLoaded).toBe(true)
   })
 
+  test('optimistically moves a board card and rolls it back on failure', async () => {
+    const secondCard = {
+      ...card,
+      id: '00000000-0000-4000-8000-000000000002',
+      key: 'CF-2',
+      status: 'in_progress' as const,
+      rank: 2
+    }
+    apiFetch.mockResolvedValueOnce([card, secondCard]).mockRejectedValueOnce(new Error('offline'))
+    const store = useProjectStore()
+    await store.loadBoard('project-a')
+
+    await expect(store.moveBoardCard('CF-1', {
+      status: 'in_progress',
+      beforeCardKey: 'CF-2'
+    })).rejects.toThrow('offline')
+
+    expect(store.boardCards).toEqual([card, secondCard])
+  })
+
   test('restores a boundary move when the API fails', async () => {
     apiFetch.mockResolvedValueOnce([card]).mockRejectedValueOnce(new Error('offline'))
     const store = useProjectStore()
