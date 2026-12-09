@@ -17,22 +17,31 @@ export type ProjectStoreError = {
 
 type ProjectState = {
   cards: CardSummaryResponse[]
+  boardCards: CardSummaryResponse[]
   details: Record<string, CardDetailResponse>
   loaded: boolean
+  boardLoaded: boolean
   error?: ProjectStoreError
+  boardError?: ProjectStoreError
 }
 
 export const useProjectStore = defineStore('project', () => {
   const apiFetch = useRequestFetch()
   const projectId = ref<string>()
   const cards = ref<CardSummaryResponse[]>([])
+  const boardCards = ref<CardSummaryResponse[]>([])
   const details = ref<Record<string, CardDetailResponse>>({})
   const loading = ref(false)
   const error = ref<ProjectStoreError>()
   const loaded = ref(false)
+  const boardLoading = ref(false)
+  const boardError = ref<ProjectStoreError>()
+  const boardLoaded = ref(false)
   const projectStates = new Map<string, ProjectState>()
   let requestVersion = 0
   let requestController: AbortController | undefined
+  let boardRequestVersion = 0
+  let boardRequestController: AbortController | undefined
   let detailRequestVersion = 0
   let detailRequestController: AbortController | undefined
   const mutationVersions = new Map<string, number>()
@@ -63,28 +72,42 @@ export const useProjectStore = defineStore('project', () => {
     detailRequestVersion += 1
   }
 
+  function cancelBoardRequest() {
+    boardRequestController?.abort()
+    boardRequestController = undefined
+    boardRequestVersion += 1
+    boardLoading.value = false
+  }
+
   function saveProjectState() {
     if (!projectId.value) return
     projectStates.set(projectId.value, {
       cards: cards.value,
+      boardCards: boardCards.value,
       details: details.value,
       loaded: loaded.value,
-      error: error.value
+      boardLoaded: boardLoaded.value,
+      error: error.value,
+      boardError: boardError.value
     })
   }
 
   function reset(nextProjectId: string) {
     if (projectId.value === nextProjectId) return
     cancelRequest()
+    cancelBoardRequest()
     cancelDetailRequest()
     saveProjectState()
     projectId.value = nextProjectId
     const state = projectStates.get(nextProjectId)
     cards.value = state?.cards ?? []
+    boardCards.value = state?.boardCards ?? []
     details.value = state?.details ?? {}
     loading.value = false
     loaded.value = state?.loaded ?? false
+    boardLoaded.value = state?.boardLoaded ?? false
     error.value = state?.error
+    boardError.value = state?.boardError
   }
 
   function upsertCard(card: CardResponse | CardSummaryResponse) {
@@ -99,6 +122,14 @@ export const useProjectStore = defineStore('project', () => {
       updatedAt: card.updatedAt
     }
     const index = cards.value.findIndex(item => item.id === card.id)
+    const boardIndex = boardCards.value.findIndex(item => item.id === card.id)
+    if (summary.backlogSection === 'ready') {
+      boardCards.value = boardIndex < 0
+        ? [...boardCards.value, summary]
+        : boardCards.value.map(item => item.id === card.id ? summary : item)
+    } else if (boardIndex >= 0) {
+      boardCards.value = boardCards.value.filter(item => item.id !== card.id)
+    }
     if (summary.status === 'done') {
       if (index >= 0) cards.value = cards.value.filter(item => item.id !== card.id)
       return
@@ -107,6 +138,35 @@ export const useProjectStore = defineStore('project', () => {
       cards.value = [...cards.value, summary]
     } else {
       cards.value = cards.value.map(item => item.id === card.id ? summary : item)
+    }
+  }
+
+  async function loadBoard(nextProjectId: string) {
+    reset(nextProjectId)
+    if (boardLoaded.value || boardLoading.value) return
+
+    const controller = new AbortController()
+    boardRequestController = controller
+    const currentRequest = ++boardRequestVersion
+    boardLoading.value = true
+    boardError.value = undefined
+    try {
+      const summaries = await apiFetch<CardSummaryResponse[]>(`/api/v1/projects/${nextProjectId}/board/cards`, {
+        signal: controller.signal
+      })
+      if (projectId.value !== nextProjectId || boardRequestVersion !== currentRequest) return
+      boardCards.value = summaries
+      boardLoaded.value = true
+    } catch (cause) {
+      if (projectId.value === nextProjectId && boardRequestVersion === currentRequest) {
+        boardError.value = toStoreError(cause)
+      }
+      throw cause
+    } finally {
+      if (projectId.value === nextProjectId && boardRequestVersion === currentRequest) {
+        boardLoading.value = false
+      }
+      if (boardRequestController === controller) boardRequestController = undefined
     }
   }
 
@@ -201,6 +261,13 @@ export const useProjectStore = defineStore('project', () => {
               ...(input.status === undefined ? {} : { status: input.status })
             }
           : card)
+    boardCards.value = boardCards.value.map(card => card.key === key
+      ? {
+          ...card,
+          ...(input.title === undefined ? {} : { title: input.title }),
+          ...(input.status === undefined ? {} : { status: input.status })
+        }
+      : card)
     if (details.value[key]) {
       details.value = { ...details.value, [key]: { ...details.value[key], ...input } }
     }
@@ -333,10 +400,15 @@ export const useProjectStore = defineStore('project', () => {
   return {
     projectId,
     cards,
+    boardCards,
     details,
     loading,
+    boardLoading,
+    boardLoaded,
     error,
+    boardError,
     load,
+    loadBoard,
     refresh,
     loadCard,
     createCard,

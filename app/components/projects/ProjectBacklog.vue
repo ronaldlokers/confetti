@@ -120,7 +120,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
 
             <template #content>
               <div
-                class="relative rounded-lg border border-default bg-default"
+                class="relative overflow-x-auto rounded-lg border border-default bg-default after:pointer-events-none after:absolute after:inset-y-0 after:end-0 after:w-6 after:bg-gradient-to-l after:from-default after:to-transparent after:content-['']"
                 @dragenter.prevent="tableDropTarget($event, section)"
                 @dragover.prevent="tableDropTarget($event, section)"
                 @drop.prevent="dropTableCard($event, section)"

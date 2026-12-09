@@ -41,7 +41,13 @@
       "navigation": "Project navigation",
       "backlog": "Backlog",
       "backlogError": "We couldn't load this project's backlog. Try again.",
-      "board": "Board"
+      "board": "Board",
+      "boardError": "We couldn't load this project's board. Try again.",
+      "boardEmpty": "No cards here.",
+      "added": "Added {date}",
+      "today": "TODAY",
+      "yesterday": "YESTERDAY",
+      "daysAgo": "{count} DAYS AGO"
     },
     "create": {
       "title": "Create a project",
