@@ -157,7 +157,8 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                       >
                         <div
                           v-if="isBoundaryPreviewLine(section, row.original.key)"
-                          class="pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5"
+                          class="pointer-events-none absolute inset-x-0 z-10 h-0.5"
+                          :class="boundaryDrag?.movingDown && boundaryDrag.cardKeys.length ? 'bottom-0' : 'top-0'"
                         >
                           <span
                             class="absolute -start-2 top-0 z-20 -translate-y-1/2 rounded-full border border-primary bg-primary px-2 py-0.5 text-xs font-medium text-white"
