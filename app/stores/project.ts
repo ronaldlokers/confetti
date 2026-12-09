@@ -115,16 +115,20 @@ export const useProjectStore = defineStore('project', () => {
     boardError.value = state?.boardError
   }
 
-  function upsertCard(card: CardResponse | CardSummaryResponse) {
+  function upsertCard(card: CardResponse | CardDetailResponse | CardSummaryResponse) {
     const summary: CardSummaryResponse = {
       id: card.id,
       key: card.key,
+      type: card.type,
+      parentCardId: card.parentCardId,
+      parentCardKey: card.parentCardKey,
       title: card.title,
       backlogSection: card.backlogSection,
       status: card.status,
       rank: card.rank,
       createdAt: card.createdAt,
-      updatedAt: card.updatedAt
+      updatedAt: card.updatedAt,
+      ...('tasks' in card ? { hasSubtasks: card.tasks.length > 0 } : {})
     }
     const index = cards.value.findIndex(item => item.id === card.id)
     const boardIndex = boardCards.value.findIndex(item => item.id === card.id)
@@ -135,6 +139,14 @@ export const useProjectStore = defineStore('project', () => {
     } else if (boardIndex >= 0) {
       boardCards.value = boardCards.value.filter(item => item.id !== card.id)
     }
+    details.value = Object.fromEntries(
+      Object.entries(details.value).map(([key, detail]) => [
+        key,
+        (detail.tasks ?? []).some(task => task.id === summary.id)
+          ? { ...detail, tasks: (detail.tasks ?? []).map(task => task.id === summary.id ? summary : task) }
+          : detail
+      ])
+    )
     if (summary.status === 'done') {
       if (index >= 0) cards.value = cards.value.filter(item => item.id !== card.id)
       return
@@ -142,7 +154,7 @@ export const useProjectStore = defineStore('project', () => {
     if (index < 0) {
       cards.value = [...cards.value, summary]
     } else {
-      cards.value = cards.value.map(item => item.id === card.id ? summary : item)
+      cards.value = cards.value.map(item => item.id === card.id ? { ...item, ...summary } : item)
     }
   }
 
@@ -380,6 +392,68 @@ export const useProjectStore = defineStore('project', () => {
     }
   }
 
+  function setParentTasks(parentKey: string, parent: CardDetailResponse, tasks: CardSummaryResponse[]) {
+    details.value = { ...details.value, [parentKey]: { ...parent, tasks } }
+    cards.value = cards.value.map(card => card.key === parentKey
+      ? { ...card, hasSubtasks: tasks.length > 0 }
+      : card)
+  }
+
+  async function createTask(parentKey: string, title: string) {
+    const task = await apiFetch<CardResponse>(`/api/v1/cards/${encodeURIComponent(parentKey)}/tasks`, {
+      method: 'POST',
+      body: { title }
+    })
+    const parent = details.value[parentKey]
+    if (parent) setParentTasks(parentKey, parent, [...parent.tasks, task])
+    return task
+  }
+
+  async function moveTask(parentKey: string, key: string, beforeTaskKey: string | null) {
+    const parent = details.value[parentKey]
+    if (!parent) return
+    const currentIndex = parent.tasks.findIndex(task => task.key === key)
+    if (currentIndex < 0) return
+    const previousTasks = parent.tasks
+    const nextTasks = parent.tasks.filter(task => task.key !== key)
+    const insertionIndex = beforeTaskKey
+      ? nextTasks.findIndex(task => task.key === beforeTaskKey)
+      : nextTasks.length
+    if (insertionIndex < 0) return
+    const [task] = previousTasks.slice(currentIndex, currentIndex + 1)
+    if (!task) return
+    nextTasks.splice(insertionIndex, 0, task)
+    details.value = { ...details.value, [parentKey]: { ...parent, tasks: nextTasks } }
+    try {
+      const moved = await apiFetch<CardResponse>(`/api/v1/cards/${encodeURIComponent(key)}/tasks/position`, {
+        method: 'PATCH',
+        body: { beforeTaskKey }
+      })
+      const currentParent = details.value[parentKey]
+      if (!currentParent) return moved
+      details.value = {
+        ...details.value,
+        [parentKey]: {
+          ...currentParent,
+          tasks: currentParent.tasks.map(item => item.key === key ? moved : item)
+        }
+      }
+      return moved
+    } catch (cause) {
+      const currentParent = details.value[parentKey]
+      if (currentParent) {
+        details.value = { ...details.value, [parentKey]: { ...currentParent, tasks: previousTasks } }
+      }
+      throw cause
+    }
+  }
+
+  async function deleteTask(parentKey: string, key: string) {
+    await apiFetch(`/api/v1/cards/${encodeURIComponent(key)}`, { method: 'DELETE' })
+    const parent = details.value[parentKey]
+    if (parent) setParentTasks(parentKey, parent, parent.tasks.filter(task => task.key !== key))
+  }
+
   async function moveBoundary(nextProjectId: string, input: {
     fromSection: CardBacklogSection
     toSection: CardBacklogSection
@@ -456,6 +530,9 @@ export const useProjectStore = defineStore('project', () => {
     updateCard,
     moveCard,
     moveBoardCard,
+    createTask,
+    moveTask,
+    deleteTask,
     moveBoundary,
     cardByKey,
     cardDetailByKey,

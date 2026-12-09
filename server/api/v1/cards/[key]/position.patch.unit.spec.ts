@@ -59,6 +59,8 @@ test('moves a card relative to another card', async () => {
   vi.mocked(moveCard).mockResolvedValue({
     id: cardId,
     projectId: '1a8c4cb2-bcaa-45e9-930b-81a46cc86319',
+    type: 'issue',
+    parentCardId: null,
     number: 1,
     rank: 2,
     key: 'CF-1',
@@ -76,6 +78,9 @@ test('moves a card relative to another card', async () => {
   }))).resolves.toEqual({
     id: cardId,
     key: 'CF-1',
+    type: 'issue',
+    parentCardId: null,
+    parentCardKey: null,
     title: 'Move a card',
     description: null,
     backlogSection: 'refined',

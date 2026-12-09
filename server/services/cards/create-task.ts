@@ -1,0 +1,87 @@
+import { randomUUID } from 'node:crypto'
+
+import { and, eq } from 'drizzle-orm'
+
+import type { Database } from '#server/database'
+import { card } from '#server/database/schema/card'
+import { domainEvent } from '#server/database/schema/domain-event'
+import { project } from '#server/database/schema/project'
+import type { CreateTaskInput } from '#shared/contracts/card'
+import { createTaskSchema } from '#shared/contracts/card'
+import { cardCreatedEventSchema } from '#shared/events/card'
+import { allocateCardNumberAndRank } from './allocate-card-number-and-rank'
+
+type TransactionalDatabase = Pick<Database, 'transaction'>
+
+export class TaskParentNotFoundError extends Error {
+  constructor() {
+    super('Task parent not found')
+    this.name = 'TaskParentNotFoundError'
+  }
+}
+
+export async function createTask(
+  database: TransactionalDatabase,
+  actorId: string,
+  parentKey: string,
+  input: CreateTaskInput
+) {
+  const values = createTaskSchema.parse(input)
+  const separator = parentKey.lastIndexOf('-')
+  const prefix = parentKey.slice(0, separator)
+  const number = Number(parentKey.slice(separator + 1))
+
+  return database.transaction(async (transaction) => {
+    const [parent] = await transaction
+      .select({ card, prefix: project.prefix })
+      .from(card)
+      .innerJoin(project, eq(card.projectId, project.id))
+      .where(and(
+        eq(project.ownerId, actorId),
+        eq(project.prefix, prefix),
+        eq(card.number, number),
+        eq(card.type, 'issue')
+      ))
+      .limit(1)
+
+    if (!parent) throw new TaskParentNotFoundError()
+
+    const allocation = await allocateCardNumberAndRank(transaction, parent.card.projectId)
+
+    const [created] = await transaction
+      .insert(card)
+      .values({
+        projectId: parent.card.projectId,
+        type: 'task',
+        parentCardId: parent.card.id,
+        title: values.title,
+        ...allocation
+      })
+      .returning()
+
+    if (!created) throw new Error('Task was not returned after creation')
+
+    const key = `${parent.prefix}-${created.number}`
+    const event = cardCreatedEventSchema.parse({
+      id: randomUUID(),
+      type: 'card.created',
+      version: 1,
+      actorId,
+      projectId: created.projectId,
+      aggregateType: 'card',
+      aggregateId: created.id,
+      payload: {
+        key,
+        title: created.title,
+        description: created.description,
+        backlogSection: created.backlogSection,
+        status: created.status,
+        rank: created.rank
+      },
+      occurredAt: new Date()
+    })
+    await transaction.insert(domainEvent).values(event)
+
+    return { ...created, key }
+  })
+}

@@ -39,6 +39,8 @@ test('lists ready board cards, including completed cards', async () => {
   vi.mocked(listBoardCards).mockResolvedValue([{
     id: cardId,
     projectId,
+    type: 'issue',
+    parentCardId: null,
     number: 1,
     key: 'CF-1',
     rank: 1,
@@ -53,6 +55,9 @@ test('lists ready board cards, including completed cards', async () => {
   await expect(handler(createEvent())).resolves.toEqual([{
     id: cardId,
     key: 'CF-1',
+    type: 'issue',
+    parentCardId: null,
+    parentCardKey: null,
     rank: 1,
     title: 'Board card',
     backlogSection: 'ready',

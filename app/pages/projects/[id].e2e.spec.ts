@@ -62,6 +62,99 @@ afterAll(async () => {
 describe('project page', async () => {
   await setup({ browser: true })
 
+  test('shows the subtask icon in its own backlog column only while the issue has subtasks', { timeout: 60_000 }, async () => {
+    const page = await createPage('/login')
+    const account = await createTestAccount()
+    email = account.email
+    await loginTestAccount(page, account)
+    const [owner] = await database.select().from(user).where(eq(user.email, account.email))
+    if (!owner) throw new Error('Project owner was not found')
+    userId = owner.id
+    const [createdProject] = await database.insert(project)
+      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .returning()
+    if (!createdProject) throw new Error('Project was not returned')
+    projectId = createdProject.id
+    await database.insert(card).values([
+      { projectId, number: 1, rank: 1, title: 'Release checklist' },
+      { projectId, number: 2, rank: 2, title: 'No subtasks here' }
+    ])
+
+    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    const title = page.locator('[data-card-key="CF-1"]')
+    const subtaskCell = title.locator('xpath=ancestor::td/following-sibling::td[1]')
+    const icon = subtaskCell.locator('[class*="subtask"]')
+    await title.waitFor()
+    expect(await icon.count()).toBe(0)
+    await title.click()
+    await page.getByRole('button', { name: 'Add subtask' }).click()
+    await page.getByPlaceholder('Add a task').fill('Write release notes')
+    await page.getByRole('button', { name: 'Add', exact: true }).last().click()
+    await page.getByText('Write release notes', { exact: true }).waitFor()
+    await expect.poll(() => icon.isVisible()).toBe(true)
+    expect(await title.locator('[class*="subtask"]').count()).toBe(0)
+
+    await page.getByRole('button', { name: 'Close card details' }).click()
+    await page.waitForURL(url => !url.searchParams.has('card'))
+    await page.reload()
+    await expect.poll(() => icon.isVisible()).toBe(true)
+    const emptySubtaskCell = page.locator('[data-card-key="CF-2"]')
+      .locator('xpath=ancestor::td/following-sibling::td[1]')
+    expect((await emptySubtaskCell.innerText()).trim()).toBe('')
+    await title.click()
+    await page.getByRole('button', { name: 'More actions for CF-3' }).click()
+    await page.getByRole('menuitem', { name: 'Delete CF-3' }).click()
+    await expect.poll(() => icon.count()).toBe(0)
+  })
+
+  test('reorders subtasks by dragging and keeps the order after reload', { timeout: 60_000 }, async () => {
+    const page = await createPage('/login')
+    const account = await createTestAccount()
+    email = account.email
+    await loginTestAccount(page, account)
+    const [owner] = await database.select().from(user).where(eq(user.email, account.email))
+    if (!owner) throw new Error('Project owner was not found')
+    userId = owner.id
+    const [createdProject] = await database.insert(project)
+      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .returning()
+    if (!createdProject) throw new Error('Project was not returned')
+    projectId = createdProject.id
+    const [issue] = await database.insert(card)
+      .values({ projectId, number: 1, rank: 1, title: 'Release checklist' })
+      .returning()
+    if (!issue) throw new Error('Issue was not returned')
+    await database.insert(card).values([
+      { projectId, number: 2, rank: 2, title: 'First task', type: 'task', parentCardId: issue.id },
+      { projectId, number: 3, rank: 3, title: 'Second task', type: 'task', parentCardId: issue.id },
+      { projectId, number: 4, rank: 4, title: 'Third task', type: 'task', parentCardId: issue.id }
+    ])
+
+    await page.goto(new URL(`/projects/${projectId}?card=CF-1`, page.url()).href)
+    const list = page.getByRole('region', { name: 'Subtasks' }).getByRole('list')
+    const order = () => list.getByRole('link').allTextContents()
+    await expect.poll(order).toEqual(['CF-2', 'CF-3', 'CF-4'])
+    expect(await list.getByTitle('Drag to reorder CF-4').getAttribute('draggable', { timeout: 1500 })).toBe('true')
+    const drag = async (source: string, target: string, edge: 'top' | 'bottom') => {
+      const row = list.getByRole('listitem').filter({ has: page.getByRole('link', { name: target, exact: true }) })
+      const box = await row.boundingBox()
+      if (!box) throw new Error('Drop target is not visible')
+      const [response] = await Promise.all([
+        page.waitForResponse(response => response.url().endsWith(`/cards/${source}/tasks/position`) && response.request().method() === 'PATCH'),
+        list.getByTitle(`Drag to reorder ${source}`).dragTo(row, {
+          targetPosition: { x: 24, y: edge === 'top' ? 5 : box.height - 5 }
+        })
+      ])
+      expect(response.ok()).toBe(true)
+    }
+    await drag('CF-4', 'CF-2', 'top')
+    await expect.poll(order).toEqual(['CF-4', 'CF-2', 'CF-3'])
+    await drag('CF-2', 'CF-3', 'bottom')
+    await expect.poll(order).toEqual(['CF-4', 'CF-3', 'CF-2'])
+    await page.reload()
+    await expect.poll(order).toEqual(['CF-4', 'CF-3', 'CF-2'])
+  })
+
   test('shows its workflow and creates a card', { timeout: 60_000 }, async () => {
     const page = await createPage('/login')
     const account = await createTestAccount({ name: 'Project Owner' })
@@ -164,9 +257,8 @@ describe('project page', async () => {
     const board = page.locator('[data-board-list]')
     await expect.poll(() => board.isVisible()).toBe(true)
     await expect.poll(() => page.locator('[data-backlog-list]').count()).toBe(0)
-    await expect.poll(() => board.locator('[draggable="true"]').count()).toBe(0)
     await expect.poll(
-      () => board.locator('[data-board-column="todo"] [data-board-card]').evaluateAll(
+      () => board.locator('[data-board-column="todo"] [data-board-card][draggable="true"]').evaluateAll(
         cards => cards.map(card => card.getAttribute('data-board-card'))
       )
     ).toEqual(['CF-2', 'CF-1'])

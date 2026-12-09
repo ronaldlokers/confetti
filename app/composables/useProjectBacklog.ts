@@ -39,6 +39,11 @@ export function useProjectBacklog(projectId: string) {
       meta: { class: { td: 'px-4 py-0' } }
     },
     {
+      id: 'subtasks',
+      header: t('cards.detail.tasks.title'),
+      meta: { class: { th: 'w-10', td: 'w-10 px-2 py-0 text-center' } }
+    },
+    {
       id: 'status',
       header: t('cards.detail.statusLabel'),
       meta: { class: { th: 'w-32 text-right', td: 'relative w-32 px-4 py-0 text-right' } }

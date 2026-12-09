@@ -1,11 +1,14 @@
 import { relations, sql } from 'drizzle-orm'
-import { check, integer, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
+import { check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 
 import {
   CARD_BACKLOG_SECTIONS,
   CARD_STATUSES,
+  CARD_TYPES,
   type CardBacklogSection,
-  type CardStatus
+  type CardStatus,
+  type CardType
 } from '../../../shared/constants/card'
 import { project } from './project'
 
@@ -16,6 +19,12 @@ export const card = pgTable(
     projectId: uuid('project_id')
       .notNull()
       .references(() => project.id, { onDelete: 'restrict' }),
+    type: varchar('type', { length: 20 })
+      .$type<CardType>()
+      .default('issue')
+      .notNull(),
+    parentCardId: uuid('parent_card_id')
+      .references((): AnyPgColumn => card.id, { onDelete: 'restrict' }),
     number: integer('number').notNull(),
     rank: integer('rank').notNull(),
     title: varchar('title', { length: 200 }).notNull(),
@@ -37,8 +46,17 @@ export const card = pgTable(
   table => [
     uniqueIndex('card_project_id_number_unique').on(table.projectId, table.number),
     uniqueIndex('card_project_id_rank_unique').on(table.projectId, table.rank),
+    index('card_parent_id_rank_index').on(table.parentCardId, table.rank),
     check('card_number_positive', sql`${table.number} > 0`),
     check('card_rank_positive', sql`${table.rank} > 0`),
+    check(
+      'card_type_parent_valid',
+      sql`(${table.type} = 'task' and ${table.parentCardId} is not null) or (${table.type} <> 'task' and ${table.parentCardId} is null)`
+    ),
+    check(
+      'card_type_valid',
+      sql`${table.type} in (${sql.raw(CARD_TYPES.map(value => `'${value}'`).join(', '))})`
+    ),
     check('card_title_not_blank', sql`length(trim(${table.title})) > 0`),
     check(
       'card_backlog_section_valid',
@@ -55,5 +73,10 @@ export const cardRelations = relations(card, ({ one }) => ({
   project: one(project, {
     fields: [card.projectId],
     references: [project.id]
+  }),
+  parent: one(card, {
+    fields: [card.parentCardId],
+    references: [card.id],
+    relationName: 'card_parent'
   })
 }))

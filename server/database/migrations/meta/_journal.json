@@ -36,6 +36,20 @@
       "when": 1796335070406,
       "tag": "0004_bizarre_azazel",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796822631463,
+      "tag": "0005_loose_sway",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796829262941,
+      "tag": "0006_reuse_card_rank",
+      "breakpoints": true
     }
   ]
 }

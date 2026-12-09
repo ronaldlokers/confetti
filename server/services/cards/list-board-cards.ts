@@ -22,7 +22,7 @@ export async function listBoardCards(
   const cards = await database
     .select()
     .from(card)
-    .where(and(eq(card.projectId, projectId), eq(card.backlogSection, 'ready')))
+    .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), eq(card.backlogSection, 'ready')))
     .orderBy(asc(card.rank))
 
   return cards.map(card => ({

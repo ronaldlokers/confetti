@@ -119,6 +119,9 @@ test('defines the public card response', () => {
   expect(response).toEqual({
     id: expect.any(String),
     key: 'CF-42',
+    type: 'issue',
+    parentCardId: null,
+    parentCardKey: null,
     title: 'Create a card',
     description: null,
     backlogSection: 'inbox',

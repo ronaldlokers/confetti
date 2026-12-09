@@ -9,12 +9,21 @@ const props = defineProps<{ card: CardDetailResponse }>()
 const { t } = useI18n()
 const toast = useToast()
 const projectStore = useProjectStore()
+const route = useRoute()
 const currentCard = computed(() => projectStore.cardDetailByKey(props.card.key) ?? props.card)
 const editingTitle = ref(false)
 const titleDraft = ref('')
 const editingDescription = ref(false)
 const descriptionDraft = ref('')
 const updating = ref(false)
+
+function cardLink(key: string) {
+  if (!route.path.startsWith('/projects/')) return `/cards/${key}`
+  return {
+    path: route.path.endsWith('/board') ? route.path : `/projects/${currentCard.value.project.id}`,
+    query: { ...route.query, card: key }
+  }
+}
 
 function startTitleEditing() {
   titleDraft.value = currentCard.value.title
@@ -141,12 +150,34 @@ function statusColor(status: CardStatus): NonNullable<BadgeProps['color']> {
     data-card-detail
   >
     <header class="space-y-2">
-      <NuxtLink
-        :to="`/cards/${currentCard.key}`"
-        class="inline-flex rounded text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-      >
-        {{ currentCard.key }}
-      </NuxtLink>
+      <div class="flex items-center gap-2 text-sm font-medium">
+        <template v-if="currentCard.parentCardKey">
+          <NuxtLink
+            :to="cardLink(currentCard.parentCardKey)"
+            class="inline-flex items-center gap-1 rounded text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            <UIcon
+              name="i-tabler-file-description-filled"
+              class="size-4 text-muted"
+              aria-hidden="true"
+            />
+            {{ currentCard.parentCardKey }}
+          </NuxtLink>
+          <span class="text-muted">/</span>
+        </template>
+        <NuxtLink
+          :to="`/cards/${currentCard.key}`"
+          class="inline-flex items-center gap-1 rounded text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+        >
+          <UIcon
+            v-if="currentCard.type === 'task'"
+            name="i-tabler-checkbox"
+            class="size-4 text-muted"
+            aria-hidden="true"
+          />
+          {{ currentCard.key }}
+        </NuxtLink>
+      </div>
       <div class="flex items-start gap-2">
         <div
           v-if="editingTitle"
@@ -261,6 +292,13 @@ function statusColor(status: CardStatus): NonNullable<BadgeProps['color']> {
           </p>
         </template>
       </section>
+
+      <CardTasks
+        v-if="currentCard.type === 'issue'"
+        :project-id="currentCard.project.id"
+        :parent-card-key="currentCard.key"
+        :tasks="currentCard.tasks"
+      />
 
       <aside
         class="border-t border-default pt-6"
