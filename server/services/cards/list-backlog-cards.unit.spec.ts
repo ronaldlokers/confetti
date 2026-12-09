@@ -9,6 +9,7 @@ import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { listBacklogCards } from './list-backlog-cards'
+import { listBoardCards } from './list-board-cards'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -65,6 +66,7 @@ test('lists unfinished cards for an owned project in global rank order', async (
           number: 3,
           rank: 2,
           title: 'Completed',
+          backlogSection: 'ready',
           status: 'done'
         },
         {
@@ -92,6 +94,14 @@ test('lists unfinished cards for an owned project in global rank order', async (
       await expect(listBacklogCards(transaction, emptyProject.id, ownerId))
         .resolves.toEqual([])
       await expect(listBacklogCards(transaction, ownedProject.id, otherOwnerId))
+        .resolves.toBeUndefined()
+
+      const boardCards = await listBoardCards(transaction, ownedProject.id, ownerId)
+      expect(boardCards?.map(card => ({ key: card.key, status: card.status }))).toEqual([
+        { key: 'CF-3', status: 'done' },
+        { key: 'CF-1', status: 'todo' }
+      ])
+      await expect(listBoardCards(transaction, ownedProject.id, otherOwnerId))
         .resolves.toBeUndefined()
       transaction.rollback()
     })

@@ -1,0 +1,77 @@
+import type { RequestEvent } from 'nuxt/server'
+import { beforeEach, expect, test, vi } from 'vitest'
+
+import { useDatabase } from '#server/database'
+import { listBoardCards } from '#server/services/cards/list-board-cards'
+import { requireUser } from '#server/utils/require-user'
+import handler from './index.get'
+
+vi.mock('#server/database', () => ({ useDatabase: vi.fn() }))
+vi.mock('#server/services/cards/list-board-cards', () => ({ listBoardCards: vi.fn() }))
+vi.mock('#server/utils/require-user', () => ({ requireUser: vi.fn() }))
+
+const projectId = '1a8c4cb2-bcaa-45e9-930b-81a46cc86319'
+const cardId = '4c7a097e-7539-4c7d-a216-8a63bca91432'
+const database = {}
+const authenticatedUser = { id: 'user-id' }
+
+function createEvent(id = projectId) {
+  const req = new Request(`http://localhost/api/v1/projects/${id}/board/cards`)
+
+  return {
+    req,
+    url: new URL(req.url),
+    res: { status: 200, headers: new Headers() },
+    context: { params: { id } }
+  } satisfies RequestEvent
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  vi.mocked(useDatabase).mockReturnValue(database as never)
+  vi.mocked(requireUser).mockResolvedValue(authenticatedUser as never)
+})
+
+test('lists ready board cards, including completed cards', async () => {
+  const createdAt = new Date('2026-12-06T10:00:00.000Z')
+  const updatedAt = new Date('2026-12-06T11:00:00.000Z')
+
+  vi.mocked(listBoardCards).mockResolvedValue([{
+    id: cardId,
+    projectId,
+    number: 1,
+    key: 'CF-1',
+    rank: 1,
+    title: 'Board card',
+    description: 'Not returned in the list response',
+    backlogSection: 'ready',
+    status: 'done',
+    createdAt,
+    updatedAt
+  }])
+
+  await expect(handler(createEvent())).resolves.toEqual([{
+    id: cardId,
+    key: 'CF-1',
+    rank: 1,
+    title: 'Board card',
+    backlogSection: 'ready',
+    status: 'done',
+    createdAt: createdAt.toISOString(),
+    updatedAt: updatedAt.toISOString()
+  }])
+  expect(listBoardCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id)
+})
+
+test('returns not found for an invalid project id', async () => {
+  await expect(handler(createEvent('not-a-project-id'))).rejects.toMatchObject({ statusCode: 404 })
+  expect(listBoardCards).not.toHaveBeenCalled()
+})
+
+test('rejects anonymous requests before listing board cards', async () => {
+  const unauthorized = Object.assign(new Error('Unauthorized'), { status: 401 })
+  vi.mocked(requireUser).mockRejectedValue(unauthorized)
+
+  await expect(handler(createEvent())).rejects.toBe(unauthorized)
+  expect(listBoardCards).not.toHaveBeenCalled()
+})
