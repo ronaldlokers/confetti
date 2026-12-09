@@ -1,5 +1,5 @@
 import { relations, sql } from 'drizzle-orm'
-import { check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
+import { check, foreignKey, index, integer, pgTable, text, timestamp, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 
 import {
@@ -25,6 +25,7 @@ export const card = pgTable(
       .notNull(),
     parentCardId: uuid('parent_card_id')
       .references((): AnyPgColumn => card.id, { onDelete: 'restrict' }),
+    epicId: uuid('epic_id'),
     number: integer('number').notNull(),
     rank: integer('rank').notNull(),
     title: varchar('title', { length: 200 }).notNull(),
@@ -46,7 +47,17 @@ export const card = pgTable(
   table => [
     uniqueIndex('card_project_id_number_unique').on(table.projectId, table.number),
     uniqueIndex('card_project_id_rank_unique').on(table.projectId, table.rank),
+    unique('card_project_id_id_unique').on(table.projectId, table.id),
+    foreignKey({
+      name: 'card_project_id_epic_id_fk',
+      columns: [table.projectId, table.epicId],
+      foreignColumns: [table.projectId, table.id]
+    }).onDelete('restrict'),
+    index('card_project_id_epic_id_rank_index')
+      .on(table.projectId, table.epicId, table.rank)
+      .where(sql`${table.epicId} is not null`),
     index('card_parent_id_rank_index').on(table.parentCardId, table.rank),
+    check('card_epic_membership_valid', sql`${table.epicId} is null or (${table.type} = 'issue' and ${table.epicId} <> ${table.id})`),
     check('card_number_positive', sql`${table.number} > 0`),
     check('card_rank_positive', sql`${table.rank} > 0`),
     check(

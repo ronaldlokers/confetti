@@ -23,6 +23,7 @@ export default defineEventHandler(async (event) => {
   return cardListResponseSchema.parse(cards.map(card => ({
     id: card.id,
     key: card.key,
+    epic: card.epic,
     title: card.title,
     backlogSection: card.backlogSection,
     status: card.status,

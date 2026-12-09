@@ -6,8 +6,8 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
-import type { CreateCardInput } from '#shared/contracts/card'
-import { createCardSchema } from '#shared/contracts/card'
+import type { CreateCardInput, CreateEpicInput } from '#shared/contracts/card'
+import { createCardSchema, createEpicSchema } from '#shared/contracts/card'
 import { cardCreatedEventSchema } from '#shared/events/card'
 import { allocateCardNumberAndRank } from './allocate-card-number-and-rank'
 
@@ -26,8 +26,20 @@ export async function createCard(
   projectId: string,
   input: CreateCardInput
 ) {
-  const values = createCardSchema.parse(input)
+  return createProjectCard(database, actorId, projectId, 'issue', createCardSchema.parse(input))
+}
 
+export async function createEpic(database: TransactionalDatabase, actorId: string, projectId: string, input: CreateEpicInput) {
+  return createProjectCard(database, actorId, projectId, 'epic', createEpicSchema.parse(input))
+}
+
+async function createProjectCard(
+  database: TransactionalDatabase,
+  actorId: string,
+  projectId: string,
+  type: 'issue' | 'epic',
+  values: CreateCardInput | CreateEpicInput
+) {
   return database.transaction(async (transaction) => {
     const [ownedProject] = await transaction
       .select({ prefix: project.prefix })
@@ -41,7 +53,7 @@ export async function createCard(
     const allocation = await allocateCardNumberAndRank(transaction, projectId)
     const [created] = await transaction
       .insert(card)
-      .values({ projectId, ...values, ...allocation })
+      .values({ projectId, type, ...values, ...allocation })
       .returning()
 
     if (!created) {
@@ -59,6 +71,7 @@ export async function createCard(
       aggregateId: created.id,
       payload: {
         key,
+        ...(type === 'epic' ? { type } : {}),
         title: created.title,
         description: created.description,
         backlogSection: created.backlogSection,

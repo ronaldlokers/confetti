@@ -24,13 +24,13 @@ useSeoMeta({ title: `[${currentCard.key}] ${currentCard.title}` })
 <template>
   <UContainer class="py-16">
     <UButton
-      :to="`/projects/${currentCard.project.id}`"
+      :to="`/projects/${currentCard.project.id}${currentCard.type === 'epic' ? '/epics' : ''}`"
       icon="i-tabler-arrow-left"
       color="neutral"
       variant="link"
       class="mb-4 px-0"
     >
-      {{ $t('cards.detail.backToBacklog', { project: currentCard.project.name }) }}
+      {{ $t(currentCard.type === 'epic' ? 'projects.epics.back' : 'cards.detail.backToBacklog', { project: currentCard.project.name }) }}
     </UButton>
 
     <CardDetail :card="currentCard" />

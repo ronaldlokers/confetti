@@ -22,6 +22,7 @@ export async function getCard(
       number: card.number,
       type: card.type,
       parentCardId: card.parentCardId,
+      epicId: card.epicId,
       title: card.title,
       description: card.description,
       backlogSection: card.backlogSection,
@@ -43,23 +44,38 @@ export async function getCard(
 
   if (!result) return
 
-  const tasks = await database
-    .select()
-    .from(card)
-    .where(eq(card.parentCardId, result.id))
-    .orderBy(asc(card.rank))
+  const tasks = result.type === 'issue'
+    ? await database.select().from(card).where(and(
+        eq(card.parentCardId, result.id), eq(card.projectId, result.projectId), eq(card.type, 'task')
+      )).orderBy(asc(card.rank))
+    : []
   const [parent] = result.parentCardId
     ? await database
         .select({ number: card.number })
         .from(card)
-        .where(eq(card.id, result.parentCardId))
+        .where(and(eq(card.id, result.parentCardId), eq(card.projectId, result.projectId)))
         .limit(1)
     : []
 
+  const [epic] = result.epicId
+    ? await database.select({ number: card.number, title: card.title }).from(card).where(and(
+        eq(card.id, result.epicId), eq(card.projectId, result.projectId), eq(card.type, 'epic')
+      )).limit(1)
+    : []
+  const issues = result.type === 'epic'
+    ? await database.select().from(card).where(and(
+        eq(card.epicId, result.id), eq(card.projectId, result.projectId), eq(card.type, 'issue')
+      )).orderBy(asc(card.rank))
+    : []
+
+  const keyFor = (number: number) => `${result.keyPrefix}-${number}`
+
   return {
     ...result,
-    key: `${result.keyPrefix}-${result.number}`,
-    parentCardKey: parent ? `${result.keyPrefix}-${parent.number}` : null,
-    tasks: tasks.map(task => ({ ...task, key: `${result.keyPrefix}-${task.number}` }))
+    key: keyFor(result.number),
+    parentCardKey: parent ? keyFor(parent.number) : null,
+    tasks: tasks.map(task => ({ ...task, key: keyFor(task.number) })),
+    epic: epic ? { key: keyFor(epic.number), title: epic.title } : null,
+    issues: issues.map(issue => ({ ...issue, key: keyFor(issue.number) }))
   }
 }

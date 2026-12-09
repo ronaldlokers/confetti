@@ -2,14 +2,15 @@ import type { RequestEvent } from 'nuxt/server'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { useDatabase } from '#server/database'
-import { CardNotFoundError, updateCard } from '#server/services/cards/update-card'
+import { CardNotFoundError, EpicStatusUpdateError, updateCard } from '#server/services/cards/update-card'
 import { requireUser } from '#server/utils/require-user'
 import handler from './[key].patch'
 
 vi.mock('#server/database', () => ({ useDatabase: vi.fn() }))
 vi.mock('#server/services/cards/update-card', () => ({
   updateCard: vi.fn(),
-  CardNotFoundError: class CardNotFoundError extends Error {}
+  CardNotFoundError: class CardNotFoundError extends Error {},
+  EpicStatusUpdateError: class EpicStatusUpdateError extends Error {}
 }))
 vi.mock('#server/utils/require-user', () => ({ requireUser: vi.fn() }))
 
@@ -38,39 +39,39 @@ beforeEach(() => {
   vi.mocked(requireUser).mockResolvedValue(authenticatedUser as never)
 })
 
-test('updates card details and status', async () => {
+test('preserves the epic type when updating a card', async () => {
   const createdAt = new Date('2026-12-04T10:00:00.000Z')
   const updatedAt = new Date('2026-12-06T10:00:00.000Z')
   vi.mocked(updateCard).mockResolvedValue({
     id: cardId,
     projectId: '1a8c4cb2-bcaa-45e9-930b-81a46cc86319',
-    type: 'issue',
+    type: 'epic',
     parentCardId: null,
+    epicId: null,
     number: 1,
     rank: 2,
     key: 'CF-1',
     title: 'Updated title',
     description: 'Updated description',
     backlogSection: 'ready',
-    status: 'in_progress',
+    status: 'todo',
     createdAt,
     updatedAt
   })
 
   await expect(handler(createEvent({
     title: 'Updated title',
-    description: 'Updated description',
-    status: 'in_progress'
+    description: 'Updated description'
   }))).resolves.toMatchObject({
     key: 'CF-1',
+    type: 'epic',
     title: 'Updated title',
     description: 'Updated description',
-    status: 'in_progress'
+    status: 'todo'
   })
   expect(updateCard).toHaveBeenCalledWith(database, authenticatedUser.id, 'CF-1', {
     title: 'Updated title',
-    description: 'Updated description',
-    status: 'in_progress'
+    description: 'Updated description'
   })
 })
 
@@ -87,4 +88,10 @@ test('returns not found for a missing or foreign card', async () => {
   vi.mocked(updateCard).mockRejectedValue(new CardNotFoundError())
 
   await expect(handler(createEvent({ status: 'done' }))).rejects.toMatchObject({ statusCode: 404 })
+})
+
+test('rejects direct epic status updates', async () => {
+  vi.mocked(updateCard).mockRejectedValue(new EpicStatusUpdateError())
+
+  await expect(handler(createEvent({ status: 'done' }))).rejects.toMatchObject({ statusCode: 422 })
 })

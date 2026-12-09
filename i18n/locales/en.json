@@ -49,6 +49,21 @@
       "yesterday": "YESTERDAY",
       "daysAgo": "{count} DAYS AGO"
     },
+    "epics": {
+      "title": "Epics",
+      "epic": "Epic",
+      "name": "Epic title",
+      "create": "Create epic",
+      "empty": "No epics yet. Create one to group related issues.",
+      "loadError": "We couldn't load this project's epics.",
+      "createError": "We couldn't create the epic. Try again.",
+      "assignError": "We couldn't change the epic. Try again.",
+      "none": "No epic",
+      "back": "{project} epics",
+      "linkedIssues": "Linked issues",
+      "noIssues": "No issues are linked to this epic yet.",
+      "progress": "{done} of {total} issues completed"
+    },
     "create": {
       "title": "Create a project",
       "description": "Give your project a name and a short prefix for card keys.",

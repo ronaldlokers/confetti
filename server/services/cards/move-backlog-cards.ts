@@ -60,7 +60,7 @@ export async function moveBacklogCards(
       .where(eq(card.projectId, projectId))
       .orderBy(asc(card.rank))
     const keyFor = (item: typeof card.$inferSelect) => `${ownedProject.prefix}-${item.number}`
-    const cardsByKey = new Map(projectCards.map(item => [keyFor(item), item]))
+    const cardsByKey = new Map(projectCards.filter(item => item.type === 'issue').map(item => [keyFor(item), item]))
     const selectedCards = values.cardKeys.map(key => cardsByKey.get(key))
 
     if (selectedCards.some(item => !item)) {
@@ -82,7 +82,7 @@ export async function moveBacklogCards(
     }
 
     const sourceCards = projectCards.filter(item =>
-      item.status !== 'done' && isSourceSection(item.backlogSection)
+      item.type === 'issue' && item.status !== 'done' && isSourceSection(item.backlogSection)
     )
     const expectedCards = toIndex > fromIndex
       ? sourceCards.slice(0, movedCards.length)
@@ -96,7 +96,7 @@ export async function moveBacklogCards(
     const movedIds = new Set(movedCards.map(item => item.id))
     const reorderedCards = projectCards.filter(item => !movedIds.has(item.id))
     const targetCards = reorderedCards.filter(item =>
-      item.status !== 'done' && item.backlogSection === values.toSection
+      item.type === 'issue' && item.status !== 'done' && item.backlogSection === values.toSection
     )
     let insertionIndex: number
 
@@ -106,7 +106,7 @@ export async function moveBacklogCards(
       insertionIndex = toIndex > fromIndex ? targetIndex + 1 : targetIndex
     } else {
       insertionIndex = reorderedCards.findIndex(item =>
-        item.status !== 'done'
+        item.type === 'issue' && item.status !== 'done'
         && CARD_BACKLOG_SECTIONS.indexOf(item.backlogSection) < toIndex
       )
 

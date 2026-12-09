@@ -19,6 +19,13 @@ export class CardNotFoundError extends Error {
   }
 }
 
+export class EpicStatusUpdateError extends Error {
+  constructor() {
+    super('Epic status cannot be set directly')
+    this.name = 'EpicStatusUpdateError'
+  }
+}
+
 export async function updateCard(
   database: TransactionalDatabase,
   actorId: string,
@@ -44,6 +51,10 @@ export async function updateCard(
 
     if (!existing) {
       throw new CardNotFoundError()
+    }
+
+    if (existing.card.type === 'epic' && values.status !== undefined) {
+      throw new EpicStatusUpdateError()
     }
 
     const changes = Object.fromEntries(

@@ -128,14 +128,15 @@ export const useProjectStore = defineStore('project', () => {
       rank: card.rank,
       createdAt: card.createdAt,
       updatedAt: card.updatedAt,
-      ...('tasks' in card ? { hasSubtasks: card.tasks.length > 0 } : {})
+      ...('tasks' in card ? { hasSubtasks: card.tasks.length > 0 } : {}),
+      ...('epic' in card ? { epic: card.epic } : {})
     }
     const index = cards.value.findIndex(item => item.id === card.id)
     const boardIndex = boardCards.value.findIndex(item => item.id === card.id)
-    if (summary.backlogSection === 'ready') {
+    if (summary.type === 'issue' && summary.backlogSection === 'ready') {
       boardCards.value = boardIndex < 0
-        ? [...boardCards.value, summary]
-        : boardCards.value.map(item => item.id === card.id ? summary : item)
+        ? [...boardCards.value, { ...cards.value[index], ...summary }]
+        : boardCards.value.map(item => item.id === card.id ? { ...item, ...summary } : item)
     } else if (boardIndex >= 0) {
       boardCards.value = boardCards.value.filter(item => item.id !== card.id)
     }
@@ -147,8 +148,15 @@ export const useProjectStore = defineStore('project', () => {
           : detail
       ])
     )
-    if (summary.status === 'done') {
+    if (summary.type !== 'issue' || summary.status === 'done') {
       if (index >= 0) cards.value = cards.value.filter(item => item.id !== card.id)
+      if (summary.type === 'epic') {
+        const renameEpic = (item: CardSummaryResponse) => item.epic?.key === summary.key
+          ? { ...item, epic: { key: summary.key, title: summary.title } }
+          : item
+        cards.value = cards.value.map(renameEpic)
+        boardCards.value = boardCards.value.map(renameEpic)
+      }
       return
     }
     if (index < 0) {
@@ -245,6 +253,21 @@ export const useProjectStore = defineStore('project', () => {
       return card
     } finally {
       if (detailRequestController === controller) detailRequestController = undefined
+    }
+  }
+
+  async function assignEpic(key: string, epicKey: string | null) {
+    const updated = await apiFetch<CardDetailResponse>(`/api/v1/cards/${encodeURIComponent(key)}/epic`, {
+      method: 'PATCH', body: { epicKey }
+    })
+    const updateEpic = (card: CardSummaryResponse) => card.id === updated.id ? { ...card, epic: updated.epic } : card
+    cards.value = cards.value.map(updateEpic)
+    boardCards.value = boardCards.value.map(updateEpic)
+    const current = details.value[key]
+    if (!current || current.id !== updated.id) return
+    details.value = {
+      ...details.value,
+      [key]: { ...current, epic: updated.epic }
     }
   }
 
@@ -528,6 +551,7 @@ export const useProjectStore = defineStore('project', () => {
     loadCard,
     createCard,
     updateCard,
+    assignEpic,
     moveCard,
     moveBoardCard,
     createTask,

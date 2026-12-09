@@ -3,17 +3,20 @@ import type { ProjectResponse } from '#shared/contracts/project'
 
 const props = defineProps<{
   project: ProjectResponse
-  initialTab: 'backlog' | 'board'
+  initialTab: 'backlog' | 'board' | 'epics'
 }>()
 const route = useRoute()
 const { t } = useI18n()
 const tabs = computed(() => [
   { label: t('projects.detail.backlog'), value: 'backlog', icon: 'i-tabler-list' },
-  { label: t('projects.detail.board'), value: 'board', icon: 'i-tabler-layout-kanban' }
+  { label: t('projects.detail.board'), value: 'board', icon: 'i-tabler-layout-kanban' },
+  { label: t('projects.epics.title'), value: 'epics', icon: 'i-tabler-bolt' }
 ])
-const selectedTab = ref<'backlog' | 'board'>(
-  route.path.endsWith('/board') ? 'board' : props.initialTab
-)
+const selectedTab = computed(() => {
+  if (route.path.endsWith('/board')) return 'board'
+  if (route.path.endsWith('/epics')) return 'epics'
+  return props.initialTab
+})
 const isDesktop = ref<boolean>()
 const detailPanelWidth = ref(520)
 const resizingPanel = ref(false)
@@ -23,8 +26,8 @@ const selectedCardKey = computed(() => {
 })
 
 function selectTab(value: string | number) {
-  selectedTab.value = value === 'board' ? 'board' : 'backlog'
-  return navigateTo(value === 'board' ? `/projects/${props.project.id}/board` : `/projects/${props.project.id}`)
+  const tab = value === 'board' || value === 'epics' ? value : 'backlog'
+  return navigateTo(`/projects/${props.project.id}${tab === 'backlog' ? '' : `/${tab}`}`)
 }
 
 function selectCard(cardKey: string) {
@@ -114,7 +117,7 @@ useSeoMeta({ title: props.project.name })
       <div
         class="mt-2 flex-none"
         data-card-layout
-        :style="selectedCardKey ? { paddingInlineEnd: `${detailPanelWidth}px` } : undefined"
+        :style="isDesktop && selectedCardKey && selectedTab === 'backlog' ? { paddingInlineEnd: `${detailPanelWidth}px` } : undefined"
       >
         <div class="flex items-stretch gap-4">
           <div class="min-w-0 flex-1">
@@ -124,9 +127,13 @@ useSeoMeta({ title: props.project.name })
               @select="selectCard"
             />
             <ProjectsProjectBoard
-              v-else
+              v-else-if="selectedTab === 'board'"
               :project-id="project.id"
               @select="selectCard"
+            />
+            <ProjectsProjectEpics
+              v-else
+              :project-id="project.id"
             />
           </div>
           <aside
@@ -172,7 +179,7 @@ useSeoMeta({ title: props.project.name })
       </USlideover>
 
       <UModal
-        v-if="selectedCardKey && selectedTab === 'board'"
+        v-if="selectedCardKey && selectedTab !== 'backlog'"
         :open="true"
         :dismissible="true"
         :close="false"

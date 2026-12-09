@@ -50,6 +50,13 @@
       "when": 1796829262941,
       "tag": "0006_reuse_card_rank",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796833120772,
+      "tag": "0007_epic_membership",
+      "breakpoints": true
     }
   ]
 }

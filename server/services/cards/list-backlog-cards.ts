@@ -21,6 +21,7 @@ export async function listBacklogCards(
   if (!ownedProject) return
 
   const task = alias(card, 'task')
+  const epic = alias(card, 'epic')
   const subtasks = database.select({ one: sql`1` }).from(task).where(and(
     eq(task.parentCardId, card.id),
     eq(task.projectId, card.projectId)
@@ -28,14 +29,17 @@ export async function listBacklogCards(
   const cards = await database
     .select({
       ...getTableColumns(card),
-      hasSubtasks: sql<boolean>`exists ${subtasks}`
+      hasSubtasks: sql<boolean>`exists ${subtasks}`,
+      epic: { number: epic.number, title: epic.title }
     })
     .from(card)
+    .leftJoin(epic, and(eq(epic.id, card.epicId), eq(epic.projectId, card.projectId), eq(epic.type, 'epic')))
     .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), ne(card.status, 'done')))
     .orderBy(asc(card.rank))
 
-  return cards.map(card => ({
+  return cards.map(({ epic, ...card }) => ({
     ...card,
-    key: `${ownedProject.prefix}-${card.number}`
+    key: `${ownedProject.prefix}-${card.number}`,
+    epic: epic ? { key: `${ownedProject.prefix}-${epic.number}`, title: epic.title } : null
   }))
 }
