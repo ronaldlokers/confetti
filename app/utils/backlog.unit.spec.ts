@@ -38,7 +38,36 @@ describe('backlog helpers', () => {
 
     expect(preview).toEqual({
       previewSection: 'inbox',
-      cardKeys: ['CF-2', 'CF-3']
+      cardKeys: ['CF-2', 'CF-3'],
+      movingDown: true
+    })
+  })
+
+  test('finds the trailing cards when dragging a boundary upward', () => {
+    const upCards = [
+      { key: 'CF-1', backlogSection: 'ready', rank: 1 },
+      { key: 'CF-2', backlogSection: 'ready', rank: 2 },
+      { key: 'CF-3', backlogSection: 'refined', rank: 3 }
+    ] as CardSummaryResponse[]
+    const rows = new Map([
+      ['CF-1', 100],
+      ['CF-2', 200]
+    ])
+    const preview = boundaryPreview(
+      upCards,
+      'ready',
+      'refined',
+      false,
+      150,
+      key => rows.has(key)
+        ? { offsetHeight: 40, getBoundingClientRect: () => ({ top: rows.get(key)! }) } as unknown as HTMLElement
+        : null
+    )
+
+    expect(preview).toEqual({
+      previewSection: 'ready',
+      cardKeys: ['CF-2'],
+      movingDown: false
     })
   })
 })

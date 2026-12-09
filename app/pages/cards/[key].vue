@@ -1,26 +1,22 @@
 <script setup lang="ts">
-import type { CardDetailResponse } from '#shared/contracts/card'
+import { useProjectStore } from '~/stores/project'
 
 const route = useRoute()
 const cardKey = String(route.params.key)
-const { data: card, error } = await useFetch<CardDetailResponse>(
-  `/api/v1/cards/${encodeURIComponent(cardKey)}`
-)
+const projectStore = useProjectStore()
+let currentCard
 
-if (error.value) {
+try {
+  currentCard = await projectStore.loadCard(cardKey)
+} catch (error) {
+  const status = (error as { status?: number }).status
   throw createError({
-    statusCode: error.value.status === 404 ? 404 : 500,
-    statusMessage: error.value.status === 404
+    statusCode: status === 404 ? 404 : 500,
+    statusMessage: status === 404
       ? 'Card not found'
       : 'Unable to load card'
   })
 }
-
-if (!card.value) {
-  throw createError({ statusCode: 404, statusMessage: 'Card not found' })
-}
-
-const currentCard = card.value
 
 useSeoMeta({ title: `[${currentCard.key}] ${currentCard.title}` })
 </script>

@@ -1,10 +1,14 @@
 import type { BadgeProps, DropdownMenuItem, TableColumn } from '@nuxt/ui'
+import { storeToRefs } from 'pinia'
 
 import { CARD_BACKLOG_DISPLAY_ORDER, CARD_STATUSES, type CardBacklogSection } from '#shared/constants/card'
 import type { CardResponse, CardSummaryResponse, UpdateCardInput } from '#shared/contracts/card'
 import { boundaryPreview, previewBoundaryMove } from '~/utils/backlog'
+import { useProjectStore } from '~/stores/project'
 
 export function useProjectBacklog(projectId: string) {
+  const projectStore = useProjectStore()
+  const { cards } = storeToRefs(projectStore)
   const toast = useToast()
   const { t } = useI18n()
   const highlightedCardId = ref<string>()
@@ -18,8 +22,10 @@ export function useProjectBacklog(projectId: string) {
     toSection: CardBacklogSection
     previewSection: CardBacklogSection
     cardKeys: string[]
+    movingDown: boolean
     pointerId: number
   }>()
+  const boundarySourceCards = ref<CardSummaryResponse[]>()
   const dropTarget = ref<{
     section: CardBacklogSection
     beforeCardKey: string | null
@@ -43,15 +49,10 @@ export function useProjectBacklog(projectId: string) {
       meta: { class: { th: 'w-12', td: 'w-12 px-2 py-0 text-right' } }
     }
   ]
-  const {
-    data: cards,
-    error: backlogError,
-    status: backlogStatus,
-    refresh: refreshBacklog
-  } = useLazyFetch<CardSummaryResponse[]>(
-    `/api/v1/projects/${projectId}/cards`,
-    { default: () => [] }
-  )
+  const backlogError = computed(() => projectStore.error)
+  const backlogLoading = computed(() => projectStore.loading && !cards.value.length)
+
+  void projectStore.load(projectId).catch(() => undefined)
 
   const cardsBySection = computed(() => Object.fromEntries(
     sectionOrder.map(section => [
@@ -59,12 +60,10 @@ export function useProjectBacklog(projectId: string) {
       cards.value.filter(card => card.backlogSection === section)
     ])
   ) as Record<(typeof sectionOrder)[number], CardSummaryResponse[]>)
-  const backlogLoading = computed(() => backlogStatus.value === 'pending' && !cards.value.length)
-
   async function addCreatedCard(card: CardResponse) {
-    cards.value = [...cards.value, card].sort((left, right) => left.rank - right.rank)
+    projectStore.upsertCard(card)
     highlightedCardId.value = card.id
-    await refreshBacklog()
+    await projectStore.refresh()
 
     setTimeout(() => {
       if (highlightedCardId.value === card.id) {
@@ -87,19 +86,12 @@ export function useProjectBacklog(projectId: string) {
   async function updateCard(card: CardSummaryResponse, input: UpdateCardInput) {
     if (updatingCardKey.value) return
 
-    const previousCards = cards.value
     updatingCardKey.value = card.key
-    cards.value = cards.value.map(item => item.id === card.id ? { ...item, ...input } : item)
 
     try {
-      const updated = await $fetch<CardResponse>(`/api/v1/cards/${card.key}`, {
-        method: 'PATCH',
-        body: input
-      })
-      cards.value = cards.value.map(item => item.id === updated.id ? updated : item)
+      const updated = await projectStore.updateCard(card.key, input)
       return updated
     } catch {
-      cards.value = previousCards
       toast.add({
         title: t('cards.backlog.updateError.title'),
         description: t('cards.backlog.updateError.description'),
@@ -144,6 +136,11 @@ export function useProjectBacklog(projectId: string) {
     return cardsBySection.value[section]
   }
 
+  function boundarySectionCards(section: CardBacklogSection) {
+    return (boundarySourceCards.value ?? cards.value)
+      .filter(card => card.backlogSection === section)
+  }
+
   function statusColor(status: CardSummaryResponse['status']): NonNullable<BadgeProps['color']> {
     if (status === 'done') return 'success'
     if (status === 'in_progress') return 'info'
@@ -152,23 +149,26 @@ export function useProjectBacklog(projectId: string) {
 
   function isBoundaryPreviewLine(section: CardBacklogSection, cardKey: string) {
     const drag = boundaryDrag.value
-    if (!drag || drag.previewSection !== section || !drag.cardKeys.length) return false
+    if (!drag || drag.previewSection !== section || isBoundaryPreviewEnd(section)) return false
 
-    const movingDown = sectionOrder.indexOf(drag.fromSection) > sectionOrder.indexOf(drag.toSection)
-    const sectionCardsList = sectionCards(section)
-    const lineCard = movingDown
-      ? sectionCardsList.find(card => !drag.cardKeys.includes(card.key))
+    const sectionCardsList = boundarySectionCards(section)
+    const lineCard = drag.movingDown && drag.cardKeys.length
+      ? sectionCardsList.findLast(card => drag.cardKeys.includes(card.key))
       : sectionCardsList.find(card => drag.cardKeys.includes(card.key))
+        ?? (!drag.cardKeys.length ? sectionCardsList[0] : undefined)
 
     return lineCard?.key === cardKey
   }
 
   function isBoundaryPreviewEnd(section: CardBacklogSection) {
     const drag = boundaryDrag.value
-    if (!drag || drag.previewSection !== section || !drag.cardKeys.length) return false
+    if (!drag || drag.previewSection !== section) return false
 
-    const movingDown = sectionOrder.indexOf(drag.fromSection) > sectionOrder.indexOf(drag.toSection)
-    return movingDown && sectionCards(section).every(card => drag.cardKeys.includes(card.key))
+    const sectionCardsList = boundarySectionCards(section)
+    if (!sectionCardsList.length) return false
+
+    return (!drag.movingDown && !drag.cardKeys.length)
+      || (drag.movingDown && sectionCardsList.every(card => drag.cardKeys.includes(card.key)))
   }
 
   function backlogRowStyle(
@@ -189,35 +189,32 @@ export function useProjectBacklog(projectId: string) {
       style.boxShadow = 'inset 0 0 0 1px var(--ui-primary)'
     }
 
+    const isBoundaryLine = isBoundaryPreviewLine(section, row.original.key)
     if (isDropTarget(section, row.original.key)
-      || isBoundaryPreviewLine(section, row.original.key)
+      || isBoundaryLine
       || (isFirstCard && isDropTarget(section, null))) {
       style.boxShadow = 'inset 0 2px 0 var(--ui-primary)'
+      if (isBoundaryLine && boundaryDrag.value?.movingDown && boundaryDrag.value.cardKeys.length) {
+        style.boxShadow = 'inset 0 -2px 0 var(--ui-primary)'
+      }
     }
 
     return style
   }
 
   async function commitBoundaryMove(
-    sourceCards: CardSummaryResponse[],
     fromSection: CardBacklogSection,
     toSection: CardBacklogSection,
     cardKeys: string[]
   ) {
     if (!cardKeys.length) {
-      cards.value = sourceCards
       return
     }
 
     movingCardId.value = 'boundary'
     try {
-      await $fetch(`/api/v1/projects/${projectId}/backlog/cards`, {
-        method: 'PATCH',
-        body: { fromSection, toSection, cardKeys }
-      })
-      await refreshBacklog()
+      await projectStore.moveBoundary(projectId, { fromSection, toSection, cardKeys })
     } catch {
-      cards.value = sourceCards
       toast.add({
         title: t('cards.backlog.moveError.title'),
         description: t('cards.backlog.moveError.description'),
@@ -235,13 +232,15 @@ export function useProjectBacklog(projectId: string) {
   ) {
     if (event.pointerType === 'touch' || movingCardId.value || boundaryDrag.value) return
 
-    const sourceCards = cards.value
+    const sourceCards = cards.value.map(card => ({ ...card }))
+    boundarySourceCards.value = sourceCards
     const startY = event.clientY
     boundaryDrag.value = {
       fromSection: upperSection,
       toSection: lowerSection,
       previewSection: lowerSection,
       cardKeys: [],
+      movingDown: true,
       pointerId: event.pointerId
     }
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
@@ -254,8 +253,12 @@ export function useProjectBacklog(projectId: string) {
         lowerSection,
         movingDown,
         moveEvent.clientY,
-        cardKey => document.querySelector<HTMLElement>(`[data-card-key="${cardKey}"]`)
+        cardKey => document.querySelector<HTMLElement>(`[data-card-row="${cardKey}"]`)
       )
+      if (boundaryDrag.value.previewSection === preview.previewSection
+        && boundaryDrag.value.movingDown === preview.movingDown
+        && boundaryDrag.value.cardKeys.length === preview.cardKeys.length
+        && boundaryDrag.value.cardKeys.every((key, index) => key === preview.cardKeys[index])) return
       boundaryDrag.value = { ...boundaryDrag.value, ...preview }
     }
 
@@ -273,13 +276,13 @@ export function useProjectBacklog(projectId: string) {
       const cardKeys = finalDrag.cardKeys
       boundaryDrag.value = undefined
       if (endEvent.type === 'pointercancel') {
-        cards.value = sourceCards
+        boundarySourceCards.value = undefined
         return
       }
+      boundarySourceCards.value = undefined
       await commitBoundaryMove(
-        sourceCards,
-        finalDrag.fromSection,
-        finalDrag.toSection,
+        finalDrag.movingDown ? finalDrag.toSection : finalDrag.fromSection,
+        finalDrag.movingDown ? finalDrag.fromSection : finalDrag.toSection,
         cardKeys
       )
     }
@@ -310,7 +313,7 @@ export function useProjectBacklog(projectId: string) {
     const sourceSection = movingDown ? toSection : fromSection
     const targetSection = movingDown ? fromSection : toSection
     previewBoundaryMove(sourceCards, sourceSection, targetSection, cardKeys)
-    void commitBoundaryMove(sourceCards, sourceSection, targetSection, cardKeys)
+    void commitBoundaryMove(sourceSection, targetSection, cardKeys)
   }
 
   function canMoveUp(card: CardSummaryResponse) {
@@ -332,31 +335,11 @@ export function useProjectBacklog(projectId: string) {
   ) {
     if (movingCardId.value || beforeCardKey === movedCard.key) return
 
-    const previousCards = cards.value
-    const nextCards = cards.value.filter(card => card.id !== movedCard.id)
-    let insertionIndex: number
-
-    if (beforeCardKey) {
-      insertionIndex = nextCards.findIndex(card => card.key === beforeCardKey)
-      if (insertionIndex < 0) return
-    } else {
-      const lastSectionIndex = nextCards.findLastIndex(
-        card => card.backlogSection === backlogSection
-      )
-      insertionIndex = lastSectionIndex < 0 ? nextCards.length : lastSectionIndex + 1
-    }
-
-    nextCards.splice(insertionIndex, 0, { ...movedCard, backlogSection })
-    cards.value = nextCards.map((card, index) => ({ ...card, rank: index + 1 }))
     movingCardId.value = movedCard.id
 
     try {
-      await $fetch(`/api/v1/cards/${movedCard.key}/position`, {
-        method: 'PATCH',
-        body: { backlogSection, beforeCardKey }
-      })
+      await projectStore.moveCard(movedCard.key, { backlogSection, beforeCardKey })
     } catch {
-      cards.value = previousCards
       toast.add({
         title: t('cards.backlog.moveError.title'),
         description: t('cards.backlog.moveError.description'),
@@ -366,7 +349,6 @@ export function useProjectBacklog(projectId: string) {
       return
     }
 
-    await refreshBacklog()
     movingCardId.value = undefined
   }
 
@@ -454,6 +436,8 @@ export function useProjectBacklog(projectId: string) {
 
   function showDropTarget(section: CardBacklogSection, beforeCardKey: string | null) {
     if (!draggedCardKey.value || draggedCardKey.value === beforeCardKey) return
+    if (dropTarget.value?.section === section
+      && dropTarget.value.beforeCardKey === beforeCardKey) return
     dropTarget.value = { section, beforeCardKey }
   }
 
@@ -500,6 +484,7 @@ export function useProjectBacklog(projectId: string) {
 
   onBeforeUnmount(() => {
     cleanupBoundaryDrag?.()
+    boundarySourceCards.value = undefined
   })
 
   return {

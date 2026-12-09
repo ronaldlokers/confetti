@@ -3,21 +3,18 @@ import type { BadgeProps } from '@nuxt/ui'
 
 import { CARD_BACKLOG_SECTIONS, CARD_STATUSES, type CardBacklogSection, type CardStatus } from '#shared/constants/card'
 import type { CardDetailResponse } from '#shared/contracts/card'
+import { useProjectStore } from '~/stores/project'
 
 const props = defineProps<{ card: CardDetailResponse }>()
-const emit = defineEmits<{ updated: [card: CardDetailResponse] }>()
 const { t } = useI18n()
 const toast = useToast()
-const currentCard = ref(props.card)
+const projectStore = useProjectStore()
+const currentCard = computed(() => projectStore.cardDetailByKey(props.card.key) ?? props.card)
 const editingTitle = ref(false)
 const titleDraft = ref('')
 const editingDescription = ref(false)
 const descriptionDraft = ref('')
 const updating = ref(false)
-
-watch(() => props.card, (card) => {
-  currentCard.value = card
-})
 
 function startTitleEditing() {
   titleDraft.value = currentCard.value.title
@@ -45,12 +42,7 @@ async function updateCard(input: { title?: string, description?: string | null, 
   updating.value = true
 
   try {
-    const updated = await $fetch<CardDetailResponse>(
-      `/api/v1/cards/${encodeURIComponent(currentCard.value.key)}`,
-      { method: 'PATCH', body: input }
-    )
-    currentCard.value = { ...currentCard.value, ...updated }
-    emit('updated', currentCard.value)
+    await projectStore.updateCard(currentCard.value.key, input)
     return true
   } catch {
     toast.add({
@@ -104,15 +96,10 @@ async function updateBacklogSection(backlogSection: CardBacklogSection) {
   updating.value = true
 
   try {
-    const updated = await $fetch<CardDetailResponse>(
-      `/api/v1/cards/${encodeURIComponent(currentCard.value.key)}/position`,
-      {
-        method: 'PATCH',
-        body: { backlogSection, beforeCardKey: null }
-      }
-    )
-    currentCard.value = { ...currentCard.value, ...updated }
-    emit('updated', currentCard.value)
+    await projectStore.moveCard(currentCard.value.key, {
+      backlogSection,
+      beforeCardKey: null
+    })
   } catch {
     toast.add({
       title: t('cards.detail.moveError.title'),

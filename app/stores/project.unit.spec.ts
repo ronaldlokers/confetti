@@ -1,0 +1,185 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { ref } from 'vue'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+
+import { useProjectStore } from './project'
+
+const apiFetch = vi.fn()
+
+vi.stubGlobal('ref', ref)
+vi.stubGlobal('nextTick', () => Promise.resolve())
+vi.stubGlobal('useRequestFetch', () => apiFetch)
+
+const card = {
+  id: '00000000-0000-4000-8000-000000000001',
+  key: 'CF-1',
+  title: 'Original title',
+  backlogSection: 'inbox' as const,
+  status: 'todo' as const,
+  rank: 1,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z'
+}
+
+describe('project store', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    apiFetch.mockReset()
+  })
+
+  test('isolates cards when switching projects', async () => {
+    apiFetch.mockResolvedValueOnce([card]).mockResolvedValueOnce([])
+    const store = useProjectStore()
+
+    await store.load('project-a')
+    await store.load('project-b')
+    await store.load('project-a')
+
+    expect(store.projectId).toBe('project-a')
+    expect(store.cards).toEqual([card])
+  })
+
+  test('restores a boundary move when the API fails', async () => {
+    apiFetch.mockResolvedValueOnce([card]).mockRejectedValueOnce(new Error('offline'))
+    const store = useProjectStore()
+    await store.load('project-a')
+
+    await expect(store.moveBoundary('project-a', {
+      fromSection: 'inbox',
+      toSection: 'ready',
+      cardKeys: ['CF-1']
+    })).rejects.toThrow('offline')
+
+    expect(store.cards[0]?.backlogSection).toBe('inbox')
+  })
+
+  test('rolls back an optimistic update when the API fails', async () => {
+    apiFetch.mockResolvedValueOnce([card]).mockRejectedValueOnce(new Error('offline'))
+    const store = useProjectStore()
+    await store.load('project-a')
+
+    await expect(store.updateCard('CF-1', { title: 'Changed title' })).rejects.toThrow('offline')
+    expect(store.cards[0]?.title).toBe('Original title')
+  })
+
+  test('keeps summary and detail views synchronized', async () => {
+    const detail = {
+      ...card,
+      description: null,
+      project: { id: 'project-a', name: 'Confetti' }
+    }
+    apiFetch.mockResolvedValueOnce(detail).mockResolvedValueOnce({
+      ...card,
+      title: 'Updated title'
+    })
+    const store = useProjectStore()
+
+    await store.loadCard('CF-1')
+    await store.updateCard('CF-1', { title: 'Updated title' })
+
+    expect(store.cards[0]?.title).toBe('Updated title')
+    expect(store.cardDetailByKey('CF-1')?.title).toBe('Updated title')
+  })
+
+  test('does not add completed cards to the backlog when loading their detail', async () => {
+    apiFetch.mockResolvedValueOnce({
+      ...card,
+      status: 'done',
+      description: null,
+      project: { id: 'project-a', name: 'Confetti' }
+    })
+    const store = useProjectStore()
+
+    await store.loadCard('CF-1')
+
+    expect(store.cards).toEqual([])
+    expect(store.cardDetailByKey('CF-1')?.status).toBe('done')
+  })
+
+  test('keeps the backlog list when a detail request resolves during loading', async () => {
+    const secondCard = { ...card, id: '00000000-0000-4000-8000-000000000002', key: 'CF-2', rank: 2 }
+    let resolveList!: (value: typeof card[]) => void
+    const listResponse = new Promise<typeof card[]>((resolve) => {
+      resolveList = resolve
+    })
+    const detail = {
+      ...card,
+      description: null,
+      project: { id: 'project-a', name: 'Confetti' }
+    }
+    apiFetch
+      .mockReturnValueOnce(listResponse)
+      .mockResolvedValueOnce(detail)
+
+    const store = useProjectStore()
+    const listLoad = store.load('project-a')
+    await store.loadCard('CF-1')
+    resolveList([card, secondCard])
+    await listLoad
+
+    expect(store.cards).toEqual([card, secondCard])
+    expect(store.cardDetailByKey('CF-1')).toEqual(detail)
+  })
+
+  test('keeps the newest update when responses resolve out of order', async () => {
+    let resolveFirst!: (value: typeof card) => void
+    const firstResponse = new Promise<typeof card>((resolve) => {
+      resolveFirst = resolve
+    })
+    apiFetch
+      .mockResolvedValueOnce([card])
+      .mockReturnValueOnce(firstResponse)
+      .mockResolvedValueOnce({ ...card, title: 'Newest title' })
+
+    const store = useProjectStore()
+    await store.load('project-a')
+    const firstUpdate = store.updateCard('CF-1', { title: 'Old title' })
+    await Promise.resolve()
+    const secondUpdate = store.updateCard('CF-1', { title: 'Newest title' })
+
+    resolveFirst({ ...card, title: 'Old title' })
+    await Promise.all([firstUpdate, secondUpdate])
+
+    expect(store.cards[0]?.title).toBe('Newest title')
+  })
+
+  test('ignores a project response that arrives after switching projects', async () => {
+    let resolveFirst!: (value: typeof card[]) => void
+    let firstSignal!: AbortSignal
+    const firstResponse = new Promise<typeof card[]>((resolve) => {
+      resolveFirst = resolve
+    })
+    apiFetch
+      .mockImplementationOnce((_url: string, options: { signal: AbortSignal }) => {
+        firstSignal = options.signal
+        return firstResponse
+      })
+      .mockResolvedValueOnce([])
+
+    const store = useProjectStore()
+    const firstLoad = store.load('project-a')
+    await store.load('project-b')
+    resolveFirst([card])
+    await firstLoad
+
+    expect(firstSignal.aborted).toBe(true)
+    expect(store.projectId).toBe('project-b')
+    expect(store.cards).toEqual([])
+  })
+
+  test('refreshes instead of waiting behind an in-flight load', async () => {
+    let resolveInitial!: (value: typeof card[]) => void
+    const initialResponse = new Promise<typeof card[]>((resolve) => {
+      resolveInitial = resolve
+    })
+    apiFetch.mockReturnValueOnce(initialResponse).mockResolvedValueOnce([card])
+
+    const store = useProjectStore()
+    const initialLoad = store.load('project-a')
+    await store.refresh()
+    resolveInitial([])
+    await initialLoad
+
+    expect(store.cards).toEqual([card])
+  })
+})

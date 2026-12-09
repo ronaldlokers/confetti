@@ -52,6 +52,7 @@ export function boundaryPreview(
 
   return {
     cardKeys: crossedCards.map(card => card.key),
+    movingDown,
     previewSection: crossedCards.at(movingDown ? -1 : 0)?.backlogSection
       ?? (movingDown ? lowerSection : upperSection)
   }

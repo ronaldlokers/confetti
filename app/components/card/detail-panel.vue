@@ -1,15 +1,31 @@
 <script setup lang="ts">
-import type { CardDetailResponse } from '#shared/contracts/card'
+import { useProjectStore } from '~/stores/project'
 
 const props = defineProps<{ cardKey: string }>()
-const emit = defineEmits<{
-  close: []
-  updated: [card: CardDetailResponse]
-}>()
-const { data: card, error, status } = await useFetch<CardDetailResponse>(
-  () => `/api/v1/cards/${encodeURIComponent(props.cardKey)}`,
-  { watch: [() => props.cardKey] }
-)
+const emit = defineEmits<{ close: [] }>()
+const projectStore = useProjectStore()
+const card = computed(() => projectStore.cardDetailByKey(props.cardKey))
+const error = ref<unknown>()
+const status = ref<'pending' | 'success' | 'error'>('pending')
+let loadVersion = 0
+
+async function loadCard() {
+  const currentLoad = ++loadVersion
+  status.value = 'pending'
+  error.value = undefined
+
+  try {
+    await projectStore.loadCard(props.cardKey)
+    if (currentLoad !== loadVersion) return
+    status.value = 'success'
+  } catch (cause) {
+    if (currentLoad !== loadVersion) return
+    error.value = cause
+    status.value = 'error'
+  }
+}
+
+watch(() => props.cardKey, loadCard, { immediate: true })
 </script>
 
 <template>
@@ -42,7 +58,6 @@ const { data: card, error, status } = await useFetch<CardDetailResponse>(
       <CardDetail
         v-else
         :card="card"
-        @updated="emit('updated', $event)"
       />
     </div>
   </div>

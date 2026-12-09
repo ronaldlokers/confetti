@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CardResponse } from '#shared/contracts/card'
 import type { CardBacklogSection } from '#shared/constants/card'
+import { useProjectStore } from '~/stores/project'
 
 const props = defineProps<{
   projectId: string
@@ -11,6 +12,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const projectStore = useProjectStore()
 const title = ref('')
 const open = ref(false)
 const pending = ref(false)
@@ -38,10 +40,7 @@ async function create() {
   error.value = ''
 
   try {
-    const card = await $fetch<CardResponse>(`/api/v1/projects/${props.projectId}/cards`, {
-      method: 'POST',
-      body: { title: value, backlogSection: props.backlogSection }
-    })
+    const card = await projectStore.createCard(props.projectId, value, props.backlogSection)
     emit('created', card)
     cancel()
   } catch {

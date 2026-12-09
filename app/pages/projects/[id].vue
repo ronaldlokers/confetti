@@ -59,10 +59,6 @@ function closeCard() {
   return navigateTo({ query }, { replace: true })
 }
 
-async function refreshAfterCardUpdate() {
-  await refreshNuxtData()
-}
-
 function startPanelResize(event: PointerEvent) {
   if (!isDesktop.value) return
 
@@ -174,7 +170,6 @@ useSeoMeta({ title: currentProject.name })
             <CardDetailPanel
               :card-key="selectedCardKey"
               @close="closeCard"
-              @updated="refreshAfterCardUpdate"
             />
           </aside>
         </div>
@@ -200,7 +195,6 @@ useSeoMeta({ title: currentProject.name })
             <CardDetailPanel
               :card-key="selectedCardKey"
               @close="closeCard"
-              @updated="refreshAfterCardUpdate"
             />
           </template>
         </USlideover>
