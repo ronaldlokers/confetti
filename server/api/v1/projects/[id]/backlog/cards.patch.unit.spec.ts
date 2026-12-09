@@ -65,6 +65,8 @@ test('moves the exact backlog cards for an owned project', async () => {
   vi.mocked(moveBacklogCards).mockResolvedValue([{
     id: cardId,
     projectId,
+    type: 'issue',
+    parentCardId: null,
     number: 12,
     rank: 2,
     key: 'CF-12',
@@ -80,6 +82,9 @@ test('moves the exact backlog cards for an owned project', async () => {
     cards: [{
       id: cardId,
       key: 'CF-12',
+      type: 'issue',
+      parentCardId: null,
+      parentCardKey: null,
       title: 'Move a boundary',
       backlogSection: 'ready',
       status: 'todo',

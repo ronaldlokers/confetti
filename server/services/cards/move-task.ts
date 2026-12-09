@@ -1,0 +1,102 @@
+import { and, asc, eq, inArray, max, sql } from 'drizzle-orm'
+
+import type { Database } from '#server/database'
+import { card } from '#server/database/schema/card'
+import { project } from '#server/database/schema/project'
+import type { MoveTaskInput } from '#shared/contracts/card'
+import { moveTaskSchema } from '#shared/contracts/card'
+
+type TransactionalDatabase = Pick<Database, 'transaction'>
+
+export class TaskNotFoundError extends Error {
+  constructor() {
+    super('Task not found')
+    this.name = 'TaskNotFoundError'
+  }
+}
+
+export class TaskPositionTargetNotFoundError extends Error {
+  constructor() {
+    super('Task position target not found')
+    this.name = 'TaskPositionTargetNotFoundError'
+  }
+}
+
+export async function moveTask(
+  database: TransactionalDatabase,
+  actorId: string,
+  key: string,
+  input: MoveTaskInput
+) {
+  const values = moveTaskSchema.parse(input)
+  const separator = key.lastIndexOf('-')
+  const prefix = key.slice(0, separator)
+  const number = Number(key.slice(separator + 1))
+
+  return database.transaction(async (transaction) => {
+    const [existing] = await transaction
+      .select({ id: card.id, projectId: card.projectId, parentId: card.parentCardId })
+      .from(card)
+      .innerJoin(project, eq(card.projectId, project.id))
+      .where(and(
+        eq(project.ownerId, actorId),
+        eq(project.prefix, prefix),
+        eq(card.number, number),
+        eq(card.type, 'task')
+      ))
+      .limit(1)
+    if (!existing?.parentId) throw new TaskNotFoundError()
+
+    await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${existing.projectId}))`)
+
+    const siblings = await transaction
+      .select()
+      .from(card)
+      .where(and(eq(card.projectId, existing.projectId), eq(card.parentCardId, existing.parentId)))
+      .orderBy(asc(card.rank))
+      .for('update')
+    const ranks = siblings.map(item => item.rank)
+    const currentIndex = siblings.findIndex(item => item.id === existing.id)
+    if (currentIndex < 0) throw new TaskNotFoundError()
+    const [moved] = siblings.splice(currentIndex, 1)
+    if (!moved) throw new TaskNotFoundError()
+
+    const insertionIndex = values.beforeTaskKey
+      ? siblings.findIndex(item => `${prefix}-${item.number}` === values.beforeTaskKey)
+      : siblings.length
+    if (insertionIndex < 0) throw new TaskPositionTargetNotFoundError()
+    siblings.splice(insertionIndex, 0, moved)
+
+    // Reuse only the siblings' existing rank slots so other cards never move.
+    const changed = siblings.flatMap((item, index) => {
+      const rank = ranks[index]!
+      return rank === item.rank ? [] : [{ id: item.id, rank }]
+    })
+    if (!changed.length) return { ...moved, key }
+
+    const [projectRanks] = await transaction.select({ highest: max(card.rank) })
+      .from(card)
+      .where(eq(card.projectId, existing.projectId))
+    const temporaryStart = (projectRanks?.highest ?? 0) + 1
+    const changedIds = changed.map(item => item.id)
+    const rankCase = (getRank: (item: (typeof changed)[number], index: number) => number) => sql<number>`case ${sql.join(
+      changed.map((item, index) => sql`when ${card.id} = ${item.id} then ${getRank(item, index)}::integer`),
+      sql` `
+    )} else ${card.rank} end`
+    // Stage above the project's highest rank to avoid transient uniqueness conflicts.
+    await transaction.update(card)
+      .set({ rank: rankCase((_, index) => temporaryStart + index), updatedAt: card.updatedAt })
+      .where(inArray(card.id, changedIds))
+    await transaction.update(card)
+      .set({ rank: rankCase(item => item.rank), updatedAt: card.updatedAt })
+      .where(inArray(card.id, changedIds))
+
+    const [updated] = await transaction
+      .update(card)
+      .set({ updatedAt: new Date() })
+      .where(eq(card.id, moved.id))
+      .returning()
+    if (!updated) throw new TaskNotFoundError()
+    return { ...updated, key }
+  })
+}

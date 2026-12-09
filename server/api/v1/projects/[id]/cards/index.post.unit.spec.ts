@@ -58,6 +58,8 @@ test('creates a card in an owned project', async () => {
   vi.mocked(createCard).mockResolvedValue({
     id: cardId,
     projectId,
+    type: 'issue',
+    parentCardId: null,
     number: 1,
     rank: 1,
     key: 'CF-1',
@@ -74,6 +76,9 @@ test('creates a card in an owned project', async () => {
   await expect(handler(event)).resolves.toEqual({
     id: cardId,
     key: 'CF-1',
+    type: 'issue',
+    parentCardId: null,
+    parentCardKey: null,
     title: 'Create a card',
     description: null,
     backlogSection: 'inbox',

@@ -50,6 +50,9 @@ test('lists compact backlog cards for an owned project', async () => {
   vi.mocked(listBacklogCards).mockResolvedValue([{
     id: cardId,
     projectId,
+    type: 'issue',
+    parentCardId: null,
+    hasSubtasks: true,
     number: 1,
     key: 'CF-1',
     rank: 1,
@@ -64,6 +67,10 @@ test('lists compact backlog cards for an owned project', async () => {
   await expect(handler(createEvent())).resolves.toEqual([{
     id: cardId,
     key: 'CF-1',
+    type: 'issue',
+    parentCardId: null,
+    parentCardKey: null,
+    hasSubtasks: true,
     rank: 1,
     title: 'Query the backlog',
     backlogSection: 'ready',

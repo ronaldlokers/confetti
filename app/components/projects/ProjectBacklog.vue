@@ -240,6 +240,20 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                         </div>
                       </div>
                     </template>
+                    <template #subtasks-cell="{ row }">
+                      <span
+                        v-if="row.original.hasSubtasks"
+                        role="img"
+                        :aria-label="$t('cards.backlog.hasSubtasks')"
+                        class="inline-flex align-middle"
+                      >
+                        <UIcon
+                          name="i-tabler-subtask"
+                          class="size-4 text-muted"
+                          aria-hidden="true"
+                        />
+                      </span>
+                    </template>
                     <template #status-cell="{ row }">
                       <UDropdownMenu
                         :items="statusItems(row.original)"

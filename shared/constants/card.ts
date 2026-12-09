@@ -5,3 +5,6 @@ export const CARD_BACKLOG_DISPLAY_ORDER: CardBacklogSection[] = ['ready', 'refin
 export const CARD_STATUSES = ['todo', 'in_progress', 'done'] as const
 
 export type CardStatus = (typeof CARD_STATUSES)[number]
+
+export const CARD_TYPES = ['issue', 'task', 'epic'] as const
+export type CardType = (typeof CARD_TYPES)[number]

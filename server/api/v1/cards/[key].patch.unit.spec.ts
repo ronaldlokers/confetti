@@ -44,6 +44,8 @@ test('updates card details and status', async () => {
   vi.mocked(updateCard).mockResolvedValue({
     id: cardId,
     projectId: '1a8c4cb2-bcaa-45e9-930b-81a46cc86319',
+    type: 'issue',
+    parentCardId: null,
     number: 1,
     rank: 2,
     key: 'CF-1',

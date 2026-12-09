@@ -1,4 +1,5 @@
-import { and, asc, eq, ne } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, ne, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
@@ -19,10 +20,18 @@ export async function listBacklogCards(
 
   if (!ownedProject) return
 
+  const task = alias(card, 'task')
+  const subtasks = database.select({ one: sql`1` }).from(task).where(and(
+    eq(task.parentCardId, card.id),
+    eq(task.projectId, card.projectId)
+  ))
   const cards = await database
-    .select()
+    .select({
+      ...getTableColumns(card),
+      hasSubtasks: sql<boolean>`exists ${subtasks}`
+    })
     .from(card)
-    .where(and(eq(card.projectId, projectId), ne(card.status, 'done')))
+    .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), ne(card.status, 'done')))
     .orderBy(asc(card.rank))
 
   return cards.map(card => ({

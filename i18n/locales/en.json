@@ -67,6 +67,7 @@
   "cards": {
     "backlog": {
       "cardLabel": "Card",
+      "hasSubtasks": "Has subtasks",
       "emptySection": "No cards in {section}.",
       "changeStatus": "Change the status of {key}",
       "confirmTitle": "Confirm title",
@@ -110,6 +111,33 @@
       "projectLabel": "Project",
       "close": "Close card details",
       "loadError": "We couldn't load this card. Try again.",
+      "tasks": {
+        "title": "Subtasks",
+        "collapse": "Collapse subtasks",
+        "expand": "Expand subtasks",
+        "placeholder": "Add a task",
+        "add": "Add",
+        "addSubtask": "Add subtask",
+        "done": "Done",
+        "complete": "Complete {key}",
+        "moveUp": "Move {key} up",
+        "moveDown": "Move {key} down",
+        "dragToReorder": "Drag to reorder {key}",
+        "delete": "Delete {key}",
+        "more": "More actions for {key}",
+        "createError": {
+          "title": "Task not created",
+          "description": "We couldn't create this task. Try again."
+        },
+        "updateError": {
+          "title": "Task not updated",
+          "description": "We couldn't update this task. Try again."
+        },
+        "moveError": {
+          "title": "Task not moved",
+          "description": "We couldn't reorder this task. Try again."
+        }
+      },
       "status": {
         "todo": "To do",
         "in_progress": "In progress",

@@ -22,6 +22,9 @@ export default defineEventHandler(async (event) => {
   return cardDetailResponseSchema.parse({
     id: card.id,
     key: card.key,
+    type: card.type,
+    parentCardId: card.parentCardId,
+    parentCardKey: card.parentCardKey,
     title: card.title,
     description: card.description,
     backlogSection: card.backlogSection,
@@ -29,6 +32,18 @@ export default defineEventHandler(async (event) => {
     rank: card.rank,
     createdAt: card.createdAt.toISOString(),
     updatedAt: card.updatedAt.toISOString(),
+    tasks: card.tasks.map(task => ({
+      id: task.id,
+      key: task.key,
+      type: task.type,
+      parentCardId: task.parentCardId,
+      title: task.title,
+      backlogSection: task.backlogSection,
+      status: task.status,
+      rank: task.rank,
+      createdAt: task.createdAt.toISOString(),
+      updatedAt: task.updatedAt.toISOString()
+    })),
     project: {
       id: card.projectId,
       name: card.projectName

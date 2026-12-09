@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
@@ -20,6 +20,8 @@ export async function getCard(
       id: card.id,
       keyPrefix: project.prefix,
       number: card.number,
+      type: card.type,
+      parentCardId: card.parentCardId,
       title: card.title,
       description: card.description,
       backlogSection: card.backlogSection,
@@ -39,5 +41,25 @@ export async function getCard(
     ))
     .limit(1)
 
-  return result && { ...result, key: `${result.keyPrefix}-${result.number}` }
+  if (!result) return
+
+  const tasks = await database
+    .select()
+    .from(card)
+    .where(eq(card.parentCardId, result.id))
+    .orderBy(asc(card.rank))
+  const [parent] = result.parentCardId
+    ? await database
+        .select({ number: card.number })
+        .from(card)
+        .where(eq(card.id, result.parentCardId))
+        .limit(1)
+    : []
+
+  return {
+    ...result,
+    key: `${result.keyPrefix}-${result.number}`,
+    parentCardKey: parent ? `${result.keyPrefix}-${parent.number}` : null,
+    tasks: tasks.map(task => ({ ...task, key: `${result.keyPrefix}-${task.number}` }))
+  }
 }
