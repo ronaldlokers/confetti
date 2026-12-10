@@ -81,9 +81,6 @@ describe('error page', async () => {
     await expect.poll(
       () => page.getByRole('heading', { name: 'Uh oh! This page left the party' }).isVisible()
     ).toBe(true)
-    await expect.poll(
-      () => page.getByRole('button', { name: 'Open navigation' }).isVisible()
-    ).toBe(true)
     await page.getByRole('link', { name: 'Back to projects' }).click()
     await expect.poll(() => new URL(page.url()).pathname).toBe('/')
   })

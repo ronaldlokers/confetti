@@ -31,22 +31,8 @@ useSeoMeta({ title })
       />
     </div>
 
-    <header
-      v-if="isNotFound"
-      class="relative z-10"
-    >
-      <UContainer class="grid h-14 grid-cols-[1fr_auto_1fr] items-center">
-        <div class="col-start-2">
-          <Navigation />
-        </div>
-      </UContainer>
-    </header>
-
     <UMain class="relative z-10">
-      <UContainer
-        class="flex items-center justify-center py-16"
-        :class="isNotFound ? 'min-h-[calc(100vh-3.5rem)]' : 'min-h-screen'"
-      >
+      <UContainer class="flex min-h-screen items-center justify-center py-16">
         <div class="max-w-lg text-center">
           <div
             v-if="isNotFound"

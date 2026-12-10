@@ -67,66 +67,68 @@ async function createProject(event: FormSubmitEvent<Schema>) {
 </script>
 
 <template>
-  <UContainer class="max-w-md py-16">
-    <UCard>
-      <template #header>
-        <div>
-          <h1 class="text-2xl font-semibold">
-            {{ $t('projects.create.title') }}
-          </h1>
-          <p class="mt-1 text-sm text-muted">
-            {{ $t('projects.create.description') }}
-          </p>
-        </div>
-      </template>
+  <AppPage :breadcrumb="[{ label: $t('projects.list.title'), to: '/' }, { label: $t('navigation.newProject') }]">
+    <UContainer class="max-w-md py-16">
+      <UCard>
+        <template #header>
+          <div>
+            <h1 class="text-2xl font-semibold">
+              {{ $t('projects.create.title') }}
+            </h1>
+            <p class="mt-1 text-sm text-muted">
+              {{ $t('projects.create.description') }}
+            </p>
+          </div>
+        </template>
 
-      <UForm
-        ref="form"
-        :schema="schema"
-        :state="state"
-        class="space-y-4"
-        @submit="createProject"
-      >
-        <UFormField
-          :label="$t('projects.create.name')"
-          name="name"
+        <UForm
+          ref="form"
+          :schema="schema"
+          :state="state"
+          class="space-y-4"
+          @submit="createProject"
         >
-          <UInput
-            v-model="state.name"
-            autofocus
-            class="w-full"
+          <UFormField
+            :label="$t('projects.create.name')"
+            name="name"
+          >
+            <UInput
+              v-model="state.name"
+              autofocus
+              class="w-full"
+            />
+          </UFormField>
+
+          <UFormField
+            :label="$t('projects.create.prefix')"
+            :description="$t('projects.create.prefixDescription')"
+            eager-validation
+            name="prefix"
+          >
+            <UInput
+              v-model="state.prefix"
+              autocapitalize="characters"
+              :spellcheck="false"
+              class="w-full uppercase"
+            />
+          </UFormField>
+
+          <UAlert
+            v-if="error"
+            color="error"
+            :description="error"
+            role="alert"
           />
-        </UFormField>
 
-        <UFormField
-          :label="$t('projects.create.prefix')"
-          :description="$t('projects.create.prefixDescription')"
-          eager-validation
-          name="prefix"
-        >
-          <UInput
-            v-model="state.prefix"
-            autocapitalize="characters"
-            :spellcheck="false"
-            class="w-full uppercase"
-          />
-        </UFormField>
-
-        <UAlert
-          v-if="error"
-          color="error"
-          :description="error"
-          role="alert"
-        />
-
-        <UButton
-          type="submit"
-          block
-          :loading="pending"
-        >
-          {{ $t('projects.create.submit') }}
-        </UButton>
-      </UForm>
-    </UCard>
-  </UContainer>
+          <UButton
+            type="submit"
+            block
+            :loading="pending"
+          >
+            {{ $t('projects.create.submit') }}
+          </UButton>
+        </UForm>
+      </UCard>
+    </UContainer>
+  </AppPage>
 </template>

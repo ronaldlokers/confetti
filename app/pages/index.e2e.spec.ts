@@ -70,7 +70,7 @@ describe('project list', async () => {
 
     await page.reload()
 
-    const projectLink = page.getByRole('link', { name: /Visible project/ })
+    const projectLink = page.getByRole('link', { name: /Visible project VP/ })
     await expect.poll(() => projectLink.isVisible()).toBe(true)
     await expect.poll(
       () => projectLink.getByText('VP', { exact: true }).isVisible()
@@ -82,14 +82,10 @@ describe('project list', async () => {
       () => page.getByText('Hidden project').count()
     ).toBe(0)
 
-    await page.getByRole('button', { name: 'Open navigation' }).click()
-    const navigation = page.getByRole('navigation', { name: 'Open navigation' })
+    const navigation = page.getByRole('navigation', { name: 'Main navigation' })
     await expect.poll(
-      () => navigation.getByRole('heading', { name: 'Projects' }).isVisible()
+      () => navigation.getByRole('link', { name: 'New project' }).isVisible()
     ).toBe(true)
-    await expect.poll(
-      () => navigation.getByRole('link', { name: 'Create project' }).count()
-    ).toBe(2)
     await expect.poll(
       () => navigation.getByRole('link', { name: 'Visible project' }).isVisible()
     ).toBe(true)

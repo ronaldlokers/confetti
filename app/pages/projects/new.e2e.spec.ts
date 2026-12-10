@@ -67,14 +67,12 @@ describe('create project page', async () => {
     await loginTestAccount(page, account)
     await page.goto(new URL('/', page.url()).href)
 
-    await page.getByRole('button', { name: 'Open navigation' }).click()
-    const navigation = page
-      .getByRole('navigation', { name: 'Open navigation' })
-    await navigation
-      .getByRole('heading', { name: 'Projects' })
-      .locator('..')
-      .getByRole('link', { name: 'Create project' })
-      .click()
+    const newProjectLink = page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .getByRole('link', { name: 'New project' })
+    await expect.poll(() => newProjectLink.count()).toBe(1)
+    await expect.poll(() => newProjectLink.getAttribute('href')).toBe('/projects/new')
+    await newProjectLink.click()
 
     await expect.poll(() => new URL(page.url()).pathname).toBe('/projects/new')
 

@@ -59,6 +59,8 @@ async function register(event: FormSubmitEvent<Schema>) {
     pending.value = false
   }
 }
+
+definePageMeta({ layout: 'auth' })
 </script>
 
 <template>

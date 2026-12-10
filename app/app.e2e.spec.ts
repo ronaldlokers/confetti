@@ -1,43 +1,148 @@
+/// <reference types="node" />
+import { env } from 'node:process'
+
 import { createPage, setup } from '@nuxt/test-utils/e2e'
-import { describe, expect, test } from 'vitest'
+import type { Page } from 'playwright-core'
+import { eq } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
-describe('application header', async () => {
-  await setup({
-    browser: true
+import { createDatabase } from '~~/server/database'
+import { user } from '~~/server/database/schema/auth'
+import { project } from '~~/server/database/schema/project'
+import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+
+const databaseUrl = env.NUXT_DATABASE_URL
+
+if (!databaseUrl) {
+  throw new Error('NUXT_DATABASE_URL is required for E2E tests')
+}
+
+if (new URL(databaseUrl).pathname !== '/confetti_test') {
+  throw new Error('E2E tests require the confetti_test database')
+}
+
+const database = createDatabase(databaseUrl)
+let account: Awaited<ReturnType<typeof createTestAccount>>
+let projectId: string
+
+afterAll(async () => {
+  await database.delete(project).where(eq(project.id, projectId))
+  await database.delete(user).where(eq(user.email, account.email))
+  await database.$client.end()
+})
+
+describe('application shell', async () => {
+  await setup({ browser: true })
+
+  beforeAll(async () => {
+    account = await createTestAccount({ name: 'Shell Tester' })
+    const [owner] = await database.select().from(user).where(eq(user.email, account.email))
+    const [created] = await database.insert(project)
+      .values({ ownerId: owner!.id, name: 'Shell project', prefix: 'SP' })
+      .returning()
+    projectId = created!.id
   })
 
-  test('opens the navigation and changes color mode', async () => {
-    const page = await createPage('/')
-    const wasDark = await page.locator('html').evaluate(
-      element => element.classList.contains('dark')
-    )
+  // Sign-in is rate limited, so every test shares one logged-in page.
+  let shared: Page
 
-    await page.keyboard.press('j')
-    await expect.poll(
-      () => page.getByRole('link', { name: 'Home' }).isVisible()
-    ).toBe(true)
-    await page.getByRole('button', {
-      name: wasDark ? 'Use light mode' : 'Use dark mode'
-    }).click()
+  async function signIn(path = '/') {
+    if (!shared) {
+      shared = await createPage('/login')
+      await shared.setViewportSize({ width: 1280, height: 800 })
+      await loginTestAccount(shared, account)
+    }
+    await shared.goto(new URL(path.replace(':id', projectId), shared.url()).href)
+    return { page: shared, projectId }
+  }
 
-    await expect.poll(
-      () => page.locator('html').evaluate(
-        element => element.classList.contains('dark')
-      )
-    ).toBe(!wasDark)
+  const isDark = (page: Awaited<ReturnType<typeof signIn>>['page']) =>
+    page.locator('html').evaluate(element => element.classList.contains('dark'))
+
+  test.each([
+    ['J', 'j'],
+    ['Ctrl+K', 'Control+k']
+  ])('opens the command palette with %s and jumps to a project page', async (_name, key) => {
+    const { page, projectId } = await signIn('/')
+
+    await page.getByRole('link', { name: 'Shell project' }).first().waitFor()
+    await page.keyboard.press(key)
+    const input = page.getByPlaceholder('Type a project or action…')
+    await expect.poll(() => input.isVisible()).toBe(true)
+
+    await page.keyboard.type('shell')
+    await page.getByRole('option', { name: 'Shell project' }).first().click()
+
+    await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}`)
   })
 
-  test('filters navigation items', async () => {
-    const page = await createPage('/')
+  test('the palette theme item changes the color mode', async () => {
+    const { page } = await signIn('/')
+    const wasDark = await isDark(page)
 
-    await page.keyboard.press('j')
-    await page.getByPlaceholder('Filter navigation').fill('log')
+    await page.getByRole('button', { name: 'Search or jump to…' }).click()
+    await page.keyboard.type(wasDark ? 'Light' : 'Dark')
+    const option = page.getByRole('option', { name: wasDark ? 'Light' : 'Dark', exact: true })
+    await expect.poll(() => option.isVisible()).toBe(true)
+    await option.click()
+
+    await expect.poll(() => isDark(page)).toBe(!wasDark)
+  })
+
+  test('the sidebar lists the project pages and marks the active one', async () => {
+    const { page, projectId } = await signIn('/projects/:id/board')
+    const nav = page.getByRole('navigation', { name: 'Main navigation' })
 
     await expect.poll(
-      () => page.getByRole('link', { name: 'Log in' }).isVisible()
+      () => nav.getByRole('link', { name: 'Board' }).getAttribute('aria-current')
+    ).toBe('page')
+    await expect.poll(
+      () => nav.getByRole('link', { name: 'Board' }).getAttribute('href')
+    ).toBe(`/projects/${projectId}/board`)
+    await expect.poll(
+      () => nav.getByRole('link', { name: 'Backlog' }).getAttribute('href')
+    ).toBe(`/projects/${projectId}`)
+    await expect.poll(
+      () => nav.getByRole('link', { name: 'Epics' }).getAttribute('href')
+    ).toBe(`/projects/${projectId}/epics`)
+    await expect.poll(
+      () => nav.getByRole('link', { name: 'Backlog' }).getAttribute('aria-current')
+    ).toBeNull()
+    await expect.poll(
+      () => nav.getByRole('link', { name: 'Epics' }).getAttribute('aria-current')
+    ).toBeNull()
+  })
+
+  test('the collapsed sidebar stays collapsed after a reload', async () => {
+    const { page } = await signIn('/')
+    const sidebar = page.locator('div[data-slot="root"][data-collapsed]')
+    const width = () => sidebar.evaluate(element => element.getBoundingClientRect().width)
+
+    await expect.poll(width).toBe(240)
+    await page.getByRole('button', { name: 'Collapse sidebar' }).click()
+    await expect.poll(width).toBe(56)
+
+    await page.reload()
+    await expect.poll(width).toBe(56)
+    await expect.poll(
+      () => page.getByRole('button', { name: 'Expand sidebar' }).isVisible()
     ).toBe(true)
+  })
+
+  test('auth pages render without the sidebar', async () => {
+    const page = await createPage('/login')
+    await page.setViewportSize({ width: 1280, height: 800 })
+
     await expect.poll(
-      () => page.getByRole('link', { name: 'Home' }).isVisible()
-    ).toBe(false)
+      () => page.getByRole('heading', { name: 'Log in' }).isVisible()
+    ).toBe(true)
+    expect(await page.locator('div[data-slot="root"][data-collapsed]').count()).toBe(0)
+    expect(await page.getByRole('navigation', { name: 'Main navigation' }).count()).toBe(0)
+
+    await page.goto(new URL('/register', page.url()).href)
+    await expect.poll(
+      () => page.getByRole('heading', { name: 'Create your account' }).isVisible()
+    ).toBe(true)
+    expect(await page.locator('div[data-slot="root"][data-collapsed]').count()).toBe(0)
   })
 })

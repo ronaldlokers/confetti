@@ -28,18 +28,8 @@ useSeoMeta({
 
 <template>
   <UApp>
-    <div class="flex h-dvh flex-col overflow-hidden">
-      <header class="shrink-0 border-b border-default">
-        <UContainer class="grid h-14 grid-cols-[1fr_auto_1fr] items-center">
-          <div class="col-start-2 flex items-center">
-            <Navigation />
-          </div>
-        </UContainer>
-      </header>
-
-      <UMain class="min-h-0 flex-1 overflow-auto">
-        <NuxtPage />
-      </UMain>
-    </div>
+    <NuxtLayout>
+      <NuxtPage />
+    </NuxtLayout>
   </UApp>
 </template>
