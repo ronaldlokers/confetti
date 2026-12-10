@@ -35,14 +35,24 @@ function startDragging(event: DragEvent, cardKey: string) {
   if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
 }
 
-function dragOverCard(status: CardStatus, beforeCardKey: string) {
-  if (!draggingCardKey.value || draggingCardKey.value === beforeCardKey) return
-  dropTarget.value = { status, beforeCardKey }
-}
-
-function dragOverColumn(status: CardStatus) {
+// The slot goes before the first card whose midpoint is below the pointer. Midpoints are measured as if the
+// slot weren't there (cards after it count without its height), so the answer depends only on the pointer:
+// the slot never flickers as it pushes cards down, and gaps or padding never fall back to "end of column".
+function dragOverColumn(event: DragEvent, status: CardStatus) {
   if (!draggingCardKey.value) return
-  dropTarget.value = { status, beforeCardKey: null }
+  const column = event.currentTarget as HTMLElement
+  const slot = column.querySelector<HTMLElement>('[data-board-drop-slot]')
+  const slotSpace = slot ? slot.offsetHeight + parseFloat(getComputedStyle(slot.parentElement!).rowGap || '0') : 0
+  const next = [...column.querySelectorAll<HTMLElement>('[data-board-card]')]
+    .filter(card => card.dataset.boardCard !== draggingCardKey.value)
+    .find((card) => {
+      const box = card.getBoundingClientRect()
+      const shift = slot && slot.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING ? slotSpace : 0
+      return event.clientY < box.top - shift + box.height / 2
+    })
+  const beforeCardKey = next?.dataset.boardCard ?? null
+  if (dropTarget.value?.status === status && dropTarget.value.beforeCardKey === beforeCardKey) return
+  dropTarget.value = { status, beforeCardKey }
 }
 
 function stopDragging() {
@@ -98,7 +108,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
         class="min-w-0 rounded-xl border border-default bg-elevated p-2.5 md:flex md:max-h-full md:min-h-0 md:flex-col"
         :data-board-column="status"
         :aria-labelledby="`board-${status}`"
-        @dragover.prevent="dragOverColumn(status)"
+        @dragover.prevent="dragOverColumn($event, status)"
         @drop.prevent="dropCard()"
       >
         <header class="flex h-8 items-center gap-2 px-1">
@@ -151,8 +161,6 @@ void store.loadBoard(props.projectId).catch(() => undefined)
               class="flex h-16 shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-primary text-xs text-dimmed"
               data-board-drop-slot
               aria-hidden="true"
-              @dragover.prevent.stop
-              @drop.prevent.stop="dropCard()"
             >
               {{ $t('projects.detail.dropHere', { key: draggingCardKey }) }}
             </div>
@@ -164,8 +172,6 @@ void store.loadBoard(props.projectId).catch(() => undefined)
               :class="{ 'opacity-50': draggingCardKey === card.key }"
               @click.prevent="openCard(card.key)"
               @dragstart="startDragging($event, card.key)"
-              @dragover.prevent.stop="dragOverCard(status, card.key)"
-              @drop.prevent.stop="dropCard()"
               @dragend="stopDragging"
             >
               <span
@@ -194,8 +200,6 @@ void store.loadBoard(props.projectId).catch(() => undefined)
             class="flex h-16 shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-primary text-xs text-dimmed"
             data-board-drop-slot
             aria-hidden="true"
-            @dragover.prevent.stop
-            @drop.prevent.stop="dropCard()"
           >
             {{ $t('projects.detail.dropHere', { key: draggingCardKey }) }}
           </div>

@@ -500,7 +500,7 @@ describe('project page', async () => {
     await cardDetail.getByRole('link', { name: 'CF-5' }).click()
     await expect.poll(() => new URL(page.url()).pathname).toBe('/cards/CF-5')
 
-    // A dropped board card lands where the dashed slot shows (cards 201-206 are this scenario's own).
+    // A card dropped in the gap above another card lands right there (cards 201-206 are this scenario's own).
     await database.insert(card).values([1, 2, 3, 4, 5, 6].map(index => ({
       projectId: created.id,
       number: 200 + index,
@@ -522,18 +522,17 @@ describe('project page', async () => {
             if (!box) throw new Error(`${selector} is not visible`)
             return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
           }
+          await page.locator(`[data-board-card="${target}"]`).scrollIntoViewIfNeeded()
+          // Measured before the drag, so the point is "the gap just above the target" in the slot-free layout.
+          const over = await page.locator(`[data-board-card="${target}"]`).boundingBox()
+          if (!over) throw new Error(`${target} is not visible`)
           const from = await centre(`[data-board-card="${source}"]`)
           await page.mouse.move(from.x, from.y)
           await page.mouse.down()
           await page.mouse.move(from.x + 8, from.y + 8)
-          const over = await centre(`[data-board-card="${target}"]`)
-          // Approach along the target's own row so no other card is crossed (and shifted) on the way.
-          await page.mouse.move(from.x, over.y, { steps: 4 })
-          await page.mouse.move(over.x, over.y, { steps: 12 })
-          // Drop on the dashed slot itself, not on the card it pushed down.
+          // Drag straight over other cards and release in that gap, like a user would.
+          await page.mouse.move(over.x + over.width / 2, over.y - 4, { steps: 20 })
           await page.locator('[data-board-drop-slot]').waitFor()
-          const slot = await centre('[data-board-drop-slot]')
-          await page.mouse.move(over.x, slot.y)
           await page.mouse.up()
         })()
       ])
