@@ -127,4 +127,20 @@ describe('create project page', async () => {
       () => page.getByLabel('Project prefix').getAttribute('aria-invalid')
     ).toBe('true')
   })
+  test('focuses form inputs with the design ring in dark and light mode', async () => {
+    const page = await createPage('/login')
+    const account = await createTestAccount()
+    registeredEmail = account.email
+    await loginTestAccount(page, account)
+    await page.goto(new URL('/projects/new', page.url()).href)
+
+    const input = page.getByLabel('Project name')
+    await input.focus()
+    for (const [mode, ring] of [['dark', 'rgb(216, 180, 254)'], ['light', 'rgb(147, 51, 234)']] as const) {
+      await page.emulateMedia({ colorScheme: mode })
+      await expect.poll(
+        () => input.evaluate(element => getComputedStyle(element).boxShadow)
+      ).toContain(ring)
+    }
+  })
 })

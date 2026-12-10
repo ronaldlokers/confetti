@@ -96,7 +96,7 @@ const userMenu = computed<DropdownMenuItem[]>(() => [
       collapsible
       :default-size="15"
       :collapsed-size="3.5"
-      :ui="{ root: 'min-w-14', header: 'px-3', body: 'px-2', footer: 'px-2' }"
+      :ui="{ root: 'min-w-14 bg-muted', header: 'px-3', body: 'px-2', footer: 'px-2' }"
     >
       <template #header="{ collapsed }">
         <NuxtLink

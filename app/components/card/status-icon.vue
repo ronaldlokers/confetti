@@ -23,7 +23,7 @@ defineProps<{ status: CardStatus }>()
     />
     <g
       v-else-if="status === 'in_progress'"
-      class="text-[#8a3c00] dark:text-[#ffb35c]"
+      class="text-progress"
     >
       <circle
         cx="7"
@@ -40,7 +40,7 @@ defineProps<{ status: CardStatus }>()
     </g>
     <g
       v-else
-      class="text-[#7e22ce] dark:text-[#9333ea]"
+      class="text-done"
     >
       <circle
         cx="7"
