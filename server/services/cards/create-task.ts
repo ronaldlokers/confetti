@@ -62,6 +62,7 @@ export async function createTask(
     if (!created) throw new Error('Task was not returned after creation')
 
     const key = `${parent.prefix}-${created.number}`
+    const now = new Date()
     const event = cardCreatedEventSchema.parse({
       id: randomUUID(),
       type: 'card.created',
@@ -72,13 +73,14 @@ export async function createTask(
       aggregateId: created.id,
       payload: {
         key,
+        parentCardId: parent.card.id,
         title: created.title,
         description: created.description,
         backlogSection: created.backlogSection,
         status: created.status,
         rank: created.rank
       },
-      occurredAt: new Date()
+      occurredAt: now
     })
     await transaction.insert(domainEvent).values(event)
 

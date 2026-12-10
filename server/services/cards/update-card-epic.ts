@@ -37,6 +37,7 @@ export async function updateCardEpic(database: Pick<Database, 'transaction'>, ac
     const [existing] = await transaction.select().from(card)
       .where(and(eq(card.projectId, ownedProject.id), eq(card.number, number)))
       .limit(1)
+      .for('update')
 
     if (!existing) throw new CardNotFoundError()
     if (existing.type !== 'issue') {
@@ -59,6 +60,14 @@ export async function updateCardEpic(database: Pick<Database, 'transaction'>, ac
     }
 
     if (existing.epicId !== epicId) {
+      let previousEpicKey = null
+      if (existing.epicId) {
+        const [previousEpic] = await transaction.select({ number: card.number }).from(card)
+          .where(and(eq(card.projectId, ownedProject.id), eq(card.id, existing.epicId)))
+          .limit(1)
+        if (!previousEpic) throw new CardEpicValidationError('Previous epic not found in this project')
+        previousEpicKey = `${prefix}-${previousEpic.number}`
+      }
       const now = new Date()
       await transaction.update(card).set({ epicId, updatedAt: now }).where(eq(card.id, existing.id))
       await transaction.insert(domainEvent).values(cardUpdatedEventSchema.parse({
@@ -69,7 +78,7 @@ export async function updateCardEpic(database: Pick<Database, 'transaction'>, ac
         projectId: existing.projectId,
         aggregateType: 'card',
         aggregateId: existing.id,
-        payload: { key, changes: { epicKey } },
+        payload: { key, previous: { epicKey: previousEpicKey }, changes: { epicKey } },
         occurredAt: now
       }))
     }

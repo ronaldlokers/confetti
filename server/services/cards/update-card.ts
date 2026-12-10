@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
@@ -38,44 +38,48 @@ export async function updateCard(
   const number = Number(key.slice(separator + 1))
 
   return database.transaction(async (transaction) => {
-    const [existing] = await transaction
-      .select({ card, prefix: project.prefix })
-      .from(card)
-      .innerJoin(project, eq(card.projectId, project.id))
-      .where(and(
-        eq(project.ownerId, actorId),
-        eq(project.prefix, prefix),
-        eq(card.number, number)
-      ))
+    const [ownedProject] = await transaction.select({ id: project.id }).from(project)
+      .where(and(eq(project.ownerId, actorId), eq(project.prefix, prefix)))
       .limit(1)
+    if (!ownedProject) throw new CardNotFoundError()
+
+    await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${ownedProject.id}))`)
+
+    const [existing] = await transaction
+      .select()
+      .from(card)
+      .where(and(eq(card.projectId, ownedProject.id), eq(card.number, number)))
+      .limit(1)
+      .for('update')
 
     if (!existing) {
       throw new CardNotFoundError()
     }
 
-    if (existing.card.type === 'epic' && values.status !== undefined) {
+    if (existing.type === 'epic' && values.status !== undefined) {
       throw new EpicStatusUpdateError()
     }
 
-    const changes = Object.fromEntries(
-      Object.entries(values).filter(([field, value]) => value !== existing.card[field as keyof typeof existing.card])
-    ) as UpdateCardInput
+    const fields = (['title', 'description', 'status'] as const)
+      .filter(field => values[field] !== undefined && values[field] !== existing[field])
 
-    if (!Object.keys(changes).length) {
-      return { ...existing.card, key }
+    if (!fields.length) {
+      return { ...existing, key }
     }
 
     const now = new Date()
     const [updated] = await transaction
       .update(card)
-      .set({ ...changes, updatedAt: now })
-      .where(eq(card.id, existing.card.id))
+      .set({ ...Object.fromEntries(fields.map(field => [field, values[field]])), updatedAt: now })
+      .where(eq(card.id, existing.id))
       .returning()
 
     if (!updated) {
       throw new CardNotFoundError()
     }
 
+    const previous = Object.fromEntries(fields.map(field => [field, existing[field]]))
+    const changes = Object.fromEntries(fields.map(field => [field, updated[field]]))
     const event = cardUpdatedEventSchema.parse({
       id: randomUUID(),
       type: 'card.updated',
@@ -84,7 +88,10 @@ export async function updateCard(
       projectId: updated.projectId,
       aggregateType: 'card',
       aggregateId: updated.id,
-      payload: { key, changes },
+      payload: {
+        key, previous, changes,
+        ...(updated.parentCardId ? { parentCardId: updated.parentCardId, title: updated.title } : {})
+      },
       occurredAt: now
     })
 

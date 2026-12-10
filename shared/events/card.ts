@@ -13,6 +13,7 @@ export const cardCreatedEventSchema = z.strictObject({
   payload: z.strictObject({
     key: cardResponseSchema.shape.key,
     type: z.literal('epic').optional(),
+    parentCardId: z.uuid().optional(),
     title: cardResponseSchema.shape.title,
     description: cardResponseSchema.shape.description,
     backlogSection: cardResponseSchema.shape.backlogSection,
@@ -35,9 +36,20 @@ export const cardMovedEventSchema = z.strictObject({
     previousBacklogSection: cardResponseSchema.shape.backlogSection,
     backlogSection: cardResponseSchema.shape.backlogSection,
     previousRank: cardResponseSchema.shape.rank,
-    rank: cardResponseSchema.shape.rank
+    rank: cardResponseSchema.shape.rank,
+    parentCardId: z.uuid().optional(),
+    title: cardResponseSchema.shape.title.optional(),
+    previousPosition: z.int().positive().optional(),
+    position: z.int().positive().optional()
   }),
   occurredAt: z.date()
+})
+
+const cardUpdatedChangesSchema = z.strictObject({
+  title: cardResponseSchema.shape.title.optional(),
+  description: cardResponseSchema.shape.description.optional(),
+  status: cardResponseSchema.shape.status.optional(),
+  epicKey: cardResponseSchema.shape.key.nullable().optional()
 })
 
 export const cardUpdatedEventSchema = z.strictObject({
@@ -50,14 +62,21 @@ export const cardUpdatedEventSchema = z.strictObject({
   aggregateId: z.uuid(),
   payload: z.strictObject({
     key: cardResponseSchema.shape.key,
-    changes: z.strictObject({
-      title: cardResponseSchema.shape.title.optional(),
-      description: cardResponseSchema.shape.description.optional(),
-      status: cardResponseSchema.shape.status.optional(),
-      epicKey: cardResponseSchema.shape.key.nullable().optional()
-    })
+    changes: cardUpdatedChangesSchema,
+    previous: cardUpdatedChangesSchema.optional(),
+    parentCardId: z.uuid().optional(),
+    title: cardResponseSchema.shape.title.optional()
   }),
   occurredAt: z.date()
+})
+
+export const cardDeletedEventSchema = cardUpdatedEventSchema.extend({
+  type: z.literal('card.deleted'),
+  payload: z.strictObject({
+    key: cardResponseSchema.shape.key,
+    title: cardResponseSchema.shape.title,
+    parentCardId: z.uuid()
+  })
 })
 
 export type CardCreatedEvent = z.output<typeof cardCreatedEventSchema>

@@ -149,12 +149,15 @@ test('changes status in the same transaction as a board move', async () => {
       status: 'done'
     })
     const events = await transaction
-      .select({ type: domainEvent.type })
+      .select({ type: domainEvent.type, payload: domainEvent.payload })
       .from(domainEvent)
       .where(eq(domainEvent.projectId, projectId))
 
     expect(moved.status).toBe('done')
     expect(events.map(event => event.type)).toEqual(['card.moved', 'card.updated'])
+    expect(events.find(event => event.type === 'card.updated')?.payload).toEqual({
+      key: 'CF-1', previous: { status: 'todo' }, changes: { status: 'done' }
+    })
   })
 })
 
@@ -170,6 +173,35 @@ test('does not expose another owner card or accept an invalid target', async () 
       backlogSection: 'ready',
       beforeCardKey: 'CF-99'
     })).rejects.toBeInstanceOf(CardPositionTargetNotFoundError)
+  })
+})
+
+test('does not emit a move event when a card stays in place despite rank gaps', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId, createdCards } = await createProjectCards(transaction)
+    await transaction.delete(card).where(eq(card.id, createdCards[4]!.id))
+    await transaction.update(card).set({ rank: 6 }).where(eq(card.id, createdCards[3]!.id))
+
+    await moveCard(transaction, ownerId, 'CF-3', { backlogSection: 'refined', beforeCardKey: 'CF-4' })
+    expect(await transaction.select().from(domainEvent).where(eq(domainEvent.projectId, projectId))).toEqual([])
+  })
+})
+
+test('records distinct ranks for a reorder across a gap', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId, createdCards } = await createProjectCards(transaction)
+    await transaction.delete(card).where(eq(card.id, createdCards[1]!.id))
+    await transaction.update(card).set({ backlogSection: 'refined' }).where(eq(card.id, createdCards[4]!.id))
+
+    await moveCard(transaction, ownerId, 'CF-3', { backlogSection: 'refined', beforeCardKey: 'CF-5' })
+
+    expect(await transaction.select({ number: card.number, rank: card.rank }).from(card)
+      .where(eq(card.projectId, projectId)).orderBy(asc(card.rank))).toEqual([
+      { number: 1, rank: 1 }, { number: 4, rank: 3 }, { number: 3, rank: 4 }, { number: 5, rank: 5 }
+    ])
+    expect(await transaction.select().from(domainEvent).where(eq(domainEvent.projectId, projectId))).toMatchObject([
+      { type: 'card.moved', payload: { previousRank: 3, rank: 4 } }
+    ])
   })
 })
 

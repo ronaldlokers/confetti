@@ -1,8 +1,12 @@
-import { and, eq } from 'drizzle-orm'
+import { randomUUID } from 'node:crypto'
+
+import { and, eq, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
+import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { cardDeletedEventSchema } from '#shared/events/card'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -23,18 +27,31 @@ export async function deleteTask(
   const number = Number(key.slice(separator + 1))
 
   return database.transaction(async (transaction) => {
-    const [task] = await transaction
-      .select({ id: card.id })
-      .from(card)
-      .innerJoin(project, eq(card.projectId, project.id))
+    const [ownedProject] = await transaction.select({ id: project.id }).from(project)
+      .where(and(eq(project.ownerId, actorId), eq(project.prefix, prefix)))
+      .limit(1)
+    if (!ownedProject) throw new TaskNotFoundError()
+
+    await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${ownedProject.id}))`)
+
+    const [task] = await transaction.delete(card)
       .where(and(
-        eq(project.ownerId, actorId),
-        eq(project.prefix, prefix),
+        eq(card.projectId, ownedProject.id),
         eq(card.number, number),
         eq(card.type, 'task')
       ))
-      .limit(1)
+      .returning()
     if (!task) throw new TaskNotFoundError()
-    await transaction.delete(card).where(eq(card.id, task.id))
+    await transaction.insert(domainEvent).values(cardDeletedEventSchema.parse({
+      id: randomUUID(),
+      type: 'card.deleted',
+      version: 1,
+      actorId,
+      projectId: task.projectId,
+      aggregateType: 'card',
+      aggregateId: task.id,
+      payload: { key, title: task.title, parentCardId: task.parentCardId },
+      occurredAt: new Date()
+    }))
   })
 }
