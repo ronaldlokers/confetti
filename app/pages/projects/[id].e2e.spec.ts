@@ -266,6 +266,18 @@ describe('project page', async () => {
     await expect.poll(
       () => board.locator('[data-board-column="in_progress"] [data-board-card]').count()
     ).toBe(0)
+    // Columns use the design "surface" and cards the "raised" tone, in both colour modes.
+    const boardColours = () => board.evaluate((el) => {
+      const column = el.querySelector('[data-board-column="todo"]')!
+      const card = column.querySelector('[data-board-card]')!
+      return [getComputedStyle(column).backgroundColor, getComputedStyle(card).backgroundColor]
+    })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await expect.poll(boardColours).toEqual(['rgb(21, 16, 51)', 'rgb(30, 24, 70)'])
+    await page.screenshot({ path: '/tmp/claude-1000/s/596146021357/scratchpad/colour-shots/board-dark.png' })
+    await page.emulateMedia({ colorScheme: 'light' })
+    await expect.poll(boardColours).toEqual(['rgb(255, 255, 255)', 'rgb(241, 239, 248)'])
+    await page.screenshot({ path: '/tmp/claude-1000/s/596146021357/scratchpad/colour-shots/board-light.png' })
     const fire = (selector: string, type: string) => board.locator(selector).evaluate(
       (el, eventType) => {
         const data = (window as unknown as { dragData?: DataTransfer }).dragData ??= new DataTransfer()

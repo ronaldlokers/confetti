@@ -135,9 +135,9 @@ void store.loadBoard(props.projectId).catch(() => undefined)
             data-done-confetti
             aria-hidden="true"
           >
-            <span class="absolute left-0 top-2 h-0.5 w-1.5 -rotate-[35deg] bg-[#ff8a00]" />
-            <span class="absolute left-3 top-1 size-1 rounded-full bg-[#00f5ff]" />
-            <span class="absolute left-5 top-3 h-0.5 w-1.5 rotate-30 bg-[#a855ff]" />
+            <span class="absolute left-0 top-2 h-0.5 w-1.5 -rotate-[35deg] bg-confetti-orange" />
+            <span class="absolute left-3 top-1 size-1 rounded-full bg-confetti-cyan" />
+            <span class="absolute left-5 top-3 h-0.5 w-1.5 rotate-30 bg-confetti-500" />
           </span>
         </header>
 
@@ -168,7 +168,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
               :to="`/cards/${card.key}`"
               :data-board-card="card.key"
               :draggable="true"
-              class="relative flex cursor-grab flex-col gap-2 rounded-[10px] border border-transparent bg-default p-3 transition hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:cursor-grabbing dark:bg-accented"
+              class="relative flex cursor-grab flex-col gap-2 rounded-[10px] border border-transparent bg-accented p-3 transition hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:cursor-grabbing"
               :class="{ 'opacity-50': draggingCardKey === card.key }"
               @click.prevent="openCard(card.key)"
               @dragstart="startDragging($event, card.key)"
@@ -177,7 +177,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
               <span
                 class="text-xs font-medium tabular-nums"
                 data-card-key
-              ><span class="font-semibold text-[#7e22ce] dark:text-[#c084fc]">{{ keyParts(card.key).prefix }}</span><span class="text-dimmed">{{ keyParts(card.key).number }}</span></span>
+              ><span class="font-semibold text-primary">{{ keyParts(card.key).prefix }}</span><span class="text-dimmed">{{ keyParts(card.key).number }}</span></span>
               <span class="text-sm/5 text-highlighted">
                 {{ card.title }}
               </span>

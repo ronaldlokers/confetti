@@ -4,6 +4,7 @@ import { env } from 'node:process'
 import { createPage, setup } from '@nuxt/test-utils/e2e'
 import { inArray } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
+import type { Locator } from 'playwright-core'
 
 import { createDatabase } from '~~/server/database'
 import { user } from '~~/server/database/schema/auth'
@@ -92,5 +93,60 @@ describe('project list', async () => {
     await expect.poll(
       () => navigation.getByText('Hidden project').count()
     ).toBe(0)
+  })
+  // Pins the design palette (mockups `.cf` / `.cf.light`) as computed colours.
+  const palette = {
+    dark: {
+      pageBg: 'rgb(11, 6, 34)',
+      sidebarBg: 'rgb(21, 16, 51)',
+      border: 'rgb(43, 36, 86)',
+      text: 'rgb(242, 240, 251)',
+      mutedText: 'rgb(179, 174, 208)',
+      primaryBg: 'rgb(147, 51, 234)',
+      focusRing: 'rgb(216, 180, 254)'
+    },
+    light: {
+      pageBg: 'rgb(247, 246, 251)',
+      sidebarBg: 'rgb(255, 255, 255)',
+      border: 'rgb(227, 224, 238)',
+      text: 'rgb(27, 21, 51)',
+      mutedText: 'rgb(85, 80, 110)',
+      primaryBg: 'rgb(126, 34, 206)',
+      focusRing: 'rgb(147, 51, 234)'
+    }
+  } as const
+
+  // One account for both modes: sign-up is rate limited.
+  test('uses the design palette in dark and light mode', async () => {
+    const page = await createPage('/login')
+    const account = await createTestAccount()
+    emails.push(account.email)
+    await loginTestAccount(page, account)
+    await page.goto(new URL('/', page.url()).href)
+
+    const navigation = page.getByRole('navigation', { name: 'Main navigation' })
+    const sidebar = navigation.locator('xpath=ancestor::div[contains(@class, "border-e")][1]')
+    const heading = page.getByRole('heading', { name: 'No projects yet' })
+    const create = page.getByRole('link', { name: 'Create project' })
+    await expect.poll(() => create.isVisible()).toBe(true)
+    const style = (locator: Locator, property: string) => locator
+      .evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property)
+
+    for (const mode of ['dark', 'light'] as const) {
+      const expected = palette[mode]
+      await page.emulateMedia({ colorScheme: mode })
+
+      await expect.poll(() => style(page.locator('body'), 'background-color')).toBe(expected.pageBg)
+      await expect.poll(() => style(sidebar, 'background-color')).toBe(expected.sidebarBg)
+      await expect.poll(() => style(sidebar, 'border-inline-end-color')).toBe(expected.border)
+      await expect.poll(() => style(heading, 'color')).toBe(expected.text)
+      await expect.poll(
+        () => style(navigation.getByRole('link', { name: 'New project' }), 'color')
+      ).toBe(expected.mutedText)
+      await expect.poll(() => style(create, 'background-color')).toBe(expected.primaryBg)
+
+      await create.focus()
+      await expect.poll(() => style(create, 'outline-color')).toBe(expected.focusRing)
+    }
   })
 })

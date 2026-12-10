@@ -2,6 +2,18 @@
 @import "@nuxt/ui";
 
 @theme static {
+  /* Neutral scale (app.config neutral: 'ink'), derived from the design's ink/lavender greys. */
+  --color-ink-50: #f7f6fb;
+  --color-ink-100: #f1eff8;
+  --color-ink-200: #e3e0ee;
+  --color-ink-300: #cbc7dd;
+  --color-ink-400: #9690b8;
+  --color-ink-500: #67627f;
+  --color-ink-600: #55506e;
+  --color-ink-700: #3d3659;
+  --color-ink-800: #2b2456;
+  --color-ink-900: #1b1533;
+  --color-ink-950: #0b0622;
   --font-sans: 'Sora', ui-sans-serif, system-ui, sans-serif;
   --color-confetti-50: #faf5ff;
   --color-confetti-100: #f3e8ff;
@@ -20,20 +32,78 @@
   --color-confetti-surface: #151033;
 }
 
-:root {
-  --confetti-gradient: linear-gradient(120deg, #a855ff 0%, #ff8a00 52%, #00f5ff 100%);
+/* Role colours that have no Nuxt UI token; they follow the colour mode. */
+@theme inline {
+  --color-tint: var(--cf-tint);
+  --color-wash: var(--cf-wash);
+  --color-progress: var(--cf-progress);
+  --color-progress-soft: var(--cf-progress-soft);
+  --color-done: var(--cf-done);
 }
 
 :root {
+  --confetti-gradient: linear-gradient(120deg, #a855ff 0%, #ff8a00 52%, #00f5ff 100%);
   --ui-header-height: 3.5rem;
+
+  /* Design palette, light (mockups: `.cf.light`). */
+  --ui-bg: #f7f6fb;
+  /* muted and elevated = design "surface" (sidebar, panels, columns); accented = design "raised" (cards on a surface). */
+  --ui-bg-muted: #ffffff;
+  --ui-bg-elevated: #ffffff;
+  --ui-bg-accented: #f1eff8;
+  --ui-border: #e3e0ee;
+  --ui-border-muted: #ece9f4;
+  --ui-border-accented: #cbc7dd;
+  --ui-text: #1b1533;
+  --ui-text-highlighted: #1b1533;
+  --ui-text-toned: #55506e;
+  --ui-text-muted: #55506e;
+  --ui-text-dimmed: #67627f;
+  --ui-primary: #7e22ce;
+  --ui-warning: #a34700;
+  --ui-error: #be123c;
+  --cf-ring: #9333ea;
+  --cf-button: #7e22ce;
+  --cf-tint: #f3e8ff;
+  --cf-wash: #faf5ff;
+  --cf-progress: #8a3c00;
+  --cf-progress-soft: #ffd9a8;
+  --cf-done: #7e22ce;
 }
 
 .dark {
-  --ui-bg: var(--color-confetti-ink);
-  --ui-bg-muted: var(--color-confetti-surface);
-  --ui-bg-elevated: var(--color-confetti-surface);
-  --ui-bg-accented: #211a4a;
-  --ui-border: #2f2866;
+  /* Design palette, dark (mockups: `.cf`). */
+  --ui-bg: #0b0622;
+  --ui-bg-muted: #151033;
+  --ui-bg-elevated: #151033;
+  --ui-bg-accented: #1e1846;
+  --ui-border: #2b2456;
   --ui-border-muted: #261f55;
   --ui-border-accented: #3d3480;
+  --ui-text: #f2f0fb;
+  --ui-text-highlighted: #f2f0fb;
+  --ui-text-toned: #b3aed0;
+  --ui-text-muted: #b3aed0;
+  --ui-text-dimmed: #9690b8;
+  --ui-primary: #c084fc;
+  --ui-warning: #ffb35c;
+  --ui-error: #fda4af;
+  --cf-ring: #d8b4fe;
+  --cf-button: #9333ea;
+  --cf-tint: rgba(168, 85, 255, 0.16);
+  --cf-wash: rgba(168, 85, 255, 0.09);
+  --cf-progress: #ffb35c;
+  --cf-progress-soft: rgba(255, 138, 0, 0.15);
+  --cf-done: #9333ea;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cf-ring);
+  outline-offset: 2px;
+}
+
+/* Nuxt UI form controls focus with a box-shadow ring in the primary colour; use the design ring. */
+:focus-visible,
+:has(:focus-visible) {
+  --tw-ring-color: var(--cf-ring);
 }
