@@ -73,6 +73,9 @@ onMounted(() => {
   isDesktop.value = window.matchMedia('(min-width: 1024px)').matches
 })
 
+// The board fills the panel body from md up; backlog and epics keep their natural height.
+const fillHeight = computed(() => selectedTab.value === 'board')
+
 useSeoMeta({ title: props.project.name })
 </script>
 
@@ -82,14 +85,24 @@ useSeoMeta({ title: props.project.name })
       {{ project.name }}
     </h1>
 
-    <UContainer class="pt-2 pb-8">
+    <UContainer
+      class="pt-2 pb-8"
+      :class="{ 'md:flex md:min-h-0 md:flex-1 md:flex-col md:pb-4': fillHeight }"
+    >
       <div
         class="mt-2 flex-none"
+        :class="{ 'md:flex md:min-h-0 md:flex-1 md:flex-col': fillHeight }"
         data-card-layout
         :style="isDesktop && selectedCardKey && selectedTab === 'backlog' ? { paddingInlineEnd: `${detailPanelWidth}px` } : undefined"
       >
-        <div class="flex items-stretch gap-4">
-          <div class="min-w-0 flex-1">
+        <div
+          class="flex items-stretch gap-4"
+          :class="{ 'md:min-h-0 md:flex-1': fillHeight }"
+        >
+          <div
+            class="min-w-0 flex-1"
+            :class="{ 'md:flex md:min-h-0 md:flex-col': fillHeight }"
+          >
             <ProjectsProjectBacklog
               v-if="selectedTab === 'backlog'"
               :project-id="project.id"

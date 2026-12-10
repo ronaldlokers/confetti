@@ -266,6 +266,94 @@ describe('project page', async () => {
     await expect.poll(
       () => board.locator('[data-board-column="in_progress"] [data-board-card]').count()
     ).toBe(0)
+    const fire = (selector: string, type: string) => board.locator(selector).evaluate(
+      (el, eventType) => {
+        const data = (window as unknown as { dragData?: DataTransfer }).dragData ??= new DataTransfer()
+        el.dispatchEvent(new DragEvent(eventType, { bubbles: true, cancelable: true, dataTransfer: data }))
+      },
+      type
+    )
+    const slots = (selector: string) => board.locator(selector).evaluateAll(
+      els => els.map(el => ({
+        text: el.textContent?.trim(),
+        next: el.nextElementSibling?.getAttribute('data-board-card') ?? null,
+        hidden: el.getAttribute('aria-hidden')
+      }))
+    )
+    await fire('[data-board-card="CF-1"]', 'dragstart')
+    await fire('[data-board-card="CF-2"]', 'dragover')
+    await expect.poll(() => slots('[data-board-drop-slot]')).toEqual([
+      { text: 'Drop CF-1 here', next: 'CF-2', hidden: 'true' }
+    ])
+    await fire('[data-board-column="in_progress"]', 'dragover')
+    await expect.poll(() => slots('[data-board-column="in_progress"] [data-board-drop-slot]')).toEqual([
+      { text: 'Drop CF-1 here', next: null, hidden: 'true' }
+    ])
+    await expect.poll(() => board.locator('[data-board-drop-slot]').count()).toBe(1)
+    await fire('[data-board-card="CF-1"]', 'dragend')
+    await expect.poll(() => board.locator('[data-board-drop-slot]').count()).toBe(0)
+    const columnTops = () => board.locator('[data-board-column]').evaluateAll(
+      columns => columns.map(column => Math.round(column.getBoundingClientRect().top))
+    )
+    const ownerProjectId = created.id
+    await database.insert(card).values(Array.from({ length: 25 }, (_, index) => ({
+      projectId: ownerProjectId,
+      number: 100 + index,
+      rank: 100 + index,
+      title: `Finished ${index}`,
+      backlogSection: 'ready' as const,
+      status: 'done' as const
+    })))
+    await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await expect.poll(
+      () => board.evaluate((el) => {
+        let panel = el.parentElement
+        while (panel && !['auto', 'scroll'].includes(getComputedStyle(panel).overflowY)) panel = panel.parentElement
+        if (!panel) return 'no scrolling panel'
+        const area = el.querySelector('[data-board-scroll]')!.getBoundingClientRect()
+        const bottom = panel.getBoundingClientRect().bottom
+        const done = el.querySelector('[data-board-column="done"]')!
+        const doneList = done.querySelector('[data-board-cards]')!
+        const todo = el.querySelector('[data-board-column="todo"]')!
+        const doneGap = Math.round(bottom - done.getBoundingClientRect().bottom)
+        const problems = []
+        if (doneGap < 0 || doneGap > 24) problems.push(`full column gap ${doneGap}`)
+        if (doneList.scrollHeight <= doneList.clientHeight || getComputedStyle(doneList).overflowY !== 'auto') problems.push('full column list does not scroll')
+        if (todo.getBoundingClientRect().height >= area.height / 2) problems.push(`short column height ${todo.getBoundingClientRect().height} of ${area.height}`)
+        if (panel.scrollHeight - panel.clientHeight > 1) problems.push(`page overflow ${panel.scrollHeight - panel.clientHeight}`)
+        return problems.join('; ') || 'fits'
+      })
+    ).toBe('fits')
+    await database.delete(card).where(and(eq(card.projectId, ownerProjectId), eq(card.status, 'done'), eq(card.backlogSection, 'ready')))
+    await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href)
+    await page.setViewportSize({ width: 1024, height: 800 })
+    await expect.poll(async () => new Set(await columnTops()).size).toBe(1)
+    await page.setViewportSize({ width: 800, height: 800 })
+    await expect.poll(async () => new Set(await columnTops()).size).toBe(1)
+    await expect.poll(
+      () => board.locator('[data-board-column]').evaluateAll(
+        columns => Math.min(...columns.map(column => column.getBoundingClientRect().width))
+      )
+    ).toBeGreaterThanOrEqual(280)
+    await expect.poll(
+      () => board.locator('[data-board-scroll]').evaluate(el => el.scrollWidth > el.clientWidth && getComputedStyle(el).overflowX === 'auto')
+    ).toBe(true)
+    await page.setViewportSize({ width: 390, height: 800 })
+    await expect.poll(async () => new Set(await columnTops()).size).toBe(3)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect.poll(
+      () => board.locator('[data-board-column="done"] h2').locator('xpath=..').locator('[data-status-icon]').getAttribute('data-status-icon')
+    ).toBe('done')
+    await expect.poll(
+      () => board.locator('[data-board-column="todo"] h2').locator('xpath=..').locator('[data-status-icon]').getAttribute('data-status-icon')
+    ).toBe('todo')
+    await expect.poll(
+      () => board.locator('[data-board-card="CF-2"] [data-card-key]').textContent()
+    ).toBe('CF-2')
+    await expect.poll(
+      () => board.locator('[data-board-card="CF-2"] [data-card-epic]').count()
+    ).toBe(0)
     await sidebar.getByRole('link', { name: 'Backlog' }).click()
     await expect.poll(() => backlog.isVisible()).toBe(true)
 
@@ -411,5 +499,57 @@ describe('project page', async () => {
     await page.getByRole('link', { name: 'CF-5: Updated from detail panel, In progress' }).click()
     await cardDetail.getByRole('link', { name: 'CF-5' }).click()
     await expect.poll(() => new URL(page.url()).pathname).toBe('/cards/CF-5')
+
+    // A dropped board card lands where the dashed slot shows (cards 201-206 are this scenario's own).
+    await database.insert(card).values([1, 2, 3, 4, 5, 6].map(index => ({
+      projectId: created.id,
+      number: 200 + index,
+      rank: 200 + index,
+      title: `Drop ${index}`,
+      backlogSection: 'ready' as const,
+      status: index > 4 ? 'in_progress' as const : 'todo' as const
+    })))
+    await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href)
+    const ownCards = (status: string) => page.locator(`[data-board-column="${status}"] [data-board-card]`)
+      .evaluateAll(cards => cards.map(item => item.getAttribute('data-board-card')).filter(key => /^CF-2\d\d$/.test(key ?? '')))
+    const move = async (source: string, target: string) => {
+      const [response] = await Promise.all([
+        page.waitForResponse(response => response.url().endsWith(`/cards/${source}/position`) && response.request().method() === 'PATCH'),
+        (async () => {
+          const centre = async (selector: string) => {
+            await page.locator(selector).scrollIntoViewIfNeeded()
+            const box = await page.locator(selector).boundingBox()
+            if (!box) throw new Error(`${selector} is not visible`)
+            return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+          }
+          const from = await centre(`[data-board-card="${source}"]`)
+          await page.mouse.move(from.x, from.y)
+          await page.mouse.down()
+          await page.mouse.move(from.x + 8, from.y + 8)
+          const over = await centre(`[data-board-card="${target}"]`)
+          // Approach along the target's own row so no other card is crossed (and shifted) on the way.
+          await page.mouse.move(from.x, over.y, { steps: 4 })
+          await page.mouse.move(over.x, over.y, { steps: 12 })
+          // Drop on the dashed slot itself, not on the card it pushed down.
+          await page.locator('[data-board-drop-slot]').waitFor()
+          const slot = await centre('[data-board-drop-slot]')
+          await page.mouse.move(over.x, slot.y)
+          await page.mouse.up()
+        })()
+      ])
+      expect(response.ok()).toBe(true)
+    }
+    await expect.poll(() => ownCards('todo')).toEqual(['CF-201', 'CF-202', 'CF-203', 'CF-204'])
+    await page.waitForLoadState('networkidle')
+
+    await move('CF-205', 'CF-202')
+    await expect.poll(() => ownCards('todo')).toEqual(['CF-201', 'CF-205', 'CF-202', 'CF-203', 'CF-204'])
+    await expect.poll(() => ownCards('in_progress')).toEqual(['CF-206'])
+
+    await move('CF-201', 'CF-203')
+    await expect.poll(() => ownCards('todo')).toEqual(['CF-205', 'CF-202', 'CF-201', 'CF-203', 'CF-204'])
+
+    await page.reload()
+    await expect.poll(() => ownCards('todo')).toEqual(['CF-205', 'CF-202', 'CF-201', 'CF-203', 'CF-204'])
   })
 })
