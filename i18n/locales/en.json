@@ -40,10 +40,8 @@
       "board": "Board",
       "boardError": "We couldn't load this project's board. Try again.",
       "boardEmpty": "No cards here.",
-      "added": "Added {date}",
-      "today": "TODAY",
-      "yesterday": "YESTERDAY",
-      "daysAgo": "{count} DAYS AGO"
+      "boardColumns": "Board columns",
+      "dropHere": "Drop {key} here"
     },
     "epics": {
       "title": "Epics",

@@ -24,21 +24,9 @@ function openCard(cardKey: string) {
   emit('select', cardKey)
 }
 
-function dateLabel(value: string) {
-  const date = new Date(value)
-  const today = new Date()
-  const startOfDate = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
-  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
-  const days = Math.round((startOfToday - startOfDate) / 86_400_000)
-  if (days <= 0) return t('projects.detail.today')
-  if (days === 1) return t('projects.detail.yesterday')
-  return t('projects.detail.daysAgo', { count: days })
-}
-
-function statusColor(status: CardStatus) {
-  if (status === 'done') return 'success'
-  if (status === 'in_progress') return 'info'
-  return 'neutral'
+function keyParts(key: string) {
+  const split = key.indexOf('-')
+  return { prefix: key.slice(0, split), number: key.slice(split) }
 }
 
 function startDragging(event: DragEvent, cardKey: string) {
@@ -47,14 +35,24 @@ function startDragging(event: DragEvent, cardKey: string) {
   if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
 }
 
-function dragOverCard(status: CardStatus, beforeCardKey: string) {
-  if (!draggingCardKey.value || draggingCardKey.value === beforeCardKey) return
-  dropTarget.value = { status, beforeCardKey }
-}
-
-function dragOverColumn(status: CardStatus) {
+// The slot goes before the first card whose midpoint is below the pointer. Midpoints are measured as if the
+// slot weren't there (cards after it count without its height), so the answer depends only on the pointer:
+// the slot never flickers as it pushes cards down, and gaps or padding never fall back to "end of column".
+function dragOverColumn(event: DragEvent, status: CardStatus) {
   if (!draggingCardKey.value) return
-  dropTarget.value = { status, beforeCardKey: null }
+  const column = event.currentTarget as HTMLElement
+  const slot = column.querySelector<HTMLElement>('[data-board-drop-slot]')
+  const slotSpace = slot ? slot.offsetHeight + parseFloat(getComputedStyle(slot.parentElement!).rowGap || '0') : 0
+  const next = [...column.querySelectorAll<HTMLElement>('[data-board-card]')]
+    .filter(card => card.dataset.boardCard !== draggingCardKey.value)
+    .find((card) => {
+      const box = card.getBoundingClientRect()
+      const shift = slot && slot.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING ? slotSpace : 0
+      return event.clientY < box.top - shift + box.height / 2
+    })
+  const beforeCardKey = next?.dataset.boardCard ?? null
+  if (dropTarget.value?.status === status && dropTarget.value.beforeCardKey === beforeCardKey) return
+  dropTarget.value = { status, beforeCardKey }
 }
 
 function stopDragging() {
@@ -62,10 +60,13 @@ function stopDragging() {
   dropTarget.value = undefined
 }
 
-async function dropCard(status: CardStatus, beforeCardKey: string | null) {
+// Every drop resolves to the target the dashed slot is showing; only a drop with no target is ignored.
+async function dropCard() {
   const key = draggingCardKey.value
+  const target = dropTarget.value
   stopDragging()
-  if (!key || key === beforeCardKey) return
+  if (!key || !target || key === target.beforeCardKey) return
+  const { status, beforeCardKey } = target
 
   try {
     await store.moveBoardCard(key, { status, beforeCardKey })
@@ -83,7 +84,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
 
 <template>
   <section
-    class="mt-6"
+    class="mt-6 md:flex md:min-h-0 md:flex-1 md:flex-col"
     data-board-list
   >
     <UAlert
@@ -95,110 +96,115 @@ void store.loadBoard(props.projectId).catch(() => undefined)
 
     <div
       v-else
-      class="grid items-start gap-4 lg:grid-cols-3"
+      class="grid grid-cols-1 items-start gap-4 overflow-x-auto p-1 focus-visible:outline-2 focus-visible:outline-primary md:min-h-0 md:flex-1 md:grid-cols-[repeat(3,minmax(280px,1fr))] md:grid-rows-[minmax(0,1fr)]"
+      role="region"
+      tabindex="0"
+      :aria-label="$t('projects.detail.boardColumns')"
+      data-board-scroll
     >
       <section
         v-for="status in CARD_STATUSES"
         :key="status"
-        class="max-h-[calc(100vh-13rem)] min-w-0 overflow-y-auto rounded-xl border border-default bg-elevated/50 p-3"
+        class="min-w-0 rounded-xl border border-default bg-elevated p-2.5 md:flex md:max-h-full md:min-h-0 md:flex-col"
         :data-board-column="status"
         :aria-labelledby="`board-${status}`"
-        @dragover.prevent="dragOverColumn(status)"
-        @drop.prevent="dropCard(status, null)"
+        @dragover.prevent="dragOverColumn($event, status)"
+        @drop.prevent="dropCard()"
       >
-        <header class="flex items-center justify-between gap-2 border-b border-inherit px-2 pb-3">
+        <header class="flex h-8 items-center gap-2 px-1">
+          <CardStatusIcon :status="status" />
           <h2
             :id="`board-${status}`"
-            class="font-semibold"
+            class="text-[13px] font-semibold text-highlighted"
           >
             {{ $t(`cards.detail.status.${status}`) }}
           </h2>
           <USkeleton
             v-if="boardLoading"
-            class="h-5 w-7 rounded-full"
+            class="h-4 w-5 rounded"
           />
-          <UBadge
+          <span
             v-else
-            color="neutral"
-            variant="soft"
-            size="sm"
+            class="text-xs tabular-nums text-dimmed"
           >
             {{ cardsByStatus[status].length }}
-          </UBadge>
+          </span>
+          <span
+            v-if="status === 'done'"
+            class="relative ms-1 h-4 w-7 shrink-0"
+            data-done-confetti
+            aria-hidden="true"
+          >
+            <span class="absolute left-0 top-2 h-0.5 w-1.5 -rotate-[35deg] bg-[#ff8a00]" />
+            <span class="absolute left-3 top-1 size-1 rounded-full bg-[#00f5ff]" />
+            <span class="absolute left-5 top-3 h-0.5 w-1.5 rotate-30 bg-[#a855ff]" />
+          </span>
         </header>
 
-        <div class="space-y-3 pt-3">
+        <div
+          class="flex flex-col gap-2 pt-2 md:min-h-0 md:overflow-y-auto"
+          data-board-cards
+        >
           <template v-if="boardLoading">
             <USkeleton
               v-for="index in 2"
               :key="index"
-              class="h-16 rounded-lg"
+              class="h-20 rounded-[10px]"
             />
           </template>
-          <NuxtLink
+          <template
             v-for="card in cardsByStatus[status]"
             :key="card.id"
-            :to="`/cards/${card.key}`"
-            :data-board-card="card.key"
-            :draggable="true"
-            class="relative block cursor-grab rounded-lg border border-default bg-[#101c24] p-3 text-slate-100 shadow-sm transition hover:border-primary/60 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary active:cursor-grabbing"
-            @click.prevent="openCard(card.key)"
-            @dragstart="startDragging($event, card.key)"
-            @dragover.prevent.stop="dragOverCard(status, card.key)"
-            @drop.prevent.stop="dropCard(status, card.key)"
-            @dragend="stopDragging"
           >
             <div
               v-if="dropTarget?.status === status && dropTarget.beforeCardKey === card.key"
-              class="pointer-events-none absolute inset-x-0 -top-2 z-10 h-0.5 rounded-full bg-primary"
+              class="flex h-16 shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-primary text-xs text-dimmed"
+              data-board-drop-slot
               aria-hidden="true"
-            />
-            <div class="absolute start-0 top-0 flex items-center text-xs font-semibold uppercase tracking-wide">
-              <UBadge
-                :color="statusColor(card.status)"
-                class="rounded-none rounded-tl-lg rounded-br-lg"
+            >
+              {{ $t('projects.detail.dropHere', { key: draggingCardKey }) }}
+            </div>
+            <NuxtLink
+              :to="`/cards/${card.key}`"
+              :data-board-card="card.key"
+              :draggable="true"
+              class="relative flex cursor-grab flex-col gap-2 rounded-[10px] border border-transparent bg-default p-3 transition hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:cursor-grabbing dark:bg-accented"
+              :class="{ 'opacity-50': draggingCardKey === card.key }"
+              @click.prevent="openCard(card.key)"
+              @dragstart="startDragging($event, card.key)"
+              @dragend="stopDragging"
+            >
+              <span
+                class="text-xs font-medium tabular-nums"
+                data-card-key
+              ><span class="font-semibold text-[#7e22ce] dark:text-[#c084fc]">{{ keyParts(card.key).prefix }}</span><span class="text-dimmed">{{ keyParts(card.key).number }}</span></span>
+              <span class="text-sm/5 text-highlighted">
+                {{ card.title }}
+              </span>
+              <span
+                v-if="card.epic"
+                class="flex min-w-0 items-center gap-1.5 text-xs text-muted"
+                data-card-epic
               >
-                {{ card.key }}
-              </UBadge>
-            </div>
-            <div class="pt-5 text-base font-semibold leading-snug text-slate-100">
-              {{ card.title }}
-            </div>
-            <UBadge
-              v-if="card.epic"
-              icon="i-tabler-bolt"
-              color="neutral"
-              variant="soft"
-              size="sm"
-              :label="`${card.epic.key} ${card.epic.title}`"
-              :ui="{ label: 'wrap-anywhere whitespace-normal' }"
-              class="mt-1 max-w-full items-start"
-            />
-            <div class="mt-3 flex items-center gap-2 text-[0.68rem] font-medium uppercase tracking-wide text-slate-300">
-              <span class="flex items-center gap-1">
-                <UIcon
-                  name="i-tabler-calendar-plus"
-                  class="size-3.5"
+                <span
+                  class="size-2 shrink-0 rounded-full"
+                  :style="{ backgroundColor: epicColor(card.epic.key) }"
+                  aria-hidden="true"
                 />
-                {{ t('projects.detail.added', { date: dateLabel(card.createdAt) }) }}
+                <span class="truncate">{{ card.epic.title }}</span>
               </span>
-              <span class="h-4 w-px bg-slate-600" />
-              <span class="flex items-center gap-1">
-                <UIcon
-                  name="i-tabler-refresh"
-                  class="size-3.5"
-                />
-                {{ dateLabel(card.updatedAt) }}
-              </span>
-            </div>
-          </NuxtLink>
+            </NuxtLink>
+          </template>
           <div
             v-if="dropTarget?.status === status && dropTarget.beforeCardKey === null"
-            class="pointer-events-none h-0.5 rounded-full bg-primary"
+            class="flex h-16 shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-primary text-xs text-dimmed"
+            data-board-drop-slot
             aria-hidden="true"
-          />
+          >
+            {{ $t('projects.detail.dropHere', { key: draggingCardKey }) }}
+          </div>
           <p
-            v-if="!boardLoading && cardsByStatus[status].length === 0"
+            v-if="!boardLoading && cardsByStatus[status].length === 0 && dropTarget?.status !== status"
             class="px-2 py-4 text-sm text-muted"
           >
             {{ $t('projects.detail.boardEmpty') }}
