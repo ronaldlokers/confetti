@@ -69,6 +69,7 @@ export async function moveCard(
       throw new CardNotFoundError()
     }
 
+    const rankSlots = projectCards.map(item => item.rank)
     const [moved] = projectCards.splice(movedIndex, 1)
 
     if (!moved) {
@@ -100,16 +101,20 @@ export async function moveCard(
 
     projectCards.splice(insertionIndex, 0, moved)
 
-    const changedRanks = projectCards
-      .map((item, index) => ({ id: item.id, previousRank: item.rank, rank: index + 1 }))
-      .filter(item => item.previousRank !== item.rank)
-    const newRank = projectCards.findIndex(item => item.id === moved.id) + 1
     const sectionChanged = moved.backlogSection !== values.backlogSection
+    const positionChanged = movedIndex !== insertionIndex
     const statusChanged = values.status !== undefined && moved.status !== values.status
 
-    if (!changedRanks.length && !sectionChanged && !statusChanged) {
+    if (!positionChanged && !sectionChanged && !statusChanged) {
       return { ...moved, key }
     }
+
+    const changedRanks = positionChanged
+      ? projectCards
+          .map((item, index) => ({ id: item.id, previousRank: item.rank, rank: rankSlots[index]! }))
+          .filter(item => item.previousRank !== item.rank)
+      : []
+    const newRank = rankSlots[insertionIndex]!
 
     if (changedRanks.length) {
       const offset = projectCards.length + Math.max(...projectCards.map(item => item.rank))
@@ -148,7 +153,7 @@ export async function moveCard(
       throw new CardNotFoundError()
     }
 
-    if (changedRanks.length || sectionChanged) {
+    if (positionChanged || sectionChanged) {
       const event = cardMovedEventSchema.parse({
         id: randomUUID(),
         type: 'card.moved',
@@ -178,7 +183,7 @@ export async function moveCard(
         projectId: moved.projectId,
         aggregateType: 'card',
         aggregateId: moved.id,
-        payload: { key, changes: { status: updated.status } },
+        payload: { key, previous: { status: moved.status }, changes: { status: updated.status } },
         occurredAt: now
       })
       await transaction.insert(domainEvent).values(event)

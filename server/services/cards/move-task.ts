@@ -1,10 +1,14 @@
+import { randomUUID } from 'node:crypto'
+
 import { and, asc, eq, inArray, max, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
+import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import type { MoveTaskInput } from '#shared/contracts/card'
 import { moveTaskSchema } from '#shared/contracts/card'
+import { cardMovedEventSchema } from '#shared/events/card'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -91,12 +95,29 @@ export async function moveTask(
       .set({ rank: rankCase(item => item.rank), updatedAt: card.updatedAt })
       .where(inArray(card.id, changedIds))
 
+    const now = new Date()
     const [updated] = await transaction
       .update(card)
-      .set({ updatedAt: new Date() })
+      .set({ updatedAt: now })
       .where(eq(card.id, moved.id))
       .returning()
     if (!updated) throw new TaskNotFoundError()
+    await transaction.insert(domainEvent).values(cardMovedEventSchema.parse({
+      id: randomUUID(),
+      type: 'card.moved',
+      version: 1,
+      actorId,
+      projectId: updated.projectId,
+      aggregateType: 'card',
+      aggregateId: updated.id,
+      payload: {
+        key, title: updated.title, parentCardId: existing.parentId,
+        previousBacklogSection: moved.backlogSection, backlogSection: updated.backlogSection,
+        previousRank: moved.rank, rank: updated.rank,
+        previousPosition: currentIndex + 1, position: insertionIndex + 1
+      },
+      occurredAt: now
+    }))
     return { ...updated, key }
   })
 }

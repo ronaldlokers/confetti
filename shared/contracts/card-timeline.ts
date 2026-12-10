@@ -1,0 +1,64 @@
+import { z } from 'zod'
+
+import { cardResponseSchema } from './card'
+
+const eventFields = {
+  id: z.uuid(),
+  version: z.literal(1),
+  occurredAt: z.iso.datetime(),
+  actor: z.object({ id: z.string().min(1), name: z.string() })
+}
+
+const changesSchema = cardResponseSchema.pick({ title: true, description: true, status: true })
+  .extend({ epicKey: cardResponseSchema.shape.key.nullable() }).partial()
+
+const subtaskChangesSchema = changesSchema.omit({ epicKey: true })
+
+export const cardTimelineEventSchema = z.discriminatedUnion('type', [
+  z.object({
+    ...eventFields,
+    type: z.literal('card.created'),
+    payload: cardResponseSchema.pick({ key: true, title: true, description: true, backlogSection: true, status: true, rank: true })
+      .extend({ type: z.literal('epic').optional() })
+  }),
+  z.object({
+    ...eventFields,
+    type: z.literal('card.moved'),
+    payload: cardResponseSchema.pick({ key: true, backlogSection: true, rank: true }).extend({
+      previousBacklogSection: cardResponseSchema.shape.backlogSection,
+      previousRank: cardResponseSchema.shape.rank,
+      previousPosition: z.int().positive().optional(),
+      position: z.int().positive().optional()
+    })
+  }),
+  z.object({
+    ...eventFields,
+    type: z.literal('card.updated'),
+    payload: z.object({
+      key: cardResponseSchema.shape.key,
+      changes: changesSchema,
+      previous: changesSchema.optional()
+    })
+  }),
+  z.object({
+    ...eventFields,
+    type: z.literal('card.deleted'),
+    payload: cardResponseSchema.pick({ key: true, title: true })
+  }),
+  z.object({
+    ...eventFields,
+    type: z.literal('card.subtask.changed'),
+    payload: cardResponseSchema.pick({ key: true, title: true }).extend({
+      taskKey: cardResponseSchema.shape.key,
+      taskId: z.uuid(),
+      action: z.enum(['created', 'updated', 'moved', 'deleted']),
+      changes: subtaskChangesSchema.optional(),
+      previous: subtaskChangesSchema.optional(),
+      previousPosition: z.int().positive().optional(),
+      position: z.int().positive().optional()
+    })
+  })
+])
+
+export const cardTimelineResponseSchema = z.array(cardTimelineEventSchema)
+export type CardTimelineResponse = z.output<typeof cardTimelineResponseSchema>

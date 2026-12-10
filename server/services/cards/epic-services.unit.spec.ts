@@ -145,13 +145,14 @@ test('assigns, reassigns and clears an issue epic without changing its workflow 
   await expect(updateCardEpic(tx, ownerId, issue.key, { epicKey: null })).resolves.toMatchObject({ epic: null })
   await expect(getCard(tx, otherEpic.key, ownerId)).resolves.toMatchObject({ issues: [] })
 
-  const events = await tx.select({ payload: domainEvent.payload }).from(domainEvent).where(eq(domainEvent.aggregateId, issue.id))
-  expect(events.filter(event => 'changes' in event.payload)).toEqual(expect.arrayContaining([
-    { payload: { key: issue.key, changes: { epicKey: epic.key } } },
-    { payload: { key: issue.key, changes: { epicKey: otherEpic.key } } },
-    { payload: { key: issue.key, changes: { epicKey: null } } }
+  const events = await tx.select({ type: domainEvent.type, payload: domainEvent.payload }).from(domainEvent).where(eq(domainEvent.aggregateId, issue.id))
+  const updates = events.filter(event => event.type === 'card.updated').map(event => event.payload)
+  expect(updates).toHaveLength(3)
+  expect(updates).toEqual(expect.arrayContaining([
+    { key: issue.key, previous: { epicKey: null }, changes: { epicKey: epic.key } },
+    { key: issue.key, previous: { epicKey: epic.key }, changes: { epicKey: otherEpic.key } },
+    { key: issue.key, previous: { epicKey: otherEpic.key }, changes: { epicKey: null } }
   ]))
-  expect(events).toHaveLength(4)
 }))
 
 test('rejects unauthorized and invalid epic membership without saving it', () => withProjects(async (tx, ownerId, foreignOwnerId, [main, other, foreign]) => {
