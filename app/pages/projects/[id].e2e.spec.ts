@@ -217,15 +217,16 @@ describe('project page', async () => {
     await expect.poll(
       () => page.getByRole('heading', { name: 'Confetti', level: 1 }).isVisible()
     ).toBe(true)
+    const sidebar = page.getByRole('navigation', { name: 'Main navigation' })
     await expect.poll(
-      () => page.getByRole('link', { name: 'Projects' }).getAttribute('href')
-    ).toBe('/')
+      () => page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('listitem').allTextContents()
+    ).toEqual(['Confetti', 'Backlog'])
     await expect.poll(
-      () => page.getByRole('tab', { name: /Backlog/ }).getAttribute('aria-selected')
-    ).toBe('true')
+      () => sidebar.getByRole('link', { name: 'Backlog' }).getAttribute('aria-current')
+    ).toBe('page')
     await expect.poll(
-      () => page.getByRole('tab', { name: /Board/ }).getAttribute('aria-selected')
-    ).toBe('false')
+      () => sidebar.getByRole('link', { name: 'Board' }).getAttribute('aria-current')
+    ).toBeNull()
 
     const backlog = page.locator('[data-backlog-list]')
     const ready = backlog.locator('[data-backlog-section="ready"]')
@@ -253,7 +254,7 @@ describe('project page', async () => {
       () => page.getByText('Completed work').count()
     ).toBe(0)
 
-    await page.getByRole('tab', { name: /Board/ }).click()
+    await sidebar.getByRole('link', { name: 'Board' }).click()
     const board = page.locator('[data-board-list]')
     await expect.poll(() => board.isVisible()).toBe(true)
     await expect.poll(() => page.locator('[data-backlog-list]').count()).toBe(0)
@@ -265,7 +266,7 @@ describe('project page', async () => {
     await expect.poll(
       () => board.locator('[data-board-column="in_progress"] [data-board-card]').count()
     ).toBe(0)
-    await page.getByRole('tab', { name: /Backlog/ }).click()
+    await sidebar.getByRole('link', { name: 'Backlog' }).click()
     await expect.poll(() => backlog.isVisible()).toBe(true)
 
     await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href)

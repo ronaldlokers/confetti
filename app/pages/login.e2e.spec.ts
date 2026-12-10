@@ -96,13 +96,10 @@ describe('login page', async () => {
       }
     })
 
-    await page.getByRole('button', { name: 'Open navigation' }).click()
-
-    await expect.poll(
-      () => page.getByRole('button', { name: 'Log out' }).isVisible()
-    ).toBe(true)
-
-    await page.getByRole('button', { name: 'Log out' }).click()
+    await page.getByRole('button', { name: account.name }).click()
+    const logOut = page.getByRole('menuitem', { name: 'Log out' })
+    await expect.poll(() => logOut.isVisible()).toBe(true)
+    await logOut.click()
 
     await expect.poll(async () => {
       return page.evaluate(async () => {
@@ -113,10 +110,8 @@ describe('login page', async () => {
 
     await expect.poll(() => new URL(page.url()).pathname).toBe('/login')
 
-    await page.getByRole('button', { name: 'Open navigation' }).click()
-
     await expect.poll(
-      () => page.getByRole('link', { name: 'Log in' }).isVisible()
+      () => page.getByRole('heading', { name: 'Log in' }).isVisible()
     ).toBe(true)
   })
 })

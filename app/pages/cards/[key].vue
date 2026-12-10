@@ -19,20 +19,24 @@ try {
 }
 
 useSeoMeta({ title: `[${currentCard.key}] ${currentCard.title}` })
+
+const { t } = useI18n()
+useState('card-project-id').value = currentCard.project.id
+const projectPath = `/projects/${currentCard.project.id}`
+const isEpic = currentCard.type === 'epic'
+const breadcrumb = [
+  { label: currentCard.project.name, to: projectPath },
+  isEpic
+    ? { label: t('projects.epics.title'), to: `${projectPath}/epics` }
+    : { label: t('projects.detail.backlog'), to: projectPath },
+  { label: currentCard.key }
+]
 </script>
 
 <template>
-  <UContainer class="py-16">
-    <UButton
-      :to="`/projects/${currentCard.project.id}${currentCard.type === 'epic' ? '/epics' : ''}`"
-      icon="i-tabler-arrow-left"
-      color="neutral"
-      variant="link"
-      class="mb-4 px-0"
-    >
-      {{ $t(currentCard.type === 'epic' ? 'projects.epics.back' : 'cards.detail.backToBacklog', { project: currentCard.project.name }) }}
-    </UButton>
-
-    <CardDetail :card="currentCard" />
-  </UContainer>
+  <AppPage :breadcrumb="breadcrumb">
+    <UContainer class="py-8">
+      <CardDetail :card="currentCard" />
+    </UContainer>
+  </AppPage>
 </template>

@@ -23,3 +23,17 @@
 :root {
   --confetti-gradient: linear-gradient(120deg, #a855ff 0%, #ff8a00 52%, #00f5ff 100%);
 }
+
+:root {
+  --ui-header-height: 3.5rem;
+}
+
+.dark {
+  --ui-bg: var(--color-confetti-ink);
+  --ui-bg-muted: var(--color-confetti-surface);
+  --ui-bg-elevated: var(--color-confetti-surface);
+  --ui-bg-accented: #211a4a;
+  --ui-border: #2f2866;
+  --ui-border-muted: #261f55;
+  --ui-border-accented: #3d3480;
+}

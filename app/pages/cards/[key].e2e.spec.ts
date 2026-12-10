@@ -105,8 +105,11 @@ describe('card details', async () => {
       () => page.getByRole('heading', { name: 'Acceptance criteria', level: 2 }).isVisible()
     ).toBe(true)
     await expect.poll(
-      () => page.getByRole('link', { name: 'Confetti backlog' }).getAttribute('href')
+      () => page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Backlog' }).getAttribute('href')
     ).toBe(`/projects/${projectId}`)
+    const sidebarBacklog = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Backlog' })
+    await expect.poll(() => sidebarBacklog.count()).toBe(1)
+    await expect.poll(() => sidebarBacklog.getAttribute('href')).toBe(`/projects/${projectId}`)
     const details = page.locator('[aria-labelledby="card-details-heading"]')
     await expect.poll(() => details.isVisible()).toBe(true)
     await expect.poll(() => page.getByText('In progress', { exact: true }).isVisible()).toBe(true)

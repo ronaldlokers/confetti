@@ -4,15 +4,12 @@
     "tagline": "Bring order to the party."
   },
   "navigation": {
-    "open": "Open navigation",
-    "home": "Home",
-    "settings": "Settings",
-    "filter": "Filter navigation",
-    "noResults": "No matching navigation items."
-  },
-  "appearance": {
-    "useDarkMode": "Use dark mode",
-    "useLightMode": "Use light mode"
+    "main": "Main navigation",
+    "search": "Search or jump to…",
+    "searchDescription": "Search projects and actions, then press Enter to go there.",
+    "searchPlaceholder": "Type a project or action…",
+    "actions": "Actions",
+    "newProject": "New project"
   },
   "errors": {
     "notFound": {
@@ -38,7 +35,6 @@
       "error": "We couldn't load your projects. Try again."
     },
     "detail": {
-      "navigation": "Project navigation",
       "backlog": "Backlog",
       "backlogError": "We couldn't load this project's backlog. Try again.",
       "board": "Board",
@@ -59,7 +55,6 @@
       "createError": "We couldn't create the epic. Try again.",
       "assignError": "We couldn't change the epic. Try again.",
       "none": "No epic",
-      "back": "{project} epics",
       "linkedIssues": "Linked issues",
       "noIssues": "No issues are linked to this epic yet.",
       "progress": "{done} of {total} issues completed"
@@ -91,8 +86,8 @@
       "cardsToMove": "1 card | {count} cards",
       "moveUp": "Move up",
       "moveDown": "Move down",
-    "moveTo": "Move to {section}",
-    "moveBoundary": "Move cards between {from} and {to}",
+      "moveTo": "Move to {section}",
+      "moveBoundary": "Move cards between {from} and {to}",
       "moveError": {
         "title": "Card not moved",
         "description": "We couldn't move this card. Try again."
@@ -103,7 +98,6 @@
       }
     },
     "detail": {
-      "backToBacklog": "{project} backlog",
       "emptyDescription": "No description yet.",
       "details": "Details",
       "editTitle": "Edit card title",

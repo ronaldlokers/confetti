@@ -7,16 +7,20 @@ const props = defineProps<{
 }>()
 const route = useRoute()
 const { t } = useI18n()
-const tabs = computed(() => [
-  { label: t('projects.detail.backlog'), value: 'backlog', icon: 'i-tabler-list' },
-  { label: t('projects.detail.board'), value: 'board', icon: 'i-tabler-layout-kanban' },
-  { label: t('projects.epics.title'), value: 'epics', icon: 'i-tabler-bolt' }
-])
 const selectedTab = computed(() => {
   if (route.path.endsWith('/board')) return 'board'
   if (route.path.endsWith('/epics')) return 'epics'
   return props.initialTab
 })
+const pageLabel = computed(() => t({
+  backlog: 'projects.detail.backlog',
+  board: 'projects.detail.board',
+  epics: 'projects.epics.title'
+}[selectedTab.value]))
+const breadcrumb = computed(() => [
+  { label: props.project.name, to: `/projects/${props.project.id}` },
+  { label: pageLabel.value }
+])
 const isDesktop = ref<boolean>()
 const detailPanelWidth = ref(520)
 const resizingPanel = ref(false)
@@ -24,11 +28,6 @@ const selectedCardKey = computed(() => {
   const value = route.query.card
   return typeof value === 'string' && value ? value : undefined
 })
-
-function selectTab(value: string | number) {
-  const tab = value === 'board' || value === 'epics' ? value : 'backlog'
-  return navigateTo(`/projects/${props.project.id}${tab === 'backlog' ? '' : `/${tab}`}`)
-}
 
 function selectCard(cardKey: string) {
   return navigateTo({ query: { ...route.query, card: cardKey } }, { replace: true })
@@ -78,40 +77,10 @@ useSeoMeta({ title: props.project.name })
 </script>
 
 <template>
-  <div class="min-w-0">
-    <UContainer class="pt-2">
-      <UButton
-        to="/"
-        icon="i-tabler-arrow-left"
-        color="neutral"
-        variant="link"
-        class="mb-1 px-0"
-      >
-        {{ $t('projects.list.title') }}
-      </UButton>
-      <header class="flex items-center gap-4">
-        <h1 class="min-w-0 truncate text-2xl font-semibold">
-          {{ project.name }}
-        </h1>
-      </header>
-    </UContainer>
-
-    <nav
-      class="border-b border-default"
-      :aria-label="$t('projects.detail.navigation')"
-    >
-      <UContainer>
-        <UTabs
-          data-project-tabs
-          :items="tabs"
-          :model-value="selectedTab"
-          variant="link"
-          :content="false"
-          :ui="{ list: 'border-b-0', indicator: '!bottom-0 !z-10 !h-px' }"
-          @update:model-value="selectTab"
-        />
-      </UContainer>
-    </nav>
+  <AppPage :breadcrumb="breadcrumb">
+    <h1 class="sr-only">
+      {{ project.name }}
+    </h1>
 
     <UContainer class="pt-2 pb-8">
       <div
@@ -196,5 +165,5 @@ useSeoMeta({ title: props.project.name })
         </template>
       </UModal>
     </UContainer>
-  </div>
+  </AppPage>
 </template>
