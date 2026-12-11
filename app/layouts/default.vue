@@ -51,11 +51,14 @@ const pages = computed(() => {
   ]
 })
 
+// Project items carry their key prefix for the leading tile; Nuxt UI's slot types don't know the extra field.
+const prefixOf = (item: unknown) => (item as { prefix?: string }).prefix ?? ''
+
 const navigation = computed<NavigationMenuItem[]>(() => [
   { label: t('projects.list.title'), type: 'label' },
   ...projects.value.map(project => project.id === projectId.value
-    ? { label: project.name, icon: 'i-tabler-folder-open', defaultOpen: true, children: pages.value }
-    : { label: project.name, icon: 'i-tabler-folder', to: `/projects/${project.id}` }),
+    ? { label: project.name, prefix: project.prefix, slot: 'project' as const, defaultOpen: true, children: pages.value }
+    : { label: project.name, prefix: project.prefix, slot: 'project' as const, to: `/projects/${project.id}` }),
   { label: t('navigation.newProject'), icon: 'i-tabler-plus', to: '/projects/new' }
 ])
 
@@ -65,7 +68,8 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
     label: t('projects.list.title'),
     items: projects.value.map(project => ({
       label: project.name,
-      icon: 'i-tabler-folder',
+      prefix: project.prefix,
+      slot: 'project' as const,
       to: `/projects/${project.id}`
     }))
   },
@@ -128,7 +132,14 @@ const userMenu = computed<DropdownMenuItem[]>(() => [
           orientation="vertical"
           tooltip
           popover
-        />
+        >
+          <template #project-leading="{ item }">
+            <ProjectTile
+              :prefix="prefixOf(item)"
+              :current="prefixOf(item) === currentProject?.prefix"
+            />
+          </template>
+        </UNavigationMenu>
       </template>
 
       <template #footer="{ collapsed }">
@@ -167,7 +178,14 @@ const userMenu = computed<DropdownMenuItem[]>(() => [
       :description="$t('navigation.searchDescription')"
       :placeholder="$t('navigation.searchPlaceholder')"
       preserve-group-order
-    />
+    >
+      <template #project-leading="{ item }">
+        <ProjectTile
+          :prefix="prefixOf(item)"
+          :current="prefixOf(item) === currentProject?.prefix"
+        />
+      </template>
+    </UDashboardSearch>
 
     <slot />
   </UDashboardGroup>

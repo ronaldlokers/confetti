@@ -14,6 +14,12 @@ export default defineEventHandler(async (event) => {
     name: project.name,
     prefix: project.prefix,
     createdAt: project.createdAt.toISOString(),
-    updatedAt: project.updatedAt.toISOString()
+    updatedAt: project.updatedAt.toISOString(),
+    openIssues: project.openIssues,
+    inProgressIssues: project.inProgressIssues,
+    doneIssues: project.doneIssues,
+    epics: project.epics,
+    lastActivityAt: project.lastActivityAt.toISOString(),
+    inProgressCard: project.inProgressCard
   })))
 })

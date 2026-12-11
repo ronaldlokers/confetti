@@ -113,6 +113,25 @@ describe('application shell', async () => {
     ).toBeNull()
   })
 
+  test('projects show their key prefix tile in the sidebar and the command palette', async () => {
+    const { page } = await signIn('/projects/:id/board')
+    const nav = page.getByRole('navigation', { name: 'Main navigation' })
+    const tile = nav.locator('[data-project-tile]').filter({ hasText: /^SP$/ })
+    await expect.poll(() => tile.count()).toBe(1)
+    // The open project's tile is tinted; no folder icon is left in the project list.
+    expect(await tile.getAttribute('class')).toContain('bg-tint')
+    expect(await nav.locator('[class*="tabler--folder"], [class*="i-tabler-folder"]').count()).toBe(0)
+
+    await signIn('/')
+    await expect.poll(() => tile.getAttribute('class')).toContain('bg-accented')
+
+    await page.keyboard.press('j')
+    const option = page.getByRole('option', { name: 'Shell project' }).first()
+    await expect.poll(() => option.isVisible()).toBe(true)
+    expect(await option.locator('[data-project-tile]').allTextContents()).toEqual(['SP'])
+    await page.keyboard.press('Escape')
+  })
+
   test('the collapsed sidebar stays collapsed after a reload', async () => {
     const { page } = await signIn('/')
     const sidebar = page.locator('div[data-slot="root"][data-collapsed]')

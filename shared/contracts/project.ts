@@ -18,7 +18,19 @@ export const projectResponseSchema = z.object({
   updatedAt: z.iso.datetime()
 })
 
-export const projectListResponseSchema = z.array(projectResponseSchema)
+const count = z.number().int().nonnegative()
+
+export const projectSummaryResponseSchema = projectResponseSchema.extend({
+  openIssues: count,
+  inProgressIssues: count,
+  doneIssues: count,
+  epics: count,
+  lastActivityAt: z.iso.datetime(),
+  inProgressCard: z.object({ key: z.string(), title: z.string() }).nullable()
+})
+
+export const projectListResponseSchema = z.array(projectSummaryResponseSchema)
 
 export type CreateProjectInput = z.output<typeof createProjectSchema>
 export type ProjectResponse = z.output<typeof projectResponseSchema>
+export type ProjectSummaryResponse = z.output<typeof projectSummaryResponseSchema>

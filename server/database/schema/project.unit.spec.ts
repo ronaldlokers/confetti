@@ -69,7 +69,8 @@ test('keeps an owner referenced by a project', async () => {
 
 test.each([
   { name: ' ', prefix: 'CF' },
-  { name: 'Confetti', prefix: 'confetti' }
+  { name: 'Confetti', prefix: 'confetti' },
+  { name: 'Confetti', prefix: 'CONF1' }
 ])('rejects invalid project values', async (values) => {
   await createOwner()
 

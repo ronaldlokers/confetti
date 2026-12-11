@@ -102,7 +102,7 @@ describe('error page', async () => {
 
     const [created] = await database
       .insert(project)
-      .values({ ownerId: owner.id, name: 'Private project', prefix: 'PRIVATE' })
+      .values({ ownerId: owner.id, name: 'Private project', prefix: 'PRIV' })
       .returning({ id: project.id })
 
     if (!created) {

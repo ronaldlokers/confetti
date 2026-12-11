@@ -6,6 +6,7 @@ import { afterAll, expect, test } from 'vitest'
 
 import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
+import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { listProjects } from './list-projects'
 
@@ -42,6 +43,64 @@ test('lists only projects owned by the user in name order', async () => {
 
       expect(projects.map(project => project.name)).toEqual(['Alpha', 'Zulu'])
       expect(projects.every(project => project.ownerId === ownerId)).toBe(true)
+      transaction.rollback()
+    })
+  } catch (error) {
+    if (error instanceof TransactionRollbackError) return
+    throw error
+  }
+
+  throw new Error('Test transaction was not rolled back')
+})
+
+test('summarises issues, epics and the in-progress issue per project', async () => {
+  try {
+    await database.transaction(async (transaction: DatabaseTransaction) => {
+      const ownerId = randomUUID()
+
+      await transaction.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
+      const [busy, empty] = await transaction.insert(project).values([
+        { ownerId, name: 'Busy', prefix: 'BU', updatedAt: new Date('2026-12-01T00:00:00Z') },
+        { ownerId, name: 'Empty', prefix: 'EM', updatedAt: new Date('2026-12-02T00:00:00Z') }
+      ]).returning()
+      const projectId = busy!.id
+      const cards = [
+        { type: 'issue', status: 'todo', title: 'Todo', updatedAt: new Date('2026-12-03T00:00:00Z') },
+        { type: 'issue', status: 'in_progress', title: 'Older work', updatedAt: new Date('2026-12-04T00:00:00Z') },
+        { type: 'issue', status: 'in_progress', title: 'Newest work', updatedAt: new Date('2026-12-06T00:00:00Z') },
+        { type: 'issue', status: 'done', title: 'Done', updatedAt: new Date('2026-12-05T00:00:00Z') },
+        { type: 'issue', status: 'done', title: 'Also done', updatedAt: new Date('2026-12-05T01:00:00Z') },
+        { type: 'epic', status: 'in_progress', title: 'Epic', updatedAt: new Date('2026-12-07T00:00:00Z') }
+      ] as const
+
+      await transaction.insert(card).values(cards.map((values, index) => ({
+        ...values, projectId, number: index + 1, rank: index + 1
+      })))
+
+      const projects = await listProjects(transaction, ownerId)
+
+      expect(projects.map(({ name, openIssues, inProgressIssues, doneIssues, epics, inProgressCard, lastActivityAt }) => ({
+        name, openIssues, inProgressIssues, doneIssues, epics, inProgressCard, lastActivityAt: lastActivityAt.toISOString()
+      }))).toEqual([
+        {
+          name: 'Busy',
+          openIssues: 3,
+          inProgressIssues: 2,
+          doneIssues: 2,
+          epics: 1,
+          inProgressCard: { key: 'BU-3', title: 'Newest work' },
+          lastActivityAt: '2026-12-07T00:00:00.000Z'
+        },
+        {
+          name: 'Empty',
+          openIssues: 0,
+          inProgressIssues: 0,
+          doneIssues: 0,
+          epics: 0,
+          inProgressCard: null,
+          lastActivityAt: empty!.updatedAt.toISOString()
+        }
+      ])
       transaction.rollback()
     })
   } catch (error) {

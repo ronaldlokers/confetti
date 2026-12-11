@@ -1,82 +1,251 @@
 <script setup lang="ts">
-import type { ProjectResponse } from '~~/shared/contracts/project'
+import type { ProjectSummaryResponse } from '~~/shared/contracts/project'
 
-const { data: projects, error } = await useFetch<ProjectResponse[]>('/api/v1/projects', {
+const { locale } = useI18n()
+const { data: projects, error } = await useFetch<ProjectSummaryResponse[]>('/api/v1/projects', {
   default: () => []
 })
+
+// UTC keeps the server and client rendering identical.
+function formatDate(iso: string) {
+  return new Intl.DateTimeFormat(locale.value, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(iso))
+}
+
+const isEmpty = (project: ProjectSummaryResponse) => !project.openIssues && !project.doneIssues && !project.epics
+const issueTotal = (project: ProjectSummaryResponse) => project.openIssues + project.doneIssues
+const donePercent = (project: ProjectSummaryResponse) =>
+  Math.round(project.doneIssues / issueTotal(project) * 100) || 0
+// The design's 13px buttons: 34px tall plus a 1px border.
+const buttonClass = 'h-9 gap-1.5 px-3 text-[13px] font-medium'
+const outlineClass = `${buttonClass} bg-elevated text-primary ring-default hover:bg-accented`
+const buttonUi = { leadingIcon: 'size-[15px]' }
+const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.length === 3 ? 'text-[13px]' : 'text-[11px]'
 </script>
 
 <template>
   <AppPage :breadcrumb="[{ label: $t('projects.list.title') }]">
-    <template #actions>
-      <UButton
-        v-if="projects.length"
-        to="/projects/new"
-        icon="i-tabler-plus"
-      >
-        {{ $t('projects.create.submit') }}
-      </UButton>
-    </template>
-
-    <UContainer class="py-8">
-      <h1 class="text-3xl font-semibold">
-        {{ $t('projects.list.title') }}
-      </h1>
+    <div class="mx-auto flex w-full max-w-[1120px] flex-col text-sm/normal gap-6 px-4 pt-6 pb-16 sm:px-8 sm:pt-8">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div class="flex flex-col gap-1">
+          <h1 class="text-[28px]/9 font-semibold tracking-[-0.02em] text-highlighted">
+            {{ $t('projects.list.title') }}
+          </h1>
+          <p
+            v-if="projects.length"
+            class="text-muted"
+          >
+            {{ $t('projects.list.summary', projects.length) }}
+          </p>
+        </div>
+        <UButton
+          v-if="projects.length"
+          to="/projects/new"
+          icon="i-tabler-plus"
+          :class="buttonClass"
+          :ui="buttonUi"
+        >
+          {{ $t('projects.list.new') }}
+        </UButton>
+      </div>
 
       <UAlert
         v-if="error"
-        class="mt-8"
         color="error"
         :description="$t('projects.list.error')"
         role="alert"
       />
 
-      <ul
-        v-else-if="projects.length"
-        class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-      >
-        <li
-          v-for="project in projects"
-          :key="project.id"
-        >
-          <UCard class="h-full">
-            <NuxtLink
-              :to="`/projects/${project.id}`"
-              class="flex items-center justify-between gap-4"
-            >
-              <h2 class="min-w-0 truncate font-semibold">
-                {{ project.name }}
-              </h2>
-              <UBadge
-                color="neutral"
-                variant="soft"
+      <template v-else-if="projects.length">
+        <ul class="flex flex-col gap-3">
+          <li
+            v-for="project in projects"
+            :key="project.id"
+            class="flex flex-col gap-4 rounded-xl border border-default bg-elevated px-5"
+            :class="isEmpty(project) ? 'py-4' : 'py-5'"
+            :data-project="project.prefix"
+          >
+            <div class="flex flex-wrap items-center gap-4">
+              <div
+                aria-hidden="true"
+                class="grid size-11 shrink-0 place-items-center rounded-[10px] font-bold"
+                :class="[tileSize(project.prefix), isEmpty(project) ? 'bg-accented text-muted' : 'bg-tint text-primary']"
               >
                 {{ project.prefix }}
-              </UBadge>
-            </NuxtLink>
-          </UCard>
-        </li>
-      </ul>
+              </div>
+              <div class="flex min-w-0 flex-[1_1_15rem] flex-col gap-0.5">
+                <NuxtLink
+                  :to="`/projects/${project.id}`"
+                  class="w-fit text-[17px] font-semibold text-highlighted"
+                >
+                  {{ project.name }}
+                  <span class="sr-only">{{ project.prefix }}</span>
+                </NuxtLink>
+                <span class="text-[13px] text-muted">
+                  <template v-if="isEmpty(project)">{{ $t('projects.list.noCards') }}</template>
+                  <template v-else>
+                    {{ $t('projects.list.issues', issueTotal(project)) }} · {{ $t('projects.list.epics', project.epics) }} · {{ $t('projects.list.updated', { date: formatDate(project.lastActivityAt) }) }}
+                  </template>
+                </span>
+              </div>
+              <UButton
+                v-if="isEmpty(project)"
+                :to="`/projects/${project.id}`"
+                icon="i-tabler-plus"
+                color="neutral"
+                variant="outline"
+                :class="outlineClass"
+                :ui="buttonUi"
+              >
+                {{ $t('projects.list.createFirstCard') }}
+              </UButton>
+              <dl
+                v-else
+                class="flex flex-wrap gap-7"
+              >
+                <div class="flex flex-col">
+                  <dt class="text-xs/normal text-dimmed">
+                    {{ $t('projects.list.open') }}
+                  </dt>
+                  <dd class="text-xl/[30px] font-semibold text-highlighted">
+                    {{ project.openIssues }}
+                  </dd>
+                </div>
+                <div class="flex flex-col">
+                  <dt class="text-xs/normal text-dimmed">
+                    {{ $t('projects.list.inProgress') }}
+                  </dt>
+                  <dd class="text-xl/[30px] font-semibold text-progress">
+                    {{ project.inProgressIssues }}
+                  </dd>
+                </div>
+                <div class="flex flex-col">
+                  <dt class="text-xs/normal text-dimmed">
+                    {{ $t('projects.list.done') }}
+                  </dt>
+                  <dd class="text-xl/[30px] font-semibold text-highlighted">
+                    {{ project.doneIssues }}
+                  </dd>
+                </div>
+                <div class="flex flex-col">
+                  <dt class="text-xs/normal text-dimmed">
+                    {{ $t('projects.list.epicsStat') }}
+                  </dt>
+                  <dd class="text-xl/[30px] font-semibold text-highlighted">
+                    {{ project.epics }}
+                  </dd>
+                </div>
+              </dl>
+            </div>
 
-      <UCard
+            <template v-if="!isEmpty(project)">
+              <div class="flex flex-col gap-1.5">
+                <div
+                  class="h-1.5 overflow-hidden rounded-[3px] bg-accented"
+                  role="img"
+                  :aria-label="$t('projects.list.progress', { done: project.doneIssues, total: issueTotal(project) })"
+                >
+                  <div
+                    class="h-full bg-(image:--confetti-gradient)"
+                    :style="{ width: `${donePercent(project)}%` }"
+                  />
+                </div>
+                <div class="flex flex-wrap justify-between gap-2 text-[13px]">
+                  <NuxtLink
+                    v-if="project.inProgressCard"
+                    :to="`/cards/${project.inProgressCard.key}`"
+                    class="inline-flex min-w-0 items-center gap-2 text-highlighted"
+                  >
+                    <span
+                      class="inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap"
+                      :class="STATUS_PILL.in_progress"
+                    >
+                      <CardStatusIcon
+                        status="in_progress"
+                        class="!size-3"
+                      />
+                      {{ $t('projects.list.inProgress') }}
+                    </span>
+                    <CardKey :card-key="project.inProgressCard.key" />
+                    <span class="truncate">{{ project.inProgressCard.title }}</span>
+                  </NuxtLink>
+                  <span
+                    v-else
+                    aria-hidden="true"
+                  />
+                  <span class="text-dimmed">{{ $t('projects.list.progressPercent', { percent: donePercent(project) }) }}</span>
+                </div>
+              </div>
+              <nav
+                class="flex flex-wrap gap-2 border-t border-default pt-3.5"
+                :aria-label="$t('projects.list.views', { name: project.name })"
+              >
+                <UButton
+                  :to="`/projects/${project.id}`"
+                  color="neutral"
+                  variant="outline"
+                  :class="outlineClass"
+                >
+                  {{ $t('projects.detail.backlog') }}
+                </UButton>
+                <UButton
+                  :to="`/projects/${project.id}/board`"
+                  color="neutral"
+                  variant="outline"
+                  :class="outlineClass"
+                >
+                  {{ $t('projects.detail.board') }}
+                </UButton>
+                <UButton
+                  :to="`/projects/${project.id}/epics`"
+                  color="neutral"
+                  variant="outline"
+                  :class="outlineClass"
+                >
+                  {{ $t('projects.epics.title') }}
+                </UButton>
+              </nav>
+            </template>
+          </li>
+        </ul>
+        <i18n-t
+          keypath="projects.list.jumpHint"
+          tag="p"
+          class="flex items-center gap-1.5 text-[13px] text-dimmed"
+        >
+          <template #shortcut>
+            <UKbd value="J" />
+          </template>
+        </i18n-t>
+      </template>
+
+      <div
         v-else
-        class="mt-8"
+        class="flex flex-col items-center gap-1 rounded-xl border border-default bg-elevated px-6 py-14 text-center"
       >
-        <div class="py-8 text-center">
-          <h2 class="text-lg font-semibold">
-            {{ $t('projects.list.emptyTitle') }}
-          </h2>
-          <p class="mt-1 text-sm text-muted">
-            {{ $t('projects.list.emptyDescription') }}
-          </p>
-          <UButton
-            to="/projects/new"
-            class="mt-4"
-          >
-            {{ $t('projects.create.submit') }}
-          </UButton>
+        <div
+          aria-hidden="true"
+          class="mb-3 grid size-11 place-items-center rounded-[10px] bg-tint text-primary"
+        >
+          <UIcon
+            name="i-tabler-folder-plus"
+            class="size-5"
+          />
         </div>
-      </UCard>
-    </UContainer>
+        <h2 class="text-lg font-semibold text-highlighted">
+          {{ $t('projects.list.emptyTitle') }}
+        </h2>
+        <p class="text-sm text-muted">
+          {{ $t('projects.list.emptyDescription') }}
+        </p>
+        <UButton
+          to="/projects/new"
+          icon="i-tabler-plus"
+          :class="`${buttonClass} mt-4`"
+          :ui="buttonUi"
+        >
+          {{ $t('projects.create.submit') }}
+        </UButton>
+      </div>
+    </div>
   </AppPage>
 </template>

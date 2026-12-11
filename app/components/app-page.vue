@@ -9,7 +9,12 @@ defineProps<{ breadcrumb: BreadcrumbItem[] }>()
     <template #header>
       <UDashboardNavbar>
         <template #leading>
-          <UBreadcrumb :items="breadcrumb" />
+          <UBreadcrumb
+            :items="breadcrumb"
+            color="neutral"
+            separator-icon="i-tabler-slash"
+            :ui="{ separatorIcon: 'size-4 text-dimmed' }"
+          />
         </template>
         <template #right>
           <slot name="actions" />

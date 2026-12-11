@@ -129,7 +129,7 @@ test('creates, reorders, and deletes authorized child task cards', async () => {
       const [createdProject] = await transaction.insert(project).values({
         ownerId,
         name: 'Confetti',
-        prefix: `TS${Math.floor(Math.random() * 100000)}`
+        prefix: `TS${Math.floor(Math.random() * 100)}`
       }).returning({ id: project.id, prefix: project.prefix })
       if (!createdProject) throw new Error('Project was not returned')
       const [parent] = await transaction.insert(card).values({
