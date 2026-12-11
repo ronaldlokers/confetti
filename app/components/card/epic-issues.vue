@@ -6,6 +6,8 @@ const props = defineProps<{
   projectId: string
   epicKey: string
   issues: CardSummaryResponse[]
+  /** Inside an expanded epic row of the epics page: no heading or progress, the add control becomes a labelled button below the list. */
+  embedded?: boolean
 }>()
 
 const MAX_OPTIONS = 8
@@ -125,17 +127,22 @@ function onKeydown(event: KeyboardEvent) {
 <template>
   <section
     class="flex flex-col gap-2"
-    aria-labelledby="epic-issues-heading"
+    :aria-labelledby="embedded ? undefined : 'epic-issues-heading'"
+    :aria-label="embedded ? $t('projects.epics.issues.listLabel', { key: epicKey }) : undefined"
     data-card-epic-issues
   >
-    <div class="flex items-center gap-3">
+    <div
+      class="flex items-center"
+      :class="embedded ? 'order-last gap-2' : 'gap-3'"
+    >
       <h2
+        v-if="!embedded"
         id="epic-issues-heading"
         class="text-xs/[18px] font-semibold tracking-[0.06em] text-dimmed uppercase"
       >
         {{ $t('projects.epics.issues.heading') }}
       </h2>
-      <template v-if="issues.length">
+      <template v-if="issues.length && !embedded">
         <span class="text-xs tabular-nums text-muted">
           {{ $t('projects.epics.issues.progressCount', { done: completed, total: issues.length }) }}
         </span>
@@ -156,6 +163,18 @@ function onKeydown(event: KeyboardEvent) {
         :ui="{ content: 'w-80 max-w-[calc(100vw-1.5rem)] p-1 bg-elevated rounded-[10px] shadow-md' }"
       >
         <UButton
+          v-if="embedded"
+          ref="addButton"
+          color="neutral"
+          variant="outline"
+          class="h-[30px] rounded-lg px-3 text-[13px] font-medium text-highlighted"
+          :aria-label="$t('projects.epics.issues.add', { key: epicKey })"
+          data-epic-issue-add
+        >
+          {{ $t('projects.epics.issues.link') }}
+        </UButton>
+        <UButton
+          v-else
           ref="addButton"
           icon="i-tabler-plus"
           color="neutral"
@@ -266,13 +285,14 @@ function onKeydown(event: KeyboardEvent) {
           </div>
         </template>
       </UPopover>
+      <slot name="actions" />
     </div>
 
     <p
       v-if="!issues.length"
       class="text-[13px] text-dimmed"
     >
-      {{ $t('projects.epics.issues.empty') }}
+      {{ $t(embedded ? 'projects.epics.issues.emptyShort' : 'projects.epics.issues.empty') }}
     </p>
 
     <div

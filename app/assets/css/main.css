@@ -97,9 +97,17 @@
   --cf-done: #9333ea;
 }
 
+/* The outline itself sits in the base layer, so a utility such as outline-none on a borderless field
+   (popover search rows) can turn it off; its colour stays the design ring everywhere, Nuxt UI's controls included. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--cf-ring);
+    outline-offset: 2px;
+  }
+}
+
 :focus-visible {
-  outline: 2px solid var(--cf-ring);
-  outline-offset: 2px;
+  outline-color: var(--cf-ring);
 }
 
 /* Nuxt UI form controls focus with a box-shadow ring in the primary colour; use the design ring.
