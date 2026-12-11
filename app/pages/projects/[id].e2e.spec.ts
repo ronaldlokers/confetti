@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage, setup } from '@nuxt/test-utils/e2e'
+import { createPage, setup, waitForHydration } from '@nuxt/test-utils/e2e'
 import { and, eq, or, sql } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 
@@ -10,6 +10,7 @@ import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { project } from '~~/server/database/schema/project'
+import type { CardBacklogSection } from '#shared/constants/card'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 
 const databaseUrl = env.NUXT_DATABASE_URL
@@ -61,6 +62,32 @@ afterAll(async () => {
 
 describe('project page', async () => {
   await setup({ browser: true })
+
+  async function openBacklog(sections: Array<[CardBacklogSection]>) {
+    const page = await createPage('/login')
+    const account = await createTestAccount()
+    email = account.email
+    await loginTestAccount(page, account)
+    const [owner] = await database.select().from(user).where(eq(user.email, account.email))
+    if (!owner) throw new Error('Project owner was not found')
+    userId = owner.id
+    const [createdProject] = await database.insert(project)
+      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .returning()
+    if (!createdProject) throw new Error('Project was not returned')
+    projectId = createdProject.id
+    await database.insert(card).values(sections.map(([backlogSection], index) => ({
+      projectId: createdProject.id,
+      number: index + 1,
+      rank: index + 1,
+      title: `Card ${index + 1}`,
+      backlogSection
+    })))
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(new URL(`/projects/${createdProject.id}`, page.url()).href)
+    await waitForHydration(page, page.url(), 'hydration')
+    return page
+  }
 
   test('shows the subtask icon in its own backlog column only while the issue has subtasks', { timeout: 60_000 }, async () => {
     const page = await createPage('/login')
@@ -485,6 +512,7 @@ describe('project page', async () => {
     ])
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    await waitForHydration(page, page.url(), 'hydration')
     const ready = page.locator('[data-backlog-section="ready"]')
     const order = () => ready.locator('[data-card-row]').evaluateAll(rows => rows.map(row => row.getAttribute('data-card-row')))
     await expect.poll(order).toEqual(['CF-1', 'CF-2', 'CF-3'])
@@ -493,30 +521,200 @@ describe('project page', async () => {
     const handle = ready.getByRole('button', { name: 'Reorder CF-2' })
     expect(await handle.evaluate(el => el.tagName)).toBe('BUTTON')
     expect(await handle.getAttribute('aria-describedby')).toBe('backlog-reorder-hint')
+    expect(await page.locator('#backlog-reorder-hint').textContent()).toContain('Space or Enter to pick up')
     await handle.click()
     await page.waitForTimeout(500)
     expect(new URL(page.url()).searchParams.has('card')).toBe(false)
     expect(await page.getByRole('dialog').count()).toBe(0)
 
+    const writes: string[] = []
+    page.on('request', (request) => {
+      if (request.method() !== 'GET' && request.url().includes('/api/')) writes.push(`${request.method()} ${request.url()}`)
+    })
+    const hint = page.locator('[data-keyboard-hint]')
+    const focusedLabel = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))
+
+    // Arrows do nothing until the handle is picked up.
     await handle.focus()
     await page.keyboard.press('ArrowDown')
-    await expect.poll(order).toEqual(['CF-1', 'CF-3', 'CF-2'])
-    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Reorder CF-2')
+    await page.waitForTimeout(300)
+    expect(await order()).toEqual(['CF-1', 'CF-2', 'CF-3'])
+    expect(await hint.count()).toBe(0)
+
+    await page.keyboard.press('Space')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving CF-2 in Ready, position 2 of 3.')
+    const live = page.locator('[role="status"]:has([data-keyboard-hint])')
+    expect(await live.getAttribute('aria-live')).toBe('assertive')
+    expect(await hint.textContent()).toMatch(/to move\s*·\s*Enter\s*to drop\s*·\s*Esc\s*to cancel/)
+    expect(await ready.locator('tr:has([data-card-row="CF-2"])').getAttribute('style')).toContain('--cf-tint')
+
     await page.keyboard.press('ArrowDown')
+    await expect.poll(order).toEqual(['CF-1', 'CF-3', 'CF-2'])
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving CF-2 in Ready, position 3 of 3.')
     await page.keyboard.press('ArrowUp')
-    await expect.poll(order).toEqual(['CF-1', 'CF-2', 'CF-3'])
-    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Reorder CF-2')
-    const saved = page.waitForResponse(response => response.request().method() !== 'GET' && response.url().includes('/api/'))
     await page.keyboard.press('ArrowUp')
-    await saved
     await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3'])
-    // At the top edge the key does nothing, so the order stays after the request would have settled.
-    await page.keyboard.press('ArrowUp')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving CF-2 in Ready, position 1 of 3.')
+    await expect.poll(focusedLabel).toBe('Reorder CF-2')
+    await page.waitForTimeout(300)
+    expect(writes).toEqual([])
+
+    await page.keyboard.press('Enter')
+    await expect.poll(() => writes.filter(write => write.startsWith('PATCH ') && write.includes('/position')).length).toBe(1)
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('CF-2 moved to Ready, position 1 of 3.')
+    expect(await hint.locator('kbd').count()).toBe(0)
+    await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3'])
+    await expect.poll(focusedLabel).toBe('Reorder CF-2')
     await page.waitForTimeout(500)
-    expect(await order()).toEqual(['CF-2', 'CF-1', 'CF-3'])
+    expect(writes.filter(write => write.startsWith('PATCH ') && write.includes('/position'))).toHaveLength(1)
+    await expect.poll(() => hint.count(), { timeout: 8000 }).toBe(0)
 
     await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
     await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3'])
+  })
+
+  test('cancels a keyboard row move with Escape or by leaving the handle without any request', { timeout: 60_000 }, async () => {
+    const page = await openBacklog([['ready'], ['ready'], ['ready']])
+    const ready = page.locator('[data-backlog-section="ready"]')
+    const order = () => ready.locator('[data-card-row]').evaluateAll(rows => rows.map(row => row.getAttribute('data-card-row')))
+    const hint = page.locator('[data-keyboard-hint]')
+    const writes: string[] = []
+    page.on('request', (request) => {
+      if (request.method() !== 'GET' && request.url().includes('/api/')) writes.push(request.url())
+    })
+    await expect.poll(order).toEqual(['CF-1', 'CF-2', 'CF-3'])
+
+    await ready.getByRole('button', { name: 'Reorder CF-1' }).focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(order).toEqual(['CF-2', 'CF-3', 'CF-1'])
+    await page.keyboard.press('Escape')
+    await expect.poll(order).toEqual(['CF-1', 'CF-2', 'CF-3'])
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Move cancelled.')
+    expect(await hint.locator('kbd').count()).toBe(0)
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Reorder CF-1')
+    // A second Escape must not move anything: the move is over.
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(300)
+    expect(await order()).toEqual(['CF-1', 'CF-2', 'CF-3'])
+
+    await page.keyboard.press('Space')
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3'])
+    await ready.getByRole('button', { name: 'Reorder CF-3' }).focus()
+    await expect.poll(order).toEqual(['CF-1', 'CF-2', 'CF-3'])
+    await expect.poll(() => hint.count()).toBe(0)
+    expect(writes).toEqual([])
+  })
+
+  test('moves a card across section boundaries with the keyboard in one request', { timeout: 60_000 }, async () => {
+    const page = await openBacklog([['ready'], ['ready'], ['refined'], ['inbox']])
+    const section = (name: string) => page.locator(`[data-backlog-section="${name}"] [data-card-row]`)
+      .evaluateAll(rows => rows.map(row => row.getAttribute('data-card-row')))
+    const hint = page.locator('[data-keyboard-hint]')
+    const writes: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'PATCH' && request.url().includes('/api/')) writes.push(request.url())
+    })
+    await expect.poll(() => section('refined')).toEqual(['CF-3'])
+
+    await page.getByRole('button', { name: 'Reorder CF-2' }).focus()
+    await page.keyboard.press('Space')
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving CF-2 in Refined, position 1 of 2.')
+    await expect.poll(() => section('refined')).toEqual(['CF-2', 'CF-3'])
+    await expect.poll(() => section('ready')).toEqual(['CF-1'])
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving CF-2 in Inbox, position 1 of 2.')
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Reorder CF-2')
+    await page.keyboard.press('ArrowUp')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving CF-2 in Refined, position 2 of 2.')
+    await page.keyboard.press('ArrowUp')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving CF-2 in Refined, position 1 of 2.')
+    await page.waitForTimeout(300)
+    expect(writes).toEqual([])
+
+    await page.keyboard.press('Enter')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('CF-2 moved to Refined, position 1 of 2.')
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Reorder CF-2')
+    await expect.poll(() => writes.length).toBe(1)
+    await page.waitForTimeout(500)
+    expect(writes).toHaveLength(1)
+
+    await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
+    await expect.poll(() => section('ready')).toEqual(['CF-1'])
+    await expect.poll(() => section('refined')).toEqual(['CF-2', 'CF-3'])
+    await expect.poll(() => section('inbox')).toEqual(['CF-4'])
+  })
+
+  test('picks up a section boundary with the keyboard, previews the cards and drops or cancels', { timeout: 60_000 }, async () => {
+    const page = await openBacklog([['ready'], ['refined'], ['refined'], ['inbox']])
+    const section = (name: string) => page.locator(`[data-backlog-section="${name}"] [data-card-row]`)
+      .evaluateAll(rows => rows.map(row => row.getAttribute('data-card-row')))
+    const hint = page.locator('[data-keyboard-hint]')
+    const counts = page.locator('[data-boundary-count]')
+    const boundary = page.locator('[data-backlog-boundary="ready-refined"]')
+    const writes: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'PATCH' && request.url().includes('/api/')) writes.push(request.url())
+    })
+    await expect.poll(() => section('refined')).toEqual(['CF-2', 'CF-3'])
+    expect(await boundary.getAttribute('aria-describedby')).toBe('backlog-boundary-hint')
+
+    await boundary.focus()
+    await page.keyboard.press('Space')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving boundary between Ready and Refined.')
+    expect(await page.locator('[role="status"]:has([data-keyboard-hint])').getAttribute('aria-live')).toBe('assertive')
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving boundary — 1 card from Refined to Ready.')
+    await expect.poll(() => counts.allTextContents()).toEqual(['1 card'])
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving boundary — 2 cards from Refined to Ready.')
+    await expect.poll(() => counts.allTextContents()).toEqual(['2 cards'])
+    // Only the neighbouring section's cards can cross, so a third step stays put.
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowUp')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving boundary — 1 card from Ready to Refined.')
+    await expect.poll(() => counts.allTextContents()).toEqual(['1 card'])
+    await page.waitForTimeout(300)
+    expect(writes).toEqual([])
+    expect(await section('ready')).toEqual(['CF-1'])
+
+    await page.keyboard.press('Escape')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Move cancelled.')
+    await expect.poll(() => counts.count()).toBe(0)
+    expect(await boundary.evaluate(el => document.activeElement === el)).toBe(true)
+
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => counts.count()).toBe(1)
+    await page.locator('[data-backlog-boundary="refined-inbox"]').focus()
+    await expect.poll(() => counts.count()).toBe(0)
+    await expect.poll(() => hint.count()).toBe(0)
+    expect(writes).toEqual([])
+
+    await boundary.focus()
+    await page.keyboard.press('Space')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Boundary moved — 2 cards from Refined to Ready.')
+    await expect.poll(() => section('ready')).toEqual(['CF-1', 'CF-2', 'CF-3'])
+    await expect.poll(() => writes.length).toBe(1)
+    await page.waitForTimeout(500)
+    expect(writes).toHaveLength(1)
+    expect(await boundary.evaluate(el => document.activeElement === el)).toBe(true)
+
+    await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
+    await expect.poll(() => section('ready')).toEqual(['CF-1', 'CF-2', 'CF-3'])
+    await expect.poll(() => section('refined')).toEqual([])
   })
 
   test('moves a card to the top, up, down and bottom of its section from the card panel', { timeout: 60_000 }, async () => {
@@ -772,6 +970,7 @@ describe('project page', async () => {
       }
     ])
     await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    await waitForHydration(page, page.url(), 'hydration')
 
     await expect.poll(
       () => page.getByRole('heading', { name: 'Confetti', level: 1 }).isVisible()
@@ -946,8 +1145,10 @@ describe('project page', async () => {
 
     const readyRefinedBoundary = page.locator('[data-backlog-boundary="ready-refined"]')
     const pressAndSettle = async (key: string) => {
-      const saved = page.waitForResponse(response => response.request().method() !== 'GET' && response.url().includes('/api/'))
+      await page.keyboard.press('Space')
       await page.keyboard.press(key)
+      const saved = page.waitForResponse(response => response.request().method() !== 'GET' && response.url().includes('/api/'))
+      await page.keyboard.press('Enter')
       await saved
     }
     await readyRefinedBoundary.focus()

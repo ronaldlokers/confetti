@@ -1,33 +1,6 @@
 import { CARD_BACKLOG_DISPLAY_ORDER, type CardBacklogSection } from '#shared/constants/card'
 import type { CardSummaryResponse } from '#shared/contracts/card'
 
-export function previewBoundaryMove(
-  sourceCards: CardSummaryResponse[],
-  fromSection: CardBacklogSection,
-  toSection: CardBacklogSection,
-  cardKeys: string[]
-) {
-  const movedKeys = new Set(cardKeys)
-  const assignments = new Map(cardKeys.map(key => [key, toSection]))
-  const movedCards = sourceCards.filter(card => movedKeys.has(card.key))
-  const remainingCards = sourceCards.filter(card => !movedKeys.has(card.key))
-  const targetIndexes = remainingCards
-    .map((card, index) => card.backlogSection === toSection ? index : -1)
-    .filter(index => index >= 0)
-  const fromIndex = CARD_BACKLOG_DISPLAY_ORDER.indexOf(fromSection)
-  const toIndex = CARD_BACKLOG_DISPLAY_ORDER.indexOf(toSection)
-  const insertionIndex = targetIndexes.length
-    ? (toIndex < fromIndex ? targetIndexes.at(-1)! + 1 : targetIndexes[0]!)
-    : remainingCards.length
-  const previewCards = [...remainingCards]
-  previewCards.splice(insertionIndex, 0, ...movedCards)
-
-  return previewCards.map(card => ({
-    ...card,
-    backlogSection: assignments.get(card.key) ?? card.backlogSection
-  }))
-}
-
 export function boundaryPreview(
   sourceCards: CardSummaryResponse[],
   upperSection: CardBacklogSection,
@@ -56,4 +29,51 @@ export function boundaryPreview(
     previewSection: crossedCards.at(movingDown ? -1 : 0)?.backlogSection
       ?? (movingDown ? lowerSection : upperSection)
   }
+}
+
+export interface BacklogCardMove {
+  backlogSection: CardBacklogSection
+  beforeCardKey: string | null
+}
+
+// One keyboard step for a picked-up card: within its section, or across the neighbouring section boundary.
+export function stepCardMove(
+  cards: CardSummaryResponse[],
+  cardKey: string,
+  step: -1 | 1
+): BacklogCardMove | undefined {
+  const card = cards.find(item => item.key === cardKey)
+  if (!card) return
+  const inSection = (section: CardBacklogSection) => cards.filter(item => item.backlogSection === section)
+  const siblings = inSection(card.backlogSection)
+  const index = siblings.findIndex(item => item.key === cardKey)
+  const inner = index + step
+  if (inner >= 0 && inner < siblings.length) {
+    return {
+      backlogSection: card.backlogSection,
+      beforeCardKey: step < 0 ? siblings[inner]!.key : siblings[inner + 1]?.key ?? null
+    }
+  }
+
+  const neighbour = CARD_BACKLOG_DISPLAY_ORDER[CARD_BACKLOG_DISPLAY_ORDER.indexOf(card.backlogSection) + step]
+  if (!neighbour) return
+  return {
+    backlogSection: neighbour,
+    beforeCardKey: step < 0 ? null : inSection(neighbour)[0]?.key ?? null
+  }
+}
+
+export function applyCardMove(
+  cards: CardSummaryResponse[],
+  cardKey: string,
+  move: BacklogCardMove
+): CardSummaryResponse[] {
+  const card = cards.find(item => item.key === cardKey)
+  if (!card) return cards
+  const remaining = cards.filter(item => item.key !== cardKey)
+  const index = move.beforeCardKey
+    ? remaining.findIndex(item => item.key === move.beforeCardKey)
+    : remaining.findLastIndex(item => item.backlogSection === move.backlogSection) + 1
+  remaining.splice(Math.max(index, 0), 0, { ...card, backlogSection: move.backlogSection })
+  return remaining
 }

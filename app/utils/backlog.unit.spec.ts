@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import type { CardSummaryResponse } from '#shared/contracts/card'
-import { boundaryPreview, previewBoundaryMove } from './backlog'
+import { applyCardMove, boundaryPreview, stepCardMove } from './backlog'
 
 const cards = [
   { key: 'CF-1', backlogSection: 'ready', rank: 1 },
@@ -10,16 +10,6 @@ const cards = [
 ] as CardSummaryResponse[]
 
 describe('backlog helpers', () => {
-  test('previews moving cards across a boundary in display order', () => {
-    const preview = previewBoundaryMove(cards, 'inbox', 'ready', ['CF-3'])
-
-    expect(preview.map(card => [card.key, card.backlogSection])).toEqual([
-      ['CF-1', 'ready'],
-      ['CF-3', 'ready'],
-      ['CF-2', 'refined']
-    ])
-  })
-
   test('finds every card crossed while dragging a boundary', () => {
     const rows = new Map([
       ['CF-2', 100],
@@ -69,5 +59,32 @@ describe('backlog helpers', () => {
       cardKeys: ['CF-2'],
       movingDown: false
     })
+  })
+
+  test('steps a card within its section and across the neighbouring boundary', () => {
+    const list = [
+      { key: 'CF-1', backlogSection: 'ready' },
+      { key: 'CF-2', backlogSection: 'ready' },
+      { key: 'CF-3', backlogSection: 'refined' }
+    ] as CardSummaryResponse[]
+
+    expect(stepCardMove(list, 'CF-2', -1)).toEqual({ backlogSection: 'ready', beforeCardKey: 'CF-1' })
+    expect(stepCardMove(list, 'CF-1', 1)).toEqual({ backlogSection: 'ready', beforeCardKey: null })
+    expect(stepCardMove(list, 'CF-2', 1)).toEqual({ backlogSection: 'refined', beforeCardKey: 'CF-3' })
+    expect(stepCardMove(list, 'CF-3', -1)).toEqual({ backlogSection: 'ready', beforeCardKey: null })
+    expect(stepCardMove(list, 'CF-1', -1)).toBeUndefined()
+    expect(stepCardMove(list, 'CF-3', 1)).toEqual({ backlogSection: 'inbox', beforeCardKey: null })
+    expect(stepCardMove([{ key: 'CF-9', backlogSection: 'inbox' }] as CardSummaryResponse[], 'CF-9', 1)).toBeUndefined()
+  })
+
+  test('applies a card move to the flat list', () => {
+    const moved = applyCardMove(cards, 'CF-3', { backlogSection: 'ready', beforeCardKey: 'CF-1' })
+
+    expect(moved.map(card => [card.key, card.backlogSection])).toEqual([
+      ['CF-3', 'ready'],
+      ['CF-1', 'ready'],
+      ['CF-2', 'refined']
+    ])
+    expect(applyCardMove(cards, 'CF-1', { backlogSection: 'ready', beforeCardKey: null })).toHaveLength(3)
   })
 })

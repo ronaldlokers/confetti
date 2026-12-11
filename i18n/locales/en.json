@@ -145,7 +145,20 @@
       "confirmTitle": "Confirm title",
       "cancelTitleEditing": "Cancel title editing",
       "reorder": "Reorder {key}",
-      "reorderHint": "Use the up and down arrow keys to move this card within its section.",
+      "reorderHint": "Press Space or Enter to pick up this card, the up and down arrow keys to move it, Enter to drop it and Escape to cancel.",
+      "moveBoundaryHint": "Press Space or Enter to pick up this divider, the up and down arrow keys to move it, Enter to drop it and Escape to cancel.",
+      "keyboard": {
+        "movingCard": "Moving {key} in {section}, position {position} of {total}.",
+        "movedCard": "{key} moved to {section}, position {position} of {total}.",
+        "movingBoundaryNone": "Moving boundary between {from} and {to}.",
+        "movingBoundary": "Moving boundary — {count} card from {from} to {to}. | Moving boundary — {count} cards from {from} to {to}.",
+        "movedBoundary": "Boundary moved — {count} card from {from} to {to}. | Boundary moved — {count} cards from {from} to {to}.",
+        "boundaryUnchanged": "Boundary not moved.",
+        "cancelled": "Move cancelled.",
+        "toMove": "to move",
+        "toDrop": "to drop",
+        "toCancel": "to cancel"
+      },
       "cardsToMove": "1 card | {count} cards",
       "moveBoundary": "Move cards between {from} and {to}",
       "moveError": {
