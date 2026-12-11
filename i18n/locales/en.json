@@ -32,7 +32,22 @@
       "title": "Projects",
       "emptyTitle": "No projects yet",
       "emptyDescription": "Create a project to start organizing your work.",
-      "error": "We couldn't load your projects. Try again."
+      "error": "We couldn't load your projects. Try again.",
+      "summary": "No projects | 1 project. Pick up where you left off. | {count} projects. Pick up where you left off.",
+      "new": "New project",
+      "issues": "No issues | 1 issue | {count} issues",
+      "epics": "No epics | 1 epic | {count} epics",
+      "updated": "updated {date}",
+      "noCards": "No cards yet",
+      "createFirstCard": "Create first card",
+      "open": "Open",
+      "inProgress": "In progress",
+      "done": "Done",
+      "epicsStat": "Epics",
+      "progress": "{done} of {total} issues done",
+      "progressPercent": "{percent}% of issues done",
+      "views": "{name} views",
+      "jumpHint": "Press {shortcut} anywhere to jump between projects."
     },
     "detail": {
       "backlog": "Backlog",
@@ -80,18 +95,26 @@
       }
     },
     "create": {
-      "title": "Create a project",
-      "description": "Give your project a name and a short prefix for card keys.",
+      "title": "New project",
+      "description": "A name for people, a prefix for card keys.",
       "name": "Project name",
-      "prefix": "Project prefix",
-      "prefixDescription": "Use 2–10 letters or numbers, starting with a letter.",
+      "prefix": "Key prefix",
+      "prefixDescription": "2–4 letters or numbers. Can't be changed after the project is created.",
       "submit": "Create project",
       "nameRequired": "Enter a project name.",
       "nameTooLong": "Use no more than 100 characters.",
-      "prefixTooLong": "Use no more than 10 characters.",
-      "prefixInvalid": "Use 2–10 letters or numbers, starting with a letter.",
+      "prefixTooLong": "Use no more than {max} characters.",
+      "prefixInvalid": "Use 2–4 letters or numbers, starting with a letter.",
       "prefixConflict": "That project prefix is already in use. Choose another prefix.",
-      "error": "We couldn't create your project. Check your details and try again."
+      "error": "We couldn't create your project. Check your details and try again.",
+      "prefixSuggested": "Suggested from the name",
+      "prefixManual": "Set manually",
+      "prefixReset": "Use suggestion",
+      "previewTitle": "Your first cards will look like",
+      "previewFirst": "First card title",
+      "previewMore": "…and so on",
+      "cancel": "Cancel",
+      "prefixesInUse": "Prefixes in use: {prefixes}"
     }
   },
   "cards": {

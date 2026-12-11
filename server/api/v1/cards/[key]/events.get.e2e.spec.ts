@@ -31,7 +31,7 @@ async function createOwner() {
   return { account, owner }
 }
 
-async function createProject(ownerId: string, prefix = 'AUDIT') {
+async function createProject(ownerId: string, prefix = 'AUDT') {
   const [result] = await database.insert(project).values({ ownerId, prefix, name: prefix }).returning()
   if (!result) throw new Error('Test project not created')
   projectIds.push(result.id)
@@ -90,14 +90,14 @@ describe('card timeline API', async () => {
 
   test('requires an authenticated caller', async () => {
     const page = await createPage('/login')
-    expect(await requestTimeline(page, 'AUDIT-1')).toMatchObject({ status: 401 })
+    expect(await requestTimeline(page, 'AUDT-1')).toMatchObject({ status: 401 })
   })
 
   test('returns an empty timeline for an owned card with no recorded events', async () => {
     const { id } = await createProject(owner.id)
     await createCard(id)
 
-    expect(await requestTimeline(ownerPage, 'AUDIT-1')).toEqual({ status: 200, body: [] })
+    expect(await requestTimeline(ownerPage, 'AUDT-1')).toEqual({ status: 200, body: [] })
   })
 
   test('does not distinguish another owner’s card from a missing or invalid key', async () => {
@@ -105,10 +105,10 @@ describe('card timeline API', async () => {
     const { id: aggregateId } = await createCard(id)
     await database.insert(domainEvent).values({
       actorId: owner.id, projectId: id, aggregateType: 'card', aggregateId, version: 1,
-      type: 'card.updated', payload: { key: 'AUDIT-1', changes: { title: 'Private history' } }
+      type: 'card.updated', payload: { key: 'AUDT-1', changes: { title: 'Private history' } }
     })
 
-    for (const key of ['AUDIT-1', 'AUDIT-999', 'AUDIT-2147483648']) {
+    for (const key of ['AUDT-1', 'AUDT-999', 'AUDT-2147483648']) {
       const response = await requestTimeline(otherPage, key)
       expect(response).toMatchObject({ status: 404, body: { statusMessage: 'Card not found' } })
       expect(JSON.stringify(response.body)).not.toContain('Private history')
@@ -117,12 +117,12 @@ describe('card timeline API', async () => {
 
   test('isolates events by project, aggregate type, and immutable card ID', async () => {
     const { id: projectId } = await createProject(owner.id)
-    const { id: otherProjectId } = await createProject(owner.id, 'OTHER')
+    const { id: otherProjectId } = await createProject(owner.id, 'OTHR')
     const { id: aggregateId } = await createCard(projectId)
     const { id: otherCardId } = await createCard(projectId, 2)
     const base = {
       actorId: owner.id, projectId, aggregateType: 'card', aggregateId, version: 1,
-      type: 'card.updated', payload: { key: 'AUDIT-1', changes: { title: 'Not this card’s event' } }
+      type: 'card.updated', payload: { key: 'AUDT-1', changes: { title: 'Not this card’s event' } }
     }
     await database.insert(domainEvent).values([
       { ...base, projectId: otherProjectId },
@@ -131,7 +131,7 @@ describe('card timeline API', async () => {
       { ...base, aggregateId: otherCardId }
     ])
 
-    expect(await requestTimeline(ownerPage, 'AUDIT-1')).toEqual({ status: 200, body: [] })
+    expect(await requestTimeline(ownerPage, 'AUDT-1')).toEqual({ status: 200, body: [] })
   })
 
   test('projects a subtask event into the parent timeline without looking up a live subtask', async () => {
@@ -140,7 +140,7 @@ describe('card timeline API', async () => {
     const taskId = randomUUID()
     const base = { actorId: owner.id, projectId, aggregateType: 'card', aggregateId: taskId, version: 1 }
     const stored = {
-      key: 'AUDIT-2', parentCardId, title: 'Renamed task',
+      key: 'AUDT-2', parentCardId, title: 'Renamed task',
       changes: { title: 'Renamed task', description: null, status: 'done' },
       previous: { title: 'Original task', description: 'Old description', status: 'todo' }
     }
@@ -152,7 +152,7 @@ describe('card timeline API', async () => {
       { ...base, type: 'card.updated', payload: { ...stored, parentCardId: null } }
     ]).returning()
 
-    expect(await requestTimeline(ownerPage, 'AUDIT-1')).toEqual({
+    expect(await requestTimeline(ownerPage, 'AUDT-1')).toEqual({
       status: 200,
       body: [{
         id: valid?.id,
@@ -161,7 +161,7 @@ describe('card timeline API', async () => {
         occurredAt: valid?.occurredAt.toISOString(),
         actor: { id: owner.id, name: owner.name },
         payload: {
-          key: 'AUDIT-1', taskKey: 'AUDIT-2', taskId, action: 'updated', title: stored.title,
+          key: 'AUDT-1', taskKey: 'AUDT-2', taskId, action: 'updated', title: stored.title,
           changes: stored.changes, previous: stored.previous
         }
       }]
@@ -172,14 +172,14 @@ describe('card timeline API', async () => {
     const { id: projectId } = await createProject(owner.id)
     const { id: aggregateId } = await createCard(projectId)
     const base = { actorId: owner.id, projectId, aggregateType: 'card', aggregateId, version: 1 }
-    const payload = { key: 'AUDIT-1', changes: { status: 'done', epicKey: null }, previous: { status: 'todo', epicKey: 'AUDIT-2' } }
+    const payload = { key: 'AUDT-1', changes: { status: 'done', epicKey: null }, previous: { status: 'todo', epicKey: 'AUDT-2' } }
     const [updated] = await database.insert(domainEvent).values({
       ...base,
       type: 'card.updated',
       payload: { ...payload, privateField: 'not public', changes: { ...payload.changes, backlogSection: 'ready' } }
     }).returning()
 
-    expect(await requestTimeline(ownerPage, 'AUDIT-1')).toEqual({
+    expect(await requestTimeline(ownerPage, 'AUDT-1')).toEqual({
       status: 200,
       body: [{
         id: updated?.id,
@@ -202,23 +202,23 @@ describe('card timeline API', async () => {
       id: '00000000-0000-4000-8000-000000000003',
       type: 'card.created',
       occurredAt: earlier,
-      payload: { key: 'AUDIT-1', title: 'Original title', description: null, backlogSection: 'inbox', status: 'todo', rank: 1 }
+      payload: { key: 'AUDT-1', title: 'Original title', description: null, backlogSection: 'inbox', status: 'todo', rank: 1 }
     }
     const moved = {
       id: '00000000-0000-4000-8000-000000000001',
       type: 'card.moved',
       occurredAt: later,
-      payload: { key: 'AUDIT-1', previousBacklogSection: 'inbox', backlogSection: 'ready', previousRank: 1, rank: 2 }
+      payload: { key: 'AUDT-1', previousBacklogSection: 'inbox', backlogSection: 'ready', previousRank: 1, rank: 2 }
     }
     const updated = {
       id: '00000000-0000-4000-8000-000000000002',
       type: 'card.updated',
       occurredAt: later,
-      payload: { key: 'AUDIT-1', changes: { title: 'Current title' } }
+      payload: { key: 'AUDT-1', changes: { title: 'Current title' } }
     }
     await database.insert(domainEvent).values([moved, created, updated].map(event => ({ ...base, ...event })))
 
-    expect(await requestTimeline(ownerPage, 'AUDIT-1')).toEqual({
+    expect(await requestTimeline(ownerPage, 'AUDT-1')).toEqual({
       status: 200,
       body: [updated, moved, created].map(event => ({
         ...event,

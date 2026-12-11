@@ -301,8 +301,11 @@ describe('card details', async () => {
     await expect.poll(() => page.locator('[data-status-pill="todo"]').isVisible()).toBe(true)
     await expect.poll(() => banner.count()).toBe(0)
     expect(await page.getByRole('button', { name: 'Reopen' }).count()).toBe(0)
-    const [reopened] = await database.select({ status: card.status }).from(card).where(eq(card.id, issue!.id))
-    expect(reopened?.status).toBe('todo')
+    // The pill updates optimistically, so wait for the PATCH to reach the database.
+    await expect.poll(async () => {
+      const [reopened] = await database.select({ status: card.status }).from(card).where(eq(card.id, issue!.id))
+      return reopened?.status
+    }).toBe('todo')
 
     // A card that was never done shows neither the banner nor Reopen.
     await page.goto(new URL('/cards/CF-4', page.url()).href)
@@ -498,9 +501,10 @@ describe('card details', async () => {
     await page.keyboard.press('ArrowDown')
     await expect.poll(() => needle.getAttribute('aria-selected')).toBe('true')
     const style = () => needle.evaluate(el => ({ bg: getComputedStyle(el).backgroundColor, shadow: getComputedStyle(el).boxShadow }))
+    // Resolve the primary token at assertion time: the colour mode can still settle after hydration in a full-suite run.
+    await expect.poll(async () => (await style()).shadow.includes(await token('--ui-primary'))).toBe(true)
     const active = await style()
     expect(active.bg).toBe(tint)
-    expect(active.shadow).toContain(primary)
     expect(active.shadow).toContain('inset')
     expect(await needle.locator('span.truncate').evaluate(el => getComputedStyle(el).fontWeight)).toBe('500')
     expect(await needle.locator('[data-enter-hint]').count()).toBe(1)

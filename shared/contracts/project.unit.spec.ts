@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { describe, expect, test } from 'vitest'
 
-import { createProjectSchema, projectResponseSchema } from './project'
+import { createProjectSchema, projectResponseSchema, projectSummaryResponseSchema } from './project'
 
 describe('createProjectSchema', () => {
   test('normalizes valid project input', () => {
@@ -18,7 +18,7 @@ describe('createProjectSchema', () => {
     { name: 'Confetti', prefix: 'C' },
     { name: 'Confetti', prefix: '2CF' },
     { name: 'Confetti', prefix: 'CF-1' },
-    { name: 'Confetti', prefix: 'ABCDEFGHIJK' }
+    { name: 'Confetti', prefix: 'ABCDE' }
   ])('rejects invalid project input', (input) => {
     expect(createProjectSchema.safeParse(input).success).toBe(false)
   })
@@ -48,4 +48,24 @@ test('defines the public project response', () => {
     createdAt: '2026-11-19T12:00:00.000Z',
     updatedAt: '2026-11-19T12:00:00.000Z'
   })
+})
+
+test('defines the project summary with real counts', () => {
+  const summary = {
+    id: randomUUID(),
+    name: 'Confetti',
+    prefix: 'CF',
+    createdAt: '2026-11-19T12:00:00.000Z',
+    updatedAt: '2026-11-19T12:00:00.000Z',
+    openIssues: 4,
+    inProgressIssues: 1,
+    doneIssues: 2,
+    epics: 3,
+    lastActivityAt: '2026-11-20T12:00:00.000Z',
+    inProgressCard: { key: 'CF-7', title: 'Query card events' }
+  }
+
+  expect(projectSummaryResponseSchema.parse(summary)).toEqual(summary)
+  expect(projectSummaryResponseSchema.safeParse({ ...summary, openIssues: -1 }).success).toBe(false)
+  expect(projectSummaryResponseSchema.safeParse({ ...summary, inProgressCard: undefined }).success).toBe(false)
 })

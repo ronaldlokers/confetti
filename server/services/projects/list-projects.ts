@@ -1,14 +1,56 @@
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
+import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 
-type ProjectDatabase = Pick<Database, 'select'>
+type ProjectDatabase = Pick<Database, 'select' | 'selectDistinctOn'>
 
-export function listProjects(database: ProjectDatabase, ownerId: string) {
-  return database
-    .select()
+const issueCount = (condition: ReturnType<typeof sql>) =>
+  sql<number>`count(*) filter (where ${card.type} = 'issue' and ${condition})`.mapWith(Number)
+
+/** Owned projects with their issue and epic counts, computed in one grouped query. */
+export async function listProjects(database: ProjectDatabase, ownerId: string) {
+  const projects = await database
+    .select({
+      ...getTableColumns(project),
+      openIssues: issueCount(sql`${card.status} <> 'done'`),
+      inProgressIssues: issueCount(sql`${card.status} = 'in_progress'`),
+      doneIssues: issueCount(sql`${card.status} = 'done'`),
+      epics: sql<number>`count(*) filter (where ${card.type} = 'epic')`.mapWith(Number),
+      lastActivityAt: sql<Date>`greatest(${project.updatedAt}, max(${card.updatedAt}))`.mapWith(value => new Date(value))
+    })
     .from(project)
+    .leftJoin(card, eq(card.projectId, project.id))
     .where(eq(project.ownerId, ownerId))
+    .groupBy(project.id)
     .orderBy(asc(project.name), asc(project.id))
+
+  if (!projects.length) return []
+
+  // The most recently touched in-progress issue per project.
+  const active = await database
+    .selectDistinctOn([card.projectId], {
+      projectId: card.projectId,
+      number: card.number,
+      title: card.title
+    })
+    .from(card)
+    .where(and(
+      inArray(card.projectId, projects.map(({ id }) => id)),
+      eq(card.type, 'issue'),
+      eq(card.status, 'in_progress')
+    ))
+    .orderBy(card.projectId, sql`${card.updatedAt} desc`)
+
+  return projects.map((summary) => {
+    const current = active.find(({ projectId }) => projectId === summary.id)
+
+    return {
+      ...summary,
+      inProgressCard: current
+        ? { key: `${summary.prefix}-${current.number}`, title: current.title }
+        : null
+    }
+  })
 }

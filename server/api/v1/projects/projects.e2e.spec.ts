@@ -62,7 +62,7 @@ describe('project privacy', async () => {
       .values({
         ownerId: privateProjectOwner.id,
         name: 'Private project',
-        prefix: 'PRIVATE'
+        prefix: 'PRIV'
       })
       .returning({ id: project.id })
 
@@ -95,7 +95,7 @@ describe('project privacy', async () => {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             name: 'Forged project',
-            prefix: 'FORGED',
+            prefix: 'FRGD',
             ownerId: privateProjectOwnerId
           })
         })

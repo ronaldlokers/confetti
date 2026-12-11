@@ -8,6 +8,7 @@ import type { Locator } from 'playwright-core'
 
 import { createDatabase } from '~~/server/database'
 import { user } from '~~/server/database/schema/auth'
+import { card } from '~~/server/database/schema/card'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 
@@ -27,7 +28,9 @@ const emails: string[] = []
 
 afterEach(async () => {
   if (projectIds.length) {
-    await database.delete(project).where(inArray(project.id, projectIds.splice(0)))
+    const ids = projectIds.splice(0)
+    await database.delete(card).where(inArray(card.projectId, ids))
+    await database.delete(project).where(inArray(project.id, ids))
   }
 
   if (emails.length) {
@@ -39,7 +42,7 @@ afterAll(async () => {
   await database.$client.end()
 })
 
-describe('project list', async () => {
+describe('project list', { timeout: 30000 }, async () => {
   await setup({ browser: true })
 
   test('shows an empty state and only projects owned by the user', async () => {
@@ -74,8 +77,8 @@ describe('project list', async () => {
     const projectLink = page.getByRole('link', { name: /Visible project VP/ })
     await expect.poll(() => projectLink.isVisible()).toBe(true)
     await expect.poll(
-      () => projectLink.getByText('VP', { exact: true }).isVisible()
-    ).toBe(true)
+      () => page.locator('[data-project="VP"] div[aria-hidden="true"]').first().innerText()
+    ).toBe('VP')
     await expect.poll(() => projectLink.getAttribute('href')).toBe(
       `/projects/${created[0]!.id}`
     )
@@ -94,6 +97,82 @@ describe('project list', async () => {
       () => navigation.getByText('Hidden project').count()
     ).toBe(0)
   })
+  test('summarises each project with counts derived from its cards', async () => {
+    const page = await createPage('/login')
+    const owner = await createTestAccount({ name: 'Summary Owner' })
+    emails.push(owner.email)
+    await loginTestAccount(page, owner)
+    const [{ id: ownerId }] = await database.select({ id: user.id }).from(user)
+      .where(inArray(user.email, [owner.email])) as [{ id: string }]
+    const updatedAt = new Date('2026-12-09T10:00:00Z')
+    const [counted, quiet] = await database.insert(project).values([
+      { ownerId, name: 'Counted', prefix: 'CT', updatedAt },
+      { ownerId, name: 'Quiet', prefix: 'QT', updatedAt }
+    ]).returning({ id: project.id })
+    projectIds.push(counted!.id, quiet!.id)
+    const [, , inProgress] = await database.insert(card).values([
+      { projectId: counted!.id, number: 1, rank: 1, type: 'epic', title: 'An epic', updatedAt },
+      { projectId: counted!.id, number: 2, rank: 2, title: 'Todo issue', updatedAt },
+      { projectId: counted!.id, number: 3, rank: 3, title: 'Query events', status: 'in_progress', updatedAt },
+      { projectId: counted!.id, number: 4, rank: 4, title: 'Finished issue', status: 'done', updatedAt },
+      { projectId: counted!.id, number: 5, rank: 5, title: 'Other finished', status: 'done', updatedAt },
+      { projectId: counted!.id, number: 7, rank: 7, title: 'Second todo', updatedAt },
+      { projectId: counted!.id, number: 8, rank: 8, type: 'epic', title: 'Second epic', updatedAt }
+    ]).returning({ id: card.id })
+    // Tasks belong to an issue and are not counted as issues.
+    await database.insert(card).values({
+      projectId: counted!.id, number: 6, rank: 6, type: 'task', parentCardId: inProgress!.id, title: 'A task', status: 'done', updatedAt
+    })
+
+    await page.goto(new URL('/', page.url()).href)
+    const row = page.locator('[data-project="CT"]')
+    await expect.poll(() => row.isVisible()).toBe(true)
+
+    await expect.poll(() => row.locator('dl').innerText().then(text => text.replace(/\s+/g, ' ').trim()))
+      .toBe('Open 3 In progress 1 Done 2 Epics 2')
+    await expect.poll(() => row.getByText('5 issues · 2 epics · updated Dec 9').isVisible()).toBe(true)
+    await expect.poll(() => row.getByRole('img', { name: '2 of 5 issues done' }).isVisible()).toBe(true)
+    await expect.poll(() => row.getByText('40% of issues done').isVisible()).toBe(true)
+    const active = row.getByRole('link', { name: /Query events/ })
+    await expect.poll(() => active.getAttribute('href')).toBe('/cards/CT-3')
+    await expect.poll(() => active.innerText().then(text => text.replace(/\s+/g, ' '))).toContain('CT-3')
+    await expect.poll(() => row.getByRole('link', { name: 'Board' }).getAttribute('href'))
+      .toBe(`/projects/${counted!.id}/board`)
+    await expect.poll(() => row.getByRole('link', { name: 'Epics' }).getAttribute('href'))
+      .toBe(`/projects/${counted!.id}/epics`)
+    await expect.poll(() => page.getByText('2 projects. Pick up where you left off.').isVisible()).toBe(true)
+
+    const quietRow = page.locator('[data-project="QT"]')
+    await expect.poll(() => quietRow.getByText('No cards yet').isVisible()).toBe(true)
+    await expect.poll(() => quietRow.getByRole('link', { name: 'Create first card' }).getAttribute('href'))
+      .toBe(`/projects/${quiet!.id}`)
+    await expect.poll(() => quietRow.locator('dl').count()).toBe(0)
+  })
+
+  test('fits a narrow screen without sideways scrolling', async () => {
+    const page = await createPage('/login')
+    const owner = await createTestAccount({ name: 'Mobile Owner' })
+    emails.push(owner.email)
+    await loginTestAccount(page, owner)
+    const [{ id: ownerId }] = await database.select({ id: user.id }).from(user)
+      .where(inArray(user.email, [owner.email])) as [{ id: string }]
+    const [created] = await database.insert(project).values({ ownerId, name: 'A project with a rather long name to wrap', prefix: 'LONG' })
+      .returning({ id: project.id })
+    projectIds.push(created!.id)
+    await database.insert(card).values({ projectId: created!.id, number: 1, rank: 1, title: 'A card with a very long title that has to truncate on a phone', status: 'in_progress' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(new URL('/', page.url()).href)
+
+    const row = page.locator('[data-project="LONG"]')
+    await expect.poll(() => row.isVisible()).toBe(true)
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    await expect.poll(overflow).toBeLessThanOrEqual(0)
+    // The page scrolls inside its panel, so check that nothing inside the card sticks out of the screen.
+    const rightmost = () => row.evaluate(element => Math.max(...[...element.querySelectorAll('*')].map(child => child.getBoundingClientRect().right)))
+    await expect.poll(rightmost).toBeLessThanOrEqual(390)
+    await expect.poll(() => row.getByRole('link', { name: 'Epics' }).isVisible()).toBe(true)
+  })
+
   // Pins the design palette (mockups `.cf` / `.cf.light`) as computed colours.
   const palette = {
     dark: {

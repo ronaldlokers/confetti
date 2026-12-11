@@ -46,7 +46,13 @@ test('lists projects for the authenticated user', async () => {
     name: 'Confetti',
     prefix: 'CF',
     createdAt,
-    updatedAt
+    updatedAt,
+    openIssues: 4,
+    inProgressIssues: 1,
+    doneIssues: 2,
+    epics: 3,
+    lastActivityAt: new Date('2026-12-04T09:00:00.000Z'),
+    inProgressCard: { key: 'CF-7', title: 'Query card events' }
   }])
 
   await expect(handler(event)).resolves.toEqual([{
@@ -54,7 +60,13 @@ test('lists projects for the authenticated user', async () => {
     name: 'Confetti',
     prefix: 'CF',
     createdAt: createdAt.toISOString(),
-    updatedAt: updatedAt.toISOString()
+    updatedAt: updatedAt.toISOString(),
+    openIssues: 4,
+    inProgressIssues: 1,
+    doneIssues: 2,
+    epics: 3,
+    lastActivityAt: '2026-12-04T09:00:00.000Z',
+    inProgressCard: { key: 'CF-7', title: 'Query card events' }
   }])
   expect(listProjects).toHaveBeenCalledWith(database, authenticatedUser.id)
 })
