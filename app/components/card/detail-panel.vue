@@ -96,17 +96,3 @@ watch(() => props.cardKey, loadCard, { immediate: true })
     />
   </div>
 </template>
-
-<style scoped>
-:deep([data-card-detail] h1) {
-  font-size: 1.25rem;
-  line-height: 1.75rem;
-}
-
-:deep([data-card-detail] h2) {
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ui-text-dimmed);
-}
-</style>

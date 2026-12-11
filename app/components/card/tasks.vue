@@ -7,7 +7,6 @@ const props = defineProps<{
   projectId: string
   parentCardKey: string
   tasks: CardSummaryResponse[]
-  panel?: boolean
 }>()
 
 const { t } = useI18n()
@@ -18,7 +17,6 @@ const title = ref('')
 const editingKey = ref<string>()
 const editingTitle = ref('')
 const pending = ref(false)
-const collapsed = ref(false)
 const adding = ref(false)
 const addInput = ref<HTMLInputElement>()
 const moving = ref(false)
@@ -29,7 +27,6 @@ const completion = computed(() => props.tasks.length ? completedCount.value / pr
 
 function openAdd() {
   adding.value = !adding.value
-  collapsed.value = false
   if (adding.value) void nextTick(() => addInput.value?.focus())
 }
 
@@ -195,7 +192,6 @@ async function remove(task: CardSummaryResponse) {
 
 <template>
   <section
-    v-if="panel"
     class="flex flex-col gap-2"
     aria-labelledby="card-tasks-heading"
     data-card-tasks
@@ -203,7 +199,7 @@ async function remove(task: CardSummaryResponse) {
     <div class="flex items-center gap-3">
       <h2
         id="card-tasks-heading"
-        class="text-sm font-semibold"
+        class="text-xs/[18px] font-semibold tracking-[0.06em] text-dimmed uppercase"
       >
         {{ $t('cards.detail.tasks.heading') }}
       </h2>
@@ -372,207 +368,5 @@ async function remove(task: CardSummaryResponse) {
         </form>
       </li>
     </ol>
-  </section>
-
-  <section
-    v-else
-    class="pt-6"
-    aria-labelledby="card-tasks-heading"
-  >
-    <header
-      v-if="tasks.length"
-      class="flex items-center gap-2"
-    >
-      <UButton
-        :icon="collapsed ? 'i-tabler-chevron-right' : 'i-tabler-chevron-down'"
-        color="neutral"
-        variant="ghost"
-        size="xs"
-        :aria-label="$t(collapsed ? 'cards.detail.tasks.expand' : 'cards.detail.tasks.collapse')"
-        @click="collapsed = !collapsed"
-      />
-      <h2
-        id="card-tasks-heading"
-        class="text-sm font-semibold"
-      >
-        {{ $t('cards.detail.tasks.title') }}
-      </h2>
-      <UButton
-        icon="i-tabler-plus"
-        color="neutral"
-        variant="ghost"
-        size="xs"
-        class="ms-auto"
-        :aria-label="$t('cards.detail.tasks.add')"
-        @click="adding = !adding; collapsed = false"
-      />
-    </header>
-
-    <div
-      v-if="!tasks.length"
-      class="space-y-2"
-    >
-      <h2
-        id="card-tasks-heading"
-        class="text-sm font-semibold"
-      >
-        {{ $t('cards.detail.tasks.title') }}
-      </h2>
-      <UButton
-        color="neutral"
-        variant="ghost"
-        size="sm"
-        class="-ms-3 text-muted"
-        @click="adding = true"
-      >
-        {{ $t('cards.detail.tasks.addSubtask') }}
-      </UButton>
-    </div>
-
-    <div v-if="tasks.length && !collapsed">
-      <div class="mt-3 flex items-center gap-3 text-xs text-muted">
-        <div class="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-elevated">
-          <div
-            class="h-full rounded-full bg-primary transition-[width]"
-            :style="{ width: `${completion}%` }"
-          />
-        </div>
-        <span class="shrink-0">{{ completedCount }}/{{ tasks.length }} {{ $t('cards.detail.tasks.done') }}</span>
-      </div>
-
-      <ol
-        class="mt-3 overflow-hidden rounded-lg border border-default"
-        @dragleave="leaveTaskList"
-      >
-        <li
-          v-for="(task, index) in tasks"
-          :key="task.id"
-          class="relative grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 border-b border-default px-2 py-2 last:border-b-0"
-          :class="{ 'opacity-50': draggedTaskKey === task.key }"
-          @dragover="dragOverTask($event, task.key)"
-          @drop="dropTask($event, task.key)"
-        >
-          <span
-            v-if="dropTarget?.key === task.key"
-            class="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-primary"
-            :class="dropTarget.edge === 'top' ? 'top-0' : 'bottom-0'"
-            aria-hidden="true"
-          />
-          <span
-            v-if="tasks.length > 1"
-            :draggable="!moving && !pending"
-            :title="$t('cards.detail.tasks.dragToReorder', { key: task.key })"
-            class="inline-flex text-muted"
-            :class="moving || pending ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'"
-            aria-hidden="true"
-            @dragstart="startDragging($event, task.key)"
-            @dragend="stopDragging"
-          >
-            <UIcon
-              name="i-tabler-grip-vertical"
-              class="pointer-events-none size-4"
-            />
-          </span>
-          <UIcon
-            v-else
-            name="i-tabler-subtask"
-            class="size-4 text-primary"
-            aria-hidden="true"
-          />
-          <div class="flex min-w-0 items-center gap-2">
-            <NuxtLink
-              :to="taskLink(task.key)"
-              class="shrink-0 text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-            >
-              {{ task.key }}
-            </NuxtLink>
-            <UInput
-              v-if="editingKey === task.key"
-              v-model="editingTitle"
-              autofocus
-              class="min-w-0 flex-1"
-              size="sm"
-              @keydown.enter.prevent="save(task)"
-              @keydown.esc.prevent="editingKey = undefined"
-              @blur="save(task)"
-            />
-            <button
-              v-else
-              type="button"
-              class="min-w-0 truncate text-start text-sm"
-              :class="{ 'text-muted line-through': task.status === 'done' }"
-              @click="startEditing(task)"
-            >
-              {{ task.title }}
-            </button>
-          </div>
-          <UDropdownMenu :items="statusItems(task)">
-            <UBadge
-              as="button"
-              type="button"
-              :color="statusColor(task.status)"
-              variant="soft"
-              size="xs"
-              :aria-label="$t('cards.detail.changeStatus', { key: task.key })"
-              class="cursor-pointer gap-1"
-              @click.stop
-            >
-              {{ statusLabel(task.status) }}
-              <UIcon
-                name="i-tabler-chevron-down"
-                class="size-3"
-                aria-hidden="true"
-              />
-            </UBadge>
-          </UDropdownMenu>
-          <UDropdownMenu
-            :items="[[{
-              label: $t('cards.detail.tasks.moveUp', { key: task.key }),
-              disabled: moving || pending || index === 0,
-              onSelect: () => move(task, -1)
-            }, {
-              label: $t('cards.detail.tasks.moveDown', { key: task.key }),
-              disabled: moving || pending || index === tasks.length - 1,
-              onSelect: () => move(task, 1)
-            }, {
-              label: $t('cards.detail.tasks.delete', { key: task.key }),
-              color: 'error' as const,
-              disabled: moving,
-              onSelect: () => remove(task)
-            }]]"
-          >
-            <UButton
-              icon="i-tabler-dots"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              :aria-label="$t('cards.detail.tasks.more', { key: task.key })"
-            />
-          </UDropdownMenu>
-        </li>
-      </ol>
-    </div>
-
-    <form
-      v-if="adding"
-      class="mt-3 flex gap-2"
-      @submit.prevent="create"
-    >
-      <UInput
-        v-model="title"
-        autofocus
-        class="min-w-0 flex-1"
-        size="sm"
-        :placeholder="$t('cards.detail.tasks.placeholder')"
-      />
-      <UButton
-        type="submit"
-        size="sm"
-        :loading="pending"
-        :disabled="moving"
-      >
-        {{ $t('cards.detail.tasks.add') }}
-      </UButton>
-    </form>
   </section>
 </template>

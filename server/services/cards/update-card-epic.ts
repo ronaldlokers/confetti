@@ -18,6 +18,26 @@ export class CardEpicValidationError extends Error {
   }
 }
 
+/** The id of an epic of this project, or a validation error when the key is not one. */
+export async function resolveEpicId(
+  transaction: Pick<Database, 'select'>,
+  projectId: string,
+  prefix: string,
+  epicKey: string
+) {
+  const epicSeparator = epicKey.lastIndexOf('-')
+  const [epic] = epicKey.slice(0, epicSeparator) === prefix
+    ? await transaction.select({ id: card.id }).from(card).where(and(
+        eq(card.projectId, projectId),
+        eq(card.type, 'epic'),
+        eq(card.number, Number(epicKey.slice(epicSeparator + 1)))
+      )).limit(1)
+    : []
+
+  if (!epic) throw new CardEpicValidationError('Epic not found in this project')
+  return epic.id
+}
+
 export async function updateCardEpic(database: Pick<Database, 'transaction'>, actorId: string, key: string, input: UpdateCardEpicInput) {
   const { epicKey } = updateCardEpicSchema.parse(input)
   if (!cardKeySchema.safeParse(key).success) throw new CardNotFoundError()
@@ -44,20 +64,7 @@ export async function updateCardEpic(database: Pick<Database, 'transaction'>, ac
       throw new CardEpicValidationError('Only issues can be assigned to an epic')
     }
 
-    let epicId = null
-    if (epicKey !== null) {
-      const epicSeparator = epicKey.lastIndexOf('-')
-      const [epic] = epicKey.slice(0, epicSeparator) === prefix
-        ? await transaction.select({ id: card.id }).from(card).where(and(
-            eq(card.projectId, existing.projectId),
-            eq(card.type, 'epic'),
-            eq(card.number, Number(epicKey.slice(epicSeparator + 1)))
-          )).limit(1)
-        : []
-
-      if (!epic) throw new CardEpicValidationError('Epic not found in this project')
-      epicId = epic.id
-    }
+    const epicId = epicKey === null ? null : await resolveEpicId(transaction, existing.projectId, prefix, epicKey)
 
     if (existing.epicId !== epicId) {
       let previousEpicKey = null

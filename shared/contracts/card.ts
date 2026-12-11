@@ -25,7 +25,8 @@ export const createEpicSchema = z.strictObject({
 })
 
 export const createCardSchema = createEpicSchema.extend({
-  backlogSection: cardBacklogSectionSchema.default('inbox')
+  backlogSection: cardBacklogSectionSchema.default('inbox'),
+  epicKey: cardKeySchema.nullable().optional()
 })
 
 export const updateCardEpicSchema = z.strictObject({

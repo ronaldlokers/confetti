@@ -256,6 +256,16 @@ export const useProjectStore = defineStore('project', () => {
     }
   }
 
+  /** Keeps every loaded epic's issue list in step after an issue joins, leaves or moves between epics. */
+  function syncEpicIssues(issue: CardSummaryResponse) {
+    details.value = Object.fromEntries(Object.entries(details.value).map(([key, detail]) => {
+      if (detail.type !== 'epic') return [key, detail]
+      const others = detail.issues.filter(item => item.id !== issue.id)
+      const issues = issue.epic?.key === key ? [...others, issue].sort((a, b) => a.rank - b.rank) : others
+      return [key, { ...detail, issues }]
+    }))
+  }
+
   async function assignEpic(key: string, epicKey: string | null) {
     const updated = await apiFetch<CardDetailResponse>(`/api/v1/cards/${encodeURIComponent(key)}/epic`, {
       method: 'PATCH', body: { epicKey }
@@ -263,6 +273,7 @@ export const useProjectStore = defineStore('project', () => {
     const updateEpic = (card: CardSummaryResponse) => card.id === updated.id ? { ...card, epic: updated.epic } : card
     cards.value = cards.value.map(updateEpic)
     boardCards.value = boardCards.value.map(updateEpic)
+    syncEpicIssues({ ...updated, epic: updated.epic })
     const current = details.value[key]
     if (!current || current.id !== updated.id) return
     details.value = {
@@ -274,15 +285,20 @@ export const useProjectStore = defineStore('project', () => {
   async function createCard(
     nextProjectId: string,
     title: string,
-    backlogSection: CardBacklogSection
+    backlogSection: CardBacklogSection,
+    epicKey?: string
   ) {
     cancelRequest()
     reset(nextProjectId)
     const card = await apiFetch<CardResponse>(`/api/v1/projects/${nextProjectId}/cards`, {
       method: 'POST',
-      body: { title, backlogSection }
+      body: { title, backlogSection, ...(epicKey ? { epicKey } : {}) }
     })
     upsertCard(card)
+    if (epicKey) {
+      const epic = details.value[epicKey]
+      syncEpicIssues({ ...card, epic: { key: epicKey, title: epic?.title ?? epicKey } })
+    }
     return card
   }
 

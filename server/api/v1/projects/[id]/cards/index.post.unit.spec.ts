@@ -6,6 +6,7 @@ import {
   CardProjectNotFoundError,
   createCard
 } from '#server/services/cards/create-card'
+import { CardEpicValidationError } from '#server/services/cards/update-card-epic'
 import { requireUser } from '#server/utils/require-user'
 import handler from './index.post'
 
@@ -120,5 +121,17 @@ test('returns not found for a missing or foreign project', async () => {
 
   await expect(handler(createEvent({ title: 'Create a card' }))).rejects.toMatchObject({
     statusCode: 404
+  })
+})
+
+test('passes the epic key through and answers 422 for an invalid epic', async () => {
+  vi.mocked(createCard).mockRejectedValue(new CardEpicValidationError('Epic not found in this project'))
+
+  await expect(handler(createEvent({ title: 'Create a card', epicKey: 'CF-9' }))).rejects.toMatchObject({ statusCode: 422 })
+  expect(createCard).toHaveBeenCalledWith(database, authenticatedUser.id, projectId, {
+    title: 'Create a card',
+    description: null,
+    backlogSection: 'inbox',
+    epicKey: 'CF-9'
   })
 })
