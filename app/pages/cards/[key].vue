@@ -35,8 +35,6 @@ const breadcrumb = [
 
 <template>
   <AppPage :breadcrumb="breadcrumb">
-    <UContainer class="py-8">
-      <CardDetail :card="currentCard" />
-    </UContainer>
+    <CardDetail :card="currentCard" />
   </AppPage>
 </template>

@@ -55,9 +55,29 @@
       "none": "No epic",
       "change": "Change epic",
       "open": "Open {key}",
-      "linkedIssues": "Linked issues",
-      "noIssues": "No issues are linked to this epic yet.",
-      "progress": "{done} of {total} issues completed"
+      "issues": {
+        "heading": "Issues",
+        "progressCount": "{done} of {total}",
+        "progress": "{done} of {total} issues done",
+        "empty": "No issues are linked to this epic yet. Use + to add one or create a new one.",
+        "add": "Add issue to {key}",
+        "placeholder": "Find an issue or type a title",
+        "options": "Issues to add",
+        "create": "Create issue “{title}”",
+        "noCandidates": "No other open issues. Type a title to create one.",
+        "loadError": {
+          "title": "Issues not loaded",
+          "description": "We couldn't load this project's issues. Try again."
+        },
+        "linkError": {
+          "title": "Issue not added",
+          "description": "We couldn't add this issue to the epic. Try again."
+        },
+        "createError": {
+          "title": "Issue not created",
+          "description": "We couldn't create this issue. Try again."
+        }
+      }
     },
     "create": {
       "title": "Create a project",
@@ -100,9 +120,14 @@
       }
     },
     "detail": {
-      "emptyDescription": "No description yet.",
       "descriptionPlaceholder": "Add a description… Markdown supported",
-      "details": "Details",
+      "editDescription": "Edit",
+      "reopen": "Reopen",
+      "completed": {
+        "title": "Completed",
+        "allTasks": "all {count} tasks done. Nice one.",
+        "nice": "Nice one."
+      },
       "confirmTitle": "Confirm title",
       "cancelTitleEditing": "Cancel title editing",
       "confirmDescription": "Save",
@@ -125,7 +150,8 @@
       "statusLabel": "Status",
       "backlogSectionLabel": "Backlog section",
       "sectionLabel": "Section",
-      "projectLabel": "Project",
+      "createdLabel": "Created",
+      "updatedLabel": "Updated",
       "close": "Close card details",
       "openPage": "Open page",
       "type": {
@@ -140,12 +166,9 @@
         "empty": "No tasks. Break the work down when it helps.",
         "progressCount": "{done} of {total}",
         "progress": "{done} of {total} tasks done",
-        "collapse": "Collapse subtasks",
-        "expand": "Expand subtasks",
         "placeholder": "Add a task",
         "add": "Add",
         "addSubtask": "Add subtask",
-        "done": "Done",
         "complete": "Complete {key}",
         "moveUp": "Move {key} up",
         "moveDown": "Move {key} down",

@@ -10,6 +10,7 @@ import type { CreateCardInput, CreateEpicInput } from '#shared/contracts/card'
 import { createCardSchema, createEpicSchema } from '#shared/contracts/card'
 import { cardCreatedEventSchema } from '#shared/events/card'
 import { allocateCardNumberAndRank } from './allocate-card-number-and-rank'
+import { resolveEpicId } from './update-card-epic'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -26,7 +27,8 @@ export async function createCard(
   projectId: string,
   input: CreateCardInput
 ) {
-  return createProjectCard(database, actorId, projectId, 'issue', createCardSchema.parse(input))
+  const { epicKey, ...values } = createCardSchema.parse(input)
+  return createProjectCard(database, actorId, projectId, 'issue', values, epicKey)
 }
 
 export async function createEpic(database: TransactionalDatabase, actorId: string, projectId: string, input: CreateEpicInput) {
@@ -38,7 +40,8 @@ async function createProjectCard(
   actorId: string,
   projectId: string,
   type: 'issue' | 'epic',
-  values: CreateCardInput | CreateEpicInput
+  values: Omit<CreateCardInput, 'epicKey'> | CreateEpicInput,
+  epicKey?: string | null
 ) {
   return database.transaction(async (transaction) => {
     const [ownedProject] = await transaction
@@ -50,10 +53,11 @@ async function createProjectCard(
       throw new CardProjectNotFoundError()
     }
 
+    const epicId = epicKey ? await resolveEpicId(transaction, projectId, ownedProject.prefix, epicKey) : undefined
     const allocation = await allocateCardNumberAndRank(transaction, projectId)
     const [created] = await transaction
       .insert(card)
-      .values({ projectId, type, ...values, ...allocation })
+      .values({ projectId, type, ...values, ...allocation, ...(epicId ? { epicId } : {}) })
       .returning()
 
     if (!created) {

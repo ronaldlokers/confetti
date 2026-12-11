@@ -4,22 +4,29 @@ import type { CardDetailResponse } from '#shared/contracts/card'
 import { useProjectStore } from '~/stores/project'
 
 const props = defineProps<{ card: CardDetailResponse, panel?: boolean }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const toast = useToast()
 const projectStore = useProjectStore()
 const route = useRoute()
-const epicLink = useContextualCardLink()
 const currentCard = computed(() => projectStore.cardDetailByKey(props.card.key) ?? props.card)
-const cardIcons = {
-  epic: 'i-tabler-bolt',
-  issue: 'i-tabler-file-description-filled',
-  task: 'i-tabler-checkbox'
-} as const
 const editingTitle = ref(false)
 const titleDraft = ref('')
 const editingDescription = ref(false)
 const descriptionDraft = ref('')
 const updating = ref(false)
+const allTasksDone = computed(() => currentCard.value.tasks.length > 0
+  && currentCard.value.tasks.every(task => task.status === 'done'))
+
+// UTC keeps the server and client rendering identical; the year only shows when it is not the current one.
+function formatDate(iso: string) {
+  const date = new Date(iso)
+  return new Intl.DateTimeFormat(locale.value, {
+    month: 'short',
+    day: 'numeric',
+    year: date.getUTCFullYear() === new Date().getUTCFullYear() ? undefined : 'numeric',
+    timeZone: 'UTC'
+  }).format(date)
+}
 
 function cardLink(key: string) {
   if (!route.path.startsWith('/projects/')) return `/cards/${key}`
@@ -177,53 +184,51 @@ const backlogSectionItems = computed(() => [CARD_BACKLOG_SECTIONS.map(backlogSec
 
 <template>
   <article
-    :class="panel ? 'flex flex-col gap-[18px]' : 'mx-auto max-w-6xl'"
+    :class="panel
+      ? 'flex flex-col gap-[18px]'
+      : 'mx-auto grid w-full max-w-[1200px] grid-cols-1 gap-x-10 gap-y-4 px-4 pt-6 pb-16 md:grid-cols-[minmax(0,1fr)_280px] md:grid-rows-[auto_1fr] md:gap-y-7 md:px-6 md:pt-8'"
     data-card-detail
   >
-    <header :class="panel ? '' : 'space-y-2'">
+    <header :class="panel ? '' : 'flex min-w-0 flex-col gap-2.5'">
       <div
         v-if="!panel"
-        class="flex items-center gap-2 text-sm font-medium"
+        class="flex flex-wrap items-center gap-2.5"
       >
-        <template v-if="currentCard.epic">
-          <NuxtLink
-            :to="epicLink(currentCard.epic.key)"
-            class="inline-flex items-center gap-1 rounded text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-          >
-            <UIcon
-              :name="cardIcons.epic"
-              class="size-4 text-muted"
-              aria-hidden="true"
-            />
-            {{ currentCard.epic.key }}
-          </NuxtLink>
-          <span class="text-muted">/</span>
-        </template>
         <template v-if="currentCard.parentCardKey">
           <NuxtLink
             :to="cardLink(currentCard.parentCardKey)"
-            class="inline-flex items-center gap-1 rounded text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+            class="rounded text-[13px] text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
           >
-            <UIcon
-              :name="cardIcons.issue"
-              class="size-4 text-muted"
-              aria-hidden="true"
-            />
             {{ currentCard.parentCardKey }}
           </NuxtLink>
-          <span class="text-muted">/</span>
+          <span class="-mx-1 text-dimmed">/</span>
         </template>
-        <NuxtLink
-          :to="`/cards/${currentCard.key}`"
-          class="inline-flex items-center gap-1 rounded text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+        <CardKey
+          :card-key="currentCard.key"
+          class="text-[13px]"
+        />
+        <span
+          class="text-xs text-dimmed"
+          data-card-type
+        >
+          {{ $t(`cards.detail.type.${currentCard.type}`) }}
+        </span>
+        <span class="flex-1" />
+        <button
+          v-if="currentCard.status === 'done'"
+          type="button"
+          class="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-default bg-elevated px-3 text-[13px] font-medium whitespace-nowrap text-highlighted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60 md:h-[34px]"
+          :disabled="updating"
+          data-card-reopen
+          @click="updateStatus('todo')"
         >
           <UIcon
-            :name="cardIcons[currentCard.type]"
-            class="size-4 text-muted"
+            name="i-tabler-rotate-2"
+            class="size-3.5"
             aria-hidden="true"
           />
-          {{ currentCard.key }}
-        </NuxtLink>
+          {{ $t('cards.detail.reopen') }}
+        </button>
       </div>
       <div class="flex items-start gap-2">
         <div
@@ -259,7 +264,8 @@ const backlogSectionItems = computed(() => [CARD_BACKLOG_SECTIONS.map(backlogSec
         </div>
         <template v-else>
           <h1
-            class="min-w-0 flex-1 cursor-text text-2xl font-semibold text-balance lg:text-3xl"
+            class="min-w-0 flex-1 cursor-text font-semibold text-balance"
+            :class="panel ? 'text-xl/7' : 'text-[22px]/7 tracking-[-0.01em] md:text-[28px]/9 md:tracking-[-0.02em]'"
             tabindex="0"
             @click="startTitleEditing"
             @keydown.enter.prevent="startTitleEditing"
@@ -269,33 +275,31 @@ const backlogSectionItems = computed(() => [CARD_BACKLOG_SECTIONS.map(backlogSec
           </h1>
         </template>
       </div>
-      <div
-        v-if="!panel"
-        class="mt-1"
+      <p
+        v-if="!panel && currentCard.status === 'done'"
+        role="status"
+        class="mt-1 flex items-center gap-2.5 text-[13px] text-muted"
+        data-card-completed
       >
-        <UDropdownMenu :items="statusItems">
-          <button
-            type="button"
-            :aria-label="$t('cards.detail.changeStatus', { key: currentCard.key })"
-            class="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary"
-            :class="STATUS_PILL[currentCard.status]"
-            :data-status-pill="currentCard.status"
-          >
-            <CardStatusIcon :status="currentCard.status" />
-            {{ $t(`cards.detail.status.${currentCard.status}`) }}
-            <UIcon
-              name="i-tabler-chevron-down"
-              class="size-3"
-              aria-hidden="true"
-            />
-          </button>
-        </UDropdownMenu>
-      </div>
+        <span
+          class="relative size-[22px] flex-none"
+          aria-hidden="true"
+        >
+          <span class="absolute inset-[3px] rounded-full bg-done" />
+          <span class="absolute top-0 -left-[3px] h-0.5 w-[5px] -rotate-[30deg] bg-confetti-orange" />
+          <span class="absolute top-px -right-[3px] size-[3px] rounded-full bg-confetti-cyan" />
+          <span class="absolute -right-0.5 bottom-0 h-0.5 w-[5px] rotate-[35deg] bg-confetti-400" />
+        </span>
+        <span>
+          <b class="font-semibold text-highlighted">{{ $t('cards.detail.completed.title') }}</b>
+          · {{ allTasksDone ? $t('cards.detail.completed.allTasks', { count: currentCard.tasks.length }) : $t('cards.detail.completed.nice') }}
+        </span>
+      </p>
     </header>
 
     <dl
-      v-if="panel"
       class="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-y-2.5 text-[13px]"
+      :class="!panel && 'md:col-start-2 md:row-span-2 md:row-start-1 md:grid-cols-1 md:items-stretch md:gap-y-0 md:self-start md:rounded-xl md:border md:border-default md:bg-elevated md:p-4 md:pb-0.5 md:[&_dd]:mb-3.5 md:[&_dt]:text-xs/[18px]'"
       data-card-fields
     >
       <dt class="text-dimmed">
@@ -306,7 +310,8 @@ const backlogSectionItems = computed(() => [CARD_BACKLOG_SECTIONS.map(backlogSec
           <button
             type="button"
             :aria-label="$t('cards.detail.changeStatus', { key: currentCard.key })"
-            class="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-default bg-white pe-1.5 ps-1 focus-visible:outline-2 focus-visible:outline-primary dark:bg-elevated"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-default bg-elevated pe-1.5 focus-visible:outline-2 focus-visible:outline-primary"
+            :class="panel ? 'h-7 ps-1' : 'h-11 ps-1.5 md:h-[30px]'"
             data-status-button
           >
             <span
@@ -330,7 +335,13 @@ const backlogSectionItems = computed(() => [CARD_BACKLOG_SECTIONS.map(backlogSec
       </dd>
       <template v-if="currentCard.type !== 'epic'">
         <dt class="text-dimmed">
-          {{ $t('cards.detail.sectionLabel') }}
+          <template v-if="panel">
+            {{ $t('cards.detail.sectionLabel') }}
+          </template>
+          <template v-else>
+            <span class="md:hidden">{{ $t('cards.detail.sectionLabel') }}</span>
+            <span class="max-md:hidden">{{ $t('cards.detail.backlogSectionLabel') }}</span>
+          </template>
         </dt>
         <dd class="flex items-center gap-1.5">
           <UDropdownMenu
@@ -371,23 +382,51 @@ const backlogSectionItems = computed(() => [CARD_BACKLOG_SECTIONS.map(backlogSec
         v-if="currentCard.type === 'issue'"
         :key="currentCard.id"
         :card="currentCard"
-        panel
       />
+      <template v-if="!panel">
+        <dt class="text-dimmed max-md:hidden">
+          {{ $t('cards.detail.createdLabel') }}
+        </dt>
+        <dd class="max-md:hidden">
+          <time :datetime="currentCard.createdAt">{{ formatDate(currentCard.createdAt) }}</time>
+        </dd>
+        <dt class="text-dimmed max-md:hidden">
+          {{ $t('cards.detail.updatedLabel') }}
+        </dt>
+        <dd class="max-md:hidden">
+          <time :datetime="currentCard.updatedAt">{{ formatDate(currentCard.updatedAt) }}</time>
+        </dd>
+      </template>
     </dl>
 
-    <div :class="panel ? 'flex flex-col gap-[18px]' : 'mt-4 space-y-8 pt-4'">
+    <div
+      class="flex min-w-0 flex-col"
+      :class="panel ? 'gap-[18px]' : 'gap-7'"
+    >
       <section
         class="min-w-0"
         aria-labelledby="card-description-heading"
         @click="!editingDescription && startDescriptionEditing()"
       >
-        <h2
-          id="card-description-heading"
-          class="text-sm font-semibold text-muted"
-          :class="panel ? 'mb-2' : 'mb-4'"
+        <div
+          class="flex items-center justify-between"
+          :class="panel ? 'mb-2' : 'mb-2.5'"
         >
-          {{ $t('cards.create.cardDescription') }}
-        </h2>
+          <h2
+            id="card-description-heading"
+            class="text-xs/[18px] font-semibold tracking-[0.06em] text-dimmed uppercase"
+          >
+            {{ $t('cards.create.cardDescription') }}
+          </h2>
+          <button
+            v-if="!panel && !editingDescription"
+            type="button"
+            class="inline-flex h-7 cursor-pointer items-center rounded-lg border border-default bg-elevated px-3 text-xs font-medium text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
+            data-description-edit
+          >
+            {{ $t('cards.detail.editDescription') }}
+          </button>
+        </div>
         <template v-if="editingDescription">
           <div @click.stop>
             <CardDescriptionEditor
@@ -417,19 +456,13 @@ const backlogSectionItems = computed(() => [CARD_BACKLOG_SECTIONS.map(backlogSec
             :markdown="currentCard.description"
           />
           <button
-            v-else-if="panel"
+            v-else
             type="button"
             class="w-full cursor-text rounded-lg border border-dashed border-default p-3 text-start text-[13px] text-dimmed focus-visible:outline-2 focus-visible:outline-primary"
             data-description-empty
           >
             {{ $t('cards.detail.descriptionPlaceholder') }}
           </button>
-          <p
-            v-else
-            class="cursor-text text-muted"
-          >
-            {{ $t('cards.detail.emptyDescription') }}
-          </p>
         </template>
       </section>
 
@@ -438,84 +471,13 @@ const backlogSectionItems = computed(() => [CARD_BACKLOG_SECTIONS.map(backlogSec
         :project-id="currentCard.project.id"
         :parent-card-key="currentCard.key"
         :tasks="currentCard.tasks"
-        :panel="panel"
       />
       <CardEpicIssues
         v-else-if="currentCard.type === 'epic'"
+        :project-id="currentCard.project.id"
+        :epic-key="currentCard.key"
         :issues="currentCard.issues"
       />
-
-      <aside
-        v-if="!panel"
-        class="border-t border-default pt-6"
-        aria-labelledby="card-details-heading"
-      >
-        <h2
-          id="card-details-heading"
-          class="text-sm font-semibold text-muted"
-        >
-          {{ $t('cards.detail.details') }}
-        </h2>
-
-        <dl class="mt-5 space-y-5">
-          <div v-if="currentCard.type !== 'epic'">
-            <dt class="text-xs text-muted">
-              {{ $t('cards.detail.backlogSectionLabel') }}
-            </dt>
-            <dd class="mt-1">
-              <UDropdownMenu
-                v-if="currentCard.status !== 'done'"
-                :items="backlogSectionItems"
-              >
-                <UBadge
-                  as="button"
-                  type="button"
-                  :aria-label="$t('cards.detail.changeBacklogSection', { key: currentCard.key })"
-                  color="neutral"
-                  variant="outline"
-                  class="cursor-pointer"
-                >
-                  {{ $t(`cards.detail.backlogSection.${currentCard.backlogSection}`) }}
-                  <UIcon
-                    name="i-tabler-chevron-down"
-                    class="ms-1 size-3"
-                    aria-hidden="true"
-                  />
-                </UBadge>
-              </UDropdownMenu>
-              <UBadge
-                v-else
-                color="neutral"
-                variant="outline"
-              >
-                {{ $t(`cards.detail.backlogSection.${currentCard.backlogSection}`) }}
-              </UBadge>
-            </dd>
-          </div>
-
-          <CardEpicPicker
-            v-if="currentCard.type === 'issue'"
-            :key="currentCard.id"
-            :card="currentCard"
-          />
-
-          <div>
-            <dt class="text-xs text-muted">
-              {{ $t('cards.detail.projectLabel') }}
-            </dt>
-            <dd>
-              <UButton
-                :to="`/projects/${currentCard.project.id}${currentCard.type === 'epic' ? '/epics' : ''}`"
-                color="neutral"
-                variant="link"
-                class="px-0"
-              >
-                {{ currentCard.project.name }}
-              </UButton>
-            </dd>
-          </div>
-        </dl>
-      </aside>
     </div>
   </article>
 </template>

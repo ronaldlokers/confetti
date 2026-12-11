@@ -102,8 +102,8 @@
   outline-offset: 2px;
 }
 
-/* Nuxt UI form controls focus with a box-shadow ring in the primary colour; use the design ring. */
-:focus-visible,
-:has(:focus-visible) {
+/* Nuxt UI form controls focus with a box-shadow ring in the primary colour; use the design ring.
+   Only the focused element itself: a :has() branch recoloured the ring of any popover or modal holding a focused field. */
+:focus-visible {
   --tw-ring-color: var(--cf-ring);
 }
