@@ -14,17 +14,20 @@ const {
   backlogRowStyle,
   boundaryDrag,
   cardsBySection,
+  cancelKeyboardMoveOnBlur,
   cancelTitleEditing,
   dropCard,
   dropTableCard,
   finishDragging,
+  handleBoundaryKeydown,
+  handleRowKeydown,
+  keyboardHint,
+  keyboardMove,
   editingTitle,
   editingTitleCardKey,
   isBoundaryPreviewEnd,
   isBoundaryPreviewLine,
   isDropTarget,
-  moveBoundaryWithKeyboard,
-  moveHandleWithKeyboard,
   sectionOrder,
   saveTitle,
   showDropTarget,
@@ -73,6 +76,39 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
     >
       {{ $t('cards.backlog.reorderHint') }}
     </p>
+    <p
+      id="backlog-boundary-hint"
+      class="sr-only"
+    >
+      {{ $t('cards.backlog.moveBoundaryHint') }}
+    </p>
+    <div
+      role="status"
+      aria-live="assertive"
+      aria-atomic="true"
+      :class="keyboardHint ? 'mb-2' : 'sr-only'"
+    >
+      <p
+        v-if="keyboardHint"
+        id="backlog-keyboard-hint"
+        class="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[10px] border border-primary bg-tint px-3.5 py-2.5 text-[13px]"
+        data-keyboard-hint
+      >
+        <strong class="font-semibold text-highlighted">{{ keyboardHint }}</strong>
+        <span
+          v-if="keyboardMove"
+          class="flex flex-wrap items-center gap-1.5 text-muted"
+        >
+          <UKbd value="↑" />
+          <UKbd value="↓" />
+          {{ $t('cards.backlog.keyboard.toMove') }} ·
+          <UKbd value="Enter" />
+          {{ $t('cards.backlog.keyboard.toDrop') }} ·
+          <UKbd value="Esc" />
+          {{ $t('cards.backlog.keyboard.toCancel') }}
+        </span>
+      </p>
+    </div>
     <UAlert
       v-if="backlogError"
       color="error"
@@ -196,7 +232,8 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                             class="grid size-7 shrink-0 cursor-grab place-items-center rounded focus-visible:outline-2 focus-visible:outline-primary"
                             data-row-handle
                             @click.stop
-                            @keydown="moveHandleWithKeyboard($event, row.original)"
+                            @keydown="handleRowKeydown($event, row.original)"
+                            @blur="cancelKeyboardMoveOnBlur"
                           >
                             <UIcon
                               name="i-lucide-grip-vertical"
@@ -357,12 +394,14 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
           role="separator"
           aria-orientation="horizontal"
           tabindex="0"
+          aria-describedby="backlog-boundary-hint"
           :aria-label="$t('cards.backlog.moveBoundary', {
             from: $t(`cards.detail.backlogSection.${section}`),
             to: $t(`cards.detail.backlogSection.${sectionOrder[sectionIndex + 1]}`)
           })"
           @pointerdown="startBoundaryDrag($event, section, sectionOrder[sectionIndex + 1]!)"
-          @keydown="moveBoundaryWithKeyboard($event, section, sectionOrder[sectionIndex + 1]!)"
+          @keydown="handleBoundaryKeydown($event, section, sectionOrder[sectionIndex + 1]!)"
+          @blur="cancelKeyboardMoveOnBlur"
         >
           <span
             class="h-px flex-1 bg-border"

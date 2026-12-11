@@ -524,9 +524,12 @@ describe('card details', async () => {
 
     // A normal focused input elsewhere still shows the design ring.
     await page.keyboard.press('Escape')
+    // Closing the popover hands focus back to its trigger; wait for that before focusing the title, or it steals focus back.
+    await expect.poll(() => menu.isVisible()).toBe(false)
     await page.getByRole('heading', { name: 'Board workflow', level: 1 }).click()
     const title = page.getByRole('textbox').first()
     await title.waitFor()
+    await expect.poll(() => title.evaluate(el => el === document.activeElement)).toBe(true)
     await page.keyboard.press('ArrowRight')
     await expect.poll(() => title.evaluate(el => getComputedStyle(el).boxShadow)).toContain(ring)
   })

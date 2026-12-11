@@ -3,7 +3,7 @@ import { storeToRefs } from 'pinia'
 
 import { CARD_BACKLOG_DISPLAY_ORDER, CARD_STATUSES, type CardBacklogSection } from '#shared/constants/card'
 import type { CardResponse, CardSummaryResponse, UpdateCardInput } from '#shared/contracts/card'
-import { boundaryPreview, previewBoundaryMove } from '~/utils/backlog'
+import { applyCardMove, boundaryPreview, stepCardMove } from '~/utils/backlog'
 import { useProjectStore } from '~/stores/project'
 
 export function useProjectBacklog(projectId: string) {
@@ -179,7 +179,8 @@ export function useProjectBacklog(projectId: string) {
     const isSelected = row.original.key === selectedCardKey
     const style: Record<string, string> = {}
 
-    if (isSelected) {
+    const keyboardRow = keyboardMove.value?.kind === 'row' && keyboardMove.value.key === row.original.key
+    if (isSelected || keyboardRow) {
       style.backgroundColor = 'var(--cf-tint)'
     } else if (isHighlighted || boundaryDrag.value?.cardKeys.includes(row.original.key)) {
       style.backgroundColor = 'var(--cf-wash)'
@@ -289,35 +290,12 @@ export function useProjectBacklog(projectId: string) {
     cleanupBoundaryDrag = cleanup
   }
 
-  function moveBoundaryWithKeyboard(
-    event: KeyboardEvent,
-    fromSection: CardBacklogSection,
-    toSection: CardBacklogSection
-  ) {
-    if (movingCardId.value || boundaryDrag.value) return
-    const sourceCards = cards.value
-    const movingDown = event.key === 'ArrowDown'
-    const movingUp = event.key === 'ArrowUp'
-    if (!movingDown && !movingUp) return
-
-    const cardKeys = movingDown
-      ? sectionCards(toSection).slice(0, 1).map(card => card.key)
-      : sectionCards(fromSection).slice(-1).map(card => card.key)
-    if (!cardKeys.length) return
-
-    event.preventDefault()
-    const sourceSection = movingDown ? toSection : fromSection
-    const targetSection = movingDown ? fromSection : toSection
-    previewBoundaryMove(sourceCards, sourceSection, targetSection, cardKeys)
-    void commitBoundaryMove(sourceSection, targetSection, cardKeys)
-  }
-
   async function moveBacklogCard(
     movedCard: CardSummaryResponse,
     backlogSection: CardBacklogSection,
     beforeCardKey: string | null
   ) {
-    if (movingCardId.value || beforeCardKey === movedCard.key) return
+    if (movingCardId.value || beforeCardKey === movedCard.key) return false
 
     movingCardId.value = movedCard.id
 
@@ -330,22 +308,209 @@ export function useProjectBacklog(projectId: string) {
         color: 'error'
       })
       movingCardId.value = undefined
-      return
+      return false
     }
 
     movingCardId.value = undefined
+    return true
   }
 
-  async function moveHandleWithKeyboard(event: KeyboardEvent, card: CardSummaryResponse) {
-    const move = event.key === 'ArrowUp' ? 'up' : event.key === 'ArrowDown' ? 'down' : undefined
-    if (!move) return
-    event.preventDefault()
-    const target = projectStore.sectionMoveTarget(card.key, move)
-    if (!target) return
+  // Keyboard pick-up: Space/Enter lifts a row or boundary, arrows preview locally,
+  // Enter/Space drops with one request, Escape or blur restores.
+  type KeyboardMove
+    = | { kind: 'row', key: string, original: CardSummaryResponse[] }
+      | { kind: 'boundary', upper: CardBacklogSection, lower: CardBacklogSection, offset: number }
+  const keyboardMove = ref<KeyboardMove>()
+  const keyboardResult = ref<string>()
+  let resultTimer: ReturnType<typeof setTimeout> | undefined
+  const sectionLabel = (section: CardBacklogSection) => t(`cards.detail.backlogSection.${section}`)
 
-    await moveBacklogCard(card, target.backlogSection, target.beforeCardKey)
-    await nextTick()
-    document.querySelector<HTMLElement>(`[data-card-row="${card.key}"] [data-row-handle]`)?.focus()
+  function rowPosition(key: string) {
+    const card = cards.value.find(item => item.key === key)
+    const siblings = cards.value.filter(item => item.backlogSection === card?.backlogSection)
+    return {
+      key,
+      section: sectionLabel(card?.backlogSection ?? 'inbox'),
+      position: siblings.findIndex(item => item.key === key) + 1,
+      total: siblings.length
+    }
+  }
+
+  function boundaryNames(move: Extract<KeyboardMove, { kind: 'boundary' }>) {
+    const up = move.offset < 0
+    return {
+      count: Math.abs(move.offset),
+      from: sectionLabel(up ? move.upper : move.lower),
+      to: sectionLabel(up ? move.lower : move.upper)
+    }
+  }
+
+  const keyboardHint = computed(() => {
+    const move = keyboardMove.value
+    if (!move) return keyboardResult.value
+    if (move.kind === 'row') return t('cards.backlog.keyboard.movingCard', rowPosition(move.key))
+    if (!move.offset) {
+      return t('cards.backlog.keyboard.movingBoundaryNone', { from: sectionLabel(move.upper), to: sectionLabel(move.lower) })
+    }
+    const names = boundaryNames(move)
+    return t('cards.backlog.keyboard.movingBoundary', names, names.count)
+  })
+
+  function announceResult(text: string) {
+    clearTimeout(resultTimer)
+    keyboardResult.value = text
+    resultTimer = setTimeout(() => (keyboardResult.value = undefined), 2500)
+  }
+
+  function focusKeyboardTarget(selector: string) {
+    return nextTick(() => document.querySelector<HTMLElement>(selector)?.focus())
+  }
+
+  const rowHandleSelector = (key: string) => `[data-card-row="${key}"] [data-row-handle]`
+  const boundarySelector = (upper: string, lower: string) => `[data-backlog-boundary="${upper}-${lower}"]`
+
+  function keyboardTargetSelector(move: KeyboardMove) {
+    return move.kind === 'row' ? rowHandleSelector(move.key) : boundarySelector(move.upper, move.lower)
+  }
+
+  function endKeyboardMove() {
+    keyboardMove.value = undefined
+    boundaryDrag.value = undefined
+    boundarySourceCards.value = undefined
+  }
+
+  function cancelKeyboardMove(announce = true) {
+    const move = keyboardMove.value
+    if (!move) return
+    if (move.kind === 'row') cards.value = move.original
+    endKeyboardMove()
+    if (announce) announceResult(t('cards.backlog.keyboard.cancelled'))
+    void focusKeyboardTarget(keyboardTargetSelector(move))
+  }
+
+  // A moved row is re-rendered (and loses focus), so focus only counts as lost after the DOM settled.
+  function cancelKeyboardMoveOnBlur() {
+    setTimeout(() => {
+      const move = keyboardMove.value
+      if (move && !document.activeElement?.matches(keyboardTargetSelector(move))) cancelKeyboardMove(false)
+    }, 0)
+  }
+
+  function previewBoundaryOffset(move: Extract<KeyboardMove, { kind: 'boundary' }>) {
+    const lowerCards = sectionCards(move.lower)
+    const upperCards = sectionCards(move.upper)
+    const cardKeys = move.offset > 0
+      ? lowerCards.slice(0, move.offset)
+      : upperCards.slice(upperCards.length + move.offset)
+    boundaryDrag.value = {
+      fromSection: move.upper,
+      toSection: move.lower,
+      previewSection: move.offset > 0 ? move.lower : move.upper,
+      cardKeys: cardKeys.map(card => card.key),
+      movingDown: move.offset >= 0,
+      pointerId: -1
+    }
+  }
+
+  async function dropKeyboardMove() {
+    const move = keyboardMove.value
+    if (!move) return
+    if (move.kind === 'row') {
+      const { key, original } = move
+      const target = rowPosition(key)
+      const card = cards.value.find(item => item.key === key)!
+      const siblings = cards.value.filter(item => item.backlogSection === card.backlogSection)
+      const before = siblings[siblings.findIndex(item => item.key === key) + 1]?.key ?? null
+      const originalCard = original.find(item => item.key === key)!
+      const originalSiblings = original.filter(item => item.backlogSection === originalCard.backlogSection)
+      const changed = card.backlogSection !== originalCard.backlogSection
+        || target.position !== originalSiblings.findIndex(item => item.key === key) + 1
+      cards.value = original
+      endKeyboardMove()
+      if (!changed || await moveBacklogCard(originalCard, card.backlogSection, before)) {
+        announceResult(t('cards.backlog.keyboard.movedCard', target))
+      }
+      await focusKeyboardTarget(rowHandleSelector(key))
+      return
+    }
+
+    const { cardKeys } = boundaryDrag.value ?? { cardKeys: [] }
+    const names = boundaryNames(move)
+    const movingDown = move.offset > 0
+    endKeyboardMove()
+    if (!cardKeys.length) {
+      announceResult(t('cards.backlog.keyboard.boundaryUnchanged'))
+      return
+    }
+    await commitBoundaryMove(movingDown ? move.lower : move.upper, movingDown ? move.upper : move.lower, cardKeys)
+    announceResult(t('cards.backlog.keyboard.movedBoundary', names, names.count))
+  }
+
+  async function stepKeyboardMove(event: KeyboardEvent, move: KeyboardMove) {
+    const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
+    if (!step) return
+    if (move.kind === 'boundary') {
+      const offset = move.offset + step
+      if (offset > sectionCards(move.lower).length || -offset > sectionCards(move.upper).length) return
+      move.offset = offset
+      boundarySourceCards.value = cards.value.map(card => ({ ...card }))
+      previewBoundaryOffset(move)
+      return
+    }
+
+    const target = stepCardMove(cards.value, move.key, step)
+    if (!target) return
+    cards.value = applyCardMove(cards.value, move.key, target)
+    await focusKeyboardTarget(rowHandleSelector(move.key))
+  }
+
+  function handleKeyboardMove(event: KeyboardEvent, start: () => KeyboardMove | undefined, owns: (move: KeyboardMove) => boolean) {
+    const move = keyboardMove.value
+    const pick = event.key === ' ' || event.key === 'Enter'
+    if (!move) {
+      if (!pick || movingCardId.value || boundaryDrag.value) return
+      event.preventDefault()
+      const started = start()
+      if (started) {
+        keyboardMove.value = started
+        clearTimeout(resultTimer)
+        keyboardResult.value = undefined
+        if (started.kind === 'boundary') {
+          boundarySourceCards.value = cards.value.map(card => ({ ...card }))
+          previewBoundaryOffset(keyboardMove.value as Extract<KeyboardMove, { kind: 'boundary' }>)
+        }
+      }
+      return
+    }
+
+    if (!owns(move)) return
+    if (pick) {
+      event.preventDefault()
+      void dropKeyboardMove()
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      cancelKeyboardMove()
+    } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault()
+      void stepKeyboardMove(event, move)
+    }
+  }
+
+  function handleRowKeydown(event: KeyboardEvent, card: CardSummaryResponse) {
+    handleKeyboardMove(
+      event,
+      () => ({ kind: 'row', key: card.key, original: cards.value }),
+      move => move.kind === 'row' && move.key === card.key
+    )
+  }
+
+  function handleBoundaryKeydown(event: KeyboardEvent, upper: CardBacklogSection, lower: CardBacklogSection) {
+    handleKeyboardMove(
+      event,
+      () => ({ kind: 'boundary', upper, lower, offset: 0 }),
+      move => move.kind === 'boundary' && move.upper === upper && move.lower === lower
+    )
   }
 
   function startDragging(event: DragEvent, card: CardSummaryResponse) {
@@ -418,6 +583,8 @@ export function useProjectBacklog(projectId: string) {
 
   onBeforeUnmount(() => {
     cleanupBoundaryDrag?.()
+    cancelKeyboardMove(false)
+    clearTimeout(resultTimer)
     boundarySourceCards.value = undefined
   })
 
@@ -438,8 +605,11 @@ export function useProjectBacklog(projectId: string) {
     isBoundaryPreviewLine,
     isDropTarget,
     moveBacklogCard,
-    moveBoundaryWithKeyboard,
-    moveHandleWithKeyboard,
+    cancelKeyboardMoveOnBlur,
+    handleBoundaryKeydown,
+    handleRowKeydown,
+    keyboardHint,
+    keyboardMove,
     movingCardId,
     sectionOrder,
     showDropTarget,
