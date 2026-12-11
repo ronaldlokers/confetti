@@ -1,4 +1,4 @@
-import type { BadgeProps, DropdownMenuItem, TableColumn } from '@nuxt/ui'
+import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import { storeToRefs } from 'pinia'
 
 import { CARD_BACKLOG_DISPLAY_ORDER, CARD_STATUSES, type CardBacklogSection } from '#shared/constants/card'
@@ -36,27 +36,22 @@ export function useProjectBacklog(projectId: string) {
     {
       id: 'card',
       header: t('cards.backlog.cardLabel'),
-      meta: { class: { td: 'px-4 py-0' } }
+      meta: { class: { td: 'w-full py-0 ps-1 pe-2.5' } }
     },
     {
       id: 'subtasks',
       header: t('cards.detail.tasks.title'),
-      meta: { class: { th: 'w-10', td: 'w-10 px-2 py-0 text-center' } }
+      meta: { class: { th: 'w-px', td: 'w-px px-0 pe-2.5 py-0 text-center' } }
     },
     {
       id: 'epic',
       header: t('projects.epics.epic'),
-      meta: { class: { th: 'w-24', td: 'w-24 px-2 py-0' } }
+      meta: { class: { th: 'hidden w-px md:table-cell', td: 'hidden w-px px-0 pe-2.5 py-0 text-right whitespace-nowrap md:table-cell' } }
     },
     {
       id: 'status',
       header: t('cards.detail.statusLabel'),
-      meta: { class: { th: 'w-32 text-right', td: 'relative w-32 px-4 py-0 text-right' } }
-    },
-    {
-      id: 'actions',
-      header: '',
-      meta: { class: { th: 'w-12', td: 'w-12 px-2 py-0 text-right' } }
+      meta: { class: { th: 'w-px', td: 'relative w-px ps-0 pe-2.5 py-0 text-right whitespace-nowrap' } }
     }
   ]
   const backlogError = computed(() => projectStore.error)
@@ -151,34 +146,27 @@ export function useProjectBacklog(projectId: string) {
       .filter(card => card.backlogSection === section)
   }
 
-  function statusColor(status: CardSummaryResponse['status']): NonNullable<BadgeProps['color']> {
-    if (status === 'done') return 'success'
-    if (status === 'in_progress') return 'info'
-    return 'neutral'
-  }
-
   function isBoundaryPreviewLine(section: CardBacklogSection, cardKey: string) {
     const drag = boundaryDrag.value
-    if (!drag || drag.previewSection !== section || isBoundaryPreviewEnd(section)) return false
+    // No preview while the drag would move nothing: a "0 cards" marker is just noise.
+    if (!drag || !drag.cardKeys.length || drag.previewSection !== section || isBoundaryPreviewEnd(section)) return false
 
     const sectionCardsList = boundarySectionCards(section)
-    const lineCard = drag.movingDown && drag.cardKeys.length
+    const lineCard = drag.movingDown
       ? sectionCardsList.findLast(card => drag.cardKeys.includes(card.key))
       : sectionCardsList.find(card => drag.cardKeys.includes(card.key))
-        ?? (!drag.cardKeys.length ? sectionCardsList[0] : undefined)
 
     return lineCard?.key === cardKey
   }
 
   function isBoundaryPreviewEnd(section: CardBacklogSection) {
     const drag = boundaryDrag.value
-    if (!drag || drag.previewSection !== section) return false
+    if (!drag || !drag.cardKeys.length || drag.previewSection !== section) return false
 
     const sectionCardsList = boundarySectionCards(section)
     if (!sectionCardsList.length) return false
 
-    return (!drag.movingDown && !drag.cardKeys.length)
-      || (drag.movingDown && sectionCardsList.every(card => drag.cardKeys.includes(card.key)))
+    return drag.movingDown && sectionCardsList.every(card => drag.cardKeys.includes(card.key))
   }
 
   function backlogRowStyle(
@@ -191,12 +179,10 @@ export function useProjectBacklog(projectId: string) {
     const isSelected = row.original.key === selectedCardKey
     const style: Record<string, string> = {}
 
-    if (isHighlighted || isSelected) {
-      style.backgroundColor = `color-mix(in srgb, var(--ui-primary) ${isSelected ? 18 : 10}%, transparent)`
-    }
-
     if (isSelected) {
-      style.boxShadow = 'inset 0 0 0 1px var(--ui-primary)'
+      style.backgroundColor = 'var(--cf-tint)'
+    } else if (isHighlighted || boundaryDrag.value?.cardKeys.includes(row.original.key)) {
+      style.backgroundColor = 'var(--cf-wash)'
     }
 
     const isBoundaryLine = isBoundaryPreviewLine(section, row.original.key)
@@ -326,18 +312,6 @@ export function useProjectBacklog(projectId: string) {
     void commitBoundaryMove(sourceSection, targetSection, cardKeys)
   }
 
-  function canMoveUp(card: CardSummaryResponse) {
-    return sectionCards(card.backlogSection).findIndex(item => item.id === card.id) > 0
-      || sectionOrder.indexOf(card.backlogSection) > 0
-  }
-
-  function canMoveDown(card: CardSummaryResponse) {
-    const cardsInSection = sectionCards(card.backlogSection)
-
-    return cardsInSection.findIndex(item => item.id === card.id) < cardsInSection.length - 1
-      || sectionOrder.indexOf(card.backlogSection) < sectionOrder.length - 1
-  }
-
   async function moveBacklogCard(
     movedCard: CardSummaryResponse,
     backlogSection: CardBacklogSection,
@@ -362,66 +336,16 @@ export function useProjectBacklog(projectId: string) {
     movingCardId.value = undefined
   }
 
-  function moveUp(card: CardSummaryResponse) {
-    const cardsInSection = sectionCards(card.backlogSection)
-    const cardIndex = cardsInSection.findIndex(item => item.id === card.id)
+  async function moveHandleWithKeyboard(event: KeyboardEvent, card: CardSummaryResponse) {
+    const move = event.key === 'ArrowUp' ? 'up' : event.key === 'ArrowDown' ? 'down' : undefined
+    if (!move) return
+    event.preventDefault()
+    const target = projectStore.sectionMoveTarget(card.key, move)
+    if (!target) return
 
-    if (cardIndex > 0) {
-      return moveBacklogCard(card, card.backlogSection, cardsInSection[cardIndex - 1]?.key ?? null)
-    }
-
-    const sectionIndex = sectionOrder.indexOf(card.backlogSection)
-    const previousSection = sectionOrder[sectionIndex - 1]
-
-    if (previousSection) {
-      return moveBacklogCard(card, previousSection, null)
-    }
-  }
-
-  function moveDown(card: CardSummaryResponse) {
-    const cardsInSection = sectionCards(card.backlogSection)
-    const cardIndex = cardsInSection.findIndex(item => item.id === card.id)
-
-    if (cardIndex < cardsInSection.length - 1) {
-      return moveBacklogCard(
-        card,
-        card.backlogSection,
-        cardsInSection[cardIndex + 2]?.key ?? null
-      )
-    }
-
-    const sectionIndex = sectionOrder.indexOf(card.backlogSection)
-    const nextSection = sectionOrder[sectionIndex + 1]
-
-    if (nextSection) {
-      return moveBacklogCard(card, nextSection, sectionCards(nextSection)[0]?.key ?? null)
-    }
-  }
-
-  function moveItems(card: CardSummaryResponse): DropdownMenuItem[][] {
-    return [
-      [
-        {
-          label: t('cards.backlog.moveUp'),
-          icon: 'i-tabler-arrow-up',
-          disabled: !canMoveUp(card) || Boolean(movingCardId.value),
-          onSelect: () => moveUp(card)
-        },
-        {
-          label: t('cards.backlog.moveDown'),
-          icon: 'i-tabler-arrow-down',
-          disabled: !canMoveDown(card) || Boolean(movingCardId.value),
-          onSelect: () => moveDown(card)
-        }
-      ],
-      sectionOrder.map(section => ({
-        label: t('cards.backlog.moveTo', {
-          section: t(`cards.detail.backlogSection.${section}`)
-        }),
-        disabled: section === card.backlogSection || Boolean(movingCardId.value),
-        onSelect: () => moveBacklogCard(card, section, null)
-      }))
-    ]
+    await moveBacklogCard(card, target.backlogSection, target.beforeCardKey)
+    await nextTick()
+    document.querySelector<HTMLElement>(`[data-card-row="${card.key}"] [data-row-handle]`)?.focus()
   }
 
   function startDragging(event: DragEvent, card: CardSummaryResponse) {
@@ -515,7 +439,7 @@ export function useProjectBacklog(projectId: string) {
     isDropTarget,
     moveBacklogCard,
     moveBoundaryWithKeyboard,
-    moveItems,
+    moveHandleWithKeyboard,
     movingCardId,
     sectionOrder,
     showDropTarget,

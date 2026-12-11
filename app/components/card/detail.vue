@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import type { BadgeProps } from '@nuxt/ui'
-
 import { CARD_BACKLOG_SECTIONS, CARD_STATUSES, type CardBacklogSection, type CardStatus } from '#shared/constants/card'
 import type { CardDetailResponse } from '#shared/contracts/card'
 import { useProjectStore } from '~/stores/project'
 
-const props = defineProps<{ card: CardDetailResponse }>()
+const props = defineProps<{ card: CardDetailResponse, panel?: boolean }>()
 const { t } = useI18n()
 const toast = useToast()
 const projectStore = useProjectStore()
@@ -135,6 +133,39 @@ const statusItems = computed(() => [CARD_STATUSES.map(status => ({
   onSelect: () => updateStatus(status)
 }))])
 
+const MOVES = [
+  { move: 'top', icon: 'i-tabler-arrow-bar-up', label: 'moveTop' },
+  { move: 'up', icon: 'i-tabler-arrow-up', label: 'moveUp' },
+  { move: 'down', icon: 'i-tabler-arrow-down', label: 'moveDown' },
+  { move: 'bottom', icon: 'i-tabler-arrow-bar-down', label: 'moveBottom' }
+] as const
+
+async function moveWithinSection(move: (typeof MOVES)[number]['move']) {
+  const target = projectStore.sectionMoveTarget(currentCard.value.key, move)
+  if (!target || updating.value) return
+
+  updating.value = true
+
+  try {
+    await projectStore.moveCard(currentCard.value.key, target)
+  } catch {
+    toast.add({
+      title: t('cards.detail.moveError.title'),
+      description: t('cards.detail.moveError.description'),
+      color: 'error'
+    })
+  } finally {
+    updating.value = false
+  }
+}
+
+const moveItems = computed(() => [MOVES.map(({ move, icon, label }) => ({
+  label: t(`cards.detail.${label}`),
+  icon,
+  disabled: updating.value || !projectStore.sectionMoveTarget(currentCard.value.key, move),
+  onSelect: () => moveWithinSection(move)
+}))])
+
 const backlogSectionItems = computed(() => [CARD_BACKLOG_SECTIONS.map(backlogSection => ({
   label: t(`cards.detail.backlogSection.${backlogSection}`),
   type: 'checkbox' as const,
@@ -142,21 +173,18 @@ const backlogSectionItems = computed(() => [CARD_BACKLOG_SECTIONS.map(backlogSec
   disabled: backlogSection === currentCard.value.backlogSection || updating.value,
   onSelect: () => updateBacklogSection(backlogSection)
 }))])
-
-function statusColor(status: CardStatus): NonNullable<BadgeProps['color']> {
-  if (status === 'done') return 'success'
-  if (status === 'in_progress') return 'info'
-  return 'neutral'
-}
 </script>
 
 <template>
   <article
-    class="mx-auto max-w-6xl"
+    :class="panel ? 'flex flex-col gap-[18px]' : 'mx-auto max-w-6xl'"
     data-card-detail
   >
-    <header class="space-y-2">
-      <div class="flex items-center gap-2 text-sm font-medium">
+    <header :class="panel ? '' : 'space-y-2'">
+      <div
+        v-if="!panel"
+        class="flex items-center gap-2 text-sm font-medium"
+      >
         <template v-if="currentCard.epic">
           <NuxtLink
             :to="epicLink(currentCard.epic.key)"
@@ -241,29 +269,113 @@ function statusColor(status: CardStatus): NonNullable<BadgeProps['color']> {
           </h1>
         </template>
       </div>
-      <div class="mt-1">
+      <div
+        v-if="!panel"
+        class="mt-1"
+      >
         <UDropdownMenu :items="statusItems">
-          <UBadge
-            as="button"
+          <button
             type="button"
             :aria-label="$t('cards.detail.changeStatus', { key: currentCard.key })"
-            :color="statusColor(currentCard.status)"
-            variant="soft"
-            size="md"
-            class="cursor-pointer gap-1 px-3 py-1 text-sm"
+            class="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary"
+            :class="STATUS_PILL[currentCard.status]"
+            :data-status-pill="currentCard.status"
           >
+            <CardStatusIcon :status="currentCard.status" />
             {{ $t(`cards.detail.status.${currentCard.status}`) }}
             <UIcon
               name="i-tabler-chevron-down"
-              class="size-4"
+              class="size-3"
               aria-hidden="true"
             />
-          </UBadge>
+          </button>
         </UDropdownMenu>
       </div>
     </header>
 
-    <div class="mt-4 space-y-8 pt-4">
+    <dl
+      v-if="panel"
+      class="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-y-2.5 text-[13px]"
+      data-card-fields
+    >
+      <dt class="text-dimmed">
+        {{ $t('cards.detail.statusLabel') }}
+      </dt>
+      <dd>
+        <UDropdownMenu :items="statusItems">
+          <button
+            type="button"
+            :aria-label="$t('cards.detail.changeStatus', { key: currentCard.key })"
+            class="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-default bg-white pe-1.5 ps-1 focus-visible:outline-2 focus-visible:outline-primary dark:bg-elevated"
+            data-status-button
+          >
+            <span
+              class="inline-flex h-[22px] items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap"
+              :class="STATUS_PILL[currentCard.status]"
+              :data-status-pill="currentCard.status"
+            >
+              <CardStatusIcon
+                :status="currentCard.status"
+                class="!size-3"
+              />
+              {{ $t(`cards.detail.status.${currentCard.status}`) }}
+            </span>
+            <UIcon
+              name="i-tabler-chevron-down"
+              class="size-3 text-dimmed"
+              aria-hidden="true"
+            />
+          </button>
+        </UDropdownMenu>
+      </dd>
+      <template v-if="currentCard.type !== 'epic'">
+        <dt class="text-dimmed">
+          {{ $t('cards.detail.sectionLabel') }}
+        </dt>
+        <dd class="flex items-center gap-1.5">
+          <UDropdownMenu
+            v-if="currentCard.status !== 'done'"
+            :items="backlogSectionItems"
+          >
+            <button
+              type="button"
+              :aria-label="$t('cards.detail.changeBacklogSection', { key: currentCard.key })"
+              class="inline-flex cursor-pointer items-center gap-1 rounded focus-visible:outline-2 focus-visible:outline-primary"
+            >
+              {{ $t(`cards.detail.backlogSection.${currentCard.backlogSection}`) }}
+              <UIcon
+                name="i-tabler-chevron-down"
+                class="size-3 text-dimmed"
+                aria-hidden="true"
+              />
+            </button>
+          </UDropdownMenu>
+          <span v-else>{{ $t(`cards.detail.backlogSection.${currentCard.backlogSection}`) }}</span>
+          <UDropdownMenu
+            v-if="currentCard.type === 'issue' && currentCard.status !== 'done'"
+            :items="moveItems"
+          >
+            <UButton
+              :aria-label="$t('cards.detail.move', { key: currentCard.key })"
+              icon="i-tabler-arrows-sort"
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              class="size-6 p-1 text-dimmed"
+              data-card-move
+            />
+          </UDropdownMenu>
+        </dd>
+      </template>
+      <CardEpicPicker
+        v-if="currentCard.type === 'issue'"
+        :key="currentCard.id"
+        :card="currentCard"
+        panel
+      />
+    </dl>
+
+    <div :class="panel ? 'flex flex-col gap-[18px]' : 'mt-4 space-y-8 pt-4'">
       <section
         class="min-w-0"
         aria-labelledby="card-description-heading"
@@ -271,7 +383,8 @@ function statusColor(status: CardStatus): NonNullable<BadgeProps['color']> {
       >
         <h2
           id="card-description-heading"
-          class="mb-4 text-sm font-semibold text-muted"
+          class="text-sm font-semibold text-muted"
+          :class="panel ? 'mb-2' : 'mb-4'"
         >
           {{ $t('cards.create.cardDescription') }}
         </h2>
@@ -303,6 +416,14 @@ function statusColor(status: CardStatus): NonNullable<BadgeProps['color']> {
             v-if="currentCard.description"
             :markdown="currentCard.description"
           />
+          <button
+            v-else-if="panel"
+            type="button"
+            class="w-full cursor-text rounded-lg border border-dashed border-default p-3 text-start text-[13px] text-dimmed focus-visible:outline-2 focus-visible:outline-primary"
+            data-description-empty
+          >
+            {{ $t('cards.detail.descriptionPlaceholder') }}
+          </button>
           <p
             v-else
             class="cursor-text text-muted"
@@ -317,6 +438,7 @@ function statusColor(status: CardStatus): NonNullable<BadgeProps['color']> {
         :project-id="currentCard.project.id"
         :parent-card-key="currentCard.key"
         :tasks="currentCard.tasks"
+        :panel="panel"
       />
       <CardEpicIssues
         v-else-if="currentCard.type === 'epic'"
@@ -324,6 +446,7 @@ function statusColor(status: CardStatus): NonNullable<BadgeProps['color']> {
       />
 
       <aside
+        v-if="!panel"
         class="border-t border-default pt-6"
         aria-labelledby="card-details-heading"
       >

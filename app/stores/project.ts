@@ -335,6 +335,21 @@ export const useProjectStore = defineStore('project', () => {
     }
   }
 
+  type SectionMove = 'top' | 'up' | 'down' | 'bottom'
+
+  /** Where a card goes for a within-section move, or undefined when it is already there. */
+  function sectionMoveTarget(key: string, move: SectionMove): MoveCardInput | undefined {
+    const card = cards.value.find(item => item.key === key)
+    if (!card) return
+    const siblings = cards.value.filter(item => item.backlogSection === card.backlogSection)
+    const index = siblings.findIndex(item => item.id === card.id)
+    const last = index === siblings.length - 1
+    const target = (beforeCardKey: string | null) => ({ backlogSection: card.backlogSection, beforeCardKey })
+
+    if ((move === 'top' || move === 'up') && index > 0) return target(siblings[move === 'top' ? 0 : index - 1]!.key)
+    if ((move === 'bottom' || move === 'down') && !last) return target(move === 'bottom' ? null : siblings[index + 2]?.key ?? null)
+  }
+
   async function moveCard(key: string, input: MoveCardInput) {
     cancelRequest()
     const currentCard = cards.value.find(card => card.key === key)
@@ -553,6 +568,7 @@ export const useProjectStore = defineStore('project', () => {
     updateCard,
     assignEpic,
     moveCard,
+    sectionMoveTarget,
     moveBoardCard,
     createTask,
     moveTask,

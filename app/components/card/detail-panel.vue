@@ -4,6 +4,7 @@ import { useProjectStore } from '~/stores/project'
 const props = defineProps<{ cardKey: string }>()
 const emit = defineEmits<{ close: [] }>()
 const projectStore = useProjectStore()
+const cardLink = useContextualCardLink()
 const card = computed(() => projectStore.cardDetailByKey(props.cardKey))
 const error = ref<unknown>()
 const status = ref<'pending' | 'success' | 'error'>('pending')
@@ -29,52 +30,83 @@ watch(() => props.cardKey, loadCard, { immediate: true })
 </script>
 
 <template>
-  <div class="flex h-full flex-col overflow-hidden">
-    <header class="-mx-4 flex shrink-0 justify-end border-b border-default bg-default px-4 py-1 lg:-mx-6 lg:px-6">
+  <div class="flex h-full flex-col gap-[18px] overflow-y-auto bg-elevated px-5 pt-4 pb-6">
+    <header class="flex shrink-0 items-center gap-2">
+      <template v-if="card?.parentCardKey">
+        <NuxtLink
+          :to="cardLink(card.parentCardKey)"
+          class="rounded text-[13px] text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+        >
+          {{ card.parentCardKey }}
+        </NuxtLink>
+        <span class="text-dimmed">/</span>
+      </template>
+      <CardKey
+        :card-key="cardKey"
+        class="text-[13px]"
+      />
+      <span
+        v-if="card"
+        class="text-xs text-dimmed"
+        data-card-type
+      >
+        {{ $t(`cards.detail.type.${card.type}`) }}
+      </span>
+      <span class="flex-1" />
+      <NuxtLink
+        :to="`/cards/${cardKey}`"
+        class="box-content inline-flex h-7 items-center gap-1.5 rounded-lg border border-default bg-elevated px-2 text-xs font-medium text-primary focus-visible:outline-2 focus-visible:outline-primary"
+      >
+        {{ $t('cards.detail.openPage') }}
+        <UIcon
+          name="i-tabler-arrow-up-right"
+          class="size-3"
+          aria-hidden="true"
+        />
+      </NuxtLink>
       <UButton
         :aria-label="$t('cards.detail.close')"
         icon="i-tabler-x"
         color="neutral"
         variant="ghost"
+        class="size-7 justify-center p-0 text-dimmed"
+        :ui="{ leadingIcon: 'size-[15px]' }"
         @click="emit('close')"
       />
     </header>
 
-    <div class="min-h-0 flex-1 overflow-y-auto p-4 lg:p-6">
-      <div
-        v-if="status === 'pending'"
-        class="space-y-4"
-        aria-live="polite"
-      >
-        <USkeleton class="h-10 w-2/3" />
-        <USkeleton class="h-32 w-full" />
-      </div>
-      <UAlert
-        v-else-if="error || !card"
-        color="error"
-        :description="$t('cards.detail.loadError')"
-        role="alert"
-      />
-      <CardDetail
-        v-else
-        :card="card"
-      />
+    <div
+      v-if="status === 'pending'"
+      class="space-y-4"
+      aria-live="polite"
+    >
+      <USkeleton class="h-10 w-2/3" />
+      <USkeleton class="h-32 w-full" />
     </div>
+    <UAlert
+      v-else-if="error || !card"
+      color="error"
+      :description="$t('cards.detail.loadError')"
+      role="alert"
+    />
+    <CardDetail
+      v-else
+      :card="card"
+      panel
+    />
   </div>
 </template>
 
 <style scoped>
-:deep([data-card-detail] > div),
-:deep([data-card-detail] aside) {
-  margin-inline: -1rem;
-  padding-inline: 1rem;
+:deep([data-card-detail] h1) {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
 }
 
-@media (min-width: 1024px) {
-  :deep([data-card-detail] > div),
-  :deep([data-card-detail] aside) {
-    margin-inline: -1.5rem;
-    padding-inline: 1.5rem;
-  }
+:deep([data-card-detail] h2) {
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ui-text-dimmed);
 }
 </style>

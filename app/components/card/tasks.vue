@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import type { BadgeProps } from '@nuxt/ui'
-
 import type { CardSummaryResponse } from '#shared/contracts/card'
 import { CARD_STATUSES, type CardStatus } from '#shared/constants/card'
 import { useProjectStore } from '~/stores/project'
@@ -9,6 +7,7 @@ const props = defineProps<{
   projectId: string
   parentCardKey: string
   tasks: CardSummaryResponse[]
+  panel?: boolean
 }>()
 
 const { t } = useI18n()
@@ -21,11 +20,18 @@ const editingTitle = ref('')
 const pending = ref(false)
 const collapsed = ref(false)
 const adding = ref(false)
+const addInput = ref<HTMLInputElement>()
 const moving = ref(false)
 const draggedTaskKey = ref<string>()
 const dropTarget = ref<{ key: string, edge: 'top' | 'bottom' }>()
 const completedCount = computed(() => props.tasks.filter(task => task.status === 'done').length)
 const completion = computed(() => props.tasks.length ? completedCount.value / props.tasks.length * 100 : 0)
+
+function openAdd() {
+  adding.value = !adding.value
+  collapsed.value = false
+  if (adding.value) void nextTick(() => addInput.value?.focus())
+}
 
 function taskLink(key: string) {
   if (!route.path.startsWith('/projects/')) return `/cards/${key}`
@@ -63,17 +69,23 @@ function startEditing(task: CardSummaryResponse) {
   editingTitle.value = task.title
 }
 
+// Enter and leaving the field (blur) both save; a second call while one is saving, or after Escape, does nothing.
+let saving = false
 async function save(task: CardSummaryResponse) {
+  if (saving || editingKey.value !== task.key) return
   const value = editingTitle.value.trim()
   if (!value || value === task.title) {
     editingKey.value = undefined
     return
   }
+  saving = true
   try {
     await store.updateCard(task.key, { title: value })
     editingKey.value = undefined
   } catch {
     showError('update')
+  } finally {
+    saving = false
   }
 }
 
@@ -99,12 +111,6 @@ function statusItems(task: CardSummaryResponse) {
     disabled: task.status === status || pending.value,
     onSelect: () => updateStatus(task, status)
   }))]
-}
-
-function statusColor(status: CardStatus): NonNullable<BadgeProps['color']> {
-  if (status === 'done') return 'success'
-  if (status === 'in_progress') return 'info'
-  return 'neutral'
 }
 
 function move(task: CardSummaryResponse, direction: -1 | 1) {
@@ -189,6 +195,187 @@ async function remove(task: CardSummaryResponse) {
 
 <template>
   <section
+    v-if="panel"
+    class="flex flex-col gap-2"
+    aria-labelledby="card-tasks-heading"
+    data-card-tasks
+  >
+    <div class="flex items-center gap-3">
+      <h2
+        id="card-tasks-heading"
+        class="text-sm font-semibold"
+      >
+        {{ $t('cards.detail.tasks.heading') }}
+      </h2>
+      <template v-if="tasks.length">
+        <span class="text-xs tabular-nums text-muted">
+          {{ $t('cards.detail.tasks.progressCount', { done: completedCount, total: tasks.length }) }}
+        </span>
+        <span
+          class="h-1 max-w-[200px] flex-1 overflow-hidden rounded-sm bg-accented"
+          role="img"
+          :aria-label="$t('cards.detail.tasks.progress', { done: completedCount, total: tasks.length })"
+        >
+          <span
+            class="block h-full rounded-sm bg-(image:--confetti-gradient) transition-[width]"
+            :style="{ width: `${completion}%` }"
+          />
+        </span>
+      </template>
+      <UButton
+        icon="i-tabler-plus"
+        color="neutral"
+        variant="ghost"
+        class="ms-auto size-7 justify-center p-0 text-dimmed"
+        :ui="{ leadingIcon: 'size-3.5' }"
+        :aria-label="$t('cards.detail.tasks.addSubtask')"
+        @click="openAdd"
+      />
+    </div>
+
+    <p
+      v-if="!tasks.length && !adding"
+      class="text-[13px] text-dimmed"
+    >
+      {{ $t('cards.detail.tasks.empty') }}
+    </p>
+
+    <ol
+      v-if="tasks.length || adding"
+      class="flex flex-col rounded-xl border border-default bg-white p-1 dark:bg-elevated"
+      @dragleave="leaveTaskList"
+    >
+      <li
+        v-for="(task, index) in tasks"
+        :key="task.id"
+        class="group relative flex min-h-[38px] items-center gap-2.5 rounded-lg px-2 text-sm text-muted"
+        :class="{ 'opacity-50': draggedTaskKey === task.key }"
+        @dragover="dragOverTask($event, task.key)"
+        @drop="dropTask($event, task.key)"
+      >
+        <span
+          v-if="dropTarget?.key === task.key"
+          class="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-primary"
+          :class="dropTarget.edge === 'top' ? 'top-0' : 'bottom-0'"
+          aria-hidden="true"
+        />
+        <span
+          v-if="tasks.length > 1"
+          :draggable="!moving && !pending"
+          :title="$t('cards.detail.tasks.dragToReorder', { key: task.key })"
+          class="inline-flex text-dimmed"
+          :class="moving || pending ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'"
+          aria-hidden="true"
+          @dragstart="startDragging($event, task.key)"
+          @dragend="stopDragging"
+        >
+          <UIcon
+            name="i-lucide-grip-vertical"
+            class="pointer-events-none size-4"
+          />
+        </span>
+        <UDropdownMenu :items="statusItems(task)">
+          <!-- Same status icon as the backlog and board; a 24px target around the 16px icon. -->
+          <button
+            type="button"
+            class="-m-1 grid size-6 shrink-0 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-primary"
+            :aria-label="$t('cards.detail.changeStatus', { key: task.key })"
+            :data-task-status="task.status"
+            @click.stop
+          >
+            <CardStatusIcon
+              :status="task.status"
+              size="size-4"
+            />
+          </button>
+        </UDropdownMenu>
+        <NuxtLink
+          :to="taskLink(task.key)"
+          class="shrink-0 rounded text-xs font-medium tabular-nums text-dimmed hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
+          data-task-key
+        >{{ task.key }}</NuxtLink>
+        <UInput
+          v-if="editingKey === task.key"
+          v-model="editingTitle"
+          autofocus
+          class="min-w-0 flex-1"
+          size="sm"
+          @keydown.enter.prevent="save(task)"
+          @keydown.esc.prevent="editingKey = undefined"
+          @blur="save(task)"
+        />
+        <button
+          v-else
+          type="button"
+          class="min-w-0 flex-1 text-start text-sm/[21px] break-words text-muted"
+          @click="startEditing(task)"
+        >
+          {{ task.title }}
+        </button>
+        <UDropdownMenu
+          :items="[[{
+            label: $t('cards.detail.tasks.moveUp', { key: task.key }),
+            disabled: moving || pending || index === 0,
+            onSelect: () => move(task, -1)
+          }, {
+            label: $t('cards.detail.tasks.moveDown', { key: task.key }),
+            disabled: moving || pending || index === tasks.length - 1,
+            onSelect: () => move(task, 1)
+          }, {
+            label: $t('cards.detail.tasks.delete', { key: task.key }),
+            color: 'error' as const,
+            disabled: moving,
+            onSelect: () => remove(task)
+          }]]"
+        >
+          <UButton
+            icon="i-tabler-dots"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            class="size-6 shrink-0 p-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
+            :aria-label="$t('cards.detail.tasks.more', { key: task.key })"
+          />
+        </UDropdownMenu>
+      </li>
+      <li
+        v-if="adding"
+        class="min-h-[38px]"
+        :class="{ 'mt-1 border-t border-default': tasks.length }"
+      >
+        <form
+          class="flex min-h-[38px] items-center gap-2.5 px-2"
+          @submit.prevent="create"
+        >
+          <UIcon
+            name="i-tabler-plus"
+            class="size-4 shrink-0 text-dimmed"
+            aria-hidden="true"
+          />
+          <input
+            ref="addInput"
+            v-model="title"
+            type="text"
+            class="min-w-0 flex-1 bg-transparent text-sm text-highlighted outline-none placeholder:text-dimmed"
+            :placeholder="$t('cards.detail.tasks.placeholder')"
+            :aria-label="$t('cards.detail.tasks.placeholder')"
+            @keydown.esc.prevent="adding = false"
+          >
+          <UButton
+            type="submit"
+            size="xs"
+            :loading="pending"
+            :disabled="moving"
+          >
+            {{ $t('cards.detail.tasks.add') }}
+          </UButton>
+        </form>
+      </li>
+    </ol>
+  </section>
+
+  <section
+    v-else
     class="pt-6"
     aria-labelledby="card-tasks-heading"
   >
@@ -307,6 +494,7 @@ async function remove(task: CardSummaryResponse) {
               size="sm"
               @keydown.enter.prevent="save(task)"
               @keydown.esc.prevent="editingKey = undefined"
+              @blur="save(task)"
             />
             <button
               v-else

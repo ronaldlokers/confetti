@@ -18,9 +18,13 @@ const open = ref(false)
 const pending = ref(false)
 const error = ref('')
 
-function begin() {
+const input = useTemplateRef<HTMLInputElement>('input')
+
+async function begin() {
   open.value = true
   error.value = ''
+  await nextTick()
+  input.value?.focus()
 }
 
 function cancel() {
@@ -52,57 +56,61 @@ async function create() {
 </script>
 
 <template>
-  <div class="mt-2 rounded-lg border border-dotted border-default px-2 py-1 transition-colors hover:border-primary hover:bg-primary/5">
+  <!-- Option C from the design review: a quiet "+ Add issue" text button under the list that turns into a light field in place. -->
+  <div data-inline-create>
     <form
       v-if="open"
-      class="flex items-start gap-2"
+      class="mt-1.5"
       @submit.prevent="create"
     >
-      <UInput
-        v-model="title"
-        class="min-w-0 flex-1"
-        :placeholder="$t('cards.create.inlineCreate.placeholder')"
-        :aria-label="$t('cards.create.cardTitle')"
-        :disabled="pending"
-        autofocus
-        @keydown.esc.prevent="cancel"
-      />
-      <UButton
-        type="submit"
-        size="sm"
-        :loading="pending"
+      <label
+        class="flex h-10 items-center gap-2.5 rounded-[10px] border border-default bg-elevated ps-[13px] pe-2.5 text-sm focus-within:border-primary"
+        data-inline-create-field
       >
-        {{ $t('cards.create.inlineCreate.submit') }}
-      </UButton>
-      <UButton
-        type="button"
-        size="sm"
-        color="neutral"
-        variant="ghost"
-        :disabled="pending"
-        @click="cancel"
-      >
-        {{ $t('cards.create.cancel') }}
-      </UButton>
+        <UIcon
+          name="i-tabler-plus"
+          class="size-3.5 shrink-0 text-primary"
+          aria-hidden="true"
+        />
+        <input
+          ref="input"
+          v-model="title"
+          class="min-w-0 flex-1 bg-transparent text-highlighted outline-none placeholder:text-dimmed"
+          :placeholder="$t('cards.create.inlineCreate.placeholder')"
+          :aria-label="$t('cards.create.cardTitle')"
+          :disabled="pending"
+          @keydown.esc.prevent="cancel"
+          @blur="!title.trim() && cancel()"
+        >
+        <span
+          class="hidden shrink-0 items-center gap-1.5 text-[11.5px] whitespace-nowrap text-dimmed sm:inline-flex"
+          aria-hidden="true"
+        >
+          <UKbd value="Enter" />{{ $t('cards.create.inlineCreate.add') }}
+          <UKbd value="Esc" />{{ $t('cards.create.cancel').toLowerCase() }}
+        </span>
+      </label>
       <p
         v-if="error"
-        class="basis-full text-sm text-error"
+        class="mt-1 px-1 text-sm text-error"
         role="alert"
       >
         {{ error }}
       </p>
     </form>
-    <UButton
+    <button
       v-else
-      icon="i-tabler-plus"
-      color="neutral"
-      variant="ghost"
-      size="sm"
-      block
-      class="justify-start px-2 text-muted hover:text-primary"
+      type="button"
+      class="group/create mt-1.5 inline-flex h-[30px] items-center gap-2 rounded-lg ps-[13px] pe-2.5 text-[13px] text-muted hover:bg-accented hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
+      :aria-label="$t('cards.create.inlineCreate.ariaLabel', { section: $t(`cards.detail.backlogSection.${backlogSection}`) })"
       @click="begin"
     >
+      <UIcon
+        name="i-tabler-plus"
+        class="size-3.5 text-dimmed group-hover/create:text-primary"
+        aria-hidden="true"
+      />
       {{ $t('cards.create.inlineCreate.label') }}
-    </UButton>
+    </button>
   </div>
 </template>
