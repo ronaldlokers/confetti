@@ -107,6 +107,565 @@ describe('project page', async () => {
     await expect.poll(() => icon.count()).toBe(0)
   })
 
+  test('shows the backlog sections, rows, boundary dividers and side panel in the redesign', { timeout: 60_000 }, async () => {
+    const page = await createPage('/login')
+    const account = await createTestAccount()
+    email = account.email
+    await loginTestAccount(page, account)
+    const [owner] = await database.select().from(user).where(eq(user.email, account.email))
+    if (!owner) throw new Error('Project owner was not found')
+    userId = owner.id
+    const [createdProject] = await database.insert(project)
+      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .returning()
+    if (!createdProject) throw new Error('Project was not returned')
+    projectId = createdProject.id
+    const [epic] = await database.insert(card)
+      .values({ projectId, number: 9, rank: 9, title: 'Launch plan', type: 'epic' })
+      .returning()
+    if (!epic) throw new Error('Epic was not returned')
+    await database.insert(card).values([
+      { projectId, number: 1, rank: 1, title: 'With epic', backlogSection: 'ready', epicId: epic.id },
+      { projectId, number: 2, rank: 2, title: 'Without epic', backlogSection: 'ready', status: 'in_progress' },
+      { projectId, number: 3, rank: 3, title: 'Refined one', backlogSection: 'refined' },
+      { projectId, number: 4, rank: 4, title: 'Refined two', backlogSection: 'refined' },
+      { projectId, number: 5, rank: 5, title: 'In the inbox', backlogSection: 'inbox' }
+    ])
+
+    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    const backlog = page.locator('[data-backlog-list]')
+    await expect.poll(
+      () => backlog.locator('[data-backlog-section] [role="heading"]').allTextContents()
+    ).toEqual(['Ready', 'Refined', 'Inbox'])
+    await expect.poll(
+      () => backlog.locator('[data-backlog-boundary]').evaluateAll(
+        dividers => dividers.map(divider => divider.getAttribute('data-backlog-boundary'))
+      )
+    ).toEqual(['ready-refined', 'refined-inbox'])
+    expect(await backlog.locator('[data-backlog-boundary] [data-boundary-handle]').count()).toBe(2)
+
+    await expect.poll(
+      () => backlog.locator('[data-card-row]').evaluateAll(rows => rows.map(row => ({
+        handles: row.querySelectorAll('[data-row-handle]').length,
+        before: ((row.querySelector('[data-row-handle]')?.compareDocumentPosition(row.querySelector('[data-key-prefix]')!) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+      })))
+    ).toEqual(Array.from({ length: 5 }, () => ({ handles: 1, before: true })))
+
+    const withEpic = backlog.locator('[data-card-row="CF-1"]').locator('xpath=ancestor::tr')
+    const withoutEpic = backlog.locator('[data-card-row="CF-2"]').locator('xpath=ancestor::tr')
+    await expect.poll(() => withEpic.locator('[data-key-prefix]').textContent()).toBe('CF')
+    await expect.poll(
+      () => withEpic.locator('[data-card-row]').getByText('CF-1', { exact: true }).count()
+    ).toBe(1)
+    await expect.poll(() => withEpic.locator('[data-card-epic]').textContent()).toBe('Launch plan')
+    await expect.poll(
+      () => withEpic.locator('[data-status-icon]').getAttribute('data-status-icon')
+    ).toBe('todo')
+    await expect.poll(
+      () => withoutEpic.locator('[data-status-icon]').getAttribute('data-status-icon')
+    ).toBe('in_progress')
+    expect(await withoutEpic.locator('[data-card-epic]').count()).toBe(0)
+
+    // Geometry from the design: 45px rows (44 + hairline), title 96px from the row edge, 8px around dividers.
+    const rowBox = (await withEpic.boundingBox())!
+    expect(Math.round(rowBox.height)).toBe(45)
+    // The status pill keeps the design's 10px inset from the row's right edge.
+    const pillBox = (await withEpic.locator('[data-status-pill]').boundingBox())!
+    expect(Math.round(rowBox.x + rowBox.width - (pillBox.x + pillBox.width))).toBe(10)
+    const titleBox = (await withEpic.locator('a[data-card-key]').boundingBox())!
+    expect(Math.round(titleBox.x - rowBox.x)).toBe(96)
+    const sectionBox = (await backlog.locator('[data-backlog-section="ready"]').boundingBox())!
+    const dividerBox = (await backlog.locator('[data-backlog-boundary="ready-refined"]').boundingBox())!
+    expect(Math.round(dividerBox.y - (sectionBox.y + sectionBox.height))).toBe(8)
+    expect(Math.round(dividerBox.height)).toBe(24)
+    expect(await backlog.getByText('No epic').count()).toBe(0)
+
+    // Drag the Ready/Refined divider straight down across the first refined row, like a user would.
+    const handle = backlog.locator('[data-backlog-boundary="ready-refined"] [data-boundary-handle]')
+    const handleBox = await handle.boundingBox()
+    const target = await backlog.locator('[data-card-row="CF-3"]').boundingBox()
+    if (!handleBox || !target) throw new Error('Drag points are not visible')
+    await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2)
+    await page.mouse.down()
+    // Grabbing the divider without crossing a row would move nothing, so no preview line or "0 cards" pill shows.
+    await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2 + 3, { steps: 3 })
+    await expect.poll(() => backlog.locator('[data-boundary-preview]').count()).toBe(0)
+    expect(await backlog.locator('[data-boundary-count]').count()).toBe(0)
+    await page.mouse.move(handleBox.x + handleBox.width / 2, target.y + target.height / 2 + 4, { steps: 15 })
+    await expect.poll(() => backlog.locator('[data-boundary-count]').allTextContents()).toEqual(['1 card'])
+    // Mid-drag, exactly the rows that will cross the boundary are tinted.
+    const rowStyle = (key: string) => backlog.locator(`[data-card-row="${key}"]`).locator('xpath=ancestor::tr').getAttribute('style')
+    await expect.poll(() => rowStyle('CF-3')).toContain('--cf-wash')
+    for (const key of ['CF-1', 'CF-2', 'CF-4', 'CF-5']) {
+      expect(await rowStyle(key) ?? '').not.toContain('background-color')
+    }
+    await page.mouse.up()
+    await expect.poll(
+      () => backlog.locator('[data-backlog-section="ready"] [data-card-key]').evaluateAll(
+        links => links.map(link => link.getAttribute('data-card-key'))
+      )
+    ).toEqual(['CF-1', 'CF-2', 'CF-3'])
+    await expect.poll(
+      () => backlog.locator('[data-backlog-section="refined"] [data-card-key]').evaluateAll(
+        links => links.map(link => link.getAttribute('data-card-key'))
+      )
+    ).toEqual(['CF-4'])
+
+    await backlog.getByRole('link', { name: /CF-1: With epic/ }).click()
+    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe('CF-1')
+    const panel = page.getByRole('dialog')
+    await expect.poll(() => panel.getByRole('link', { name: 'Open page' }).getAttribute('href')).toBe('/cards/CF-1')
+    await expect.poll(
+      () => panel.locator('header [data-key-prefix]').locator('xpath=..').textContent()
+    ).toBe('CF-1')
+    await expect.poll(
+      () => panel.locator('[data-card-detail] [data-status-pill]').getAttribute('data-status-pill')
+    ).toBe('todo')
+  })
+
+  test('opens the card in a slideover over the full-width backlog and keeps status labels on one line', { timeout: 60_000 }, async () => {
+    const page = await createPage('/login')
+    const account = await createTestAccount()
+    email = account.email
+    await loginTestAccount(page, account)
+    const [owner] = await database.select().from(user).where(eq(user.email, account.email))
+    if (!owner) throw new Error('Project owner was not found')
+    userId = owner.id
+    const [createdProject] = await database.insert(project)
+      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .returning()
+    if (!createdProject) throw new Error('Project was not returned')
+    projectId = createdProject.id
+    await database.insert(card).values([
+      {
+        projectId,
+        number: 1,
+        rank: 1,
+        title: 'A very long card title that has to shrink so the status label next to it keeps fitting on one line',
+        backlogSection: 'ready',
+        status: 'in_progress'
+      }
+    ])
+
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    const list = page.locator('[data-backlog-list]')
+    const listWidth = async () => Math.round((await list.boundingBox())?.width ?? 0)
+    const link = list.locator('a[data-card-key="CF-1"]')
+    await link.waitFor()
+    const closedWidth = await listWidth()
+    expect(closedWidth).toBeGreaterThan(600)
+
+    await link.click()
+    const dialog = page.getByRole('dialog')
+    await expect.poll(() => dialog.locator('[data-card-detail]').isVisible()).toBe(true)
+    expect(await listWidth()).toBe(closedWidth)
+    const dialogBox = await dialog.boundingBox()
+    const listBox = await list.boundingBox()
+    if (!dialogBox || !listBox) throw new Error('Layout boxes are not visible')
+    expect(dialogBox.x).toBeLessThan(listBox.x + listBox.width)
+    expect(Math.round(dialogBox.width)).toBe(440)
+
+    await page.keyboard.press('Escape')
+    await expect.poll(() => dialog.count()).toBe(0)
+    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBeNull()
+    await expect.poll(
+      () => page.evaluate(() => document.activeElement?.getAttribute('data-card-key'))
+    ).toBe('CF-1')
+    expect(await listWidth()).toBe(closedWidth)
+
+    await link.click()
+    await page.getByRole('button', { name: 'Close card details' }).click()
+    await expect.poll(() => dialog.count()).toBe(0)
+
+    await page.setViewportSize({ width: 800, height: 800 })
+    const label = list.locator('[data-status-pill="in_progress"] [data-status-label]')
+    await expect.poll(() => label.evaluate(el => Math.round(el.getBoundingClientRect().height))).toBeLessThan(20)
+  })
+
+  test('edits a row title by clicking the title of the open card', { timeout: 60_000 }, async () => {
+    const page = await createPage('/login')
+    const account = await createTestAccount()
+    email = account.email
+    await loginTestAccount(page, account)
+    const [owner] = await database.select().from(user).where(eq(user.email, account.email))
+    if (!owner) throw new Error('Project owner was not found')
+    userId = owner.id
+    const [createdProject] = await database.insert(project)
+      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .returning()
+    if (!createdProject) throw new Error('Project was not returned')
+    projectId = createdProject.id
+    await database.insert(card).values([
+      { projectId, number: 1, rank: 1, title: 'First ready', backlogSection: 'ready' },
+      { projectId, number: 2, rank: 2, title: 'Second ready', backlogSection: 'ready' }
+    ])
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    const list = page.locator('[data-backlog-list]')
+    const editor = list.locator('[data-card-row="CF-1"] textarea')
+
+    // The first click opens the card; there is no separate edit button in the row.
+    await list.locator('a[data-card-key="CF-1"]').click()
+    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe('CF-1')
+    expect(await editor.count()).toBe(0)
+    expect(await list.getByRole('button', { name: /edit/i }).count()).toBe(0)
+
+    // Clicking the open card's title starts editing it.
+    await list.locator('a[data-card-key="CF-1"]').click()
+    await expect.poll(() => editor.inputValue()).toBe('First ready')
+    await editor.fill('First renamed')
+    await Promise.all([
+      page.waitForResponse(response => response.url().endsWith('/cards/CF-1') && response.request().method() === 'PATCH'),
+      editor.press('Enter')
+    ])
+    await expect.poll(() => list.locator('a[data-card-key="CF-1"]').textContent()).toContain('First renamed')
+    // Editing never follows the title link to the card page.
+    await page.waitForLoadState('networkidle')
+    expect(new URL(page.url()).pathname).toBe(`/projects/${projectId}`)
+
+    // Enter on the open card's focused title edits too; on another card it only opens that card.
+    await list.locator('a[data-card-key="CF-1"]').focus()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => editor.count()).toBe(1)
+    await editor.press('Escape')
+    await expect.poll(() => editor.count()).toBe(0)
+    await list.locator('a[data-card-key="CF-2"]').focus()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe('CF-2')
+    expect(await list.locator('[data-card-row="CF-2"] textarea').count()).toBe(0)
+
+    await page.reload()
+    await expect.poll(() => list.locator('a[data-card-key="CF-1"]').textContent()).toContain('First renamed')
+  })
+
+  test('docks the card panel next to the list when the page body is wide enough', { timeout: 60_000 }, async () => {
+    const page = await createPage('/login')
+    const account = await createTestAccount()
+    email = account.email
+    await loginTestAccount(page, account)
+    const [owner] = await database.select().from(user).where(eq(user.email, account.email))
+    if (!owner) throw new Error('Project owner was not found')
+    userId = owner.id
+    const [createdProject] = await database.insert(project)
+      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .returning()
+    if (!createdProject) throw new Error('Project was not returned')
+    projectId = createdProject.id
+    await database.insert(card).values([
+      { projectId, number: 1, rank: 1, title: 'First ready', backlogSection: 'ready' },
+      { projectId, number: 2, rank: 2, title: 'Second ready', backlogSection: 'ready' },
+      { projectId, number: 3, rank: 3, title: 'Third ready', backlogSection: 'ready' }
+    ])
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    const list = page.locator('[data-backlog-list]')
+    const docked = page.locator('[data-card-panel-docked]')
+    await list.locator('a[data-card-key="CF-1"]').click()
+    await expect.poll(() => docked.count()).toBe(1)
+    expect(await page.getByRole('dialog').count()).toBe(0)
+    const listBox = (await list.boundingBox())!
+    const panelBox = (await docked.boundingBox())!
+    expect(listBox.x + listBox.width).toBeLessThanOrEqual(panelBox.x)
+    expect(Math.round(panelBox.width)).toBe(440)
+
+    // The list stays interactive: another row switches the open card.
+    await list.locator('a[data-card-key="CF-2"]').click()
+    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe('CF-2')
+    await expect.poll(() => docked.locator('[data-card-detail] h1').textContent()).toContain('Second ready')
+
+    // Narrowing the body turns the same open card into the slideover.
+    await page.setViewportSize({ width: 1100, height: 900 })
+    const dialog = page.getByRole('dialog')
+    await expect.poll(() => dialog.locator('[data-card-detail] h1').textContent()).toContain('Second ready')
+    expect(await docked.count()).toBe(0)
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await docked.waitFor()
+    expect(await dialog.count()).toBe(0)
+
+    await page.keyboard.press('Escape')
+    await expect.poll(() => docked.count()).toBe(0)
+    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBeNull()
+    await expect.poll(
+      () => page.evaluate(() => document.activeElement?.getAttribute('data-card-key'))
+    ).toBe('CF-2')
+  })
+
+  test('shows a drop zone in empty sections and moves a dragged card into it', { timeout: 60_000 }, async () => {
+    const page = await createPage('/login')
+    const account = await createTestAccount()
+    email = account.email
+    await loginTestAccount(page, account)
+    const [owner] = await database.select().from(user).where(eq(user.email, account.email))
+    if (!owner) throw new Error('Project owner was not found')
+    userId = owner.id
+    const [createdProject] = await database.insert(project)
+      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .returning()
+    if (!createdProject) throw new Error('Project was not returned')
+    projectId = createdProject.id
+    await database.insert(card).values([
+      { projectId, number: 1, rank: 1, title: 'First ready', backlogSection: 'ready' },
+      { projectId, number: 2, rank: 2, title: 'Second ready', backlogSection: 'ready' },
+      { projectId, number: 3, rank: 3, title: 'Third ready', backlogSection: 'ready' }
+    ])
+
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    const backlog = page.locator('[data-backlog-list]')
+    const refined = backlog.locator('[data-backlog-section="refined"]')
+    const inbox = backlog.locator('[data-backlog-section="inbox"]')
+    await expect.poll(() => backlog.locator('[data-section-empty]').count()).toBe(2)
+    await expect.poll(() => refined.locator('[data-section-empty]').textContent())
+      .toBe('Nothing refined yet. Drag issues here.')
+    await expect.poll(() => inbox.locator('[data-section-empty]').textContent()).toBe('Inbox is empty.')
+    expect(await refined.locator('[data-card-row]').count()).toBe(0)
+    expect(await refined.getByText('0', { exact: true }).isVisible()).toBe(true)
+    // An empty section shows only the dashed box: no hairline above it, and the create control never has one.
+    const hairlines = (section: typeof refined) => section.evaluate(el => [
+      getComputedStyle(el.querySelector('[data-section-body]')!).borderTopWidth,
+      getComputedStyle(el.querySelector('[data-inline-create]')!).borderTopWidth
+    ])
+    expect(await hairlines(refined)).toEqual(['0px', '0px'])
+    expect(await hairlines(backlog.locator('[data-backlog-section="ready"]'))).toEqual(['1px', '0px'])
+
+    // Create control: a quiet "+ Add issue" button that becomes a field in place; Escape and an empty blur close it.
+    const addIssue = refined.getByRole('button', { name: 'Create issue in Refined' })
+    expect((await addIssue.textContent())?.trim()).toBe('Add issue')
+    expect(Math.round((await addIssue.boundingBox())!.height)).toBe(30)
+    await addIssue.click()
+    const field = refined.locator('[data-inline-create-field]')
+    await expect.poll(() => field.count()).toBe(1)
+    expect(Math.round((await field.boundingBox())!.height)).toBe(40)
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Title')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => field.count()).toBe(0)
+    await addIssue.click()
+    await expect.poll(() => field.count()).toBe(1)
+    await field.locator('input').blur()
+    await expect.poll(() => field.count()).toBe(0)
+
+    const from = await backlog.locator('[data-card-row="CF-2"]').boundingBox()
+    const zone = await refined.locator('[data-section-empty]').boundingBox()
+    if (!from || !zone) throw new Error('Drag points are not visible')
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(from.x + from.width / 2 + 8, from.y + from.height / 2 + 8)
+    await page.mouse.move(zone.x + zone.width / 2, zone.y + zone.height / 2, { steps: 20 })
+    await expect.poll(() => refined.locator('[data-section-empty]').getAttribute('class')).toContain('border-primary')
+    await page.mouse.up()
+
+    const keys = (section: string) => backlog.locator(`[data-backlog-section="${section}"] [data-card-key]`)
+      .evaluateAll(links => links.map(link => link.getAttribute('data-card-key')))
+    await expect.poll(() => keys('refined')).toEqual(['CF-2'])
+    await expect.poll(() => keys('ready')).toEqual(['CF-1', 'CF-3'])
+    expect(await refined.locator('[data-section-empty]').count()).toBe(0)
+    await page.reload()
+    await expect.poll(() => keys('refined')).toEqual(['CF-2'])
+    await expect.poll(() => backlog.locator('[data-section-empty]').count()).toBe(1)
+  })
+
+  test('reorders a card from its row handle with the arrow keys and has no row menu', { timeout: 60_000 }, async () => {
+    const page = await createPage('/login')
+    const account = await createTestAccount()
+    email = account.email
+    await loginTestAccount(page, account)
+    const [owner] = await database.select().from(user).where(eq(user.email, account.email))
+    if (!owner) throw new Error('Project owner was not found')
+    userId = owner.id
+    const [createdProject] = await database.insert(project)
+      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .returning()
+    if (!createdProject) throw new Error('Project was not returned')
+    projectId = createdProject.id
+    await database.insert(card).values([
+      { projectId, number: 1, rank: 1, title: 'First ready', backlogSection: 'ready' },
+      { projectId, number: 2, rank: 2, title: 'Second ready', backlogSection: 'ready' },
+      { projectId, number: 3, rank: 3, title: 'Third ready', backlogSection: 'ready' }
+    ])
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    const ready = page.locator('[data-backlog-section="ready"]')
+    const order = () => ready.locator('[data-card-row]').evaluateAll(rows => rows.map(row => row.getAttribute('data-card-row')))
+    await expect.poll(order).toEqual(['CF-1', 'CF-2', 'CF-3'])
+    expect(await page.getByRole('button', { name: /^(Move|More actions)/ }).count()).toBe(0)
+
+    const handle = ready.getByRole('button', { name: 'Reorder CF-2' })
+    expect(await handle.evaluate(el => el.tagName)).toBe('BUTTON')
+    expect(await handle.getAttribute('aria-describedby')).toBe('backlog-reorder-hint')
+    await handle.click()
+    await page.waitForTimeout(500)
+    expect(new URL(page.url()).searchParams.has('card')).toBe(false)
+    expect(await page.getByRole('dialog').count()).toBe(0)
+
+    await handle.focus()
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(order).toEqual(['CF-1', 'CF-3', 'CF-2'])
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Reorder CF-2')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowUp')
+    await expect.poll(order).toEqual(['CF-1', 'CF-2', 'CF-3'])
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Reorder CF-2')
+    const saved = page.waitForResponse(response => response.request().method() !== 'GET' && response.url().includes('/api/'))
+    await page.keyboard.press('ArrowUp')
+    await saved
+    await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3'])
+    // At the top edge the key does nothing, so the order stays after the request would have settled.
+    await page.keyboard.press('ArrowUp')
+    await page.waitForTimeout(500)
+    expect(await order()).toEqual(['CF-2', 'CF-1', 'CF-3'])
+
+    await page.reload()
+    await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3'])
+  })
+
+  test('moves a card to the top, up, down and bottom of its section from the card panel', { timeout: 60_000 }, async () => {
+    const page = await createPage('/login')
+    const account = await createTestAccount()
+    email = account.email
+    await loginTestAccount(page, account)
+    const [owner] = await database.select().from(user).where(eq(user.email, account.email))
+    if (!owner) throw new Error('Project owner was not found')
+    userId = owner.id
+    const [createdProject] = await database.insert(project)
+      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .returning()
+    if (!createdProject) throw new Error('Project was not returned')
+    projectId = createdProject.id
+    await database.insert(card).values([
+      { projectId, number: 1, rank: 1, title: 'First ready', backlogSection: 'ready' },
+      { projectId, number: 2, rank: 2, title: 'Second ready', backlogSection: 'ready' },
+      { projectId, number: 3, rank: 3, title: 'Third ready', backlogSection: 'ready' }
+    ])
+    await database.insert(card).values({ projectId, number: 4, rank: 4, title: 'Fourth ready', backlogSection: 'ready' })
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(new URL(`/projects/${projectId}?card=CF-2`, page.url()).href)
+    const dialog = page.getByRole('dialog')
+    const ready = page.locator('[data-backlog-section="ready"]')
+    const order = () => ready.locator('[data-card-row]').evaluateAll(rows => rows.map(row => row.getAttribute('data-card-row')))
+    await expect.poll(order).toEqual(['CF-1', 'CF-2', 'CF-3', 'CF-4'])
+    const move = dialog.getByRole('button', { name: 'Move CF-2' })
+    await move.click()
+    await page.getByRole('menuitem', { name: 'Move to top' }).click()
+    await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3', 'CF-4'])
+
+    await move.click()
+    expect(await page.getByRole('menuitem', { name: 'Move to top' }).getAttribute('aria-disabled')).toBe('true')
+    expect(await page.getByRole('menuitem', { name: 'Move up' }).getAttribute('aria-disabled')).toBe('true')
+    await page.getByRole('menuitem', { name: 'Move down' }).click()
+    await expect.poll(order).toEqual(['CF-1', 'CF-2', 'CF-3', 'CF-4'])
+
+    await move.click()
+    await page.getByRole('menuitem', { name: 'Move to bottom' }).click()
+    await expect.poll(order).toEqual(['CF-1', 'CF-3', 'CF-4', 'CF-2'])
+
+    await move.click()
+    expect(await page.getByRole('menuitem', { name: 'Move to bottom' }).getAttribute('aria-disabled')).toBe('true')
+    expect(await page.getByRole('menuitem', { name: 'Move down' }).getAttribute('aria-disabled')).toBe('true')
+    await page.getByRole('menuitem', { name: 'Move up' }).click()
+    await expect.poll(order).toEqual(['CF-1', 'CF-3', 'CF-2', 'CF-4'])
+    await move.click()
+    await page.getByRole('menuitem', { name: 'Move to top' }).click()
+    await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3', 'CF-4'])
+
+    await page.reload()
+    await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3', 'CF-4'])
+  })
+
+  test('shows the card panel fields, description box and task list as designed', { timeout: 60_000 }, async () => {
+    const page = await createPage('/login')
+    const account = await createTestAccount()
+    email = account.email
+    await loginTestAccount(page, account)
+    const [owner] = await database.select().from(user).where(eq(user.email, account.email))
+    if (!owner) throw new Error('Project owner was not found')
+    userId = owner.id
+    const [createdProject] = await database.insert(project)
+      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .returning()
+    if (!createdProject) throw new Error('Project was not returned')
+    projectId = createdProject.id
+    const [epic] = await database.insert(card)
+      .values({ projectId, number: 9, rank: 9, title: 'Launch plan', type: 'epic' })
+      .returning()
+    if (!epic) throw new Error('Epic was not returned')
+    await database.insert(card).values({
+      projectId, number: 1, rank: 1, title: 'Panel card', backlogSection: 'ready', epicId: epic.id
+    })
+
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(new URL(`/projects/${projectId}?card=CF-1`, page.url()).href)
+    const dialog = page.getByRole('dialog')
+    const tasks = dialog.locator('[data-card-tasks]')
+    await tasks.waitFor()
+
+    // Epic: only the dot and title are shown; the value itself opens the picker.
+    const trigger = dialog.getByRole('button', { name: 'Change epic' })
+    await expect.poll(() => trigger.textContent()).toContain('Launch plan')
+    expect(await dialog.locator('select').count()).toBe(0)
+    await trigger.press('Enter')
+    await expect.poll(() => page.getByRole('menuitemcheckbox', { name: 'CF-9 Launch plan' }).getAttribute('aria-checked')).toBe('true')
+    await page.keyboard.press('Escape')
+
+    // Empty description box.
+    const box = dialog.locator('[data-description-empty]')
+    await expect.poll(() => box.textContent()).toContain('Add a description… Markdown supported')
+    const style = await box.evaluate((el) => {
+      const css = getComputedStyle(el)
+      return [css.borderTopStyle, css.borderTopLeftRadius, css.paddingTop, css.paddingLeft, css.fontSize].join(' ')
+    })
+    expect(style).toBe('dashed 8px 12px 12px 13px')
+
+    // Empty tasks: heading with the add button at its right, and the designed copy.
+    const heading = tasks.getByRole('heading', { name: 'Tasks' })
+    const addButton = tasks.getByRole('button', { name: 'Add subtask' })
+    const headingBox = (await heading.boundingBox())!
+    const addBox = (await addButton.boundingBox())!
+    expect(addBox.x).toBeGreaterThan(headingBox.x + headingBox.width)
+    expect(Math.abs((addBox.y + addBox.height / 2) - (headingBox.y + headingBox.height / 2))).toBeLessThan(6)
+    await expect.poll(() => tasks.getByText('No tasks. Break the work down when it helps.').count()).toBe(1)
+
+    // Add a task, check the designed row, then complete it.
+    await addButton.click()
+    await tasks.getByPlaceholder('Add a task').fill('Write release notes')
+    await tasks.getByPlaceholder('Add a task').press('Enter')
+    const row = tasks.locator('ol > li').first()
+    await expect.poll(() => tasks.locator('ol > li').count()).toBe(1)
+    await expect.poll(() => row.locator('[data-task-key]').textContent()).toBe('CF-10')
+    await expect.poll(() => row.locator('[data-task-status]').getAttribute('data-task-status')).toBe('todo')
+    await expect.poll(() => tasks.getByText('0 of 1', { exact: true }).count()).toBe(1)
+    const rowBox = (await row.boundingBox())!
+    expect(Math.round(rowBox.height)).toBe(38)
+    expect(await tasks.locator('ol').evaluate(el => getComputedStyle(el).borderTopLeftRadius)).toBe('12px')
+    // A task uses the same status icon as the backlog and board, in a 24px target.
+    const taskIcon = () => row.locator('[data-task-status]').evaluate(el => el.querySelector('[data-status-icon]')?.getAttribute('data-status-icon') ?? null)
+    expect(await taskIcon()).toBe('todo')
+    const statusButton = (await row.getByRole('button', { name: 'Change the status of CF-10' }).boundingBox())!
+    expect([Math.round(statusButton.width), Math.round(statusButton.height)]).toEqual([24, 24])
+    await row.getByRole('button', { name: 'Change the status of CF-10' }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'In progress' }).click()
+    await expect.poll(taskIcon).toBe('in_progress')
+    await row.getByRole('button', { name: 'Change the status of CF-10' }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Done' }).click()
+    await expect.poll(() => row.locator('[data-task-status]').getAttribute('data-task-status')).toBe('done')
+    await expect.poll(taskIcon).toBe('done')
+    await expect.poll(() => tasks.getByText('1 of 1', { exact: true }).count()).toBe(1)
+
+    // Leaving the title field saves and ends the edit; Escape ends it without saving.
+    const titleInput = row.locator('input')
+    await row.getByRole('button', { name: 'Write release notes' }).click()
+    await titleInput.fill('Write the release notes')
+    await tasks.getByRole('heading', { name: 'Tasks' }).click()
+    await expect.poll(() => titleInput.count()).toBe(0)
+    await expect.poll(() => row.getByRole('button', { name: 'Write the release notes' }).count()).toBe(1)
+    await row.getByRole('button', { name: 'Write the release notes' }).click()
+    await titleInput.fill('Discarded title')
+    await titleInput.press('Escape')
+    await expect.poll(() => titleInput.count()).toBe(0)
+    await page.waitForLoadState('networkidle')
+    expect(await row.getByRole('button', { name: 'Write the release notes' }).count()).toBe(1)
+  })
+
   test('reorders subtasks by dragging and keeps the order after reload', { timeout: 60_000 }, async () => {
     const page = await createPage('/login')
     const account = await createTestAccount()
@@ -131,7 +690,7 @@ describe('project page', async () => {
     ])
 
     await page.goto(new URL(`/projects/${projectId}?card=CF-1`, page.url()).href)
-    const list = page.getByRole('region', { name: 'Subtasks' }).getByRole('list')
+    const list = page.getByRole('region', { name: 'Tasks' }).getByRole('list')
     const order = () => list.getByRole('link').allTextContents()
     await expect.poll(order).toEqual(['CF-2', 'CF-3', 'CF-4'])
     expect(await list.getByTitle('Drag to reorder CF-4').getAttribute('draggable', { timeout: 1500 })).toBe('true')
@@ -375,7 +934,7 @@ describe('project page', async () => {
     await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
     await expect.poll(() => page.locator('[data-backlog-list]').isVisible()).toBe(true)
 
-    const readySectionToggle = ready.getByRole('button', { name: /Ready/ })
+    const readySectionToggle = ready.getByRole('button', { name: /^Ready/ })
     await readySectionToggle.click()
     await expect.poll(
       () => ready.getByRole('link').first().isVisible()
@@ -386,8 +945,13 @@ describe('project page', async () => {
     ).toBe(true)
 
     const readyRefinedBoundary = page.locator('[data-backlog-boundary="ready-refined"]')
+    const pressAndSettle = async (key: string) => {
+      const saved = page.waitForResponse(response => response.request().method() !== 'GET' && response.url().includes('/api/'))
+      await page.keyboard.press(key)
+      await saved
+    }
     await readyRefinedBoundary.focus()
-    await page.keyboard.press('ArrowDown')
+    await pressAndSettle('ArrowDown')
     await expect.poll(
       () => ready.getByRole('link').evaluateAll(
         links => links.map(link => link.getAttribute('aria-label'))
@@ -398,19 +962,16 @@ describe('project page', async () => {
       'CF-3: Refined work, In progress'
     ])
 
-    await expect.poll(
-      () => page.getByRole('button', { name: 'Move CF-3' }).isEnabled()
-    ).toBe(true)
-
-    await page.keyboard.press('ArrowUp')
+    await readyRefinedBoundary.focus()
+    await pressAndSettle('ArrowUp')
     await expect.poll(
       () => refined.getByRole('link').evaluateAll(
         links => links.map(link => link.getAttribute('aria-label'))
       )
     ).toEqual(['CF-3: Refined work, In progress'])
 
-    await page.getByRole('button', { name: 'Move CF-3' }).click()
-    await page.getByRole('menuitem', { name: 'Move to Ready' }).click()
+    await readyRefinedBoundary.focus()
+    await pressAndSettle('ArrowDown')
     await expect.poll(
       () => ready.getByRole('link').evaluateAll(
         links => links.map(link => link.getAttribute('aria-label'))
@@ -421,32 +982,15 @@ describe('project page', async () => {
       'CF-3: Refined work, In progress'
     ])
 
-    await page.getByRole('button', { name: 'Move CF-3' }).click()
-    await page.getByRole('menuitem', { name: 'Move to Refined' }).click()
-    await expect.poll(
-      () => page.getByRole('button', { name: 'Move CF-3' }).isEnabled()
-    ).toBe(true)
-    await page.getByRole('button', { name: 'Move CF-3' }).click()
-    await page.getByRole('menuitem', { name: 'Move up' }).click()
-    await expect.poll(
-      () => ready.getByRole('link').evaluateAll(
-        links => links.map(link => link.getAttribute('aria-label'))
-      )
-    ).toEqual([
-      'CF-2: Ready first, To do',
-      'CF-1: Ready later, To do',
-      'CF-3: Refined work, In progress'
-    ])
-
-    await page.getByRole('button', { name: 'Move CF-3' }).click()
-    await page.getByRole('menuitem', { name: 'Move to Refined' }).click()
+    await readyRefinedBoundary.focus()
+    await pressAndSettle('ArrowUp')
     await expect.poll(
       () => refined.getByRole('link').evaluateAll(
         links => links.map(link => link.getAttribute('aria-label'))
       )
     ).toEqual(['CF-3: Refined work, In progress'])
 
-    await inbox.getByRole('button', { name: 'Create' }).click()
+    await inbox.getByRole('button', { name: 'Create issue in Inbox' }).click()
     await page.getByLabel('Title').fill('Inline card')
     await page.getByLabel('Title').press('Enter')
 
@@ -494,9 +1038,8 @@ describe('project page', async () => {
     await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe('CF-5')
     const cardDetail = page.locator('[data-card-detail]')
     await expect.poll(() => cardDetail.getByText('Inline card', { exact: true }).isVisible()).toBe(true)
-    await expect.poll(
-      () => cardDetail.getByRole('link', { name: 'CF-5' }).getAttribute('href')
-    ).toBe('/cards/CF-5')
+    const openPage = page.getByRole('dialog').getByRole('link', { name: 'Open page' })
+    await expect.poll(() => openPage.getAttribute('href')).toBe('/cards/CF-5')
     await cardDetail.getByRole('heading', { name: 'Inline card', level: 1 }).click()
     await cardDetail.getByRole('textbox').fill('Updated from detail panel')
     await cardDetail.getByRole('button', { name: 'Confirm title' }).click()
@@ -509,7 +1052,7 @@ describe('project page', async () => {
       () => inbox.getByRole('link', { name: 'CF-5: Updated from detail panel, In progress' }).isVisible()
     ).toBe(true)
     await page.getByRole('link', { name: 'CF-5: Updated from detail panel, In progress' }).click()
-    await cardDetail.getByRole('link', { name: 'CF-5' }).click()
+    await openPage.click()
     await expect.poll(() => new URL(page.url()).pathname).toBe('/cards/CF-5')
 
     // A card dropped in the gap above another card lands right there (cards 201-206 are this scenario's own).

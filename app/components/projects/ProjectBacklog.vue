@@ -3,6 +3,9 @@ const props = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ select: [cardKey: string] }>()
 const epicLink = useContextualCardLink()
 const selectedCardKey = ref<string>()
+const route = useRoute()
+// The card whose panel is open right now; clicking its title edits it instead of reopening it.
+const openCardKey = computed(() => typeof route.query.card === 'string' ? route.query.card : undefined)
 const {
   addCreatedCard,
   backlogColumns,
@@ -21,8 +24,7 @@ const {
   isBoundaryPreviewLine,
   isDropTarget,
   moveBoundaryWithKeyboard,
-  moveItems,
-  movingCardId,
+  moveHandleWithKeyboard,
   sectionOrder,
   saveTitle,
   showDropTarget,
@@ -31,9 +33,12 @@ const {
   startTitleEditing,
   statusItems,
   tableDropTarget,
-  statusColor,
   updatingCardKey
 } = useProjectBacklog(props.projectId)
+
+function isDraggingBoundary(upper: string, lower?: string) {
+  return boundaryDrag.value?.fromSection === upper && boundaryDrag.value.toSection === lower
+}
 
 function selectRow(cardKey: string) {
   selectedCardKey.value = cardKey
@@ -61,10 +66,15 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
 </script>
 
 <template>
-  <section class="mt-6">
+  <section>
+    <p
+      id="backlog-reorder-hint"
+      class="sr-only"
+    >
+      {{ $t('cards.backlog.reorderHint') }}
+    </p>
     <UAlert
       v-if="backlogError"
-      class="mt-6"
       color="error"
       :description="$t('projects.detail.backlogError')"
       role="alert"
@@ -72,7 +82,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
 
     <div
       v-else
-      class="mt-6 space-y-3"
+      class="flex flex-col gap-2"
       data-backlog-list
     >
       <template
@@ -80,54 +90,62 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
         :key="section"
       >
         <section
-          class="rounded-xl bg-elevated/50 p-3"
+          class="flex flex-col"
           :data-backlog-section="section"
           :aria-labelledby="`backlog-${section}`"
         >
           <UCollapsible :default-open="true">
-            <UButton
-              color="neutral"
-              variant="ghost"
-              block
-              class="justify-between px-2"
-              :ui="{
-                trailingIcon: 'transition-transform duration-200 group-data-[state=open]:rotate-180'
-              }"
-              trailing-icon="i-tabler-chevron-down"
+            <button
+              type="button"
+              class="group flex h-9 w-full cursor-pointer items-center gap-2 rounded-md px-1 text-start focus-visible:outline-2 focus-visible:outline-primary"
             >
-              <span class="flex items-center gap-2">
-                <span
-                  :id="`backlog-${section}`"
-                  class="font-semibold"
-                  role="heading"
-                  aria-level="3"
-                >
-                  {{ $t(`cards.detail.backlogSection.${section}`) }}
-                </span>
-                <USkeleton
-                  v-if="backlogLoading"
-                  class="h-5 w-7 rounded-full"
+              <span class="grid size-7 shrink-0 place-items-center text-dimmed">
+                <UIcon
+                  name="i-tabler-chevron-down"
+                  class="size-3.5 transition-transform duration-200 group-data-[state=closed]:-rotate-90"
+                  aria-hidden="true"
                 />
-                <UBadge
-                  v-else
-                  color="neutral"
-                  variant="soft"
-                  size="sm"
-                >
-                  {{ cardsBySection[section].length }}
-                </UBadge>
               </span>
-            </UButton>
+              <span
+                :id="`backlog-${section}`"
+                class="text-[13px] font-semibold text-highlighted"
+                role="heading"
+                aria-level="3"
+              >
+                {{ $t(`cards.detail.backlogSection.${section}`) }}
+              </span>
+              <USkeleton
+                v-if="backlogLoading"
+                class="h-4 w-5 rounded"
+              />
+              <span
+                v-else
+                class="text-xs font-normal tabular-nums text-dimmed"
+              >
+                {{ cardsBySection[section].length }}
+              </span>
+            </button>
 
             <template #content>
               <div
-                class="relative overflow-x-auto rounded-lg border border-default bg-default after:pointer-events-none after:absolute after:inset-y-0 after:end-0 after:w-6 after:bg-gradient-to-l after:from-default after:to-transparent after:content-['']"
+                class="relative"
+                :class="{ 'border-t border-default': cardsBySection[section].length }"
+                data-section-body
                 @dragenter.prevent="tableDropTarget($event, section)"
                 @dragover.prevent="tableDropTarget($event, section)"
                 @drop.prevent="dropTableCard($event, section)"
               >
-                <div class="rounded-lg">
+                <div>
+                  <div
+                    v-if="!backlogLoading && !cardsBySection[section].length"
+                    class="my-1 flex h-11 items-center justify-center rounded-[10px] border-[1.5px] border-dashed px-3 text-center text-xs text-dimmed transition-colors"
+                    :class="isDropTarget(section, null) ? 'border-primary bg-primary/5' : 'border-default'"
+                    data-section-empty
+                  >
+                    {{ $t(`cards.backlog.sectionEmpty.${section}`) }}
+                  </div>
                   <UTable
+                    v-else
                     :data="cardsBySection[section]"
                     :columns="backlogColumns"
                     :loading="backlogLoading"
@@ -135,11 +153,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                     :ui="{
                       tbody: 'divide-y divide-default',
                       root: 'relative overflow-visible',
-                      base: 'min-w-[36rem] overflow-visible lg:min-w-full',
+                      base: 'min-w-full overflow-visible',
                       thead: 'h-0',
                       th: 'h-0 max-h-0 overflow-hidden p-0 text-[0px] leading-none',
                       empty: 'p-0',
                       separator: 'hidden',
+                      td: 'h-[45px]',
                       tr: 'group transition-colors hover:bg-elevated focus-within:bg-elevated'
                     }"
                   >
@@ -159,18 +178,36 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                         <div
                           v-if="isBoundaryPreviewLine(section, row.original.key)"
                           class="pointer-events-none absolute inset-x-0 z-10 h-0.5"
+                          data-boundary-preview
                           :class="boundaryDrag?.movingDown && boundaryDrag.cardKeys.length ? 'bottom-0' : 'top-0'"
                         >
                           <span
-                            class="absolute -start-2 top-0 z-20 -translate-y-1/2 rounded-full border border-primary bg-primary px-2 py-0.5 text-xs font-medium text-white"
+                            data-boundary-count
+                            class="absolute start-0.5 top-0 z-20 inline-flex h-5 -translate-y-1/2 items-center rounded-full bg-(--cf-button) px-2 text-[11px] font-semibold whitespace-nowrap text-white"
                           >
                             {{ $t('cards.backlog.cardsToMove', boundaryDrag?.cardKeys.length ?? 0) }}
                           </span>
                         </div>
-                        <div class="flex w-full min-w-0 items-center gap-2 px-1 py-1">
-                          <span class="shrink-0 py-1 font-mono text-xs font-medium text-muted">
-                            {{ row.original.key }}
-                          </span>
+                        <div class="flex w-full min-w-0 items-center gap-2.5">
+                          <button
+                            type="button"
+                            :aria-label="$t('cards.backlog.reorder', { key: row.original.key })"
+                            aria-describedby="backlog-reorder-hint"
+                            class="grid size-7 shrink-0 cursor-grab place-items-center rounded focus-visible:outline-2 focus-visible:outline-primary"
+                            data-row-handle
+                            @click.stop
+                            @keydown="moveHandleWithKeyboard($event, row.original)"
+                          >
+                            <UIcon
+                              name="i-lucide-grip-vertical"
+                              class="size-4 text-dimmed transition-colors group-focus-within:text-muted group-hover:text-muted"
+                              aria-hidden="true"
+                            />
+                          </button>
+                          <CardKey
+                            :card-key="row.original.key"
+                            class="w-11 shrink-0"
+                          />
                           <div class="relative min-h-7 w-full min-w-0 flex-1 self-stretch">
                             <div
                               v-if="editingTitleCardKey === row.original.key"
@@ -212,30 +249,21 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                               v-else
                               class="flex w-full min-w-0 items-center gap-2"
                             >
-                              <NuxtLink
-                                :to="`/cards/${row.original.key}`"
+                              <!-- A plain link: the router would otherwise follow it even when a click only starts editing. -->
+                              <a
+                                :href="`/cards/${row.original.key}`"
                                 :data-card-key="row.original.key"
                                 :data-drop-before="row.original.key"
                                 :title="row.original.title"
                                 :aria-label="`${row.original.key}: ${row.original.title}, ${$t(`cards.detail.status.${row.original.status}`)}`"
-                                class="block w-0 min-w-0 flex-1 truncate py-1 text-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
-                                @click.stop.prevent="openCard(row.original.key)"
+                                class="block w-0 min-w-0 flex-1 truncate py-1 text-sm text-highlighted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+                                @click.stop.prevent="openCardKey === row.original.key ? startTitleEditing(row.original) : openCard(row.original.key)"
                                 @dragenter.prevent="showDropTarget(section, row.original.key)"
                                 @dragover.prevent="showDropTarget(section, row.original.key)"
                                 @drop.stop.prevent="dropCard(section, row.original.key, $event)"
                               >
                                 {{ row.original.title }}
-                              </NuxtLink>
-                              <UButton
-                                v-if="selectedCardKey === row.original.key && editingTitleCardKey !== row.original.key"
-                                :aria-label="$t('cards.backlog.editTitle')"
-                                icon="i-tabler-edit-filled"
-                                color="neutral"
-                                variant="ghost"
-                                size="xs"
-                                class="shrink-0"
-                                @click.stop="startTitleEditing(row.original)"
-                              />
+                              </a>
                             </div>
                           </div>
                         </div>
@@ -256,73 +284,47 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                       </span>
                     </template>
                     <template #epic-cell="{ row }">
-                      <UTooltip
+                      <NuxtLink
                         v-if="row.original.epic"
-                        :text="row.original.epic.title"
-                        :ui="{ content: 'h-auto max-w-xs', text: 'wrap-anywhere whitespace-normal' }"
+                        :to="epicLink(row.original.epic.key)"
+                        :title="row.original.epic.title"
+                        class="inline-flex h-6 max-w-56 items-center rounded-md bg-accented px-2 hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
                       >
-                        <NuxtLink
-                          :to="epicLink(row.original.epic.key)"
-                          class="inline-flex items-center gap-1 rounded font-mono text-xs whitespace-nowrap text-muted hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-                        >
-                          <UIcon
-                            name="i-tabler-bolt"
-                            class="size-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                          {{ row.original.epic.key }}
-                        </NuxtLink>
-                      </UTooltip>
+                        <CardEpicLabel
+                          :epic="row.original.epic"
+                          data-card-epic
+                        />
+                      </NuxtLink>
                     </template>
                     <template #status-cell="{ row }">
                       <UDropdownMenu
                         :items="statusItems(row.original)"
                         @click.stop
                       >
-                        <UBadge
-                          as="button"
+                        <button
                           type="button"
                           :aria-label="$t('cards.backlog.changeStatus', { key: row.original.key })"
-                          :color="statusColor(row.original.status)"
-                          variant="soft"
-                          size="sm"
-                          class="cursor-pointer gap-1"
-                          :class="{ 'opacity-60': updatingCardKey === row.original.key }"
+                          class="box-content inline-flex h-[22px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary"
+                          :class="[STATUS_PILL[row.original.status], { 'opacity-60': updatingCardKey === row.original.key }]"
+                          :data-status-pill="row.original.status"
                         >
-                          {{ $t(`cards.detail.status.${row.original.status}`) }}
-                          <UIcon
-                            name="i-tabler-chevron-down"
-                            class="size-3"
-                            aria-hidden="true"
+                          <CardStatusIcon
+                            :status="row.original.status"
+                            class="!size-3"
                           />
-                        </UBadge>
+                          <span
+                            class="sr-only md:not-sr-only md:whitespace-nowrap"
+                            data-status-label
+                          >{{ $t(`cards.detail.status.${row.original.status}`) }}</span>
+                        </button>
                       </UDropdownMenu>
-                    </template>
-                    <template #actions-cell="{ row }">
-                      <UDropdownMenu :items="moveItems(row.original)">
-                        <UButton
-                          :aria-label="$t('cards.backlog.move', { key: row.original.key })"
-                          icon="i-tabler-dots"
-                          color="neutral"
-                          variant="ghost"
-                          size="xs"
-                          class="size-6 shrink-0 p-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
-                          :disabled="Boolean(movingCardId)"
-                        />
-                      </UDropdownMenu>
-                    </template>
-                    <template #empty>
-                      <div class="px-4 py-4 text-sm text-muted">
-                        {{ $t('cards.backlog.emptySection', {
-                          section: $t(`cards.detail.backlogSection.${section}`)
-                        }) }}
-                      </div>
                     </template>
                   </UTable>
                 </div>
                 <div
                   v-if="(isDropTarget(section, null) || isBoundaryPreviewEnd(section)) && cardsBySection[section].length"
                   class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-0.5 items-center"
+                  data-boundary-preview
                 >
                   <span
                     class="absolute inset-0 bg-primary"
@@ -330,7 +332,8 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                   />
                   <span
                     v-if="isBoundaryPreviewEnd(section)"
-                    class="pointer-events-none relative z-20 ml-2 rounded-full border border-primary bg-primary px-2 py-0.5 text-xs font-medium text-white"
+                    data-boundary-count
+                    class="pointer-events-none relative z-20 ml-1.5 inline-flex h-5 items-center rounded-full bg-(--cf-button) px-2 text-[11px] font-semibold whitespace-nowrap text-white"
                   >
                     {{ $t('cards.backlog.cardsToMove', boundaryDrag?.cardKeys.length ?? 0) }}
                   </span>
@@ -347,7 +350,9 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
 
         <div
           v-if="sectionIndex < sectionOrder.length - 1"
-          class="group relative flex h-10 cursor-ns-resize items-center justify-center rounded-md px-2 touch-none transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary [@media(pointer:coarse)]:hidden"
+          class="group/divider flex h-6 cursor-ns-resize items-center gap-2 rounded-md text-dimmed touch-none focus-visible:outline-2 focus-visible:outline-primary hover:text-primary focus-visible:text-primary [@media(pointer:coarse)]:hidden"
+          :class="{ 'text-primary': isDraggingBoundary(section, sectionOrder[sectionIndex + 1]) }"
+          :data-active="isDraggingBoundary(section, sectionOrder[sectionIndex + 1])"
           :data-backlog-boundary="`${section}-${sectionOrder[sectionIndex + 1]}`"
           role="separator"
           aria-orientation="horizontal"
@@ -359,10 +364,23 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
           @pointerdown="startBoundaryDrag($event, section, sectionOrder[sectionIndex + 1]!)"
           @keydown="moveBoundaryWithKeyboard($event, section, sectionOrder[sectionIndex + 1]!)"
         >
-          <USeparator
-            class="w-full"
-            icon="i-tabler-arrows-move-vertical"
-            decorative
+          <span
+            class="h-px flex-1 bg-border"
+            aria-hidden="true"
+          />
+          <span
+            class="grid h-5 w-[34px] shrink-0 place-items-center rounded-full border border-default bg-elevated group-hover/divider:border-primary group-data-[active=true]/divider:border-primary group-data-[active=true]/divider:bg-tint"
+            data-boundary-handle
+            aria-hidden="true"
+          >
+            <UIcon
+              name="i-tabler-arrows-move-vertical"
+              class="size-3.5"
+            />
+          </span>
+          <span
+            class="h-px flex-1 bg-border"
+            aria-hidden="true"
           />
         </div>
       </template>

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { CardStatus } from '#shared/constants/card'
 
-defineProps<{ status: CardStatus }>()
+withDefaults(defineProps<{ status: CardStatus, size?: string }>(), { size: 'size-3.5' })
 </script>
 
 <template>
   <svg
     viewBox="0 0 14 14"
-    class="size-3.5 shrink-0"
+    class="shrink-0"
+    :class="size"
     :data-status-icon="status"
     aria-hidden="true"
   >

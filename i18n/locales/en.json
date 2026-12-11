@@ -53,6 +53,8 @@
       "createError": "We couldn't create the epic. Try again.",
       "assignError": "We couldn't change the epic. Try again.",
       "none": "No epic",
+      "change": "Change epic",
+      "open": "Open {key}",
       "linkedIssues": "Linked issues",
       "noIssues": "No issues are linked to this epic yet.",
       "progress": "{done} of {total} issues completed"
@@ -76,15 +78,17 @@
     "backlog": {
       "cardLabel": "Card",
       "hasSubtasks": "Has subtasks",
-      "emptySection": "No cards in {section}.",
+      "sectionEmpty": {
+        "ready": "Nothing ready yet. Drag issues here or move the divider.",
+        "refined": "Nothing refined yet. Drag issues here.",
+        "inbox": "Inbox is empty."
+      },
       "changeStatus": "Change the status of {key}",
       "confirmTitle": "Confirm title",
       "cancelTitleEditing": "Cancel title editing",
-      "move": "Move {key}",
+      "reorder": "Reorder {key}",
+      "reorderHint": "Use the up and down arrow keys to move this card within its section.",
       "cardsToMove": "1 card | {count} cards",
-      "moveUp": "Move up",
-      "moveDown": "Move down",
-      "moveTo": "Move to {section}",
       "moveBoundary": "Move cards between {from} and {to}",
       "moveError": {
         "title": "Card not moved",
@@ -97,14 +101,19 @@
     },
     "detail": {
       "emptyDescription": "No description yet.",
+      "descriptionPlaceholder": "Add a description… Markdown supported",
       "details": "Details",
-      "editTitle": "Edit card title",
       "confirmTitle": "Confirm title",
       "cancelTitleEditing": "Cancel title editing",
       "confirmDescription": "Save",
       "cancelDescriptionEditing": "Cancel",
       "changeStatus": "Change the status of {key}",
       "changeBacklogSection": "Change the backlog section of {key}",
+      "move": "Move {key}",
+      "moveTop": "Move to top",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "moveBottom": "Move to bottom",
       "moveError": {
         "title": "Card not moved",
         "description": "We couldn't move this card. Try again."
@@ -115,11 +124,22 @@
       },
       "statusLabel": "Status",
       "backlogSectionLabel": "Backlog section",
+      "sectionLabel": "Section",
       "projectLabel": "Project",
       "close": "Close card details",
+      "openPage": "Open page",
+      "type": {
+        "issue": "Issue",
+        "epic": "Epic",
+        "task": "Task"
+      },
       "loadError": "We couldn't load this card. Try again.",
       "tasks": {
         "title": "Subtasks",
+        "heading": "Tasks",
+        "empty": "No tasks. Break the work down when it helps.",
+        "progressCount": "{done} of {total}",
+        "progress": "{done} of {total} tasks done",
         "collapse": "Collapse subtasks",
         "expand": "Expand subtasks",
         "placeholder": "Add a task",
@@ -164,9 +184,10 @@
       "descriptionPlaceholder": "Describe what needs to be done.",
       "submit": "Create card",
       "inlineCreate": {
-        "label": "Create",
+        "label": "Add issue",
+        "ariaLabel": "Create issue in {section}",
         "placeholder": "What needs to be done?",
-        "submit": "Create"
+        "add": "add"
       },
       "cancel": "Cancel",
       "shortcut": {

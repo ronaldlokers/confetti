@@ -21,9 +21,6 @@ const breadcrumb = computed(() => [
   { label: props.project.name, to: `/projects/${props.project.id}` },
   { label: pageLabel.value }
 ])
-const isDesktop = ref<boolean>()
-const detailPanelWidth = ref(520)
-const resizingPanel = ref(false)
 const selectedCardKey = computed(() => {
   const value = route.query.card
   return typeof value === 'string' && value ? value : undefined
@@ -39,38 +36,41 @@ function closeCard() {
   return navigateTo({ query }, { replace: true })
 }
 
-function startPanelResize(event: PointerEvent) {
-  if (!isDesktop.value) return
+// The panel docks next to the list when the page body (not the viewport) has room for both.
+const PANEL_WIDTH = 440
+const MIN_LIST_WIDTH = 760
+const body = ref<HTMLElement>()
+const bodyWidth = ref(0)
+// ponytail: @vueuse/core is only a transitive dependency here, so a plain ResizeObserver stands in for useElementSize.
+let resizeObserver: ResizeObserver | undefined
+const docked = computed(() => bodyWidth.value >= PANEL_WIDTH + MIN_LIST_WIDTH)
+const dockedPanelOpen = computed(() => docked.value && Boolean(selectedCardKey.value))
 
-  const startX = event.clientX
-  const startWidth = detailPanelWidth.value
-  const handle = event.currentTarget as HTMLElement
-  const layout = handle.closest('[data-card-layout]')
-  const maximumPanelWidth = layout ? Math.max(360, layout.clientWidth - 496) : 800
-  handle.setPointerCapture(event.pointerId)
-
-  function resizePanel(moveEvent: PointerEvent) {
-    detailPanelWidth.value = Math.min(
-      Math.min(800, maximumPanelWidth),
-      Math.max(360, startWidth - (moveEvent.clientX - startX))
-    )
-  }
-
-  function stopResize() {
-    resizingPanel.value = false
-    handle.removeEventListener('pointermove', resizePanel)
-    handle.removeEventListener('pointerup', stopResize)
-    handle.removeEventListener('pointercancel', stopResize)
-  }
-
-  resizingPanel.value = true
-  handle.addEventListener('pointermove', resizePanel)
-  handle.addEventListener('pointerup', stopResize)
-  handle.addEventListener('pointercancel', stopResize)
+function closeDockedOnEscape(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || event.defaultPrevented || !dockedPanelOpen.value) return
+  if (document.querySelector('[role="menu"], [role="listbox"]')) return
+  if (event.target instanceof HTMLElement && event.target.closest('input, textarea, [contenteditable]')) return
+  void closeCard()
 }
 
 onMounted(() => {
-  isDesktop.value = window.matchMedia('(min-width: 1024px)').matches
+  document.addEventListener('keydown', closeDockedOnEscape)
+  if (!body.value) return
+  resizeObserver = new ResizeObserver(([entry]) => {
+    bodyWidth.value = entry?.contentRect.width ?? 0
+  })
+  resizeObserver.observe(body.value)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', closeDockedOnEscape)
+  resizeObserver?.disconnect()
+})
+
+// Return focus to the card's link when a docked panel closes, as the slideover does.
+watch(selectedCardKey, async (_key, previous) => {
+  if (_key || !previous || !docked.value) return
+  await nextTick()
+  document.querySelector<HTMLElement>(`a[data-card-key="${previous}"]`)?.focus()
 })
 
 // The board fills the panel body from md up; backlog and epics keep their natural height.
@@ -85,98 +85,82 @@ useSeoMeta({ title: props.project.name })
       {{ project.name }}
     </h1>
 
-    <UContainer
-      class="pt-2 pb-8"
-      :class="{ 'md:flex md:min-h-0 md:flex-1 md:flex-col md:pb-4': fillHeight }"
+    <div
+      ref="body"
+      class="flex flex-1"
+      :class="{ 'min-h-0': docked || fillHeight }"
+      data-project-body
     >
       <div
-        class="mt-2 flex-none"
-        :class="{ 'md:flex md:min-h-0 md:flex-1 md:flex-col': fillHeight }"
-        data-card-layout
-        :style="isDesktop && selectedCardKey && selectedTab === 'backlog' ? { paddingInlineEnd: `${detailPanelWidth}px` } : undefined"
+        class="flex min-w-0 flex-1 flex-col"
+        :class="{ 'min-h-0 overflow-y-auto': docked }"
       >
-        <div
-          class="flex items-stretch gap-4"
-          :class="{ 'md:min-h-0 md:flex-1': fillHeight }"
+        <UContainer
+          :class="[
+            selectedTab === 'backlog' ? 'max-w-none pt-5 pb-10 lg:px-6' : 'pt-2 pb-8',
+            { 'md:flex md:min-h-0 md:flex-1 md:flex-col md:pb-4': fillHeight }
+          ]"
         >
           <div
-            class="min-w-0 flex-1"
-            :class="{ 'md:flex md:min-h-0 md:flex-col': fillHeight }"
-          >
-            <ProjectsProjectBacklog
-              v-if="selectedTab === 'backlog'"
-              :project-id="project.id"
-              @select="selectCard"
-            />
-            <ProjectsProjectBoard
-              v-else-if="selectedTab === 'board'"
-              :project-id="project.id"
-              @select="selectCard"
-            />
-            <ProjectsProjectEpics
-              v-else
-              :project-id="project.id"
-            />
-          </div>
-          <aside
-            v-if="isDesktop && selectedCardKey && selectedTab === 'backlog'"
-            class="fixed top-14 end-0 bottom-0 z-30 overflow-hidden border-y border-s border-default bg-default shadow-xl"
-            :class="{ 'select-none': resizingPanel }"
-            :style="{ width: `${detailPanelWidth}px` }"
+            class="flex-none"
+            :class="{ 'mt-2': selectedTab !== 'backlog', 'md:flex md:min-h-0 md:flex-1 md:flex-col': fillHeight }"
+            data-card-layout
           >
             <div
-              class="absolute inset-y-0 start-0 z-10 flex w-3 -translate-x-1/2 cursor-col-resize items-center justify-center touch-none"
-              role="separator"
-              aria-orientation="vertical"
-              tabindex="0"
-              @pointerdown="startPanelResize"
+              class="flex items-stretch gap-4"
+              :class="{ 'md:min-h-0 md:flex-1': fillHeight }"
             >
-              <span class="h-12 w-0.5 rounded-full bg-border" />
+              <div
+                class="min-w-0 flex-1"
+                :class="{ 'md:flex md:min-h-0 md:flex-col': fillHeight }"
+              >
+                <ProjectsProjectBacklog
+                  v-if="selectedTab === 'backlog'"
+                  :project-id="project.id"
+                  @select="selectCard"
+                />
+                <ProjectsProjectBoard
+                  v-else-if="selectedTab === 'board'"
+                  :project-id="project.id"
+                  @select="selectCard"
+                />
+                <ProjectsProjectEpics
+                  v-else
+                  :project-id="project.id"
+                />
+              </div>
             </div>
-            <CardDetailPanel
-              :card-key="selectedCardKey"
-              @close="closeCard"
-            />
-          </aside>
-        </div>
+          </div>
+        </UContainer>
       </div>
 
-      <USlideover
-        v-if="isDesktop === false && selectedCardKey && selectedTab === 'backlog'"
-        :open="true"
-        side="right"
-        :transition="false"
-        :overlay="false"
-        :dismissible="false"
-        :close="false"
-        :ui="{ content: '!top-14 !bottom-0 !right-0 !w-[calc(100vw_-_3rem)] !max-w-[calc(100vw_-_3rem)] border-s border-t border-default', body: 'p-0' }"
-        @update:open="closeCard"
+      <aside
+        v-if="dockedPanelOpen && selectedCardKey"
+        class="min-h-0 w-[440px] shrink-0 overflow-hidden border-s border-default"
+        data-card-panel-docked
       >
-        <template #body>
-          <CardDetailPanel
-            :card-key="selectedCardKey"
-            @close="closeCard"
-          />
-        </template>
-      </USlideover>
+        <CardDetailPanel
+          :card-key="selectedCardKey"
+          @close="closeCard"
+        />
+      </aside>
+    </div>
 
-      <UModal
-        v-if="selectedCardKey && selectedTab !== 'backlog'"
-        :open="true"
-        :dismissible="true"
-        :close="false"
-        :ui="{ content: 'flex max-h-[calc(100vh-2rem)] flex-col sm:max-w-2xl', body: 'flex min-h-0 flex-1 overflow-hidden !p-0' }"
-        @update:open="closeCard"
-      >
-        <template #body>
-          <div class="h-[calc(100vh-2rem)] max-h-[calc(100vh-2rem)] w-full pb-4">
-            <CardDetailPanel
-              :card-key="selectedCardKey"
-              @close="closeCard"
-            />
-          </div>
-        </template>
-      </UModal>
-    </UContainer>
+    <USlideover
+      v-if="selectedCardKey && !docked"
+      :open="true"
+      side="right"
+      :close="false"
+      :ui="{ content: 'w-full sm:max-w-[440px] border-s border-default', body: 'min-h-0 flex-1 p-0 sm:p-0' }"
+      :content="{ onOpenAutoFocus: (event: Event) => event.preventDefault() }"
+      @update:open="closeCard"
+    >
+      <template #body>
+        <CardDetailPanel
+          :card-key="selectedCardKey"
+          @close="closeCard"
+        />
+      </template>
+    </USlideover>
   </AppPage>
 </template>

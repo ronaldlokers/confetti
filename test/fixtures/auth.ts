@@ -19,10 +19,19 @@ export async function createTestAccount(
     ...overrides
   }
 
-  await $fetch('/api/auth/sign-up/email', {
-    method: 'POST',
-    body: account
-  })
+  // Sign-up is rate limited (a few per ten seconds); short tests in a row can hit it, so wait it out.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await $fetch('/api/auth/sign-up/email', {
+        method: 'POST',
+        body: account
+      })
+      break
+    } catch (error) {
+      if (attempt >= 3 || (error as { statusCode?: number }).statusCode !== 429) throw error
+      await new Promise(resolve => setTimeout(resolve, 5000))
+    }
+  }
 
   return account
 }

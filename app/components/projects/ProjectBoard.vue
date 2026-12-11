@@ -24,11 +24,6 @@ function openCard(cardKey: string) {
   emit('select', cardKey)
 }
 
-function keyParts(key: string) {
-  const split = key.indexOf('-')
-  return { prefix: key.slice(0, split), number: key.slice(split) }
-}
-
 function startDragging(event: DragEvent, cardKey: string) {
   draggingCardKey.value = cardKey
   event.dataTransfer?.setData('text/plain', cardKey)
@@ -174,25 +169,18 @@ void store.loadBoard(props.projectId).catch(() => undefined)
               @dragstart="startDragging($event, card.key)"
               @dragend="stopDragging"
             >
-              <span
-                class="text-xs font-medium tabular-nums"
+              <CardKey
+                :card-key="card.key"
                 data-card-key
-              ><span class="font-semibold text-primary">{{ keyParts(card.key).prefix }}</span><span class="text-dimmed">{{ keyParts(card.key).number }}</span></span>
+              />
               <span class="text-sm/5 text-highlighted">
                 {{ card.title }}
               </span>
-              <span
+              <CardEpicLabel
                 v-if="card.epic"
-                class="flex min-w-0 items-center gap-1.5 text-xs text-muted"
+                :epic="card.epic"
                 data-card-epic
-              >
-                <span
-                  class="size-2 shrink-0 rounded-full"
-                  :style="{ backgroundColor: epicColor(card.epic.key) }"
-                  aria-hidden="true"
-                />
-                <span class="truncate">{{ card.epic.title }}</span>
-              </span>
+              />
             </NuxtLink>
           </template>
           <div
