@@ -90,6 +90,8 @@ test('exposes epic membership and progress data through the API response contrac
     .resolves.toMatchObject({ epic: { key: epic.key, title: epic.title }, status: 'done', project: params })
   await expect(getCardHandler(createEvent('GET', { key: epic.key })))
     .resolves.toMatchObject({ key: epic.key, tasks: [], issues: [{ key: issue.key, status: 'done', createdAt: expect.any(String) }] })
+  await expect(listEpicsHandler(createEvent('GET', params)))
+    .resolves.toMatchObject([{ key: epic.key, issueCount: 1, doneCount: 1, inProgressCount: 0 }])
 
   vi.mocked(requireUser).mockResolvedValue({ id: foreignOwnerId } as Awaited<ReturnType<typeof requireUser>>)
   await expect(listEpicsHandler(createEvent('GET', params))).rejects.toMatchObject({ statusCode: 404 })
@@ -122,6 +124,25 @@ test('creates, lists and edits project epics without exposing them in issue work
   await expect(moveBacklogCards(tx, ownerId, main!.id, { fromSection: 'inbox', toSection: 'refined', cardKeys: [inboxIssue.key] }))
     .resolves.toMatchObject([{ key: inboxIssue.key, backlogSection: 'refined' }])
   expect(task.parentCardId).toBe(issue.id)
+}))
+
+test('lists each epic with the progress of its linked issues', () => withProjects(async (tx, ownerId, _foreignOwnerId, [main]) => {
+  const epic = await createEpic(tx, ownerId, main!.id, epicInput)
+  const empty = await createEpic(tx, ownerId, main!.id, { ...epicInput, title: 'Empty' })
+  const todo = await createCard(tx, ownerId, main!.id, issueInput)
+  const todoToo = await createCard(tx, ownerId, main!.id, issueInput)
+  const active = await createCard(tx, ownerId, main!.id, issueInput)
+  const done = await createCard(tx, ownerId, main!.id, issueInput)
+  const unlinked = await createCard(tx, ownerId, main!.id, issueInput)
+  await updateCard(tx, ownerId, active.key, { status: 'in_progress' })
+  await updateCard(tx, ownerId, done.key, { status: 'done' })
+  await updateCard(tx, ownerId, unlinked.key, { status: 'done' })
+  for (const issue of [todo, todoToo, active, done]) await updateCardEpic(tx, ownerId, issue.key, { epicKey: epic.key })
+
+  await expect(listEpics(tx, main!.id, ownerId)).resolves.toMatchObject([
+    { key: epic.key, issueCount: 4, doneCount: 1, inProgressCount: 1 },
+    { key: empty.key, issueCount: 0, doneCount: 0, inProgressCount: 0 }
+  ])
 }))
 
 test('assigns, reassigns and clears an issue epic without changing its workflow or tasks', () => withProjects(async (tx, ownerId, _foreignOwnerId, [main]) => {

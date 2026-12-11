@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage, setup } from '@nuxt/test-utils/e2e'
+import { createPage, setup, waitForHydration } from '@nuxt/test-utils/e2e'
 import type { Page } from 'playwright-core'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
@@ -53,6 +53,8 @@ describe('application shell', async () => {
       await loginTestAccount(shared, account)
     }
     await shared.goto(new URL(path.replace(':id', projectId), shared.url()).href)
+    // The server-rendered page is visible before its shortcuts work; wait until the app is interactive.
+    await waitForHydration(shared, path, 'hydration')
     return { page: shared, projectId }
   }
 

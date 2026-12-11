@@ -81,6 +81,12 @@ useSeoMeta({ title: props.project.name })
 
 <template>
   <AppPage :breadcrumb="breadcrumb">
+    <template
+      v-if="selectedTab === 'epics'"
+      #actions
+    >
+      <ProjectsProjectEpicCreate :project-id="project.id" />
+    </template>
     <h1 class="sr-only">
       {{ project.name }}
     </h1>

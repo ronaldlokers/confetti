@@ -485,6 +485,8 @@ describe('card details', async () => {
     await issues.getByRole('button', { name: 'Add issue to CF-1' }).click()
     const field = menu.getByRole('combobox')
     await expect.poll(() => field.evaluate(el => el === document.activeElement)).toBe(true)
+    // The borderless search row draws no focus outline of its own.
+    expect(await field.evaluate(el => getComputedStyle(el).outlineStyle)).toBe('none')
     // The container keeps its hairline border colour while the input inside has focus.
     const panel = menu.locator('xpath=..')
     const shadow = await panel.evaluate(el => getComputedStyle(el).boxShadow)

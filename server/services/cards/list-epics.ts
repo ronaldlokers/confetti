@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, count, eq, isNotNull, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
@@ -17,5 +17,24 @@ export async function listEpics(database: Pick<Database, 'select'>, projectId: s
     .where(and(eq(card.projectId, projectId), eq(card.type, 'epic')))
     .orderBy(asc(card.rank))
 
-  return epics.map(epic => ({ ...epic, key: `${ownedProject.prefix}-${epic.number}` }))
+  // One grouped query for every epic's linked-issue progress (no per-epic lookups).
+  const progress = await database
+    .select({
+      epicId: card.epicId,
+      issueCount: count(),
+      doneCount: count(sql`case when ${card.status} = 'done' then 1 end`),
+      inProgressCount: count(sql`case when ${card.status} = 'in_progress' then 1 end`)
+    })
+    .from(card)
+    .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), isNotNull(card.epicId)))
+    .groupBy(card.epicId)
+  const byEpic = new Map(progress.map(row => [row.epicId, row]))
+
+  return epics.map(epic => ({
+    ...epic,
+    key: `${ownedProject.prefix}-${epic.number}`,
+    issueCount: byEpic.get(epic.id)?.issueCount ?? 0,
+    doneCount: byEpic.get(epic.id)?.doneCount ?? 0,
+    inProgressCount: byEpic.get(epic.id)?.inProgressCount ?? 0
+  }))
 }

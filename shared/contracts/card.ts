@@ -96,6 +96,14 @@ export const cardDetailResponseSchema = cardResponseSchema.extend({
   issues: z.array(cardSummaryResponseSchema).default([])
 })
 
+export const epicSummaryResponseSchema = cardSummaryResponseSchema.extend({
+  issueCount: z.int().nonnegative(),
+  doneCount: z.int().nonnegative(),
+  inProgressCount: z.int().nonnegative()
+})
+
+export const epicListResponseSchema = z.array(epicSummaryResponseSchema)
+
 export const cardListResponseSchema = z.array(cardSummaryResponseSchema)
 
 export const moveBacklogCardsResponseSchema = z.object({
@@ -112,4 +120,5 @@ export type UpdateCardInput = z.output<typeof updateCardSchema>
 export type MoveBacklogCardsInput = z.output<typeof moveBacklogCardsSchema>
 export type CardResponse = z.output<typeof cardResponseSchema>
 export type CardDetailResponse = z.output<typeof cardDetailResponseSchema>
+export type EpicSummaryResponse = z.output<typeof epicSummaryResponseSchema>
 export type CardSummaryResponse = z.output<typeof cardSummaryResponseSchema>
