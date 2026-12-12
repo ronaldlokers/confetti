@@ -77,7 +77,7 @@ describe('application shell', async () => {
     await page.keyboard.type('shell')
     await page.getByRole('option', { name: 'Shell project' }).first().click()
 
-    await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}`)
+    await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}/backlog`)
   })
 
   test('the palette theme item changes the color mode', async () => {
@@ -104,8 +104,11 @@ describe('application shell', async () => {
       () => nav.getByRole('link', { name: 'Board' }).getAttribute('href')
     ).toBe(`/projects/${projectId}/board`)
     await expect.poll(
-      () => nav.getByRole('link', { name: 'Backlog' }).getAttribute('href')
+      () => nav.getByRole('link', { name: 'Overview' }).getAttribute('href')
     ).toBe(`/projects/${projectId}`)
+    await expect.poll(
+      () => nav.getByRole('link', { name: 'Backlog' }).getAttribute('href')
+    ).toBe(`/projects/${projectId}/backlog`)
     await expect.poll(
       () => nav.getByRole('link', { name: 'Epics' }).getAttribute('href')
     ).toBe(`/projects/${projectId}/epics`)
@@ -115,6 +118,38 @@ describe('application shell', async () => {
     await expect.poll(
       () => nav.getByRole('link', { name: 'Epics' }).getAttribute('aria-current')
     ).toBeNull()
+  })
+
+  test.each([
+    ['/projects/:id', 'Overview', 'Backlog'],
+    ['/projects/:id/backlog', 'Backlog', 'Overview']
+  ])('the sidebar marks the active page on %s', async (path, active, inactive) => {
+    const { page } = await signIn(path)
+    const nav = page.getByRole('navigation', { name: 'Main navigation' })
+
+    await expect.poll(
+      () => nav.getByRole('link', { name: active }).getAttribute('aria-current')
+    ).toBe('page')
+    await expect.poll(
+      () => nav.getByRole('link', { name: inactive }).getAttribute('aria-current')
+    ).toBeNull()
+  })
+
+  test('the project overview links to the backlog', async () => {
+    const { page, projectId } = await signIn('/projects/:id')
+    expect(await page.getByRole('heading', { name: 'Shell project' }).isVisible()).toBe(true)
+
+    await page.getByRole('link', { name: 'Open backlog' }).click()
+    await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}/backlog`)
+    await expect.poll(
+      () => page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Backlog' }).getAttribute('aria-current')
+    ).toBe('page')
+  })
+
+  test('the backlog route shows the backlog, not the overview', async () => {
+    const { page } = await signIn('/projects/:id/backlog')
+    await expect.poll(() => page.getByRole('link', { name: 'Open backlog' }).count()).toBe(0)
+    await expect.poll(() => page.locator('[data-card-layout]').count()).toBe(1)
   })
 
   test('projects show their key prefix tile in the sidebar and the command palette', async () => {

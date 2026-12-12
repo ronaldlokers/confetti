@@ -21,7 +21,7 @@ const pageLabel = computed(() => t({
   epics: 'projects.epics.title'
 }[selectedTab.value]))
 const breadcrumb = computed(() => [
-  { label: props.project.name, to: `/projects/${props.project.id}` },
+  { label: props.project.name, to: `/projects/${props.project.id}/backlog` },
   { label: pageLabel.value }
 ])
 const selectedCardKey = computed(() => {

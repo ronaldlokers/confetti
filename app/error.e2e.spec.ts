@@ -110,17 +110,21 @@ describe('error page', async () => {
     }
 
     projectId = created.id
-    const response = await page.goto(
-      new URL(`/projects/${projectId}`, page.url()).href
-    )
 
-    expect(response?.status()).toBe(404)
-    await expect.poll(
-      () => page.getByRole('heading', { name: 'Uh oh! This page left the party' }).isVisible()
-    ).toBe(true)
-    await expect.poll(
-      () => page.getByText('Private project', { exact: true }).count()
-    ).toBe(0)
+    // Login is rate limited, so one account checks both project routes.
+    for (const suffix of ['', '/backlog']) {
+      const response = await page.goto(
+        new URL(`/projects/${projectId}${suffix}`, page.url()).href
+      )
+
+      expect(response?.status()).toBe(404)
+      await expect.poll(
+        () => page.getByRole('heading', { name: 'Uh oh! This page left the party' }).isVisible()
+      ).toBe(true)
+      await expect.poll(
+        () => page.getByText('Private project', { exact: true }).count()
+      ).toBe(0)
+    }
   })
 
   test('shows a generic page for an unexpected error', async () => {

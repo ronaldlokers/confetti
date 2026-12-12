@@ -91,7 +91,7 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
               </div>
               <div class="flex min-w-0 flex-[1_1_15rem] flex-col gap-0.5">
                 <NuxtLink
-                  :to="`/projects/${project.id}`"
+                  :to="`/projects/${project.id}/backlog`"
                   class="w-fit text-[17px] font-semibold text-highlighted"
                 >
                   {{ project.name }}
@@ -106,7 +106,7 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
               </div>
               <UButton
                 v-if="isEmpty(project)"
-                :to="`/projects/${project.id}`"
+                :to="`/projects/${project.id}/backlog`"
                 icon="i-tabler-plus"
                 color="neutral"
                 variant="outline"
@@ -197,7 +197,7 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
                 :aria-label="$t('projects.list.views', { name: project.name })"
               >
                 <UButton
-                  :to="`/projects/${project.id}`"
+                  :to="`/projects/${project.id}/backlog`"
                   color="neutral"
                   variant="outline"
                   :class="outlineClass"

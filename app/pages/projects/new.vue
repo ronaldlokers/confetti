@@ -74,7 +74,7 @@ async function createProject(event: FormSubmitEvent<Schema>) {
       body: event.data
     })
 
-    await navigateTo(`/projects/${project.id}`)
+    await navigateTo(`/projects/${project.id}/backlog`)
   } catch (cause) {
     const isPrefixConflict = typeof cause === 'object'
       && cause !== null

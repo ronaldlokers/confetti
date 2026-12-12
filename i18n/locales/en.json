@@ -54,6 +54,9 @@
       "jumpHint": "Press {shortcut} anywhere to jump between projects."
     },
     "detail": {
+      "overview": "Overview",
+      "overviewIntro": "The project overview is coming soon. For now, your work lives in the backlog.",
+      "openBacklog": "Open backlog",
       "newIssue": "New issue",
       "backlog": "Backlog",
       "backlogError": "We couldn't load this project's backlog. Try again.",

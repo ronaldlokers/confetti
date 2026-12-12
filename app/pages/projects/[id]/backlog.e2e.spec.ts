@@ -84,7 +84,7 @@ describe('project page', async () => {
       backlogSection
     })))
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto(new URL(`/projects/${createdProject.id}`, page.url()).href)
+    await page.goto(new URL(`/projects/${createdProject.id}/backlog`, page.url()).href)
     await waitForHydration(page, page.url(), 'hydration')
     return page
   }
@@ -107,7 +107,7 @@ describe('project page', async () => {
       { projectId, number: 2, rank: 2, title: 'No subtasks here' }
     ])
 
-    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
     const title = page.locator('[data-card-key="CF-1"]')
     const subtaskCell = title.locator('xpath=ancestor::td/following-sibling::td[1]')
     const icon = subtaskCell.locator('[class*="subtask"]')
@@ -159,7 +159,7 @@ describe('project page', async () => {
       { projectId, number: 5, rank: 5, title: 'In the inbox', backlogSection: 'inbox' }
     ])
 
-    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
     const backlog = page.locator('[data-backlog-list]')
     await expect.poll(
       () => backlog.locator('[data-backlog-section] [role="heading"]').allTextContents()
@@ -275,7 +275,7 @@ describe('project page', async () => {
     ])
 
     await page.setViewportSize({ width: 1280, height: 800 })
-    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
     const list = page.locator('[data-backlog-list]')
     const listWidth = async () => Math.round((await list.boundingBox())?.width ?? 0)
     const link = list.locator('a[data-card-key="CF-1"]')
@@ -328,7 +328,7 @@ describe('project page', async () => {
       { projectId, number: 2, rank: 2, title: 'Second ready', backlogSection: 'ready' }
     ])
     await page.setViewportSize({ width: 1600, height: 900 })
-    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
     const list = page.locator('[data-backlog-list]')
     const editor = list.locator('[data-card-row="CF-1"] textarea')
 
@@ -349,7 +349,7 @@ describe('project page', async () => {
     await expect.poll(() => list.locator('a[data-card-key="CF-1"]').textContent()).toContain('First renamed')
     // Editing never follows the title link to the card page.
     await page.waitForLoadState('networkidle')
-    expect(new URL(page.url()).pathname).toBe(`/projects/${projectId}`)
+    expect(new URL(page.url()).pathname).toBe(`/projects/${projectId}/backlog`)
 
     // Enter on the open card's focused title edits too; on another card it only opens that card.
     await list.locator('a[data-card-key="CF-1"]').focus()
@@ -385,7 +385,7 @@ describe('project page', async () => {
       { projectId, number: 3, rank: 3, title: 'Third ready', backlogSection: 'ready' }
     ])
     await page.setViewportSize({ width: 1600, height: 900 })
-    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
     const list = page.locator('[data-backlog-list]')
     const docked = page.locator('[data-card-panel-docked]')
     await list.locator('a[data-card-key="CF-1"]').click()
@@ -438,7 +438,7 @@ describe('project page', async () => {
     ])
 
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
     const backlog = page.locator('[data-backlog-list]')
     const refined = backlog.locator('[data-backlog-section="refined"]')
     const inbox = backlog.locator('[data-backlog-section="inbox"]')
@@ -511,7 +511,7 @@ describe('project page', async () => {
       { projectId, number: 3, rank: 3, title: 'Third ready', backlogSection: 'ready' }
     ])
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
     await waitForHydration(page, page.url(), 'hydration')
     const ready = page.locator('[data-backlog-section="ready"]')
     const order = () => ready.locator('[data-card-row]').evaluateAll(rows => rows.map(row => row.getAttribute('data-card-row')))
@@ -737,7 +737,7 @@ describe('project page', async () => {
     ])
     await database.insert(card).values({ projectId, number: 4, rank: 4, title: 'Fourth ready', backlogSection: 'ready' })
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto(new URL(`/projects/${projectId}?card=CF-2`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog?card=CF-2`, page.url()).href)
     const dialog = page.getByRole('dialog')
     const ready = page.locator('[data-backlog-section="ready"]')
     const order = () => ready.locator('[data-card-row]').evaluateAll(rows => rows.map(row => row.getAttribute('data-card-row')))
@@ -792,7 +792,7 @@ describe('project page', async () => {
     })
 
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto(new URL(`/projects/${projectId}?card=CF-1`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog?card=CF-1`, page.url()).href)
     const dialog = page.getByRole('dialog')
     const tasks = dialog.locator('[data-card-tasks]')
     await tasks.waitFor()
@@ -887,7 +887,7 @@ describe('project page', async () => {
       { projectId, number: 4, rank: 4, title: 'Third task', type: 'task', parentCardId: issue.id }
     ])
 
-    await page.goto(new URL(`/projects/${projectId}?card=CF-1`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog?card=CF-1`, page.url()).href)
     const list = page.getByRole('region', { name: 'Tasks' }).getByRole('list')
     const order = () => list.getByRole('link').allTextContents()
     await expect.poll(order).toEqual(['CF-2', 'CF-3', 'CF-4'])
@@ -969,7 +969,7 @@ describe('project page', async () => {
         status: 'done'
       }
     ])
-    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
     await waitForHydration(page, page.url(), 'hydration')
 
     await expect.poll(
@@ -1130,7 +1130,7 @@ describe('project page', async () => {
     await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href)
     await expect.poll(() => page.locator('[data-board-list]').isVisible()).toBe(true)
     await expect.poll(() => page.locator('[data-backlog-list]').count()).toBe(0)
-    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
     await expect.poll(() => page.locator('[data-backlog-list]').isVisible()).toBe(true)
 
     const readySectionToggle = ready.getByRole('button', { name: /^Ready/ })
@@ -1202,7 +1202,7 @@ describe('project page', async () => {
     await expect.poll(() => createdCardLink.getAttribute('href')).toBe('/cards/CF-5')
     const createdCardRow = inbox.locator('[data-card-row="CF-5"]').locator('xpath=ancestor::tr')
     await expect.poll(() => createdCardRow.getAttribute('style')).toContain('background-color')
-    await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}`)
+    await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}/backlog`)
 
     await createdCardRow.getByRole('button', { name: 'Change the status of CF-5' }).click()
     await page.getByRole('menuitemcheckbox', { name: 'In progress' }).click()

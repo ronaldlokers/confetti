@@ -146,8 +146,8 @@ describe('card activity', async () => {
 
   test('shows the activity in the backlog side panel', { timeout: 60_000 }, async () => {
     const projectId = await seedHistory(ownerId)
-    await page.goto(new URL(`/projects/${projectId}?card=ACT-1`, page.url()).href)
-    await waitForHydration(page, `/projects/${projectId}?card=ACT-1`, 'hydration')
+    await page.goto(new URL(`/projects/${projectId}/backlog?card=ACT-1`, page.url()).href)
+    await waitForHydration(page, `/projects/${projectId}/backlog?card=ACT-1`, 'hydration')
 
     await expect.poll(texts(page.getByRole('dialog'))).toEqual(expected)
   })

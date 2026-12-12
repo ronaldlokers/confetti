@@ -104,10 +104,10 @@ describe('create project page', { timeout: 30000 }, async () => {
     await page.getByRole('button', { name: 'Create project' }).click()
 
     await expect.poll(() => new URL(page.url()).pathname).toMatch(
-      /^\/projects\/[0-9a-f-]{36}$/
+      /^\/projects\/[0-9a-f-]{36}\/backlog$/
     )
 
-    const projectId = new URL(page.url()).pathname.split('/').at(-1)!
+    const projectId = new URL(page.url()).pathname.split('/').at(-2)!
     createdProjectId = projectId
     const [created] = await database
       .select({ name: project.name, prefix: project.prefix })
