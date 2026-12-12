@@ -36,12 +36,12 @@ export function useProjectBacklog(projectId: string) {
     {
       id: 'card',
       header: t('cards.backlog.cardLabel'),
-      meta: { class: { td: 'w-full py-0 ps-1 pe-2.5' } }
+      meta: { class: { td: 'w-full py-0 ps-1 pe-2.5 max-md:contents' } }
     },
     {
       id: 'subtasks',
       header: t('cards.detail.tasks.title'),
-      meta: { class: { th: 'w-px', td: 'w-px px-0 pe-2.5 py-0 text-center' } }
+      meta: { class: { th: 'w-px', td: 'w-px px-0 pe-2.5 py-0 text-center max-md:col-start-4 max-md:row-start-1 max-md:w-auto max-md:p-0' } }
     },
     {
       id: 'epic',
@@ -51,7 +51,7 @@ export function useProjectBacklog(projectId: string) {
     {
       id: 'status',
       header: t('cards.detail.statusLabel'),
-      meta: { class: { th: 'w-px', td: 'relative w-px ps-0 pe-2.5 py-0 text-right whitespace-nowrap' } }
+      meta: { class: { th: 'w-px', td: 'relative w-px ps-0 pe-2.5 py-0 text-right whitespace-nowrap max-md:col-start-5 max-md:row-start-1 max-md:w-auto max-md:p-0' } }
     }
   ]
   const backlogError = computed(() => projectStore.error)

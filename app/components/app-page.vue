@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import type { BreadcrumbItem } from '@nuxt/ui'
+import type { BreadcrumbItem, ButtonProps } from '@nuxt/ui'
 
 defineProps<{ breadcrumb: BreadcrumbItem[] }>()
+const { t } = useI18n()
+// Nuxt UI forwards attrs to the toggle button, but its prop type does not list aria-label.
+const toggle = { 'aria-label': t('navigation.open') } as ButtonProps
 </script>
 
 <template>
   <UDashboardPanel :ui="{ body: 'gap-0 p-0 sm:gap-0 sm:p-0' }">
     <template #header>
-      <UDashboardNavbar>
+      <UDashboardNavbar :toggle="toggle">
         <template #leading>
           <UBreadcrumb
             :items="breadcrumb"

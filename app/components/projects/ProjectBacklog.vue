@@ -133,7 +133,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
           <UCollapsible :default-open="true">
             <button
               type="button"
-              class="group flex h-9 w-full cursor-pointer items-center gap-2 rounded-md px-1 text-start focus-visible:outline-2 focus-visible:outline-primary"
+              class="group flex h-11 w-full md:h-9 cursor-pointer items-center gap-2 rounded-md px-1 text-start focus-visible:outline-2 focus-visible:outline-primary"
             >
               <span class="grid size-7 shrink-0 place-items-center text-dimmed">
                 <UIcon
@@ -187,20 +187,20 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                     :loading="backlogLoading"
                     :meta="{ style: { tr: row => backlogRowStyle(section, row, selectedCardKey) } }"
                     :ui="{
-                      tbody: 'divide-y divide-default',
+                      tbody: 'divide-y divide-default max-md:block',
                       root: 'relative overflow-visible',
-                      base: 'min-w-full overflow-visible',
-                      thead: 'h-0',
+                      base: 'min-w-full overflow-visible max-md:block',
+                      thead: 'h-0 max-md:hidden',
                       th: 'h-0 max-h-0 overflow-hidden p-0 text-[0px] leading-none',
                       empty: 'p-0',
                       separator: 'hidden',
-                      td: 'h-[45px]',
-                      tr: 'group transition-colors hover:bg-elevated focus-within:bg-elevated'
+                      td: 'h-[45px] max-md:h-auto',
+                      tr: 'group transition-colors hover:bg-elevated focus-within:bg-elevated max-md:grid max-md:grid-cols-[auto_auto_1fr_auto_auto] max-md:items-center max-md:gap-x-2 max-md:px-2 max-md:py-2.5'
                     }"
                   >
                     <template #card-cell="{ row }">
                       <div
-                        class="relative flex w-full min-w-0 cursor-grab items-center active:cursor-grabbing"
+                        class="relative flex w-full min-w-0 cursor-grab items-center active:cursor-grabbing max-md:contents"
                         :class="{ 'z-20': editingTitleCardKey === row.original.key }"
                         :data-card-row="row.original.key"
                         draggable="true"
@@ -224,12 +224,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                             {{ $t('cards.backlog.cardsToMove', boundaryDrag?.cardKeys.length ?? 0) }}
                           </span>
                         </div>
-                        <div class="flex w-full min-w-0 items-center gap-2.5">
+                        <div class="flex w-full min-w-0 items-center gap-2.5 max-md:contents">
                           <button
                             type="button"
                             :aria-label="$t('cards.backlog.reorder', { key: row.original.key })"
                             aria-describedby="backlog-reorder-hint"
-                            class="grid size-7 shrink-0 cursor-grab place-items-center rounded focus-visible:outline-2 focus-visible:outline-primary"
+                            class="grid size-7 shrink-0 cursor-grab place-items-center rounded focus-visible:outline-2 focus-visible:outline-primary max-md:col-start-1 max-md:row-span-2 max-md:row-start-1 max-md:self-start"
                             data-row-handle
                             @click.stop
                             @keydown="handleRowKeydown($event, row.original)"
@@ -243,9 +243,9 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                           </button>
                           <CardKey
                             :card-key="row.original.key"
-                            class="w-11 shrink-0"
+                            class="w-11 shrink-0 max-md:col-start-2 max-md:row-start-1"
                           />
-                          <div class="relative min-h-7 w-full min-w-0 flex-1 self-stretch">
+                          <div class="relative min-h-7 w-full min-w-0 flex-1 self-stretch max-md:col-span-4 max-md:col-start-2 max-md:row-start-2">
                             <div
                               v-if="editingTitleCardKey === row.original.key"
                               class="absolute inset-x-0 top-0 z-30"
@@ -350,7 +350,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                             class="!size-3"
                           />
                           <span
-                            class="sr-only md:not-sr-only md:whitespace-nowrap"
+                            class="whitespace-nowrap"
                             data-status-label
                           >{{ $t(`cards.detail.status.${row.original.status}`) }}</span>
                         </button>
