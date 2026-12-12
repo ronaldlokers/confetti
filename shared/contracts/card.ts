@@ -41,6 +41,11 @@ export const moveTaskSchema = z.strictObject({
   beforeTaskKey: cardKeySchema.nullable()
 })
 
+// `recent`: Done holds only cards finished lately; `all` adds the older ones.
+export const boardCardsQuerySchema = z.strictObject({
+  done: z.enum(['recent', 'all']).default('recent')
+})
+
 export const moveCardSchema = z.strictObject({
   backlogSection: cardBacklogSectionSchema,
   beforeCardKey: cardKeySchema.nullable(),
@@ -122,4 +127,5 @@ export type MoveBacklogCardsInput = z.output<typeof moveBacklogCardsSchema>
 export type CardResponse = z.output<typeof cardResponseSchema>
 export type CardDetailResponse = z.output<typeof cardDetailResponseSchema>
 export type EpicSummaryResponse = z.output<typeof epicSummaryResponseSchema>
+export type BoardDoneFilter = z.output<typeof boardCardsQuerySchema>['done']
 export type CardSummaryResponse = z.output<typeof cardSummaryResponseSchema>

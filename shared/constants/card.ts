@@ -8,3 +8,6 @@ export type CardStatus = (typeof CARD_STATUSES)[number]
 
 export const CARD_TYPES = ['issue', 'task', 'epic'] as const
 export type CardType = (typeof CARD_TYPES)[number]
+
+// The board's Done column shows cards finished within this many days; the rest sits behind "Show all".
+export const BOARD_DONE_RECENT_DAYS = 14

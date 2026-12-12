@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 
 import type { CardBacklogSection, CardStatus } from '#shared/constants/card'
 import type {
+  BoardDoneFilter,
   CardDetailResponse,
   CardResponse,
   CardSummaryResponse,
@@ -21,6 +22,7 @@ type ProjectState = {
   details: Record<string, CardDetailResponse>
   loaded: boolean
   boardLoaded: boolean
+  boardDone: BoardDoneFilter
   error?: ProjectStoreError
   boardError?: ProjectStoreError
 }
@@ -42,6 +44,8 @@ export const useProjectStore = defineStore('project', () => {
   const boardLoading = ref(false)
   const boardError = ref<ProjectStoreError>()
   const boardLoaded = ref(false)
+  /** `recent`: Done holds the last 14 days; `all` also the older cards. */
+  const boardDone = ref<BoardDoneFilter>('recent')
   const projectStates = new Map<string, ProjectState>()
   let requestVersion = 0
   let requestController: AbortController | undefined
@@ -94,6 +98,7 @@ export const useProjectStore = defineStore('project', () => {
       details: details.value,
       loaded: loaded.value,
       boardLoaded: boardLoaded.value,
+      boardDone: boardDone.value,
       error: error.value,
       boardError: boardError.value
     })
@@ -113,6 +118,7 @@ export const useProjectStore = defineStore('project', () => {
     loading.value = false
     loaded.value = state?.loaded ?? false
     boardLoaded.value = state?.boardLoaded ?? false
+    boardDone.value = state?.boardDone ?? 'recent'
     error.value = state?.error
     boardError.value = state?.boardError
   }
@@ -179,6 +185,7 @@ export const useProjectStore = defineStore('project', () => {
     boardError.value = undefined
     try {
       const summaries = await apiFetch<CardSummaryResponse[]>(`/api/v1/projects/${nextProjectId}/board/cards`, {
+        query: boardDone.value === 'all' ? { done: 'all' } : undefined,
         signal: controller.signal
       })
       if (projectId.value !== nextProjectId || boardRequestVersion !== currentRequest) return
@@ -195,6 +202,15 @@ export const useProjectStore = defineStore('project', () => {
       }
       if (boardRequestController === controller) boardRequestController = undefined
     }
+  }
+
+  // Done is filtered on the server, so switching between recent and all is a new request.
+  async function setBoardDone(done: BoardDoneFilter) {
+    if (!projectId.value || boardDone.value === done) return
+    cancelBoardRequest()
+    boardDone.value = done
+    boardLoaded.value = false
+    await loadBoard(projectId.value)
   }
 
   async function load(nextProjectId: string) {
@@ -327,6 +343,11 @@ export const useProjectStore = defineStore('project', () => {
           ...(input.status === undefined ? {} : { status: input.status })
         }
       : card)
+    // Done is ordered by completion, so a card finished here is the newest one.
+    if (input.status === 'done') {
+      const finished = boardCards.value.find(card => card.key === key)
+      if (finished) boardCards.value = [finished, ...boardCards.value.filter(card => card !== finished)]
+    }
     if (details.value[key]) {
       details.value = { ...details.value, [key]: { ...details.value[key], ...input, ...(input.status && { completedAt: input.status === 'done' ? new Date().toISOString() : null }) } }
     }
@@ -421,9 +442,14 @@ export const useProjectStore = defineStore('project', () => {
 
     const previousCards = boardCards.value
     const remainingCards = boardCards.value.filter(card => card.id !== currentCard.id)
-    const insertionIndex = input.beforeCardKey
-      ? remainingCards.findIndex(card => card.key === input.beforeCardKey)
-      : remainingCards.findLastIndex(card => card.status === input.status) + 1
+    // Done is ordered by completion, not rank: a card already there has nowhere else to go, and one moved in
+    // is the most recent, so it goes first.
+    if (currentCard.status === 'done' && input.status === 'done') return
+    const insertionIndex = input.status === 'done'
+      ? Math.max(remainingCards.findIndex(card => card.status === 'done'), 0)
+      : input.beforeCardKey
+        ? remainingCards.findIndex(card => card.key === input.beforeCardKey)
+        : remainingCards.findLastIndex(card => card.status === input.status) + 1
     if (insertionIndex < 0) return
 
     remainingCards.splice(insertionIndex, 0, { ...currentCard, status: input.status })
@@ -592,6 +618,8 @@ export const useProjectStore = defineStore('project', () => {
     boardError,
     load,
     loadBoard,
+    boardDone,
+    setBoardDone,
     refresh,
     loadCard,
     createCard,

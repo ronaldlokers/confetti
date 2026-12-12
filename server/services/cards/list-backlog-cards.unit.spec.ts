@@ -96,7 +96,7 @@ test('lists unfinished cards for an owned project in global rank order', async (
       await expect(listBacklogCards(transaction, ownedProject.id, otherOwnerId))
         .resolves.toBeUndefined()
 
-      const boardCards = await listBoardCards(transaction, ownedProject.id, ownerId)
+      const boardCards = await listBoardCards(transaction, ownedProject.id, ownerId, 'all')
       expect(boardCards?.map(card => ({ key: card.key, status: card.status }))).toEqual([
         { key: 'CF-3', status: 'done' },
         { key: 'CF-1', status: 'todo' }

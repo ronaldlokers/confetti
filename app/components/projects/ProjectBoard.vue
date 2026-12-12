@@ -7,7 +7,7 @@ import { useProjectStore } from '~/stores/project'
 const props = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ select: [cardKey: string] }>()
 const store = useProjectStore()
-const { boardCards, boardError, boardLoading } = storeToRefs(store)
+const { boardCards, boardDone, boardError, boardLoading } = storeToRefs(store)
 const { t } = useI18n()
 const toast = useToast()
 const draggingCardKey = ref<string>()
@@ -45,7 +45,9 @@ function dragOverColumn(event: DragEvent, status: CardStatus) {
       const shift = slot && slot.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING ? slotSpace : 0
       return event.clientY < box.top - shift + box.height / 2
     })
-  const beforeCardKey = next?.dataset.boardCard ?? null
+  // Done is ordered by completion: a card dropped there is the most recent, so the slot is always on top.
+  const firstCard = column.querySelector<HTMLElement>('[data-board-card]:not([data-board-card="' + draggingCardKey.value + '"])')
+  const beforeCardKey = (status === 'done' ? firstCard : next)?.dataset.boardCard ?? null
   if (dropTarget.value?.status === status && dropTarget.value.beforeCardKey === beforeCardKey) return
   dropTarget.value = { status, beforeCardKey }
 }
@@ -134,6 +136,16 @@ void store.loadBoard(props.projectId).catch(() => undefined)
             <span class="absolute left-3 top-1 size-1 rounded-full bg-confetti-cyan" />
             <span class="absolute left-5 top-3 h-0.5 w-1.5 rotate-30 bg-confetti-500" />
           </span>
+          <UButton
+            v-if="status === 'done' && !boardLoading"
+            class="ms-auto"
+            size="xs"
+            color="neutral"
+            variant="link"
+            data-done-toggle
+            :label="boardDone === 'all' ? $t('projects.detail.doneShowRecent') : $t('projects.detail.doneShowAll')"
+            @click="store.setBoardDone(boardDone === 'all' ? 'recent' : 'all').catch(() => undefined)"
+          />
         </header>
 
         <div

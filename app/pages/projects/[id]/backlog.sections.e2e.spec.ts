@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest'
 
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
+import { domainEvent } from '~~/server/database/schema/domain-event'
 import { project } from '~~/server/database/schema/project'
 import type { CardBacklogSection } from '#shared/constants/card'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
@@ -186,13 +187,24 @@ describe('backlog sections and layout', async () => {
       columns => columns.map(column => Math.round(column.getBoundingClientRect().top))
     )
     const ownerProjectId = created.id
-    await database.insert(card).values(Array.from({ length: 25 }, (_, index) => ({
+    const finished = await database.insert(card).values(Array.from({ length: 25 }, (_, index) => ({
       projectId: ownerProjectId,
       number: 100 + index,
       rank: 100 + index,
       title: `Finished ${index}`,
       backlogSection: 'ready' as const,
       status: 'done' as const
+    }))).returning({ id: card.id, number: card.number })
+    // The Done column only lists recently finished cards, so each of these was finished just now.
+    await database.insert(domainEvent).values(finished.map(row => ({
+      type: 'card.updated',
+      version: 1,
+      actorId: userId!,
+      projectId: ownerProjectId,
+      aggregateType: 'card',
+      aggregateId: row.id,
+      payload: { key: `CF-${row.number}`, changes: { status: 'done' } },
+      occurredAt: new Date()
     })))
     await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href)
     await page.setViewportSize({ width: 1280, height: 900 })
