@@ -87,6 +87,7 @@ export const cardSummaryResponseSchema = cardResponseSchema.omit({
 })
 
 export const cardDetailResponseSchema = cardResponseSchema.extend({
+  completedAt: z.iso.datetime().nullable().default(null),
   project: z.object({
     id: z.uuid(),
     name: z.string().trim().min(1).max(100)

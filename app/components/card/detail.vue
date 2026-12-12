@@ -282,6 +282,11 @@ const backlogSectionItems = computed(() => [CARD_BACKLOG_SECTIONS.map(backlogSec
         </span>
         <span>
           <b class="font-semibold text-highlighted">{{ $t('cards.detail.completed.title') }}</b>
+          <time
+            v-if="currentCard.completedAt"
+            :datetime="currentCard.completedAt"
+            data-card-completed-at
+          >{{ ' ' + formatDate(currentCard.completedAt, locale, timeZone) }}</time>
           · {{ allTasksDone ? $t('cards.detail.completed.allTasks', { count: currentCard.tasks.length }) : $t('cards.detail.completed.nice') }}
         </span>
       </p>

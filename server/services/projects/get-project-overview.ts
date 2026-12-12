@@ -3,18 +3,12 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { Database } from '#server/database'
 import { project } from '#server/database/schema/project'
 import { PROJECT_OVERVIEW_RECENT, PROJECT_OVERVIEW_WEEKS, type ProjectOverviewResponse } from '#shared/contracts/project-overview'
+import { statusEvents } from './status-events'
 import { resolveTimeZone } from '../../../app/utils/format-date'
 
 type OverviewDatabase = Pick<Database, 'select' | 'execute'>
 
 const DAY = 86_400_000
-
-// Every query is bounded by `domain_event_project_occurred_at_idx` (project_id, occurred_at) for the project filter;
-// the type and status filters run on those rows. Cards join by their uuid, so no query per card.
-const statusEvents = (projectId: string) => sql`
-  select e.id, e.aggregate_id, e.occurred_at, e.payload->'changes'->>'status' as status
-  from domain_event e
-  where e.project_id = ${projectId} and e.type = 'card.updated' and e.payload->'changes' ? 'status'`
 
 /**
  * What the overview derives from domain events, for an owned project (undefined when it is not theirs).

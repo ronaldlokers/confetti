@@ -7,6 +7,7 @@ import { afterAll, expect, test } from 'vitest'
 import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
+import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { getCard } from './get-card'
 
@@ -56,6 +57,57 @@ test('gets a card by key only for its project owner', async () => {
         projectName: 'Confetti'
       })
       await expect(getCard(transaction, 'CF-1', otherOwnerId)).resolves.toBeUndefined()
+      transaction.rollback()
+    })
+  } catch (error) {
+    if (error instanceof TransactionRollbackError) return
+    throw error
+  }
+
+  throw new Error('Test transaction was not rolled back')
+})
+
+test('completedAt is the latest move to done and nothing else', async () => {
+  try {
+    await database.transaction(async (transaction: DatabaseTransaction) => {
+      const ownerId = randomUUID()
+      await transaction.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
+      const [created] = await transaction.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' }).returning()
+      const projectId = created!.id
+      const cards = await transaction.insert(card).values([
+        { projectId, number: 1, rank: 1, title: 'Done', status: 'done' as const },
+        { projectId, number: 2, rank: 2, title: 'Reopened', status: 'done' as const },
+        { projectId, number: 3, rank: 3, title: 'Redone', status: 'done' as const },
+        { projectId, number: 4, rank: 4, title: 'Never moved', status: 'done' as const }
+      ]).returning({ id: card.id, number: card.number })
+      // CF-2's row still says done while its last status event reopened it: only the event condition can give null.
+      const idOf = (number: number) => cards.find(row => row.number === number)!.id
+      const event = (number: number, changes: Record<string, string>, at: string) => ({
+        type: 'card.updated',
+        version: 1,
+        actorId: ownerId,
+        projectId,
+        aggregateType: 'card',
+        aggregateId: idOf(number),
+        payload: { key: `CF-${number}`, changes },
+        occurredAt: new Date(at)
+      })
+      await transaction.insert(domainEvent).values([
+        event(1, { status: 'done' }, '2026-12-01T10:00:00Z'),
+        event(1, { title: 'Renamed' }, '2026-12-05T10:00:00Z'),
+        event(1, { description: 'More' }, '2026-12-06T10:00:00Z'),
+        event(2, { status: 'done' }, '2026-12-02T10:00:00Z'),
+        event(2, { status: 'todo' }, '2026-12-03T10:00:00Z'),
+        event(3, { status: 'done' }, '2026-12-02T10:00:00Z'),
+        event(3, { status: 'todo' }, '2026-12-03T10:00:00Z'),
+        event(3, { status: 'done' }, '2026-12-04T10:00:00Z')
+      ])
+
+      const completedAt = async (key: string) => (await getCard(transaction, key, ownerId))!.completedAt
+      await expect(completedAt('CF-1')).resolves.toBe('2026-12-01T10:00:00.000Z')
+      await expect(completedAt('CF-2')).resolves.toBeNull()
+      await expect(completedAt('CF-3')).resolves.toBe('2026-12-04T10:00:00.000Z')
+      await expect(completedAt('CF-4')).resolves.toBeNull()
       transaction.rollback()
     })
   } catch (error) {

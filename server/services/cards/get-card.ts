@@ -1,10 +1,11 @@
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
+import { statusEvents } from '../projects/status-events'
 
-type CardDatabase = Pick<Database, 'select'>
+type CardDatabase = Pick<Database, 'select' | 'execute'>
 
 export async function getCard(
   database: CardDatabase,
@@ -68,11 +69,20 @@ export async function getCard(
       )).orderBy(asc(card.rank))
     : []
 
+  // Done now, and the latest status change (not updated_at, which any edit moves) was the move to done.
+  const [latest] = result.status === 'done'
+    ? (await database.execute<{ status: string, occurred_at: Date }>(sql`
+        select s.status, s.occurred_at from (${statusEvents(result.projectId)}) s
+        where s.aggregate_id = ${result.id}::text order by s.occurred_at desc, s.id desc limit 1`)).rows
+    : []
+  const completedAt = latest?.status === 'done' ? new Date(latest.occurred_at).toISOString() : null
+
   const keyFor = (number: number) => `${result.keyPrefix}-${number}`
 
   return {
     ...result,
     key: keyFor(result.number),
+    completedAt,
     parentCardKey: parent ? keyFor(parent.number) : null,
     tasks: tasks.map(task => ({ ...task, key: keyFor(task.number) })),
     epic: epic ? { key: keyFor(epic.number), title: epic.title } : null,
