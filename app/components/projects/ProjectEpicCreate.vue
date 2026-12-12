@@ -20,6 +20,13 @@ function onCloseAutoFocus(event: Event) {
   button.value?.$el.focus()
 }
 
+// Ignored while typing and with modifiers; each page decides what C does.
+defineShortcuts({
+  c: () => {
+    open.value = true
+  }
+})
+
 watch(open, (isOpen) => {
   if (isOpen) return
   title.value = ''
@@ -75,9 +82,16 @@ function onDescriptionKeydown(event: KeyboardEvent) {
     <UButton
       ref="button"
       icon="i-tabler-plus"
+      aria-keyshortcuts="C"
       data-epic-new
     >
       {{ $t('projects.epics.new') }}
+      <UKbd
+        value="C"
+        variant="onPrimary"
+        class="hidden sm:inline-flex"
+        aria-hidden="true"
+      />
     </UButton>
     <template #content>
       <div

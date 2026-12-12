@@ -12,7 +12,10 @@ import type { CardResponse } from '#shared/contracts/card'
 
 const props = defineProps<{
   projectId: string
+  // The success toast links to the new card (for pages where it is not already on screen).
+  linkToast?: boolean
 }>()
+const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{
   created: [card: CardResponse]
 }>()
@@ -39,7 +42,6 @@ const state = reactive<Schema>({
 })
 
 const form = useTemplateRef<Form<typeof schema>>('form')
-const open = ref(false)
 const discardOpen = ref(false)
 const pending = ref(false)
 const error = ref('')
@@ -279,7 +281,10 @@ async function createCard(event: FormSubmitEvent<Schema>) {
     toast.add({
       title: t('cards.create.success.title'),
       description: t('cards.create.success.description', { key: card.key, title: card.title }),
-      color: 'success'
+      color: 'success',
+      actions: props.linkToast
+        ? [{ label: t('cards.create.success.view'), to: `/cards/${card.key}`, color: 'neutral', variant: 'outline' }]
+        : undefined
     })
     close()
     emit('created', card)
@@ -303,8 +308,6 @@ async function createCard(event: FormSubmitEvent<Schema>) {
     @update:open="setOpen"
     @close:prevent="requestClose"
   >
-    <slot />
-
     <template #body>
       <UForm
         ref="form"

@@ -1,0 +1,182 @@
+/// <reference types="node" />
+import { env } from 'node:process'
+
+import { createPage, setup, waitForHydration } from '@nuxt/test-utils/e2e'
+import { and, eq, or, sql } from 'drizzle-orm'
+import { afterAll, afterEach, describe, expect, test } from 'vitest'
+
+import { createDatabase } from '~~/server/database'
+import { user } from '~~/server/database/schema/auth'
+import { card } from '~~/server/database/schema/card'
+import { domainEvent } from '~~/server/database/schema/domain-event'
+import { project } from '~~/server/database/schema/project'
+import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+
+const databaseUrl = env.NUXT_DATABASE_URL
+
+if (!databaseUrl) {
+  throw new Error('NUXT_DATABASE_URL is required for E2E tests')
+}
+
+if (new URL(databaseUrl).pathname !== '/confetti_test') {
+  throw new Error('E2E tests require the confetti_test database')
+}
+
+const database = createDatabase(databaseUrl)
+let projectId: string | undefined
+let userId: string | undefined
+let email: string | undefined
+
+afterEach(async () => {
+  const createdProjectId = projectId
+  const createdUserId = userId
+  projectId = undefined
+  userId = undefined
+
+  if (createdProjectId || createdUserId) {
+    await database.transaction(async (transaction) => {
+      await transaction.execute(sql`set local session_replication_role = replica`)
+      await transaction.delete(domainEvent).where(or(
+        createdProjectId ? eq(domainEvent.projectId, createdProjectId) : undefined,
+        createdUserId ? eq(domainEvent.actorId, createdUserId) : undefined
+      ))
+      if (createdProjectId) {
+        await transaction.delete(card).where(eq(card.projectId, createdProjectId))
+        await transaction.delete(project).where(eq(project.id, createdProjectId))
+      }
+    })
+  }
+
+  if (email) {
+    await database.delete(user).where(eq(user.email, email))
+    email = undefined
+  }
+})
+
+afterAll(async () => {
+  await database.$client.end()
+})
+
+async function openProject(path: 'backlog' | 'board' | 'epics') {
+  const page = await createPage('/login')
+  const account = await createTestAccount()
+  email = account.email
+  await loginTestAccount(page, account)
+  const [owner] = await database.select().from(user).where(eq(user.email, account.email))
+  if (!owner) throw new Error('Project owner was not found')
+  userId = owner.id
+  const [createdProject] = await database.insert(project)
+    .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' }).returning()
+  if (!createdProject) throw new Error('Project was not returned')
+  projectId = createdProject.id
+  await database.insert(card).values({
+    projectId, number: 1, rank: 1, title: 'Existing card', backlogSection: 'ready'
+  })
+  const url = new URL(`/projects/${projectId}${path === 'backlog' ? '' : `/${path}`}`, page.url()).href
+  await page.goto(url)
+  await waitForHydration(page, url, 'hydration')
+  return page
+}
+
+type TestPage = Awaited<ReturnType<typeof openProject>>
+
+async function expectClosed(page: TestPage) {
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+}
+
+describe('new issue button and shortcut', async () => {
+  await setup({ browser: true })
+
+  test('the button and C open the dialog, Escape closes it and returns focus', { timeout: 60_000 }, async () => {
+    const page = await openProject('backlog')
+    const button = page.getByRole('button', { name: /New issue/ })
+
+    const hint = await button.locator('kbd').evaluate((element) => {
+      const style = getComputedStyle(element)
+      return { border: style.borderTopColor, transform: style.textTransform, text: element.textContent }
+    })
+    expect(hint).toEqual({ border: 'rgba(0, 0, 0, 0)', transform: 'none', text: 'C' })
+
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('dialog', { name: 'Create a card' }).waitFor()
+    await page.keyboard.press('Escape')
+    await expectClosed(page)
+    await expect.poll(() => button.evaluate(element => element === document.activeElement)).toBe(true)
+
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+    await page.keyboard.press('c')
+    await page.getByRole('dialog', { name: 'Create a card' }).waitFor()
+    await page.keyboard.press('Escape')
+    await expectClosed(page)
+  })
+
+  test('C typed into an input does not open the dialog', { timeout: 60_000 }, async () => {
+    const page = await openProject('backlog')
+    await page.getByRole('button', { name: 'Create issue in Inbox' }).click()
+    const input = page.getByPlaceholder('What needs to be done?')
+    await input.waitFor()
+    await input.focus()
+    await page.keyboard.type('cc')
+    const typed = () => page.evaluate(() => document.querySelector<HTMLInputElement>('[data-inline-create] input')?.value ?? null)
+    await expect.poll(typed).toBe('cc')
+    expect(await page.getByRole('dialog').count()).toBe(0)
+
+    await page.getByRole('button', { name: /New issue/ }).click()
+    const title = page.getByRole('dialog').getByRole('textbox', { name: 'Title' })
+    await title.fill('')
+    await title.focus()
+    await page.keyboard.type('cc')
+    await expect.poll(() => title.inputValue()).toBe('cc')
+    expect(await page.getByRole('dialog').count()).toBe(1)
+  })
+
+  test('creating from the board makes an Inbox card and a toast linking to it', { timeout: 60_000 }, async () => {
+    const page = await openProject('board')
+    await page.getByRole('button', { name: /New issue/ }).click()
+    await page.getByRole('dialog').getByRole('textbox', { name: 'Title' }).fill('From the board')
+    await page.getByRole('button', { name: 'Create card' }).click()
+    const link = page.getByRole('link', { name: 'View card' })
+    await link.waitFor()
+    expect(await link.getAttribute('href')).toBe('/cards/CF-2')
+    const [created] = await database.select().from(card)
+      .where(and(eq(card.projectId, projectId!), eq(card.title, 'From the board')))
+    expect(created?.backlogSection).toBe('inbox')
+  })
+
+  test('creating from the backlog shows the card in the Inbox without a reload', { timeout: 60_000 }, async () => {
+    const page = await openProject('backlog')
+    await page.evaluate(() => {
+      (window as unknown as { __marker: boolean }).__marker = true
+    })
+    await page.keyboard.press('c')
+    await page.getByRole('dialog').getByRole('textbox', { name: 'Title' }).fill('From the backlog')
+    await page.getByRole('button', { name: 'Create card' }).click()
+    await expectClosed(page)
+    await expect.poll(() => page.locator('[data-backlog-section="inbox"]').getByText('From the backlog').count()).toBe(1)
+    expect(await page.evaluate(() => (window as unknown as { __marker?: boolean }).__marker)).toBe(true)
+  })
+
+  test('C on the epics page opens the New epic popover, not the issue dialog', { timeout: 60_000 }, async () => {
+    const page = await openProject('epics')
+    expect(await page.getByRole('button', { name: /New issue/ }).count()).toBe(0)
+    await page.keyboard.press('c')
+    await expect.poll(() => page.getByRole('textbox', { name: 'Epic title' }).count()).toBe(1)
+    expect(await page.getByRole('dialog', { name: 'Create a card' }).count()).toBe(0)
+    await page.keyboard.press('Escape')
+    await page.getByRole('textbox', { name: 'Epic title' }).waitFor({ state: 'detached' })
+    await expect.poll(() => page.getByRole('button', { name: /New epic/ })
+      .evaluate(element => element === document.activeElement)).toBe(true)
+  })
+
+  test('the button is reachable at 390px', { timeout: 60_000 }, async () => {
+    const page = await openProject('backlog')
+    await page.setViewportSize({ width: 390, height: 800 })
+    const button = page.getByRole('button', { name: /New issue/ })
+    await button.waitFor()
+    const box = await button.boundingBox()
+    expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true)
+    await button.click()
+    await page.getByRole('dialog', { name: 'Create a card' }).waitFor()
+  })
+})

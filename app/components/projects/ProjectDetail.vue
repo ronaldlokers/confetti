@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import type { CardResponse } from '#shared/contracts/card'
 import type { ProjectResponse } from '#shared/contracts/project'
+import { useProjectStore } from '~/stores/project'
 
 const props = defineProps<{
   project: ProjectResponse
   initialTab: 'backlog' | 'board' | 'epics'
 }>()
 const route = useRoute()
+const store = useProjectStore()
 const { t } = useI18n()
 const selectedTab = computed(() => {
   if (route.path.endsWith('/board')) return 'board'
@@ -25,6 +28,12 @@ const selectedCardKey = computed(() => {
   const value = route.query.card
   return typeof value === 'string' && value ? value : undefined
 })
+
+// The store feeds both lists, so the new card shows up in the Inbox without a reload.
+async function addCreatedCard(card: CardResponse) {
+  store.upsertCard(card)
+  await store.refresh()
+}
 
 function selectCard(cardKey: string) {
   return navigateTo({ query: { ...route.query, card: cardKey } }, { replace: true })
@@ -81,11 +90,17 @@ useSeoMeta({ title: props.project.name })
 
 <template>
   <AppPage :breadcrumb="breadcrumb">
-    <template
-      v-if="selectedTab === 'epics'"
-      #actions
-    >
-      <ProjectsProjectEpicCreate :project-id="project.id" />
+    <template #actions>
+      <ProjectsProjectEpicCreate
+        v-if="selectedTab === 'epics'"
+        :project-id="project.id"
+      />
+      <ProjectsProjectNewIssue
+        v-else
+        :project-id="project.id"
+        :link-toast="selectedTab === 'board'"
+        @created="addCreatedCard"
+      />
     </template>
     <h1 class="sr-only">
       {{ project.name }}

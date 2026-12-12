@@ -3,7 +3,7 @@ import { env } from 'node:process'
 
 import { createPage, setup } from '@nuxt/test-utils/e2e'
 import type { Locator } from 'playwright-core'
-import { eq, or, sql } from 'drizzle-orm'
+import { and, eq, or, sql } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 
 import { createDatabase } from '~~/server/database'
@@ -332,8 +332,9 @@ describe('card details', async () => {
     return { page, id, issues, menu: page.locator('[data-epic-issue-menu]'), epicId: epic!.id, otherId: other!.id }
   }
 
-  const epicOf = async (key: number) => (await database.select({ epicId: card.epicId, backlogSection: card.backlogSection })
-    .from(card).where(eq(card.number, key)).then(rows => rows.find(Boolean)))!
+  // Scope by project: the test database keeps every earlier run's projects, each with its own card 5.
+  const epicOf = async (projectId: string, key: number) => (await database.select({ epicId: card.epicId, backlogSection: card.backlogSection })
+    .from(card).where(and(eq(card.projectId, projectId), eq(card.number, key))).then(rows => rows.find(Boolean)))!
 
   test('lists the issues of an epic like the tasks list', { timeout: 60_000 }, async () => {
     const { page, issues } = await seedEpic()
@@ -373,7 +374,7 @@ describe('card details', async () => {
   })
 
   test('links an existing issue from another epic through the add field', { timeout: 60_000 }, async () => {
-    const { page, issues, menu, epicId } = await seedEpic()
+    const { page, id, issues, menu, epicId } = await seedEpic()
     await issues.getByRole('button', { name: 'Add issue to CF-1' }).click()
     const field = menu.getByRole('combobox')
     await expect.poll(() => field.evaluate(el => el === document.activeElement)).toBe(true)
@@ -390,7 +391,7 @@ describe('card details', async () => {
     // The field clears and stays open for the next one.
     expect(await field.inputValue()).toBe('')
     expect(await field.evaluate(el => el === document.activeElement)).toBe(true)
-    expect((await epicOf(6)).epicId).toBe(epicId)
+    expect((await epicOf(id, 6)).epicId).toBe(epicId)
 
     await page.reload()
     await expect.poll(() => issues.getByRole('link', { name: 'CF-6 Needle in another epic, To do' }).isVisible()).toBe(true)
@@ -416,7 +417,7 @@ describe('card details', async () => {
   })
 
   test('picks with the keyboard and closes with Escape back on the add button', { timeout: 60_000 }, async () => {
-    const { page, issues, menu, epicId } = await seedEpic()
+    const { page, id, issues, menu, epicId } = await seedEpic()
     const add = issues.getByRole('button', { name: 'Add issue to CF-1' })
     await add.click()
     const field = menu.getByRole('combobox')
@@ -430,7 +431,8 @@ describe('card details', async () => {
     await expect.poll(() => menu.getByRole('option', { selected: true }).allTextContents()).toEqual([expect.stringContaining('CF-5')])
     await page.keyboard.press('Enter')
     await expect.poll(() => issues.getByRole('link', { name: 'CF-5 Loose issue, To do' }).isVisible()).toBe(true)
-    expect((await epicOf(5)).epicId).toBe(epicId)
+    // The link shows optimistically; the PATCH lands after it.
+    await expect.poll(async () => (await epicOf(id, 5)).epicId).toBe(epicId)
 
     await page.keyboard.press('Escape')
     await expect.poll(() => menu.count()).toBe(0)
