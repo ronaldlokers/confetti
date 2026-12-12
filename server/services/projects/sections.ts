@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto'
 
-import { and, asc, eq, gte, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
+import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { section } from '#server/database/schema/section'
-import { sectionNameInputSchema, type SectionNameInput } from '#shared/contracts/section'
-import { sectionCreatedEventSchema, sectionRenamedEventSchema } from '#shared/events/section'
+import { BOARD_SECTION_KEY } from '#shared/constants/card'
+import { moveSectionInputSchema, sectionNameInputSchema, type MoveSectionInput, type SectionNameInput } from '#shared/contracts/section'
+import { sectionCreatedEventSchema, sectionMovedEventSchema, sectionRenamedEventSchema } from '#shared/events/section'
 
 // Names and stored order of the sections every project starts with: the display order, top to bottom.
 const DEFAULT_SECTIONS = [
@@ -20,6 +22,20 @@ export class SectionNotFoundError extends Error {
   constructor() {
     super('Section not found in project')
     this.name = 'SectionNotFoundError'
+  }
+}
+
+export class SectionPositionTargetNotFoundError extends Error {
+  constructor() {
+    super('Position target not found')
+    this.name = 'SectionPositionTargetNotFoundError'
+  }
+}
+
+export class SectionPinnedError extends Error {
+  constructor() {
+    super('The section that feeds the board stays at the top')
+    this.name = 'SectionPinnedError'
   }
 }
 
@@ -141,5 +157,75 @@ export async function renameSection(database: Pick<Database, 'transaction'>, act
     }))
 
     return { ...existing, name }
+  })
+}
+
+/**
+ * Puts a section above `beforeKey` (at the bottom for null) and renumbers the positions 0..n-1. Card ranks are
+ * project-wide and the card moves assume they run in section order, so the cards are renumbered to follow the
+ * new order (the same rank values, handed out again; no card events, since no card moved within its section).
+ * Writes `section.moved` in the same transaction, none when the order stays as it is.
+ * Undefined when the project is not the owner's or has no such section; throws when `beforeKey` is unknown.
+ * Returns the sections in their new order.
+ */
+export async function moveSection(database: Pick<Database, 'transaction'>, actorId: string, projectId: string, key: string, input: MoveSectionInput) {
+  const { beforeKey } = moveSectionInputSchema.parse(input)
+
+  return database.transaction(async (transaction) => {
+    if (!await lockOwnedProject(transaction, projectId, actorId)) return undefined
+
+    const sections = await transaction.select(sectionColumns).from(section)
+      .where(eq(section.projectId, projectId))
+      .orderBy(asc(section.position))
+    const moved = sections.find(item => item.key === key)
+    if (!moved) return undefined
+    // The section that feeds the board stays on top: it cannot move, and nothing goes above it.
+    if (key === BOARD_SECTION_KEY || beforeKey === BOARD_SECTION_KEY) throw new SectionPinnedError()
+    if (beforeKey !== null && (beforeKey === key || !sections.some(item => item.key === beforeKey))) {
+      throw new SectionPositionTargetNotFoundError()
+    }
+
+    const others = sections.filter(item => item.key !== key)
+    const index = beforeKey === null ? others.length : others.findIndex(item => item.key === beforeKey)
+    const ordered = [...others.slice(0, index), moved, ...others.slice(index)].map((item, position) => ({ ...item, position }))
+    const changed = ordered.filter((item, position) => item.position !== sections[position]!.position || item.key !== sections[position]!.key)
+    if (!changed.length) return ordered
+
+    const positions = sql.join(ordered.map(item => sql`when ${section.key} = ${item.key} then cast(${item.position} as integer)`), sql.raw(' '))
+    await transaction.update(section)
+      .set({ position: sql`case ${positions} end` })
+      .where(eq(section.projectId, projectId))
+
+    const positionOf = new Map(ordered.map(item => [item.key, item.position]))
+    const cards = await transaction.select({ id: card.id, rank: card.rank, backlogSection: card.backlogSection })
+      .from(card).where(eq(card.projectId, projectId)).orderBy(asc(card.rank))
+    const slots = cards.map(item => item.rank)
+    // Stable: cards of one section keep their order.
+    const renumbered = cards.toSorted((a, b) => positionOf.get(a.backlogSection)! - positionOf.get(b.backlogSection)!)
+      .map((item, index) => ({ id: item.id, previousRank: item.rank, rank: slots[index]! }))
+      .filter(item => item.previousRank !== item.rank)
+
+    if (renumbered.length) {
+      // Ranks are unique per project: lift the changed ones out of the way first.
+      const offset = cards.length + Math.max(...slots)
+      const ids = renumbered.map(item => item.id)
+      await transaction.execute(sql`update ${card} set "rank" = "rank" + ${offset} where ${inArray(card.id, ids)}`)
+      const ranks = sql.join(renumbered.map(item => sql`when ${card.id} = ${item.id} then ${item.rank}`), sql.raw(' '))
+      await transaction.execute(sql`update ${card} set "rank" = case ${ranks} else "rank" end where ${inArray(card.id, ids)}`)
+    }
+
+    await transaction.insert(domainEvent).values(sectionMovedEventSchema.parse({
+      id: randomUUID(),
+      type: 'section.moved',
+      version: 1,
+      actorId,
+      projectId,
+      aggregateType: 'section',
+      aggregateId: key,
+      payload: { key, name: moved.name, previousPosition: moved.position, position: positionOf.get(key)! },
+      occurredAt: new Date()
+    }))
+
+    return ordered
   })
 }

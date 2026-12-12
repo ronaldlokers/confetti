@@ -32,10 +32,12 @@ describe('buildProjectTimeline', () => {
     const entries = entriesOf([
       event('section.created', { key, name: 'Sprint 13' }, '2026-12-09T10:00:00Z'),
       event('section.created', { key: 'b', name: 'Sprint 14' }, '2026-12-09T10:01:00Z'),
-      event('section.renamed', { key: 'inbox', name: 'Triage', previousName: 'Inbox' }, '2026-12-09T10:02:00Z')
+      event('section.renamed', { key: 'inbox', name: 'Triage', previousName: 'Inbox' }, '2026-12-09T10:02:00Z'),
+      event('section.moved', { key, name: 'Sprint 13', previousPosition: 3, position: 0 }, '2026-12-09T10:03:00Z')
     ])
     // Newest first, as the timeline shows them.
     expect(entries.map(entry => [entry.keypath, entry.params, entry.subjects, entry.count])).toEqual([
+      ['projects.timeline.sectionMoved', { name: 'Sprint 13' }, [], 1],
       ['projects.timeline.sectionRenamed', { name: 'Triage', previousName: 'Inbox' }, [], 1],
       ['projects.timeline.sectionCreated', { name: 'Sprint 14' }, [], 1],
       ['projects.timeline.sectionCreated', { name: 'Sprint 13' }, [], 1]

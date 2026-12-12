@@ -120,6 +120,7 @@
       "unknownCard": "a card that no longer exists",
       "sectionCreated": "added the section {name}",
       "sectionRenamed": "renamed the section {previousName} to {name}",
+      "sectionMoved": "moved the section {name}",
       "merged": {
         "created": "created {count} cards in {section}: {cards}",
         "createdEpic": "created {count} epics: {cards}",
@@ -228,6 +229,14 @@
         "cancel": "Cancel",
         "actions": "Actions for {section}",
         "rename": "Rename section",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "reorder": "Reorder {section}",
+        "moved": "Moved {section} to position {position} of {total}.",
+        "moveError": {
+          "title": "Section not moved",
+          "description": "We couldn't move this section. Try again."
+        },
         "renameLabel": "Section name",
         "collapse": "Collapse {section}",
         "expand": "Expand {section}"
