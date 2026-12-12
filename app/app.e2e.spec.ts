@@ -11,6 +11,7 @@ import { createDatabase } from '~~/server/database'
 import { user } from '~~/server/database/schema/auth'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -42,10 +43,12 @@ describe('application shell', async () => {
     const [created] = await database.insert(project)
       .values({ ownerId: owner!.id, name: 'Shell project', prefix: 'SP' })
       .returning()
+    await createDefaultSections(database, created!.id)
     projectId = created!.id
     const [other] = await database.insert(project)
       .values({ ownerId: owner!.id, name: 'Sibling', prefix: 'SB' })
       .returning()
+    await createDefaultSections(database, other!.id)
     otherProjectId = other!.id
   })
 

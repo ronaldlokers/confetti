@@ -10,6 +10,7 @@ import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { listBacklogCards } from './list-backlog-cards'
 import { listBoardCards } from './list-board-cards'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -41,6 +42,8 @@ test('lists unfinished cards for an owned project in global rank order', async (
           { ownerId, name: 'Empty', prefix: 'EM' }
         ])
         .returning({ id: project.id, prefix: project.prefix })
+      await createDefaultSections(transaction, ownedProject!.id)
+      await createDefaultSections(transaction, emptyProject!.id)
 
       if (!ownedProject || !emptyProject) {
         throw new Error('Projects were not returned after creation')

@@ -9,6 +9,7 @@ import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { getProject } from './get-project'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -42,6 +43,8 @@ test('gets a project only for its owner', async () => {
         throw new Error('Project was not returned after creation')
       }
 
+      await createDefaultSections(transaction, created.id)
+
       await expect(getProject(transaction, created.id, ownerId)).resolves.toMatchObject({
         id: created.id,
         ownerId
@@ -67,6 +70,8 @@ test('counts open, in progress and done issues of the project only', async () =>
         { ownerId, name: 'Confetti', prefix: 'CF' },
         { ownerId, name: 'Other', prefix: 'OT' }
       ]).returning()
+      await createDefaultSections(transaction, created!.id)
+      await createDefaultSections(transaction, other!.id)
       const rows = [
         { type: 'epic', status: 'todo' },
         { type: 'issue', status: 'todo' },

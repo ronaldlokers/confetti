@@ -9,6 +9,7 @@ import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { project } from '~~/server/database/schema/project'
+import { section } from '~~/server/database/schema/section'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -45,6 +46,7 @@ export function registerCleanup(take: () => CreatedRows) {
           ))
         if (projectId) {
           await transaction.delete(card).where(eq(card.projectId, projectId))
+          await transaction.delete(section).where(eq(section.projectId, projectId))
           await transaction.delete(project).where(eq(project.id, projectId))
         }
       })

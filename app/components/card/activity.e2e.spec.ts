@@ -14,6 +14,7 @@ import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') {
@@ -47,6 +48,7 @@ afterAll(async () => {
 // Seeds CF-style history for ACT-1 and returns the project id and actor id.
 async function seedHistory(ownerId: string) {
   const [created] = await database.insert(project).values({ ownerId, prefix: 'ACT', name: 'Activity' }).returning()
+  await createDefaultSections(database, created!.id)
   if (!created) throw new Error('Project not created')
   projectIds.push(created.id)
   const projectId = created.id

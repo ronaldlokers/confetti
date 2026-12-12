@@ -9,6 +9,8 @@ import type { CardBacklogSection, CardStatus } from '../../../shared/constants/c
 import { user } from './auth'
 import { card } from './card'
 import { project } from './project'
+import { section } from './section'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -34,6 +36,7 @@ beforeEach(async () => {
   }
 
   projectId = createdProject.id
+  await createDefaultSections(database, projectId)
 })
 
 afterEach(async () => {
@@ -97,6 +100,24 @@ test.each([
       status: status as CardStatus
     })
   ).rejects.toThrow()
+})
+
+test('rejects a card in a section that only exists in another project', async () => {
+  const [other] = await database.insert(project).values({ ownerId, name: 'Other', prefix: 'OT' }).returning()
+  const key = randomUUID()
+  await database.insert(section).values({ projectId: other!.id, key, name: 'Sprint', position: 0 })
+
+  try {
+    await expect(
+      database.insert(card).values({ projectId, number: 1, rank: 1, title: 'Wrong project', backlogSection: key as CardBacklogSection })
+    ).rejects.toThrow()
+    await expect(
+      database.insert(card).values({ projectId: other!.id, number: 1, rank: 1, title: 'Right project', backlogSection: key as CardBacklogSection })
+    ).resolves.toBeDefined()
+  } finally {
+    await database.delete(card).where(eq(card.projectId, other!.id))
+    await database.delete(project).where(eq(project.id, other!.id))
+  }
 })
 
 test('keeps a project referenced by a card', async () => {

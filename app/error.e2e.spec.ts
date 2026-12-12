@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
 
 import { createDatabase } from '~~/server/database'
 import { user } from '~~/server/database/schema/auth'
+import { createDefaultSections } from '#server/services/projects/sections'
 import { project } from '~~/server/database/schema/project'
 import {
   createTestAccount,
@@ -95,6 +96,8 @@ describe('error page', async () => {
     if (!created) {
       throw new Error('Project was not returned after creation')
     }
+
+    await createDefaultSections(database, created.id)
 
     projectId = created.id
 

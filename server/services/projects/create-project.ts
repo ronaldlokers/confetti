@@ -6,6 +6,7 @@ import { project } from '#server/database/schema/project'
 import type { CreateProjectInput } from '#shared/contracts/project'
 import { createProjectSchema } from '#shared/contracts/project'
 import { projectCreatedEventSchema } from '#shared/events/project'
+import { createDefaultSections } from './sections'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -33,6 +34,8 @@ export async function createProject(
     if (!created) {
       throw new ProjectPrefixConflictError()
     }
+
+    await createDefaultSections(transaction, created.id)
 
     const event = projectCreatedEventSchema.parse({
       id: randomUUID(),

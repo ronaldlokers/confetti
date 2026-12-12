@@ -11,6 +11,7 @@ import { createDatabase } from '~~/server/database'
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
 import { project } from '~~/server/database/schema/project'
+import { createDefaultSections } from '~~/server/services/projects/sections'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 
 const databaseUrl = env.NUXT_DATABASE_URL
@@ -129,6 +130,8 @@ describe('project list', { timeout: 30000 }, async () => {
       { ownerId, name: 'Quiet', prefix: 'QT', updatedAt }
     ]).returning({ id: project.id })
     projectIds.push(counted!.id, quiet!.id)
+    await createDefaultSections(database, counted!.id)
+    await createDefaultSections(database, quiet!.id)
     const [, , inProgress] = await database.insert(card).values([
       { projectId: counted!.id, number: 1, rank: 1, type: 'epic', title: 'An epic', updatedAt },
       { projectId: counted!.id, number: 2, rank: 2, title: 'Todo issue', updatedAt },
@@ -180,6 +183,7 @@ describe('project list', { timeout: 30000 }, async () => {
     const [created] = await database.insert(project).values({ ownerId, name: 'A project with a rather long name to wrap', prefix: 'LONG' })
       .returning({ id: project.id })
     projectIds.push(created!.id)
+    await createDefaultSections(database, created!.id)
     await database.insert(card).values({ projectId: created!.id, number: 1, rank: 1, title: 'A card with a very long title that has to truncate on a phone', status: 'in_progress' })
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(new URL('/', page.url()).href)

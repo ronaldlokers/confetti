@@ -11,6 +11,7 @@ import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { box, seedCardPage } from '~~/test/helpers/card-page'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -59,6 +60,8 @@ describe('card details', async () => {
     if (!createdProject) {
       throw new Error('Project was not returned after creation')
     }
+
+    await createDefaultSections(database, createdProject.id)
 
     projectId = createdProject.id
     await database.insert(card).values({

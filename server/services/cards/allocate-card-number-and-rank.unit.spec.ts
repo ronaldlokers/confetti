@@ -9,6 +9,7 @@ import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { allocateCardNumberAndRank } from './allocate-card-number-and-rank'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -35,6 +36,8 @@ beforeEach(async () => {
   if (!createdProject) {
     throw new Error('Project was not returned after creation')
   }
+
+  await createDefaultSections(database, createdProject.id)
 
   projectId = createdProject.id
 })
