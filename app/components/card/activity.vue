@@ -5,6 +5,7 @@ import { useProjectStore } from '~/stores/project'
 
 const props = defineProps<{ cardKey: string, subject: ActivitySubject, panel?: boolean }>()
 const { t, locale } = useI18n()
+const timeZone = useTimeZone()
 const store = useProjectStore()
 
 // Refetch after every successful card mutation; the server writes the event, so it has to be read back.
@@ -133,7 +134,7 @@ const badgeTone = {
         <time
           class="text-xs whitespace-nowrap text-dimmed"
           :datetime="entry.occurredAt"
-        >{{ formatDate(entry.occurredAt, locale) }}</time>
+        >{{ formatDate(entry.occurredAt, locale, timeZone) }}</time>
       </li>
     </ol>
   </section>

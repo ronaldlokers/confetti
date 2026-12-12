@@ -5,6 +5,7 @@ import { useProjectStore } from '~/stores/project'
 
 const props = defineProps<{ card: CardDetailResponse, panel?: boolean }>()
 const { t, locale } = useI18n()
+const timeZone = useTimeZone()
 const toast = useToast()
 const projectStore = useProjectStore()
 const route = useRoute()
@@ -377,13 +378,13 @@ const backlogSectionItems = computed(() => [CARD_BACKLOG_SECTIONS.map(backlogSec
           {{ $t('cards.detail.createdLabel') }}
         </dt>
         <dd class="max-md:hidden">
-          <time :datetime="currentCard.createdAt">{{ formatDate(currentCard.createdAt, locale) }}</time>
+          <time :datetime="currentCard.createdAt">{{ formatDate(currentCard.createdAt, locale, timeZone) }}</time>
         </dd>
         <dt class="text-dimmed max-md:hidden">
           {{ $t('cards.detail.updatedLabel') }}
         </dt>
         <dd class="max-md:hidden">
-          <time :datetime="currentCard.updatedAt">{{ formatDate(currentCard.updatedAt, locale) }}</time>
+          <time :datetime="currentCard.updatedAt">{{ formatDate(currentCard.updatedAt, locale, timeZone) }}</time>
         </dd>
       </template>
     </dl>
