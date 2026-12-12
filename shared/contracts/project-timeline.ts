@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { cardResponseSchema } from './card'
 import { cardTimelineEventSchema } from './card-timeline'
 import { createProjectSchema } from './project'
+import { sectionNameSchema, sectionResponseSchema } from './section'
 
 export const PROJECT_TIMELINE_DEFAULT_LIMIT = 20
 export const PROJECT_TIMELINE_MAX_LIMIT = 100
@@ -15,6 +16,18 @@ export const projectTimelineQuerySchema = z.object({
 const projectCreatedEventSchema = cardTimelineEventSchema.options[0].extend({
   type: z.literal('project.created'),
   payload: createProjectSchema
+})
+
+const sectionKey = sectionResponseSchema.shape.key
+
+const sectionCreatedEventSchema = cardTimelineEventSchema.options[0].extend({
+  type: z.literal('section.created'),
+  payload: z.object({ key: sectionKey, name: sectionNameSchema })
+})
+
+const sectionRenamedEventSchema = cardTimelineEventSchema.options[0].extend({
+  type: z.literal('section.renamed'),
+  payload: z.object({ key: sectionKey, name: sectionNameSchema, previousName: sectionResponseSchema.shape.name })
 })
 
 const entryFields = {
@@ -31,7 +44,9 @@ export const projectTimelineEventSchema = z.discriminatedUnion('type', [
   updated.extend(entryFields),
   deleted.extend(entryFields),
   subtask.extend(entryFields),
-  projectCreatedEventSchema.extend(entryFields)
+  projectCreatedEventSchema.extend(entryFields),
+  sectionCreatedEventSchema.extend(entryFields),
+  sectionRenamedEventSchema.extend(entryFields)
 ])
 
 export const projectTimelineResponseSchema = z.object({

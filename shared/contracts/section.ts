@@ -11,3 +11,11 @@ export const sectionListResponseSchema = z.object({ items: z.array(sectionRespon
 
 export type SectionResponse = z.output<typeof sectionResponseSchema>
 export type SectionListResponse = z.output<typeof sectionListResponseSchema>
+
+// Trimmed first, so a name of only spaces is blank and fails min(1).
+export const sectionNameSchema = z.string().trim().min(1).max(50)
+
+/** Body of POST /sections and PATCH /sections/:key. */
+export const sectionNameInputSchema = z.object({ name: sectionNameSchema })
+
+export type SectionNameInput = z.output<typeof sectionNameInputSchema>

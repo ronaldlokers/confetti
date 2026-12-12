@@ -27,6 +27,21 @@ const build = (events: TimelineInput[], zone?: string) => buildProjectTimeline([
 const entriesOf = (events: TimelineInput[], zone?: string) => build(events, zone).days.flatMap(day => day.entries)
 
 describe('buildProjectTimeline', () => {
+  test('section events become their own lines, never merged and without a card subject', () => {
+    const key = 'f2b0ff2a-a8a4-4b8b-8f43-58e4a5b8d7a1'
+    const entries = entriesOf([
+      event('section.created', { key, name: 'Sprint 13' }, '2026-12-09T10:00:00Z'),
+      event('section.created', { key: 'b', name: 'Sprint 14' }, '2026-12-09T10:01:00Z'),
+      event('section.renamed', { key: 'inbox', name: 'Triage', previousName: 'Inbox' }, '2026-12-09T10:02:00Z')
+    ])
+    // Newest first, as the timeline shows them.
+    expect(entries.map(entry => [entry.keypath, entry.params, entry.subjects, entry.count])).toEqual([
+      ['projects.timeline.sectionRenamed', { name: 'Triage', previousName: 'Inbox' }, [], 1],
+      ['projects.timeline.sectionCreated', { name: 'Sprint 14' }, [], 1],
+      ['projects.timeline.sectionCreated', { name: 'Sprint 13' }, [], 1]
+    ])
+  })
+
   test('uses the card activity sentences with the card as subject, linked to its page', () => {
     const [entry] = entriesOf([update('CF-12', { status: 'done' }, '2026-12-09T10:00:00Z', { status: 'in_progress' })])
     expect(entry).toMatchObject({

@@ -1,4 +1,7 @@
+import { z } from 'zod'
+
 import { createProjectSchema } from '#shared/contracts/project'
+import { sectionNameSchema, sectionResponseSchema } from '#shared/contracts/section'
 
 import { draftsFor, type ActivityEntry, type ActivityInput } from './card-activity'
 import { dayKey } from './format-date'
@@ -51,6 +54,19 @@ function subjectOf(event: TimelineInput): TimelineSubject {
   return { key: known?.key, label: known && (known.title ? `${known.key} ${known.title}` : known.key) }
 }
 
+const sectionEventPayload = z.object({ name: sectionNameSchema, previousName: sectionResponseSchema.shape.name.optional() })
+
+// "added the section Sprint 13" / "renamed the section Inbox to Triage"; never merged, since each names a section.
+function sectionDraft(event: TimelineInput) {
+  if (event.type !== 'section.created' && event.type !== 'section.renamed') return
+  const payload = sectionEventPayload.safeParse(event.payload)
+  if (!payload.success) return
+  const { name, previousName } = payload.data
+  return event.type === 'section.created' || !previousName
+    ? { key: 'sectionCreated', icon: 'i-tabler-plus', params: { name } }
+    : { key: 'sectionRenamed', icon: 'i-tabler-pencil', params: { name, previousName } }
+}
+
 /**
  * Maps the API's newest-first events to day groups of readable entries. Sentences come from the card
  * activity logic with the card itself as the subject. Consecutive events of the same kind by the same actor
@@ -67,6 +83,23 @@ export function buildProjectTimeline(events: readonly TimelineInput[], timeZone?
         start = { id: event.id, actor: event.actor.name, occurredAt: event.occurredAt, ...payload.data }
         continue
       }
+    }
+    const sectionLine = sectionDraft(event)
+    if (sectionLine) {
+      entries.push({
+        id: event.id,
+        actor: event.actor.name,
+        actorId: event.actor.id,
+        occurredAt: event.occurredAt,
+        icon: sectionLine.icon,
+        tone: 'neutral',
+        keypath: `projects.timeline.${sectionLine.key}`,
+        params: sectionLine.params,
+        subjects: [],
+        count: 1,
+        kind: event.id
+      })
+      continue
     }
     const subject = subjectOf(event)
     for (const [index, draft] of draftsFor(event, event.card?.type === 'epic' ? 'epic' : 'issue').entries()) {
