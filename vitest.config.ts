@@ -26,6 +26,8 @@ export default defineConfig(() => {
     },
     test: {
       env: testEnv,
+      // One worker count for both projects: vitest refuses to run projects with different maxWorkers in one group.
+      maxWorkers: 4,
       projects: [
         {
           test: {
@@ -40,8 +42,7 @@ export default defineConfig(() => {
             globalSetup: ['./test/e2e-global-setup.ts'],
             include: ['**/*.e2e.spec.ts'],
             environment: 'node',
-            fileParallelism: true,
-            maxWorkers: 4
+            fileParallelism: true
           }
         }
       ]
