@@ -1,7 +1,8 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage, setup, waitForHydration } from '@nuxt/test-utils/e2e'
+import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
+import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 
@@ -36,7 +37,7 @@ afterAll(async () => {
 })
 
 describe('navigation drawer', async () => {
-  await setup({ browser: true })
+  await setupE2e()
 
   test('opens from the menu button on a phone, navigates, and closes with Escape back to the button', { timeout: 60_000 }, async () => {
     const page = await createPage('/login')

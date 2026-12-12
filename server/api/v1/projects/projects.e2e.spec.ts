@@ -1,7 +1,8 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage, setup } from '@nuxt/test-utils/e2e'
+import { createPage } from '@nuxt/test-utils/e2e'
+import { setupE2e } from '~~/test/e2e'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 
@@ -41,7 +42,7 @@ afterAll(async () => {
 })
 
 describe('project privacy', async () => {
-  await setup({ browser: true })
+  await setupE2e()
 
   test('keeps a private project hidden from anonymous and other users', async () => {
     const ownerAccount = await createTestAccount({ name: 'Project Owner' })

@@ -2,7 +2,8 @@
 import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
 
-import { createPage, setup, waitForHydration } from '@nuxt/test-utils/e2e'
+import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
+import { setupE2e } from '~~/test/e2e'
 import { eq, inArray, sql } from 'drizzle-orm'
 import type { Page } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
@@ -95,7 +96,7 @@ const expected = [
 ]
 
 describe('card activity', async () => {
-  await setup({ browser: true })
+  await setupE2e()
 
   let ownerId: string
   let page: Page

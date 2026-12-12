@@ -1,7 +1,8 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage, setup, waitForHydration } from '@nuxt/test-utils/e2e'
+import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
+import { setupE2e } from '~~/test/e2e'
 import { and, eq, or, sql } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 
@@ -85,7 +86,7 @@ async function expectClosed(page: TestPage) {
 }
 
 describe('new issue button and shortcut', async () => {
-  await setup({ browser: true })
+  await setupE2e()
 
   test('the button and C open the dialog, Escape closes it and returns focus', { timeout: 60_000 }, async () => {
     const page = await openProject('backlog')
