@@ -12,7 +12,8 @@ import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { CardProjectNotFoundError, createCard, createEpic } from './create-card'
 import { CardEpicValidationError } from './update-card-epic'
-import { createDefaultSections } from '#server/services/projects/sections'
+import { createDefaultSections, SectionNotFoundError } from '#server/services/projects/sections'
+import { insertSectionAt } from '~~/test/helpers/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -188,5 +189,24 @@ test('rejects an epic key from another project or one that is not an epic', asyn
     await expect(create(foreignEpic.key)).rejects.toBeInstanceOf(CardEpicValidationError)
     await expect(create(issue.key)).rejects.toBeInstanceOf(CardEpicValidationError)
     await expect(create('CF-999')).rejects.toBeInstanceOf(CardEpicValidationError)
+  })
+})
+
+test('creates a card in a stored section of the project and rejects one that is not', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const actorId = await createActor(transaction)
+    const projectId = await createOwnedProject(transaction, actorId)
+    const sprint = await insertSectionAt(transaction, projectId, 'Sprint 13', 1)
+    const [other] = await transaction.insert(project).values({ ownerId: actorId, name: 'Other', prefix: 'OT' }).returning({ id: project.id })
+    const foreignKey = await insertSectionAt(transaction, other!.id, 'Foreign', 0)
+
+    const created = await createCard(transaction, actorId, projectId, { title: 'In sprint', description: null, backlogSection: sprint })
+
+    expect(created.backlogSection).toBe(sprint)
+    for (const backlogSection of ['nope', foreignKey]) {
+      await expect(createCard(transaction, actorId, projectId, { title: 'Nowhere', description: null, backlogSection }))
+        .rejects.toBeInstanceOf(SectionNotFoundError)
+    }
+    expect(await transaction.select().from(card).where(eq(card.projectId, projectId))).toHaveLength(1)
   })
 })

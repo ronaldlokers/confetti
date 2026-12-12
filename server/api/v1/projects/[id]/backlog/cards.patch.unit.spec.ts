@@ -7,6 +7,7 @@ import {
   BacklogCardsNotFoundError,
   moveBacklogCards
 } from '#server/services/cards/move-backlog-cards'
+import { SectionNotFoundError } from '#server/services/projects/sections'
 import { requireUser } from '#server/utils/require-user'
 import handler from './cards.patch'
 
@@ -115,7 +116,8 @@ test.each([
 
 test.each([
   { error: new BacklogCardsNotFoundError(), statusCode: 404 },
-  { error: new BacklogCardsConflictError(), statusCode: 409 }
+  { error: new BacklogCardsConflictError(), statusCode: 409 },
+  { error: new SectionNotFoundError(), statusCode: 422 }
 ])('maps movement errors to $statusCode', async ({ error, statusCode }) => {
   vi.mocked(moveBacklogCards).mockRejectedValue(error)
 

@@ -9,8 +9,9 @@ import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
-import { createDefaultSections } from '#server/services/projects/sections'
+import { createDefaultSections, SectionNotFoundError } from '#server/services/projects/sections'
 import { project } from '#server/database/schema/project'
+import { insertSectionAt } from '~~/test/helpers/sections'
 import {
   BacklogCardsConflictError,
   BacklogCardsNotFoundError,
@@ -268,5 +269,97 @@ test('rolls back every card when an event cannot be stored', async () => {
       { number: 6, rank: 6, section: 'inbox' },
       { number: 7, rank: 7, section: 'inbox' }
     ])
+  })
+})
+
+// Ready, Sprint A, Refined, Sprint B, Inbox: the extra sections have uuid keys and sit between the defaults.
+async function createFiveSections(transaction: DatabaseTransaction) {
+  const { ownerId, otherOwnerId, projectId } = await createBacklog(transaction)
+  await transaction.delete(domainEvent).where(eq(domainEvent.projectId, projectId))
+  await transaction.delete(card).where(eq(card.projectId, projectId))
+  const sprintA = await insertSectionAt(transaction, projectId, 'Sprint A', 1)
+  const sprintB = await insertSectionAt(transaction, projectId, 'Sprint B', 3)
+
+  await transaction.insert(card).values([
+    { projectId, number: 1, rank: 1, title: 'Ready', backlogSection: 'ready' },
+    { projectId, number: 2, rank: 2, title: 'A one', backlogSection: sprintA },
+    { projectId, number: 3, rank: 3, title: 'A two', backlogSection: sprintA },
+    { projectId, number: 4, rank: 4, title: 'Refined', backlogSection: 'refined' },
+    { projectId, number: 5, rank: 5, title: 'B one', backlogSection: sprintB },
+    { projectId, number: 6, rank: 6, title: 'Inbox', backlogSection: 'inbox' }
+  ])
+
+  return { ownerId, otherOwnerId, projectId, sprintA, sprintB }
+}
+
+test('moves a boundary up across sections that exist only in the project, by stored position', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId, sprintA, sprintB } = await createFiveSections(transaction)
+
+    await moveBacklogCards(transaction, ownerId, projectId, {
+      fromSection: sprintA,
+      toSection: 'ready',
+      cardKeys: ['CF-2', 'CF-3', 'CF-4']
+    })
+
+    expect((await orderedCards(transaction, projectId)).map(item => [item.number, item.section])).toEqual([
+      [1, 'ready'], [2, 'ready'], [3, 'ready'], [4, 'ready'], [5, sprintB], [6, 'inbox']
+    ])
+  })
+})
+
+test('moves a boundary down into the next section by stored position', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId, sprintA, sprintB } = await createFiveSections(transaction)
+
+    // Only cards at or above Sprint B may move down, and the last of them go first.
+    await moveBacklogCards(transaction, ownerId, projectId, {
+      fromSection: sprintB,
+      toSection: 'inbox',
+      cardKeys: ['CF-5']
+    })
+    await moveBacklogCards(transaction, ownerId, projectId, {
+      fromSection: 'ready',
+      toSection: sprintA,
+      cardKeys: ['CF-1']
+    })
+
+    expect((await orderedCards(transaction, projectId)).map(item => [item.number, item.section])).toEqual([
+      [1, sprintA], [2, sprintA], [3, sprintA], [4, 'refined'], [5, 'inbox'], [6, 'inbox']
+    ])
+  })
+})
+
+test('moves cards into an empty section at its stored position', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId, sprintA, sprintB } = await createFiveSections(transaction)
+    const empty = await insertSectionAt(transaction, projectId, 'Empty', 2)
+
+    await moveBacklogCards(transaction, ownerId, projectId, {
+      fromSection: 'refined',
+      toSection: empty,
+      cardKeys: ['CF-4']
+    })
+
+    expect((await orderedCards(transaction, projectId)).map(item => [item.number, item.section])).toEqual([
+      [1, 'ready'], [2, sprintA], [3, sprintA], [4, empty], [5, sprintB], [6, 'inbox']
+    ])
+  })
+})
+
+test('rejects a section that is not in the project', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId } = await createFiveSections(transaction)
+    const other = await createBacklog(transaction)
+    const foreignKey = await insertSectionAt(transaction, other.projectId, 'Foreign', 0)
+
+    for (const missing of [randomUUID(), foreignKey]) {
+      await expect(moveBacklogCards(transaction, ownerId, projectId, {
+        fromSection: 'refined', toSection: missing, cardKeys: ['CF-4']
+      })).rejects.toBeInstanceOf(SectionNotFoundError)
+      await expect(moveBacklogCards(transaction, ownerId, projectId, {
+        fromSection: missing, toSection: 'ready', cardKeys: ['CF-4']
+      })).rejects.toBeInstanceOf(SectionNotFoundError)
+    }
   })
 })

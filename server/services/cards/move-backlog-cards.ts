@@ -6,10 +6,10 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
-import { CARD_BACKLOG_SECTIONS } from '#shared/constants/card'
 import type { MoveBacklogCardsInput } from '#shared/contracts/card'
 import { moveBacklogCardsSchema } from '#shared/contracts/card'
 import { cardMovedEventSchema } from '#shared/events/card'
+import { sectionPositions } from '../projects/sections'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -34,8 +34,6 @@ export async function moveBacklogCards(
   input: MoveBacklogCardsInput
 ) {
   const values = moveBacklogCardsSchema.parse(input)
-  const fromIndex = CARD_BACKLOG_SECTIONS.indexOf(values.fromSection)
-  const toIndex = CARD_BACKLOG_SECTIONS.indexOf(values.toSection)
 
   return database.transaction(async (transaction) => {
     const [ownedProject] = await transaction
@@ -48,7 +46,14 @@ export async function moveBacklogCards(
       throw new BacklogCardsNotFoundError()
     }
 
-    if (fromIndex === toIndex) {
+    // Section order is the stored position, whatever the number of sections.
+    const positions = await sectionPositions(transaction, projectId, values.fromSection, values.toSection)
+    const fromPosition = positions.get(values.fromSection)!
+    const toPosition = positions.get(values.toSection)!
+    // Position 0 is the top of the backlog: moving to a smaller position moves up.
+    const movingUp = toPosition < fromPosition
+
+    if (fromPosition === toPosition) {
       throw new BacklogCardsConflictError()
     }
 
@@ -69,10 +74,10 @@ export async function moveBacklogCards(
 
     const movedCards = selectedCards.filter(item => item !== undefined)
     const isSourceSection = (section: typeof values.fromSection) => {
-      const sectionIndex = CARD_BACKLOG_SECTIONS.indexOf(section)
-      return toIndex > fromIndex
-        ? sectionIndex <= fromIndex
-        : sectionIndex >= fromIndex
+      const sectionPosition = positions.get(section)!
+      return movingUp
+        ? sectionPosition >= fromPosition
+        : sectionPosition <= fromPosition
     }
 
     if (movedCards.some(item =>
@@ -84,7 +89,7 @@ export async function moveBacklogCards(
     const sourceCards = projectCards.filter(item =>
       item.type === 'issue' && item.status !== 'done' && isSourceSection(item.backlogSection)
     )
-    const expectedCards = toIndex > fromIndex
+    const expectedCards = movingUp
       ? sourceCards.slice(0, movedCards.length)
       : sourceCards.slice(-movedCards.length)
 
@@ -101,13 +106,13 @@ export async function moveBacklogCards(
     let insertionIndex: number
 
     if (targetCards.length) {
-      const target = toIndex > fromIndex ? targetCards.at(-1) : targetCards[0]
+      const target = movingUp ? targetCards.at(-1) : targetCards[0]
       const targetIndex = reorderedCards.findIndex(item => item.id === target?.id)
-      insertionIndex = toIndex > fromIndex ? targetIndex + 1 : targetIndex
+      insertionIndex = movingUp ? targetIndex + 1 : targetIndex
     } else {
       insertionIndex = reorderedCards.findIndex(item =>
         item.type === 'issue' && item.status !== 'done'
-        && CARD_BACKLOG_SECTIONS.indexOf(item.backlogSection) < toIndex
+        && positions.get(item.backlogSection)! > toPosition
       )
 
       if (insertionIndex < 0) insertionIndex = reorderedCards.length

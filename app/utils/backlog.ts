@@ -1,18 +1,18 @@
-import { CARD_BACKLOG_DISPLAY_ORDER, type CardBacklogSection } from '#shared/constants/card'
 import type { CardSummaryResponse } from '#shared/contracts/card'
 
 export function boundaryPreview(
   sourceCards: CardSummaryResponse[],
-  upperSection: CardBacklogSection,
-  lowerSection: CardBacklogSection,
+  sectionOrder: string[],
+  upperSection: string,
+  lowerSection: string,
   movingDown: boolean,
   pointerY: number,
   getRow: (cardKey: string) => HTMLElement | null
 ) {
-  const upperIndex = CARD_BACKLOG_DISPLAY_ORDER.indexOf(upperSection)
-  const lowerIndex = CARD_BACKLOG_DISPLAY_ORDER.indexOf(lowerSection)
+  const upperIndex = sectionOrder.indexOf(upperSection)
+  const lowerIndex = sectionOrder.indexOf(lowerSection)
   const cardsToInspect = sourceCards.filter((card) => {
-    const sectionIndex = CARD_BACKLOG_DISPLAY_ORDER.indexOf(card.backlogSection)
+    const sectionIndex = sectionOrder.indexOf(card.backlogSection)
     return movingDown ? sectionIndex >= lowerIndex : sectionIndex <= upperIndex
   })
   const crossedCards = cardsToInspect.filter((card) => {
@@ -32,19 +32,20 @@ export function boundaryPreview(
 }
 
 export interface BacklogCardMove {
-  backlogSection: CardBacklogSection
+  backlogSection: string
   beforeCardKey: string | null
 }
 
 // One keyboard step for a picked-up card: within its section, or across the neighbouring section boundary.
 export function stepCardMove(
   cards: CardSummaryResponse[],
+  sectionOrder: string[],
   cardKey: string,
   step: -1 | 1
 ): BacklogCardMove | undefined {
   const card = cards.find(item => item.key === cardKey)
   if (!card) return
-  const inSection = (section: CardBacklogSection) => cards.filter(item => item.backlogSection === section)
+  const inSection = (section: string) => cards.filter(item => item.backlogSection === section)
   const siblings = inSection(card.backlogSection)
   const index = siblings.findIndex(item => item.key === cardKey)
   const inner = index + step
@@ -55,7 +56,7 @@ export function stepCardMove(
     }
   }
 
-  const neighbour = CARD_BACKLOG_DISPLAY_ORDER[CARD_BACKLOG_DISPLAY_ORDER.indexOf(card.backlogSection) + step]
+  const neighbour = sectionOrder[sectionOrder.indexOf(card.backlogSection) + step]
   if (!neighbour) return
   return {
     backlogSection: neighbour,

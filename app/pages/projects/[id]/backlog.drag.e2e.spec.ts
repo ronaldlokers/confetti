@@ -111,7 +111,7 @@ describe('backlog drag and drop', async () => {
     await expect.poll(() => backlog.locator('[data-boundary-preview]').count()).toBe(0)
     expect(await backlog.locator('[data-boundary-count]').count()).toBe(0)
     await page.mouse.move(handleBox.x + handleBox.width / 2, target.y + target.height / 2 + 4, { steps: 15 })
-    await expect.poll(() => backlog.locator('[data-boundary-count]').allTextContents()).toEqual(['1 card'])
+    await expect.poll(() => backlog.locator('[data-boundary-count]').allTextContents()).toEqual(['Move 1 card to Ready'])
     // Mid-drag, exactly the rows that will cross the boundary are tinted.
     const rowStyle = (key: string) => backlog.locator(`[data-card-row="${key}"]`).locator('xpath=ancestor::tr').getAttribute('style')
     await expect.poll(() => rowStyle('CF-3')).toContain('--cf-wash')
@@ -169,8 +169,8 @@ describe('backlog drag and drop', async () => {
     const inbox = backlog.locator('[data-backlog-section="inbox"]')
     await expect.poll(() => backlog.locator('[data-section-empty]').count()).toBe(2)
     await expect.poll(() => refined.locator('[data-section-empty]').textContent())
-      .toBe('Nothing refined yet. Drag issues here.')
-    await expect.poll(() => inbox.locator('[data-section-empty]').textContent()).toBe('Inbox is empty.')
+      .toBe('Refined is empty. Drag issues here.')
+    await expect.poll(() => inbox.locator('[data-section-empty]').textContent()).toBe('Inbox is empty. Drag issues here.')
     expect(await refined.locator('[data-card-row]').count()).toBe(0)
     expect(await refined.getByText('0', { exact: true }).isVisible()).toBe(true)
     // An empty section shows only the dashed box: no hairline above it, and the create control never has one.

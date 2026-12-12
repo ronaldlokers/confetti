@@ -57,7 +57,8 @@ describe('createCardSchema', () => {
     { title: ' ' },
     { title: 'C'.repeat(201) },
     { title: 'Card', description: 'D'.repeat(10_001) },
-    { title: 'Card', backlogSection: 'invalid' },
+    { title: 'Card', backlogSection: '' },
+    { title: 'Card', backlogSection: 'x'.repeat(37) },
     { title: 'Card', status: 'done' },
     { title: 'Card', number: 42 },
     { title: 'Card', rank: 1 },
@@ -83,7 +84,8 @@ describe('moveCardSchema', () => {
   })
 
   test.each([
-    { backlogSection: 'invalid', beforeCardKey: null },
+    { backlogSection: '', beforeCardKey: null },
+    { backlogSection: 'x'.repeat(37), beforeCardKey: null },
     { backlogSection: 'ready' },
     { backlogSection: 'ready', beforeCardKey: 'invalid' },
     { backlogSection: 'ready', beforeCardKey: null, rank: 1 }
@@ -106,8 +108,8 @@ describe('moveBacklogCardsSchema', () => {
   })
 
   test.each([
-    { fromSection: 'invalid', toSection: 'ready', cardKeys: ['CF-12'] },
-    { fromSection: 'refined', toSection: 'invalid', cardKeys: ['CF-12'] },
+    { fromSection: '', toSection: 'ready', cardKeys: ['CF-12'] },
+    { fromSection: 'refined', toSection: 'x'.repeat(37), cardKeys: ['CF-12'] },
     { fromSection: 'refined', toSection: 'ready', cardKeys: [] },
     { fromSection: 'refined', toSection: 'ready', cardKeys: ['invalid'] },
     { fromSection: 'refined', toSection: 'ready', cardKeys: ['CF-12', 'CF-12'] },

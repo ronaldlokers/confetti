@@ -5,10 +5,18 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { useProjectStore } from './project'
 
 const apiFetch = vi.fn()
+const sectionItems = [
+  { key: 'ready', name: 'Ready', position: 0 },
+  { key: 'sprint-13', name: 'Sprint 13', position: 1 },
+  { key: 'inbox', name: 'Inbox', position: 2 }
+]
+const sectionsFetch = vi.fn(() => Promise.resolve({ items: sectionItems }))
 
 vi.stubGlobal('ref', ref)
 vi.stubGlobal('nextTick', () => Promise.resolve())
-vi.stubGlobal('useRequestFetch', () => apiFetch)
+// Sections have their own endpoint; keep them out of the ordered mocks of the other requests.
+vi.stubGlobal('useRequestFetch', () => (url: string, ...rest: unknown[]) =>
+  url.endsWith('/sections') ? sectionsFetch() : apiFetch(url, ...rest))
 
 const card = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -26,6 +34,20 @@ describe('project store', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     apiFetch.mockReset()
+    sectionsFetch.mockClear()
+  })
+
+  test('loads the stored sections with the cards and names them, falling back to the key', async () => {
+    apiFetch.mockResolvedValueOnce([card])
+    const store = useProjectStore()
+
+    await store.load('project-a')
+    await store.load('project-a')
+
+    expect(store.sections).toEqual(sectionItems)
+    expect(sectionsFetch).toHaveBeenCalledTimes(1)
+    expect(store.sectionName('sprint-13')).toBe('Sprint 13')
+    expect(store.sectionName('deleted-key')).toBe('deleted-key')
   })
 
   test('isolates cards when switching projects', async () => {

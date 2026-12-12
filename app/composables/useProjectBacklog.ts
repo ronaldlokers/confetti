@@ -1,7 +1,7 @@
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import { storeToRefs } from 'pinia'
 
-import { CARD_BACKLOG_DISPLAY_ORDER, CARD_STATUSES, type CardBacklogSection } from '#shared/constants/card'
+import { CARD_STATUSES } from '#shared/constants/card'
 import type { CardResponse, CardSummaryResponse, UpdateCardInput } from '#shared/contracts/card'
 import { applyCardMove, boundaryPreview, stepCardMove } from '~/utils/backlog'
 import { useProjectStore } from '~/stores/project'
@@ -18,20 +18,21 @@ export function useProjectBacklog(projectId: string) {
   const updatingCardKey = ref<string>()
   const draggedCardKey = ref<string>()
   const boundaryDrag = ref<{
-    fromSection: CardBacklogSection
-    toSection: CardBacklogSection
-    previewSection: CardBacklogSection
+    fromSection: string
+    toSection: string
+    previewSection: string
     cardKeys: string[]
     movingDown: boolean
     pointerId: number
   }>()
   const boundarySourceCards = ref<CardSummaryResponse[]>()
   const dropTarget = ref<{
-    section: CardBacklogSection
+    section: string
     beforeCardKey: string | null
   }>()
   let cleanupBoundaryDrag: (() => void) | undefined
-  const sectionOrder = CARD_BACKLOG_DISPLAY_ORDER
+  // Section keys top to bottom, as stored for the project.
+  const sectionOrder = computed(() => projectStore.sections.map(item => item.key))
   const backlogColumns: TableColumn<CardSummaryResponse>[] = [
     {
       id: 'card',
@@ -56,15 +57,16 @@ export function useProjectBacklog(projectId: string) {
   ]
   const backlogError = computed(() => projectStore.error)
   const backlogLoading = computed(() => projectStore.loading && !cards.value.length)
+  const sectionLabel = (section: string) => projectStore.sectionName(section)
 
   void projectStore.load(projectId).catch(() => undefined)
 
   const cardsBySection = computed(() => Object.fromEntries(
-    sectionOrder.map(section => [
+    sectionOrder.value.map(section => [
       section,
       cards.value.filter(card => card.backlogSection === section)
     ])
-  ) as Record<(typeof sectionOrder)[number], CardSummaryResponse[]>)
+  ) as Record<string, CardSummaryResponse[]>)
   async function addCreatedCard(card: CardResponse) {
     projectStore.upsertCard(card)
     highlightedCardId.value = card.id
@@ -137,16 +139,16 @@ export function useProjectBacklog(projectId: string) {
     }))]
   }
 
-  function sectionCards(section: CardBacklogSection) {
-    return cardsBySection.value[section]
+  function sectionCards(section: string) {
+    return cardsBySection.value[section] ?? []
   }
 
-  function boundarySectionCards(section: CardBacklogSection) {
+  function boundarySectionCards(section: string) {
     return (boundarySourceCards.value ?? cards.value)
       .filter(card => card.backlogSection === section)
   }
 
-  function isBoundaryPreviewLine(section: CardBacklogSection, cardKey: string) {
+  function isBoundaryPreviewLine(section: string, cardKey: string) {
     const drag = boundaryDrag.value
     // No preview while the drag would move nothing: a "0 cards" marker is just noise.
     if (!drag || !drag.cardKeys.length || drag.previewSection !== section || isBoundaryPreviewEnd(section)) return false
@@ -159,7 +161,7 @@ export function useProjectBacklog(projectId: string) {
     return lineCard?.key === cardKey
   }
 
-  function isBoundaryPreviewEnd(section: CardBacklogSection) {
+  function isBoundaryPreviewEnd(section: string) {
     const drag = boundaryDrag.value
     if (!drag || !drag.cardKeys.length || drag.previewSection !== section) return false
 
@@ -170,7 +172,7 @@ export function useProjectBacklog(projectId: string) {
   }
 
   function backlogRowStyle(
-    section: CardBacklogSection,
+    section: string,
     row: { original: CardSummaryResponse },
     selectedCardKey?: string
   ): Record<string, string> {
@@ -200,8 +202,8 @@ export function useProjectBacklog(projectId: string) {
   }
 
   async function commitBoundaryMove(
-    fromSection: CardBacklogSection,
-    toSection: CardBacklogSection,
+    fromSection: string,
+    toSection: string,
     cardKeys: string[]
   ) {
     if (!cardKeys.length) {
@@ -224,8 +226,8 @@ export function useProjectBacklog(projectId: string) {
 
   function startBoundaryDrag(
     event: PointerEvent,
-    upperSection: CardBacklogSection,
-    lowerSection: CardBacklogSection
+    upperSection: string,
+    lowerSection: string
   ) {
     if (event.pointerType === 'touch' || movingCardId.value || boundaryDrag.value) return
 
@@ -246,6 +248,7 @@ export function useProjectBacklog(projectId: string) {
       const movingDown = moveEvent.clientY >= startY
       const preview = boundaryPreview(
         sourceCards,
+        sectionOrder.value,
         upperSection,
         lowerSection,
         movingDown,
@@ -292,7 +295,7 @@ export function useProjectBacklog(projectId: string) {
 
   async function moveBacklogCard(
     movedCard: CardSummaryResponse,
-    backlogSection: CardBacklogSection,
+    backlogSection: string,
     beforeCardKey: string | null
   ) {
     if (movingCardId.value || beforeCardKey === movedCard.key) return false
@@ -319,18 +322,17 @@ export function useProjectBacklog(projectId: string) {
   // Enter/Space drops with one request, Escape or blur restores.
   type KeyboardMove
     = | { kind: 'row', key: string, original: CardSummaryResponse[] }
-      | { kind: 'boundary', upper: CardBacklogSection, lower: CardBacklogSection, offset: number }
+      | { kind: 'boundary', upper: string, lower: string, offset: number }
   const keyboardMove = ref<KeyboardMove>()
   const keyboardResult = ref<string>()
   let resultTimer: ReturnType<typeof setTimeout> | undefined
-  const sectionLabel = (section: CardBacklogSection) => t(`cards.detail.backlogSection.${section}`)
 
   function rowPosition(key: string) {
     const card = cards.value.find(item => item.key === key)
     const siblings = cards.value.filter(item => item.backlogSection === card?.backlogSection)
     return {
       key,
-      section: sectionLabel(card?.backlogSection ?? 'inbox'),
+      section: sectionLabel(card?.backlogSection ?? ''),
       position: siblings.findIndex(item => item.key === key) + 1,
       total: siblings.length
     }
@@ -344,6 +346,13 @@ export function useProjectBacklog(projectId: string) {
       to: sectionLabel(up ? move.lower : move.upper)
     }
   }
+
+  // While a boundary is dragged: how many cards move and into which section.
+  const boundaryLabel = computed(() => {
+    const drag = boundaryDrag.value
+    if (!drag) return ''
+    return t('cards.backlog.boundaryMove', { section: sectionLabel(drag.movingDown ? drag.fromSection : drag.toSection) }, drag.cardKeys.length)
+  })
 
   const keyboardHint = computed(() => {
     const move = keyboardMove.value
@@ -458,7 +467,7 @@ export function useProjectBacklog(projectId: string) {
       return
     }
 
-    const target = stepCardMove(cards.value, move.key, step)
+    const target = stepCardMove(cards.value, sectionOrder.value, move.key, step)
     if (!target) return
     cards.value = applyCardMove(cards.value, move.key, target)
     await focusKeyboardTarget(rowHandleSelector(move.key))
@@ -505,7 +514,7 @@ export function useProjectBacklog(projectId: string) {
     )
   }
 
-  function handleBoundaryKeydown(event: KeyboardEvent, upper: CardBacklogSection, lower: CardBacklogSection) {
+  function handleBoundaryKeydown(event: KeyboardEvent, upper: string, lower: string) {
     handleKeyboardMove(
       event,
       () => ({ kind: 'boundary', upper, lower, offset: 0 }),
@@ -533,20 +542,20 @@ export function useProjectBacklog(projectId: string) {
     }
   }
 
-  function showDropTarget(section: CardBacklogSection, beforeCardKey: string | null) {
+  function showDropTarget(section: string, beforeCardKey: string | null) {
     if (!draggedCardKey.value || draggedCardKey.value === beforeCardKey) return
     if (dropTarget.value?.section === section
       && dropTarget.value.beforeCardKey === beforeCardKey) return
     dropTarget.value = { section, beforeCardKey }
   }
 
-  function tableDropTarget(event: DragEvent, section: CardBacklogSection) {
+  function tableDropTarget(event: DragEvent, section: string) {
     const row = (event.target as HTMLElement).closest('tr')
     const cardKey = row?.querySelector<HTMLElement>('[data-card-key]')?.dataset.cardKey ?? null
     showDropTarget(section, cardKey)
   }
 
-  function dropTableCard(event: DragEvent, section: CardBacklogSection) {
+  function dropTableCard(event: DragEvent, section: string) {
     const row = (event.target as HTMLElement).closest('tr')
     const cardKey = row?.querySelector<HTMLElement>('[data-card-key]')?.dataset.cardKey ?? null
     dropCard(section, cardKey, event)
@@ -563,7 +572,7 @@ export function useProjectBacklog(projectId: string) {
   }
 
   function dropCard(
-    section: CardBacklogSection,
+    section: string,
     beforeCardKey: string | null,
     event?: DragEvent
   ) {
@@ -576,7 +585,7 @@ export function useProjectBacklog(projectId: string) {
     }
   }
 
-  function isDropTarget(section: CardBacklogSection, beforeCardKey: string | null) {
+  function isDropTarget(section: string, beforeCardKey: string | null) {
     return dropTarget.value?.section === section
       && dropTarget.value.beforeCardKey === beforeCardKey
   }
@@ -611,6 +620,8 @@ export function useProjectBacklog(projectId: string) {
     keyboardHint,
     keyboardMove,
     movingCardId,
+    boundaryLabel,
+    sectionLabel,
     sectionOrder,
     showDropTarget,
     saveTitle,

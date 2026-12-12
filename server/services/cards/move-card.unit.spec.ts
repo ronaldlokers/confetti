@@ -9,8 +9,9 @@ import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
-import { createDefaultSections } from '#server/services/projects/sections'
+import { createDefaultSections, SectionNotFoundError } from '#server/services/projects/sections'
 import { project } from '#server/database/schema/project'
+import { insertSectionAt } from '~~/test/helpers/sections'
 import {
   CardNotFoundError,
   CardPositionTargetNotFoundError,
@@ -234,5 +235,27 @@ test('rolls back the move when its event cannot be stored', async () => {
       { number: 4, rank: 4, section: 'refined' },
       { number: 5, rank: 5, section: 'inbox' }
     ])
+  })
+})
+
+test('moves a card into a section that was added to the project and rejects one that was not', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId } = await createProjectCards(transaction)
+    const sprint = await insertSectionAt(transaction, projectId, 'Sprint 13', 1)
+    const [otherProject] = await transaction
+      .insert(project)
+      .values({ ownerId, name: 'Other', prefix: 'OT' })
+      .returning({ id: project.id })
+    const foreignKey = await insertSectionAt(transaction, otherProject!.id, 'Foreign', 0)
+
+    const moved = await moveCard(transaction, ownerId, 'CF-1', { backlogSection: sprint, beforeCardKey: null })
+
+    expect(moved.backlogSection).toBe(sprint)
+    for (const backlogSection of [randomUUID(), foreignKey]) {
+      await expect(moveCard(transaction, ownerId, 'CF-1', { backlogSection, beforeCardKey: null }))
+        .rejects.toBeInstanceOf(SectionNotFoundError)
+    }
+    expect((await transaction.select({ section: card.backlogSection }).from(card).where(eq(card.projectId, projectId)).orderBy(asc(card.number)))[0]?.section)
+      .toBe(sprint)
   })
 })

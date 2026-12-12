@@ -1,5 +1,5 @@
 import { url, waitForHydration } from '@nuxt/test-utils/e2e'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { setupE2e } from '~~/test/e2e'
 import { describe, expect, test } from 'vitest'
 import type { Page } from 'playwright-core'
@@ -10,6 +10,8 @@ import { project } from '~~/server/database/schema/project'
 import { user } from '~~/server/database/schema/auth'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
+import { insertSectionAt } from '~~/test/helpers/sections'
+import { section } from '~~/server/database/schema/section'
 
 let rows: CreatedRows = {}
 registerCleanup(() => {
@@ -274,6 +276,20 @@ describe('project overview', { timeout: 90000 }, async () => {
       expect(await text(health.locator('[data-health-low]'))).toBe('Ready: 2 — refine more work')
       expect(await health.getByRole('link', { name: 'refine more work' }).getAttribute('href')).toBe(`/projects/${projectId}/backlog`)
       expect(await health.locator('[data-health="inbox"]').getAttribute('href')).toBe(`/projects/${projectId}/backlog`)
+    })
+
+    test('backlog health shows every stored section by name, in stored order', async () => {
+      const { page, projectId } = await seed([], [{ title: 'Ready one', ...ready }])
+      const sprintKey = await insertSectionAt(database, projectId, 'Sprint 13', 1)
+      await database.update(card).set({ backlogSection: sprintKey }).where(eq(card.projectId, projectId))
+      await database.update(section).set({ name: 'Up next' }).where(and(eq(section.projectId, projectId), eq(section.key, 'ready')))
+      await open(page, projectId)
+
+      const health = page.locator('[data-overview-health]')
+      await expect.poll(() => health.locator('[data-health]').evaluateAll(tiles => tiles.map(tile => tile.getAttribute('data-health'))))
+        .toEqual(['ready', sprintKey, 'refined', 'inbox'])
+      expect(await text(health.locator(`[data-health="${sprintKey}"]`))).toBe('1 Sprint 13')
+      expect(await text(health.locator('[data-health-low]'))).toBe('Up next: 0 — refine more work')
     })
 
     test('in progress puts the stuck cards first and says how long each has been going', async () => {

@@ -6,7 +6,6 @@ import { describe, expect, test } from 'vitest'
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
 import { project } from '~~/server/database/schema/project'
-import type { CardBacklogSection } from '#shared/constants/card'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { openBacklogPage } from '~~/test/helpers/backlog-page'
@@ -33,7 +32,7 @@ registerCleanup(() => {
 describe('backlog keyboard', async () => {
   await setupE2e()
 
-  const openBacklog = (sections: Array<[CardBacklogSection]>) => openBacklogPage(sections, track)
+  const openBacklog = (sections: Array<[string]>) => openBacklogPage(sections, track)
 
   test('reorders a card from its row handle with the arrow keys and has no row menu', { timeout: 60_000 }, async () => {
     const page = await createPage('/login')
@@ -219,17 +218,17 @@ describe('backlog keyboard', async () => {
     expect(await page.locator('[role="status"]:has([data-keyboard-hint])').getAttribute('aria-live')).toBe('assertive')
     await page.keyboard.press('ArrowDown')
     await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving boundary — 1 card from Refined to Ready.')
-    await expect.poll(() => counts.allTextContents()).toEqual(['1 card'])
+    await expect.poll(() => counts.allTextContents()).toEqual(['Move 1 card to Ready'])
     await page.keyboard.press('ArrowDown')
     await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving boundary — 2 cards from Refined to Ready.')
-    await expect.poll(() => counts.allTextContents()).toEqual(['2 cards'])
+    await expect.poll(() => counts.allTextContents()).toEqual(['Move 2 cards to Ready'])
     // Only the neighbouring section's cards can cross, so a third step stays put.
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowUp')
     await page.keyboard.press('ArrowUp')
     await page.keyboard.press('ArrowUp')
     await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving boundary — 1 card from Ready to Refined.')
-    await expect.poll(() => counts.allTextContents()).toEqual(['1 card'])
+    await expect.poll(() => counts.allTextContents()).toEqual(['Move 1 card to Refined'])
     await settle(page)
     expect(writes).toEqual([])
     expect(await section('ready')).toEqual(['CF-1'])

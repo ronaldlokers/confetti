@@ -13,6 +13,7 @@ import {
   createCard
 } from '#server/services/cards/create-card'
 import { CardEpicValidationError } from '#server/services/cards/update-card-epic'
+import { SectionNotFoundError } from '#server/services/projects/sections'
 import { requireUser } from '#server/utils/require-user'
 import { cardResponseSchema, createCardSchema } from '#shared/contracts/card'
 
@@ -32,6 +33,10 @@ export default defineEventHandler(async (event) => {
   } catch (error) {
     if (error instanceof CardProjectNotFoundError) {
       throw createError({ statusCode: 404, statusMessage: error.message })
+    }
+
+    if (error instanceof SectionNotFoundError) {
+      throw createError({ statusCode: 422, statusMessage: error.message })
     }
 
     if (error instanceof CardEpicValidationError) {

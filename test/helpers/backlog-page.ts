@@ -4,14 +4,13 @@ import { eq } from 'drizzle-orm'
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
 import { project } from '~~/server/database/schema/project'
-import type { CardBacklogSection } from '#shared/constants/card'
 import { createDefaultSections } from '~~/server/services/projects/sections'
 import { type CreatedRows, database } from '~~/test/e2e-cleanup'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 
 // Logs in a fresh owner, seeds a "CF" project with one card per given section and opens its backlog.
 // `track` gets the created ids as soon as they exist, so the spec's cleanup can remove them.
-export async function openBacklogPage(sections: Array<[CardBacklogSection]>, track: (rows: CreatedRows) => void) {
+export async function openBacklogPage(sections: Array<[string]>, track: (rows: CreatedRows) => void) {
   const page = await createPage('/login')
   const account = await createTestAccount()
   track({ email: account.email })

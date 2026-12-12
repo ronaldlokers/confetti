@@ -5,7 +5,6 @@ import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import {
   CARD_STATUSES,
   CARD_TYPES,
-  type CardBacklogSection,
   type CardStatus,
   type CardType
 } from '../../../shared/constants/card'
@@ -31,7 +30,6 @@ export const card = pgTable(
     title: varchar('title', { length: 200 }).notNull(),
     description: text('description'),
     backlogSection: varchar('backlog_section', { length: 36 })
-      .$type<CardBacklogSection>()
       .default('inbox')
       .notNull(),
     status: varchar('status', { length: 20 })
