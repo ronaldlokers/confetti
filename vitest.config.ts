@@ -40,7 +40,8 @@ export default defineConfig(() => {
             globalSetup: ['./test/e2e-global-setup.ts'],
             include: ['**/*.e2e.spec.ts'],
             environment: 'node',
-            fileParallelism: false
+            fileParallelism: true,
+            maxWorkers: 4
           }
         }
       ]

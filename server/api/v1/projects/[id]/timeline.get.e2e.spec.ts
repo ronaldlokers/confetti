@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
 
 import { createPage } from '@nuxt/test-utils/e2e'
@@ -40,7 +41,9 @@ async function createProject(ownerId: string, prefix = 'PTLN') {
   return result
 }
 
-const eventId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+// Random prefix per file: fixed ids would collide with other files running in parallel.
+const idPrefix = randomUUID().slice(0, 8)
+const eventId = (n: number) => `${idPrefix}-0000-4000-8000-${String(n).padStart(12, '0')}`
 
 function cardEvent(ownerId: string, projectId: string, n: number, occurredAt: Date, aggregateId = eventId(900 + n)) {
   return {

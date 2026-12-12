@@ -21,6 +21,8 @@ if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') {
 }
 
 const database = createDatabase(databaseUrl)
+// Random prefix: fixed ids would collide with other files running in parallel.
+const idPrefix = randomUUID().slice(0, 8)
 const projectIds: string[] = []
 const emails: string[] = []
 
@@ -200,19 +202,19 @@ describe('card timeline API', async () => {
     const earlier = new Date('2026-01-01T10:00:00Z')
     const later = new Date('2026-01-01T11:00:00Z')
     const created = {
-      id: '00000000-0000-4000-8000-000000000003',
+      id: `${idPrefix}-0000-4000-8000-000000000003`,
       type: 'card.created',
       occurredAt: earlier,
       payload: { key: 'AUDT-1', title: 'Original title', description: null, backlogSection: 'inbox', status: 'todo', rank: 1 }
     }
     const moved = {
-      id: '00000000-0000-4000-8000-000000000001',
+      id: `${idPrefix}-0000-4000-8000-000000000001`,
       type: 'card.moved',
       occurredAt: later,
       payload: { key: 'AUDT-1', previousBacklogSection: 'inbox', backlogSection: 'ready', previousRank: 1, rank: 2 }
     }
     const updated = {
-      id: '00000000-0000-4000-8000-000000000002',
+      id: `${idPrefix}-0000-4000-8000-000000000002`,
       type: 'card.updated',
       occurredAt: later,
       payload: { key: 'AUDT-1', changes: { title: 'Current title' } }

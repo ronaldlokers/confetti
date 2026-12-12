@@ -330,6 +330,7 @@ describe('card details', async () => {
     await page.goto(new URL('/cards/CF-1', page.url()).href)
     const issues = page.locator('[data-card-epic-issues]')
     await issues.waitFor()
+    await waitForHydration(page, page.url(), 'hydration')
     return { page, id, issues, menu: page.locator('[data-epic-issue-menu]'), epicId: epic!.id, otherId: other!.id }
   }
 
@@ -399,7 +400,7 @@ describe('card details', async () => {
   })
 
   test('creates a new issue in the inbox, linked to the epic, from the same field', { timeout: 60_000 }, async () => {
-    const { page, issues, menu, epicId } = await seedEpic()
+    const { page, id, issues, menu, epicId } = await seedEpic()
     await issues.getByRole('button', { name: 'Add issue to CF-1' }).click()
     const field = menu.getByRole('combobox')
     expect(await menu.getByRole('option', { name: /^Create issue/ }).count()).toBe(0)
@@ -410,7 +411,7 @@ describe('card details', async () => {
     await expect.poll(() => issues.getByText('1 of 3', { exact: true }).isVisible()).toBe(true)
     expect(await field.inputValue()).toBe('')
     const created = await database.select({ epicId: card.epicId, backlogSection: card.backlogSection, type: card.type })
-      .from(card).where(eq(card.number, 7))
+      .from(card).where(and(eq(card.projectId, id), eq(card.number, 7)))
     expect(created).toEqual([{ epicId, backlogSection: 'inbox', type: 'issue' }])
 
     await page.reload()
