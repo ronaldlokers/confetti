@@ -11,3 +11,10 @@ export type CardType = (typeof CARD_TYPES)[number]
 
 // The board's Done column shows cards finished within this many days; the rest sits behind "Show all".
 export const BOARD_DONE_RECENT_DAYS = 14
+
+// Names and stored order of the sections every project starts with: the display order, top to bottom.
+export const DEFAULT_BACKLOG_SECTIONS: { key: CardBacklogSection, name: string }[] = [
+  { key: 'ready', name: 'Ready' },
+  { key: 'refined', name: 'Refined' },
+  { key: 'inbox', name: 'Inbox' }
+]

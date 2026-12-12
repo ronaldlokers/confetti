@@ -10,6 +10,7 @@ import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { listBoardCards } from './list-board-cards'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -41,6 +42,7 @@ async function withBoard(
       const ownerId = randomUUID()
       await transaction.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
       const [created] = await transaction.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' }).returning()
+      await createDefaultSections(transaction, created!.id)
       const projectId = created!.id
       const inserted = await transaction.insert(card).values(seeds.map(seed => ({
         projectId, number: seed.number, rank: seed.number, title: `Card ${seed.number}`, type: 'issue' as const, backlogSection: 'ready' as const, status: seed.status

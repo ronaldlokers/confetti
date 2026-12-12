@@ -26,6 +26,7 @@ import { moveBacklogCards } from './move-backlog-cards'
 import { moveCard } from './move-card'
 import { updateCard } from './update-card'
 import { updateCardEpic } from './update-card-epic'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 vi.mock('#server/database', async importOriginal => ({
   ...await importOriginal<typeof import('#server/database')>(),
@@ -54,6 +55,7 @@ async function withProjects(run: (tx: Transaction, ownerId: string, foreignOwner
       { ownerId, name: 'Other project', prefix: 'EB' },
       { ownerId: foreignOwnerId, name: 'Foreign project', prefix: 'EC' }
     ]).returning()
+    for (const created of projects) await createDefaultSections(tx, created.id)
     await run(tx, ownerId, foreignOwnerId, projects)
     tx.rollback()
   })).rejects.toBeInstanceOf(TransactionRollbackError)

@@ -10,6 +10,7 @@ import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { getCard } from './get-card'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -43,6 +44,8 @@ test('gets a card by key only for its project owner', async () => {
         throw new Error('Project was not returned after creation')
       }
 
+      await createDefaultSections(transaction, createdProject.id)
+
       await transaction.insert(card).values({
         projectId: createdProject.id,
         number: 1,
@@ -73,6 +76,7 @@ test('completedAt is the latest move to done and nothing else', async () => {
       const ownerId = randomUUID()
       await transaction.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
       const [created] = await transaction.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' }).returning()
+      await createDefaultSections(transaction, created!.id)
       const projectId = created!.id
       const cards = await transaction.insert(card).values([
         { projectId, number: 1, rank: 1, title: 'Done', status: 'done' as const },

@@ -8,6 +8,7 @@ import { createDatabase } from '..'
 import { user } from './auth'
 import { domainEvent } from './domain-event'
 import { project } from './project'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -33,6 +34,7 @@ beforeEach(async () => {
   }
 
   projectId = createdProject.id
+  await createDefaultSections(database, projectId)
 })
 
 afterEach(async () => {

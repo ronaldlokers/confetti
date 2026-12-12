@@ -10,6 +10,7 @@ import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { getProjectOverview } from './get-project-overview'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -42,6 +43,7 @@ async function withProject(
       const ownerId = randomUUID()
       await transaction.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
       const [created] = await transaction.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' }).returning()
+      await createDefaultSections(transaction, created!.id)
       const projectId = created!.id
       const epics = cards.filter(seed => seed.type === 'epic')
       const inserted = !epics.length

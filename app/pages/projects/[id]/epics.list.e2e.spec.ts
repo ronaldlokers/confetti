@@ -9,6 +9,7 @@ import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { database, registerCleanup } from '~~/test/e2e-cleanup'
 import { createEpic } from '~~/test/helpers/epics-page'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -36,6 +37,7 @@ describe('project epics list', async () => {
     userId = owner.id
     const [createdProject] = await database.insert(project)
       .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' }).returning()
+    await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
     projectId = createdProject.id
     if (withEpics) {

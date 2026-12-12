@@ -9,6 +9,7 @@ import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { section } from '#server/database/schema/section'
 import { createProject, ProjectPrefixConflictError } from './create-project'
 
 const databaseUrl = env.NUXT_DATABASE_URL
@@ -77,6 +78,24 @@ test('creates a project and its event in one transaction', async () => {
       aggregateId: created.id,
       payload: { name: 'Confetti', prefix: 'CF' }
     })
+  })
+})
+
+test('gives a new project the Ready, Refined and Inbox sections in display order', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const actorId = await createActor(transaction)
+    const created = await createProject(transaction, actorId, { name: 'Confetti', prefix: 'CF' })
+    const sections = await transaction
+      .select({ key: section.key, name: section.name, position: section.position })
+      .from(section)
+      .where(eq(section.projectId, created.id))
+      .orderBy(section.position)
+
+    expect(sections).toEqual([
+      { key: 'ready', name: 'Ready', position: 0 },
+      { key: 'refined', name: 'Refined', position: 1 },
+      { key: 'inbox', name: 'Inbox', position: 2 }
+    ])
   })
 })
 

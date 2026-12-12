@@ -8,6 +8,7 @@ import { card } from '~~/server/database/schema/card'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { database, registerCleanup } from '~~/test/e2e-cleanup'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -35,6 +36,7 @@ describe('backlog panel', async () => {
     const [createdProject] = await database.insert(project)
       .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
       .returning()
+    await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
     projectId = createdProject.id
     await database.insert(card).values([
@@ -80,6 +82,7 @@ describe('backlog panel', async () => {
     const [createdProject] = await database.insert(project)
       .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
       .returning()
+    await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
     projectId = createdProject.id
     await database.insert(card).values([
@@ -140,6 +143,7 @@ describe('backlog panel', async () => {
     const [createdProject] = await database.insert(project)
       .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
       .returning()
+    await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
     projectId = createdProject.id
     await database.insert(card).values([
@@ -196,6 +200,7 @@ describe('backlog panel', async () => {
     const [createdProject] = await database.insert(project)
       .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
       .returning()
+    await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
     projectId = createdProject.id
     await database.insert(card).values([
@@ -248,6 +253,7 @@ describe('backlog panel', async () => {
     const [createdProject] = await database.insert(project)
       .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
       .returning()
+    await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
     projectId = createdProject.id
     const [epic] = await database.insert(card)

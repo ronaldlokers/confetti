@@ -9,6 +9,7 @@ import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { listProjects } from './list-projects'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -63,6 +64,8 @@ test('summarises issues, epics and the in-progress issue per project', async () 
         { ownerId, name: 'Busy', prefix: 'BU', updatedAt: new Date('2026-12-01T00:00:00Z') },
         { ownerId, name: 'Empty', prefix: 'EM', updatedAt: new Date('2026-12-02T00:00:00Z') }
       ]).returning()
+      await createDefaultSections(transaction, busy!.id)
+      await createDefaultSections(transaction, empty!.id)
       const projectId = busy!.id
       const cards = [
         { type: 'issue', status: 'todo', title: 'Todo', updatedAt: new Date('2026-12-03T00:00:00Z') },

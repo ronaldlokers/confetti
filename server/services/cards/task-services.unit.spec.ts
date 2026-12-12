@@ -15,6 +15,7 @@ import { deleteTask } from './delete-task'
 import { listCardEvents } from './list-card-events'
 import { moveTask } from './move-task'
 import { updateCard } from './update-card'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 if (!databaseUrl) throw new Error('NUXT_DATABASE_URL is required to run database tests')
@@ -29,6 +30,7 @@ async function withParent(run: (tx: DatabaseTransaction, parent: typeof card.$in
       const ownerId = randomUUID()
       await tx.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
       const [createdProject] = await tx.insert(project).values({ ownerId, name: 'Confetti', prefix: 'TE' }).returning()
+      await createDefaultSections(tx, createdProject!.id)
       const [parent] = await tx.insert(card).values({ projectId: createdProject!.id, number: 1, rank: 1, title: 'Parent' }).returning()
       await run(tx, { ...parent!, key: 'TE-1' }, ownerId)
       tx.rollback()
@@ -132,6 +134,7 @@ test('creates, reorders, and deletes authorized child task cards', async () => {
         prefix: `TS${Math.floor(Math.random() * 100)}`
       }).returning({ id: project.id, prefix: project.prefix })
       if (!createdProject) throw new Error('Project was not returned')
+      await createDefaultSections(transaction, createdProject.id)
       const [parent] = await transaction.insert(card).values({
         projectId: createdProject.id,
         number: 1,

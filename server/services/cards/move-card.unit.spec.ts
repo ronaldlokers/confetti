@@ -9,6 +9,7 @@ import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
+import { createDefaultSections } from '#server/services/projects/sections'
 import { project } from '#server/database/schema/project'
 import {
   CardNotFoundError,
@@ -62,6 +63,7 @@ async function createProjectCards(transaction: DatabaseTransaction) {
     throw new Error('Project was not returned after creation')
   }
 
+  await createDefaultSections(transaction, createdProject.id)
   const createdCards = await transaction
     .insert(card)
     .values([

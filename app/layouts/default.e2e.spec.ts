@@ -10,6 +10,7 @@ import { createDatabase } from '~~/server/database'
 import { user } from '~~/server/database/schema/auth'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -48,6 +49,7 @@ describe('navigation drawer', async () => {
     const [created] = await database.insert(project)
       .values({ ownerId: owner!.id, name: 'Confetti app', prefix: 'CF' })
       .returning()
+    await createDefaultSections(database, created!.id)
     projectId = created!.id
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)

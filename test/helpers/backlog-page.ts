@@ -5,6 +5,7 @@ import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
 import { project } from '~~/server/database/schema/project'
 import type { CardBacklogSection } from '#shared/constants/card'
+import { createDefaultSections } from '~~/server/services/projects/sections'
 import { type CreatedRows, database } from '~~/test/e2e-cleanup'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 
@@ -22,6 +23,7 @@ export async function openBacklogPage(sections: Array<[CardBacklogSection]>, tra
     .returning()
   if (!createdProject) throw new Error('Project was not returned')
   track({ email: account.email, userId: owner.id, projectId: createdProject.id })
+  await createDefaultSections(database, createdProject.id)
   await database.insert(card).values(sections.map(([backlogSection], index) => ({
     projectId: createdProject.id,
     number: index + 1,

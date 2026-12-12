@@ -12,6 +12,7 @@ import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { CardProjectNotFoundError, createCard, createEpic } from './create-card'
 import { CardEpicValidationError } from './update-card-epic'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -63,6 +64,8 @@ async function createOwnedProject(transaction: DatabaseTransaction, ownerId: str
   if (!created) {
     throw new Error('Project was not returned after creation')
   }
+
+  await createDefaultSections(transaction, created.id)
 
   return created.id
 }
@@ -175,6 +178,7 @@ test('rejects an epic key from another project or one that is not an epic', asyn
     const projectId = await createOwnedProject(transaction, actorId)
     const [otherProject] = await transaction.insert(project)
       .values({ ownerId: actorId, name: 'Other', prefix: 'OT' }).returning({ id: project.id })
+    await createDefaultSections(transaction, otherProject!.id)
     const foreignEpic = await createEpic(transaction, actorId, otherProject!.id, { title: 'Foreign', description: null })
     const issue = await createCard(transaction, actorId, projectId, { title: 'Issue', description: null, backlogSection: 'inbox' })
     const create = (epicKey: string) => createCard(transaction, actorId, projectId, {

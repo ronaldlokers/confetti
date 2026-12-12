@@ -10,6 +10,7 @@ import { createDatabase } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { project } from '#server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -71,6 +72,8 @@ describe('project privacy', async () => {
       throw new Error('Project was not returned after creation')
     }
 
+    await createDefaultSections(database, created.id)
+
     projectId = created.id
     const page = await createPage('/login')
     const anonymousResponse = await page.evaluate(async (projectId) => {
@@ -88,8 +91,9 @@ describe('project privacy', async () => {
       projectId,
       privateProjectOwnerId
     }) => {
-      const [detailResponse, listResponse, forgedCreateResponse] = await Promise.all([
+      const [detailResponse, sectionsResponse, listResponse, forgedCreateResponse] = await Promise.all([
         fetch(`/api/v1/projects/${projectId}`),
+        fetch(`/api/v1/projects/${projectId}/sections`),
         fetch('/api/v1/projects'),
         fetch('/api/v1/projects', {
           method: 'POST',
@@ -107,6 +111,7 @@ describe('project privacy', async () => {
           status: detailResponse.status,
           body: await detailResponse.text()
         },
+        sectionsStatus: sectionsResponse.status,
         list: {
           status: listResponse.status,
           body: await listResponse.json() as Array<{ id: string }>
@@ -117,6 +122,7 @@ describe('project privacy', async () => {
 
     expect(otherUserResponse.detail.status).toBe(404)
     expect(otherUserResponse.detail.body).not.toContain('Private project')
+    expect(otherUserResponse.sectionsStatus).toBe(404)
     expect(otherUserResponse.list.status).toBe(200)
     expect(otherUserResponse.list.body.map(item => item.id)).not.toContain(projectId)
     expect(otherUserResponse.forgedOwnershipStatus).toBe(400)

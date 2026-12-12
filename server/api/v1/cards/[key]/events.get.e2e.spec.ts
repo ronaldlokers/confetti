@@ -14,6 +14,7 @@ import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') {
@@ -36,6 +37,7 @@ async function createOwner() {
 
 async function createProject(ownerId: string, prefix = 'AUDT') {
   const [result] = await database.insert(project).values({ ownerId, prefix, name: prefix }).returning()
+  await createDefaultSections(database, result!.id)
   if (!result) throw new Error('Test project not created')
   projectIds.push(result.id)
   return result

@@ -11,6 +11,7 @@ import type { CardBacklogSection } from '#shared/constants/card'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { openBacklogPage } from '~~/test/helpers/backlog-page'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -59,6 +60,8 @@ describe('backlog sections and layout', async () => {
     if (!created) {
       throw new Error('Project was not returned after creation')
     }
+
+    await createDefaultSections(database, created.id)
 
     projectId = created.id
     await database.insert(card).values([

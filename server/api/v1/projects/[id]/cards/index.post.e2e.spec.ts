@@ -12,6 +12,7 @@ import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -85,6 +86,8 @@ describe('create card API', async () => {
     if (!createdProject) {
       throw new Error('Project was not returned after creation')
     }
+
+    await createDefaultSections(database, createdProject.id)
 
     projectId = createdProject.id
     await loginTestAccount(page, account)

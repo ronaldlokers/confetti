@@ -3,7 +3,6 @@ import { check, foreignKey, index, integer, pgTable, text, timestamp, unique, un
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 
 import {
-  CARD_BACKLOG_SECTIONS,
   CARD_STATUSES,
   CARD_TYPES,
   type CardBacklogSection,
@@ -11,6 +10,7 @@ import {
   type CardType
 } from '../../../shared/constants/card'
 import { project } from './project'
+import { section } from './section'
 
 export const card = pgTable(
   'card',
@@ -30,7 +30,7 @@ export const card = pgTable(
     rank: integer('rank').notNull(),
     title: varchar('title', { length: 200 }).notNull(),
     description: text('description'),
-    backlogSection: varchar('backlog_section', { length: 20 })
+    backlogSection: varchar('backlog_section', { length: 36 })
       .$type<CardBacklogSection>()
       .default('inbox')
       .notNull(),
@@ -53,6 +53,11 @@ export const card = pgTable(
       columns: [table.projectId, table.epicId],
       foreignColumns: [table.projectId, table.id]
     }).onDelete('restrict'),
+    foreignKey({
+      name: 'card_project_id_backlog_section_fk',
+      columns: [table.projectId, table.backlogSection],
+      foreignColumns: [section.projectId, section.key]
+    }).onDelete('restrict').onUpdate('restrict'),
     index('card_project_id_epic_id_rank_index')
       .on(table.projectId, table.epicId, table.rank)
       .where(sql`${table.epicId} is not null`),
@@ -69,10 +74,6 @@ export const card = pgTable(
       sql`${table.type} in (${sql.raw(CARD_TYPES.map(value => `'${value}'`).join(', '))})`
     ),
     check('card_title_not_blank', sql`length(trim(${table.title})) > 0`),
-    check(
-      'card_backlog_section_valid',
-      sql`${table.backlogSection} in (${sql.raw(CARD_BACKLOG_SECTIONS.map(value => `'${value}'`).join(', '))})`
-    ),
     check(
       'card_status_valid',
       sql`${table.status} in (${sql.raw(CARD_STATUSES.map(value => `'${value}'`).join(', '))})`

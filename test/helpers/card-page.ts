@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm'
 
 import { user } from '~~/server/database/schema/auth'
 import { project } from '~~/server/database/schema/project'
+import { createDefaultSections } from '~~/server/services/projects/sections'
 import { type CreatedRows, database } from '~~/test/e2e-cleanup'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 
@@ -24,5 +25,6 @@ export async function seedCardPage(track: (rows: CreatedRows) => void, options: 
     .returning({ id: project.id })
   if (!createdProject) throw new Error('Project was not returned after creation')
   track({ email: account.email, userId: owner.id, projectId: createdProject.id })
+  await createDefaultSections(database, createdProject.id)
   return { page, projectId: createdProject.id }
 }
