@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage, setup } from '@nuxt/test-utils/e2e'
-import { eq, or, sql } from 'drizzle-orm'
+import { createPage, setup, waitForHydration } from '@nuxt/test-utils/e2e'
+import { and, eq, or, sql } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 
 import { createDatabase } from '~~/server/database'
@@ -203,6 +203,28 @@ describe('project epics', async () => {
     }
     await page.goto(new URL(`/projects/${projectId}/epics`, page.url()).href)
   }
+
+  test('removes an issue from an expanded epic and updates its counts without a reload', { timeout: 60_000 }, async () => {
+    const page = await createPage('/login')
+    await seedProject(page, true)
+    await waitForHydration(page, page.url(), 'hydration')
+    const epic = page.locator('[data-epic="CF-1"]')
+    await epic.getByRole('button', { name: /CF-1 Board workflow/ }).click()
+    const panel = epic.locator('[data-epic-panel]')
+    await panel.getByRole('link', { name: /CF-5/ }).waitFor()
+    expect(await epic.locator('[data-epic-count]').textContent()).toBe('2/4')
+
+    await panel.getByRole('button', { name: 'Remove CF-5 from the epic' }).click()
+    await expect.poll(() => panel.getByRole('link', { name: /CF-5/ }).count()).toBe(0)
+    await expect.poll(() => epic.locator('[data-epic-count]').textContent()).toBe('2/3')
+    await expect.poll(() => epic.locator('[data-epic-bar]').evaluate(el => (el as HTMLElement).style.width)).toMatch(/^66\.6/)
+    await expect.poll(() => page.locator('[data-epics-summary]').textContent()).toBe('· 3 linked issues')
+    await expect.poll(async () => {
+      const [row] = await database.select({ epicId: card.epicId }).from(card)
+        .where(and(eq(card.projectId, projectId!), eq(card.number, 5)))
+      return row?.epicId
+    }).toBeNull()
+  })
 
   test('shows epic colour, progress from child issues and an expandable linked-issue list', { timeout: 60_000 }, async () => {
     const page = await createPage('/login')

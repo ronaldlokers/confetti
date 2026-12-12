@@ -68,7 +68,7 @@ function optionClass(index: number) {
   return active.value === index ? 'bg-tint shadow-[inset_2px_0_0_var(--ui-primary)]' : 'hover:bg-accented'
 }
 
-function showError(kind: 'load' | 'link' | 'create') {
+function showError(kind: 'load' | 'link' | 'create' | 'remove') {
   toast.add({
     title: t(`projects.epics.issues.${kind}Error.title`),
     description: t(`projects.epics.issues.${kind}Error.description`),
@@ -87,6 +87,14 @@ async function link(issue: CardSummaryResponse) {
   } finally {
     pending.value = false
     void nextTick(() => input.value?.focus())
+  }
+}
+
+async function remove(issue: CardSummaryResponse) {
+  try {
+    await store.assignEpic(issue.key, null)
+  } catch {
+    showError('remove')
   }
 }
 
@@ -306,10 +314,11 @@ function onKeydown(event: KeyboardEvent) {
         <li
           v-for="issue in issues"
           :key="issue.id"
+          class="group flex min-h-[38px] items-center gap-2.5 rounded-lg pe-2 hover:bg-elevated dark:hover:bg-accented"
         >
           <NuxtLink
             :to="issueLink(issue.key)"
-            class="group flex min-h-[38px] items-center gap-2.5 rounded-lg px-2 text-sm/[21px] hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary dark:hover:bg-accented"
+            class="flex min-h-[38px] min-w-0 flex-1 items-center gap-2.5 rounded-lg ps-2 text-sm/[21px] focus-visible:outline-2 focus-visible:outline-primary"
             :class="issue.status === 'done' ? 'text-muted' : 'text-highlighted'"
           >
             <CardStatusIcon
@@ -320,10 +329,20 @@ function onKeydown(event: KeyboardEvent) {
             <span class="min-w-0 flex-1 break-words">{{ issue.title }}<span class="text-[0px]">, {{ $t(`cards.detail.status.${issue.status}`) }}</span></span>
             <UIcon
               name="i-tabler-chevron-right"
-              class="size-3.5 shrink-0 text-dimmed opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 max-sm:hidden"
+              class="size-3.5 shrink-0 text-dimmed opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 max-sm:hidden"
               aria-hidden="true"
             />
           </NuxtLink>
+          <UButton
+            icon="i-tabler-x"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            class="size-6 shrink-0 p-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
+            :aria-label="$t('projects.epics.issues.remove', { key: issue.key })"
+            data-epic-issue-remove
+            @click="remove(issue)"
+          />
         </li>
       </ol>
     </div>
