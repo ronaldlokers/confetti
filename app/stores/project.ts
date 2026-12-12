@@ -50,6 +50,8 @@ export const useProjectStore = defineStore('project', () => {
   let detailRequestVersion = 0
   let detailRequestController: AbortController | undefined
   const mutationVersions = new Map<string, number>()
+  /** Bumped after every successful card mutation so open activity timelines refetch. */
+  const activityVersion = ref(0)
 
   function toStoreError(cause: unknown): ProjectStoreError {
     if (cause && typeof cause === 'object') {
@@ -274,6 +276,7 @@ export const useProjectStore = defineStore('project', () => {
     cards.value = cards.value.map(updateEpic)
     boardCards.value = boardCards.value.map(updateEpic)
     syncEpicIssues({ ...updated, epic: updated.epic })
+    activityVersion.value++
     const current = details.value[key]
     if (!current || current.id !== updated.id) return
     details.value = {
@@ -340,6 +343,7 @@ export const useProjectStore = defineStore('project', () => {
         }
       }
       finishMutation(key, mutationVersion)
+      activityVersion.value++
       return updated
     } catch (cause) {
       if (mutationVersions.get(key) === mutationVersion) {
@@ -407,6 +411,7 @@ export const useProjectStore = defineStore('project', () => {
       void refresh()
     }
     finishMutation(key, mutationVersion)
+    activityVersion.value++
     return moved
   }
 
@@ -437,6 +442,7 @@ export const useProjectStore = defineStore('project', () => {
           details.value = { ...details.value, [key]: { ...details.value[key], ...moved } }
         }
       }
+      activityVersion.value++
       return moved
     } catch (cause) {
       if (mutationVersions.get(key) === mutationVersion) boardCards.value = previousCards
@@ -460,6 +466,7 @@ export const useProjectStore = defineStore('project', () => {
     })
     const parent = details.value[parentKey]
     if (parent) setParentTasks(parentKey, parent, [...parent.tasks, task])
+    activityVersion.value++
     return task
   }
 
@@ -483,6 +490,7 @@ export const useProjectStore = defineStore('project', () => {
         method: 'PATCH',
         body: { beforeTaskKey }
       })
+      activityVersion.value++
       const currentParent = details.value[parentKey]
       if (!currentParent) return moved
       details.value = {
@@ -506,6 +514,7 @@ export const useProjectStore = defineStore('project', () => {
     await apiFetch(`/api/v1/cards/${encodeURIComponent(key)}`, { method: 'DELETE' })
     const parent = details.value[parentKey]
     if (parent) setParentTasks(parentKey, parent, parent.tasks.filter(task => task.key !== key))
+    activityVersion.value++
   }
 
   async function moveBoundary(nextProjectId: string, input: {
@@ -539,6 +548,7 @@ export const useProjectStore = defineStore('project', () => {
         { method: 'PATCH', body: input }
       )
       result.cards.forEach(upsertCard)
+      activityVersion.value++
       void refresh()
     } catch (cause) {
       const canRollback = [...mutationVersionsForCards].every(
@@ -574,6 +584,7 @@ export const useProjectStore = defineStore('project', () => {
     loading,
     boardLoading,
     boardLoaded,
+    activityVersion,
     error,
     boardError,
     load,

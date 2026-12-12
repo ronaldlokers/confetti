@@ -1,0 +1,130 @@
+import type { CardStatus } from '#shared/constants/card'
+import { cardTimelineEventSchema } from '#shared/contracts/card-timeline'
+
+export type ActivitySubject = 'issue' | 'epic' | 'task'
+
+/** A readable activity line: an i18n key under `cards.activity` plus raw params the view translates. */
+export type ActivityEntry = {
+  id: string
+  actor: string
+  occurredAt: string
+  icon: string
+  /** Badge tint: a move into progress, a move to done (or a completed task), or neither. */
+  tone: 'progress' | 'done' | 'neutral'
+  key: string
+  /** Enum-like params (`subject`, `section`, `fromStatus`, `toStatus`) hold raw codes; the rest are display text. */
+  params: Record<string, string | number | undefined>
+  count?: number
+}
+
+/** The shape the API sends; `type` stays a plain string so unknown events still reach the fallback. */
+export type ActivityInput = {
+  id: string
+  type: string
+  version?: number
+  occurredAt: string
+  actor: { id: string, name: string }
+  payload?: unknown
+}
+
+type Draft = Omit<ActivityEntry, 'id' | 'actor' | 'occurredAt' | 'tone'> & { group?: string, tone?: ActivityEntry['tone'] }
+
+const generic: Draft = { key: 'generic', icon: 'i-tabler-point', params: {} }
+
+function statusLine(from: CardStatus | undefined, to: CardStatus, done: string, reopened: string, moved: string, set: string, params: Draft['params']): Draft {
+  if (to === 'done') return { key: done, icon: 'i-tabler-circle-check', params, tone: 'done', ...(done === 'taskCompleted' ? { group: done } : {}) }
+  if (from === 'done') return { key: reopened, icon: 'i-tabler-rotate-2', params }
+  const tone = to === 'in_progress' ? 'progress' : 'neutral'
+  if (from) return { key: moved, icon: 'i-tabler-arrow-right', params: { ...params, fromStatus: from, toStatus: to }, tone }
+  return { key: set, icon: 'i-tabler-arrow-right', params: { ...params, toStatus: to }, tone }
+}
+
+function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft[] {
+  const parsed = cardTimelineEventSchema.safeParse(event)
+  if (!parsed.success) return [generic]
+  const entry = parsed.data
+
+  if (entry.type === 'card.created') {
+    return entry.payload.type === 'epic'
+      ? [{ key: 'createdEpic', icon: 'i-tabler-plus', params: { subject } }]
+      : [{ key: 'created', icon: 'i-tabler-plus', params: { subject, section: entry.payload.backlogSection } }]
+  }
+
+  if (entry.type === 'card.moved') {
+    return entry.payload.previousBacklogSection === entry.payload.backlogSection
+      ? [{ key: 'reordered', icon: 'i-tabler-arrows-sort', params: { subject } }]
+      : [{ key: 'movedSection', icon: 'i-tabler-arrow-right', params: { subject, section: entry.payload.backlogSection } }]
+  }
+
+  if (entry.type === 'card.deleted') return [{ key: 'deleted', icon: 'i-tabler-trash', params: { subject } }]
+
+  if (entry.type === 'card.updated') {
+    const { changes, previous } = entry.payload
+    const drafts: Draft[] = []
+    if (changes.title !== undefined) drafts.push({ key: 'titleChanged', icon: 'i-tabler-pencil', params: { subject, title: changes.title } })
+    if (changes.description !== undefined) drafts.push({ key: 'descriptionChanged', icon: 'i-tabler-pencil', params: { subject } })
+    if (changes.status !== undefined) {
+      drafts.push(statusLine(previous?.status, changes.status, 'completed', 'reopened', 'statusMoved', 'statusSet', { subject }))
+    }
+    if (changes.epicKey !== undefined) {
+      const from = previous?.epicKey ?? undefined
+      const to = changes.epicKey ?? undefined
+      const icon = 'i-tabler-flag'
+      drafts.push(to && from
+        ? { key: 'epicChanged', icon, params: { subject, from, to } }
+        : to
+          ? { key: 'epicLinked', icon, params: { subject, epic: to } }
+          : from
+            ? { key: 'epicUnlinked', icon, params: { subject, epic: from } }
+            : { key: 'epicUnlinkedAny', icon, params: { subject } })
+    }
+    return drafts.length ? drafts : [generic]
+  }
+
+  const { action, taskKey, title, changes, previous } = entry.payload
+  const task = title ? `${taskKey} ${title}` : taskKey
+  if (action === 'created') return [{ key: 'taskCreated', icon: 'i-tabler-plus', params: { task }, group: 'taskCreated' }]
+  if (action === 'deleted') return [{ key: 'taskDeleted', icon: 'i-tabler-trash', params: { task }, group: 'taskDeleted' }]
+  if (action === 'moved') return [{ key: 'taskReordered', icon: 'i-tabler-arrows-sort', params: { task } }]
+
+  const drafts: Draft[] = []
+  if (changes?.title !== undefined) drafts.push({ key: 'taskRenamed', icon: 'i-tabler-pencil', params: { task: taskKey, title: changes.title } })
+  if (changes?.description !== undefined) drafts.push({ key: 'taskDescriptionChanged', icon: 'i-tabler-pencil', params: { task } })
+  if (changes?.status !== undefined) {
+    drafts.push(statusLine(previous?.status, changes.status, 'taskCompleted', 'taskReopened', 'taskStatusMoved', 'taskStatusSet', { task }))
+  }
+  return drafts.length ? drafts : [generic]
+}
+
+/**
+ * Turns the API's newest-first events into chronological readable entries.
+ * Consecutive task creations, completions or deletions by one actor collapse into a single counted entry.
+ */
+export function buildActivity(events: readonly ActivityInput[], subject: ActivitySubject): ActivityEntry[] {
+  const entries: (ActivityEntry & { group?: string, actorId: string })[] = []
+
+  for (const event of [...events].reverse()) {
+    for (const [index, draft] of draftsFor(event, subject).entries()) {
+      const { group, tone = 'neutral', ...rest } = draft
+      const entry = {
+        ...rest,
+        tone,
+        id: index ? `${event.id}:${index}` : event.id,
+        actor: event.actor.name,
+        actorId: event.actor.id,
+        occurredAt: event.occurredAt,
+        group
+      }
+      const last = entries.at(-1)
+      if (group && last?.group === group && last.actorId === event.actor.id) {
+        last.count = (last.count ?? 1) + 1
+        last.params = { task: entry.params.task, count: last.count }
+        last.occurredAt = event.occurredAt
+      } else {
+        entries.push(entry)
+      }
+    }
+  }
+
+  return entries.map(({ group: _group, actorId: _actorId, ...entry }) => ({ ...entry, params: { subject, ...entry.params } }))
+}

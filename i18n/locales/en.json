@@ -315,6 +315,41 @@
         "deleteTableColumn": "Delete column",
         "deleteTable": "Delete table"
       }
+    },
+    "activity": {
+      "heading": "Activity",
+      "loadError": "We couldn't load the activity. Try again.",
+      "empty": "No activity yet.",
+      "subject": {
+        "issue": "this issue",
+        "epic": "this epic",
+        "task": "this task"
+      },
+      "created": "created {subject} in {section}",
+      "createdEpic": "created {subject}",
+      "titleChanged": "renamed {subject} to “{title}”",
+      "descriptionChanged": "changed the description of {subject}",
+      "completed": "completed {subject}",
+      "reopened": "reopened {subject}",
+      "statusMoved": "moved {subject} from {fromStatus} to {toStatus}",
+      "statusSet": "set the status of {subject} to {toStatus}",
+      "movedSection": "moved {subject} to {section}",
+      "reordered": "reordered {subject}",
+      "epicLinked": "added {subject} to epic {epic}",
+      "epicChanged": "moved {subject} from epic {from} to epic {to}",
+      "epicUnlinked": "removed {subject} from epic {epic}",
+      "epicUnlinkedAny": "removed {subject} from its epic",
+      "deleted": "deleted {subject}",
+      "taskCreated": "added task {task} | added {count} tasks",
+      "taskCompleted": "completed task {task} | completed {count} tasks",
+      "taskDeleted": "deleted task {task} | deleted {count} tasks",
+      "taskReopened": "reopened task {task}",
+      "taskRenamed": "renamed task {task} to “{title}”",
+      "taskDescriptionChanged": "changed the description of task {task}",
+      "taskStatusMoved": "moved task {task} from {fromStatus} to {toStatus}",
+      "taskStatusSet": "set the status of task {task} to {toStatus}",
+      "taskReordered": "reordered task {task}",
+      "generic": "made a change to {subject}"
     }
   },
   "auth": {
