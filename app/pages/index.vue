@@ -13,10 +13,7 @@ defineShortcuts({
   }
 })
 
-// UTC keeps the server and client rendering identical.
-function formatDate(iso: string) {
-  return new Intl.DateTimeFormat(locale.value, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(iso))
-}
+const timeZone = useTimeZone()
 
 const isEmpty = (project: ProjectSummaryResponse) => !project.openIssues && !project.doneIssues && !project.epics
 const issueTotal = (project: ProjectSummaryResponse) => project.openIssues + project.doneIssues
@@ -100,7 +97,7 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
                 <span class="text-[13px] text-muted">
                   <template v-if="isEmpty(project)">{{ $t('projects.list.noCards') }}</template>
                   <template v-else>
-                    {{ $t('projects.list.issues', issueTotal(project)) }} · {{ $t('projects.list.epics', project.epics) }} · {{ $t('projects.list.updated', { date: formatDate(project.lastActivityAt) }) }}
+                    {{ $t('projects.list.issues', issueTotal(project)) }} · {{ $t('projects.list.epics', project.epics) }} · {{ $t('projects.list.updated', { date: formatDate(project.lastActivityAt, locale, timeZone) }) }}
                   </template>
                 </span>
               </div>

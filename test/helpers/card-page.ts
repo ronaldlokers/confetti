@@ -1,5 +1,5 @@
 import { createPage } from '@nuxt/test-utils/e2e'
-import type { Locator } from 'playwright-core'
+import type { BrowserContextOptions, Locator } from 'playwright-core'
 import { eq } from 'drizzle-orm'
 
 import { user } from '~~/server/database/schema/auth'
@@ -11,8 +11,8 @@ export const box = async (locator: Locator) => (await locator.boundingBox())!
 
 // Logs in a fresh owner and creates their project. `track` gets the created ids as soon as
 // they exist, so the spec's cleanup can remove them.
-export async function seedCardPage(track: (rows: CreatedRows) => void, options: { prefix?: string } = {}) {
-  const page = await createPage('/login')
+export async function seedCardPage(track: (rows: CreatedRows) => void, options: { prefix?: string, context?: BrowserContextOptions } = {}) {
+  const page = await createPage('/login', options.context)
   const account = await createTestAccount({ name: 'Project Owner' })
   track({ email: account.email })
   await loginTestAccount(page, account)
