@@ -40,7 +40,11 @@ export default defineConfig(() => {
             globalSetup: ['./test/e2e-global-setup.ts'],
             include: ['**/*.e2e.spec.ts'],
             environment: 'node',
-            fileParallelism: false
+            fileParallelism: true,
+            maxWorkers: 4,
+            // Its own group, after unit: vitest needs this for a different maxWorkers, and some unit specs
+            // alter shared test-database tables, so they must not overlap with the e2e files.
+            sequence: { groupOrder: 1 }
           }
         }
       ]
