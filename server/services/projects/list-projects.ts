@@ -9,14 +9,19 @@ type ProjectDatabase = Pick<Database, 'select' | 'selectDistinctOn'>
 const issueCount = (condition: ReturnType<typeof sql>) =>
   sql<number>`count(*) filter (where ${card.type} = 'issue' and ${condition})`.mapWith(Number)
 
+/** Issue counts per project; open is everything not done, so it includes in progress. */
+export const issueCounts = {
+  openIssues: issueCount(sql`${card.status} <> 'done'`),
+  inProgressIssues: issueCount(sql`${card.status} = 'in_progress'`),
+  doneIssues: issueCount(sql`${card.status} = 'done'`)
+}
+
 /** Owned projects with their issue and epic counts, computed in one grouped query. */
 export async function listProjects(database: ProjectDatabase, ownerId: string) {
   const projects = await database
     .select({
       ...getTableColumns(project),
-      openIssues: issueCount(sql`${card.status} <> 'done'`),
-      inProgressIssues: issueCount(sql`${card.status} = 'in_progress'`),
-      doneIssues: issueCount(sql`${card.status} = 'done'`),
+      ...issueCounts,
       epics: sql<number>`count(*) filter (where ${card.type} = 'epic')`.mapWith(Number),
       lastActivityAt: sql<Date>`greatest(${project.updatedAt}, max(${card.updatedAt}))`.mapWith(value => new Date(value))
     })

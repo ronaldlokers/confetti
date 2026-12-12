@@ -4,7 +4,7 @@ import { env } from 'node:process'
 import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import type { Page } from 'playwright-core'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
 import { createDatabase } from '~~/server/database'
@@ -25,9 +25,10 @@ if (new URL(databaseUrl).pathname !== '/confetti_test') {
 const database = createDatabase(databaseUrl)
 let account: Awaited<ReturnType<typeof createTestAccount>>
 let projectId: string
+let otherProjectId: string
 
 afterAll(async () => {
-  await database.delete(project).where(eq(project.id, projectId))
+  await database.delete(project).where(inArray(project.id, [projectId, otherProjectId]))
   await database.delete(user).where(eq(user.email, account.email))
   await database.$client.end()
 })
@@ -42,6 +43,10 @@ describe('application shell', async () => {
       .values({ ownerId: owner!.id, name: 'Shell project', prefix: 'SP' })
       .returning()
     projectId = created!.id
+    const [other] = await database.insert(project)
+      .values({ ownerId: owner!.id, name: 'Sibling', prefix: 'SB' })
+      .returning()
+    otherProjectId = other!.id
   })
 
   // Sign-in is rate limited, so every test shares one logged-in page.
@@ -76,9 +81,22 @@ describe('application shell', async () => {
     await expect.poll(() => input.isVisible()).toBe(true)
 
     await page.keyboard.type('shell')
+    // The list re-filters while typing; click only once the other project is gone.
+    await expect.poll(() => page.getByRole('option', { name: 'Sibling' }).count()).toBe(0)
     await page.getByRole('option', { name: 'Shell project' }).first().click()
 
-    await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}/backlog`)
+    await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}`)
+  })
+
+  test('clicking another project in the sidebar opens its overview', async () => {
+    const { page } = await signIn('/projects/:id/board')
+    const nav = page.getByRole('navigation', { name: 'Main navigation' })
+
+    await nav.getByRole('link', { name: /Sibling/ }).click()
+    await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${otherProjectId}`)
+    await expect.poll(
+      () => nav.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')
+    ).toBe('page')
   })
 
   test('the palette theme item changes the color mode', async () => {
@@ -136,11 +154,11 @@ describe('application shell', async () => {
     ).toBeNull()
   })
 
-  test('the project overview links to the backlog', async () => {
+  test('the project overview shows the project and the sidebar leads to the backlog', async () => {
     const { page, projectId } = await signIn('/projects/:id')
-    expect(await page.getByRole('heading', { name: 'Shell project' }).isVisible()).toBe(true)
+    expect(await page.getByRole('heading', { name: 'Shell project', level: 1 }).count()).toBe(1)
 
-    await page.getByRole('link', { name: 'Open backlog' }).click()
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Backlog' }).click()
     await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}/backlog`)
     await expect.poll(
       () => page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Backlog' }).getAttribute('aria-current')
@@ -149,7 +167,7 @@ describe('application shell', async () => {
 
   test('the backlog route shows the backlog, not the overview', async () => {
     const { page } = await signIn('/projects/:id/backlog')
-    await expect.poll(() => page.getByRole('link', { name: 'Open backlog' }).count()).toBe(0)
+    await expect.poll(() => page.locator('[data-overview-epics]').count()).toBe(0)
     await expect.poll(() => page.locator('[data-card-layout]').count()).toBe(1)
   })
 

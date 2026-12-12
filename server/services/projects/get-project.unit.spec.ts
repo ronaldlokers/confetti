@@ -6,6 +6,7 @@ import { afterAll, expect, test } from 'vitest'
 
 import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
+import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { getProject } from './get-project'
 
@@ -46,6 +47,44 @@ test('gets a project only for its owner', async () => {
         ownerId
       })
       await expect(getProject(transaction, created.id, otherOwnerId)).resolves.toBeUndefined()
+      transaction.rollback()
+    })
+  } catch (error) {
+    if (error instanceof TransactionRollbackError) return
+    throw error
+  }
+
+  throw new Error('Test transaction was not rolled back')
+})
+
+test('counts open, in progress and done issues of the project only', async () => {
+  try {
+    await database.transaction(async (transaction: DatabaseTransaction) => {
+      const ownerId = randomUUID()
+
+      await transaction.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
+      const [created, other] = await transaction.insert(project).values([
+        { ownerId, name: 'Confetti', prefix: 'CF' },
+        { ownerId, name: 'Other', prefix: 'OT' }
+      ]).returning()
+      const rows = [
+        { type: 'epic', status: 'todo' },
+        { type: 'issue', status: 'todo' },
+        { type: 'issue', status: 'in_progress' },
+        { type: 'issue', status: 'in_progress' },
+        { type: 'issue', status: 'done' }
+      ] as const
+      await transaction.insert(card).values([
+        ...rows.map((row, index) => ({ projectId: created!.id, number: index + 1, rank: index + 1, title: `Card ${index + 1}`, ...row })),
+        { projectId: other!.id, number: 1, rank: 1, title: 'Elsewhere', status: 'done' }
+      ])
+
+      // Open is everything not done, so it includes the cards in progress; epics are not issues.
+      await expect(getProject(transaction, created!.id, ownerId)).resolves.toMatchObject({
+        openIssues: 3,
+        inProgressIssues: 2,
+        doneIssues: 1
+      })
       transaction.rollback()
     })
   } catch (error) {

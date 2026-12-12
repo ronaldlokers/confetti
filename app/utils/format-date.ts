@@ -2,7 +2,9 @@
 export function resolveTimeZone(timeZone?: string | null) {
   if (!timeZone) return 'UTC'
   try {
-    return new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone
+    const zone = new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone
+    // Offsets like "+01:00" are valid for Intl, but Postgres reads them with the opposite sign: names only.
+    return /^[+-]/.test(zone) ? 'UTC' : zone
   } catch {
     return 'UTC'
   }

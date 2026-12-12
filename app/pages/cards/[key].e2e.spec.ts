@@ -91,7 +91,7 @@ describe('card details', async () => {
     ).toBe(true)
     await expect.poll(
       () => page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Confetti' }).getAttribute('href')
-    ).toBe(`/projects/${projectId}/backlog`)
+    ).toBe(`/projects/${projectId}`)
 
     const outsideLink = page.getByRole('link', { name: 'Outside' })
     await expect.poll(() => outsideLink.getAttribute('target')).toBe('_blank')

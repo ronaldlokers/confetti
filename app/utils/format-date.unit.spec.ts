@@ -56,5 +56,7 @@ describe('resolveTimeZone', () => {
     expect(resolveTimeZone('')).toBe('UTC')
     expect(resolveTimeZone(undefined)).toBe('UTC')
     expect(resolveTimeZone('<script>')).toBe('UTC')
+    expect(resolveTimeZone('+01:00')).toBe('UTC')
+    expect(resolveTimeZone('-05:00')).toBe('UTC')
   })
 })

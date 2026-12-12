@@ -66,7 +66,7 @@ const navigation = computed<NavigationMenuItem[]>(() => [
   { label: t('projects.list.title'), type: 'label' },
   ...projects.value.map(project => project.id === projectId.value
     ? { label: project.name, prefix: project.prefix, slot: 'project' as const, defaultOpen: true, children: pages.value }
-    : { label: project.name, prefix: project.prefix, slot: 'project' as const, to: `/projects/${project.id}/backlog` }),
+    : { label: project.name, prefix: project.prefix, slot: 'project' as const, to: `/projects/${project.id}` }),
   { label: t('navigation.newProject'), icon: 'i-tabler-plus', to: '/projects/new' }
 ])
 
@@ -78,7 +78,7 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
       label: project.name,
       prefix: project.prefix,
       slot: 'project' as const,
-      to: `/projects/${project.id}/backlog`
+      to: `/projects/${project.id}`
     }))
   },
   ...(currentProject.value

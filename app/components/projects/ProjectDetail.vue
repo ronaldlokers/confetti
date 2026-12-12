@@ -21,7 +21,7 @@ const pageLabel = computed(() => t({
   epics: 'projects.epics.title'
 }[selectedTab.value]))
 const breadcrumb = computed(() => [
-  { label: props.project.name, to: `/projects/${props.project.id}/backlog` },
+  { label: props.project.name, to: `/projects/${props.project.id}` },
   { label: pageLabel.value }
 ])
 const selectedCardKey = computed(() => {
@@ -89,7 +89,10 @@ useSeoMeta({ title: props.project.name })
 </script>
 
 <template>
-  <AppPage :breadcrumb="breadcrumb">
+  <AppPage
+    :breadcrumb="breadcrumb"
+    :prefix="project.prefix"
+  >
     <template #actions>
       <ProjectsProjectEpicCreate
         v-if="selectedTab === 'epics'"

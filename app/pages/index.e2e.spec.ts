@@ -81,7 +81,7 @@ describe('project list', { timeout: 30000 }, async () => {
       () => page.locator('[data-project="VP"] div[aria-hidden="true"]').first().innerText()
     ).toBe('VP')
     await expect.poll(() => projectLink.getAttribute('href')).toBe(
-      `/projects/${created[0]!.id}/backlog`
+      `/projects/${created[0]!.id}`
     )
     await expect.poll(
       () => page.getByText('Hidden project').count()
@@ -155,6 +155,8 @@ describe('project list', { timeout: 30000 }, async () => {
     const active = row.getByRole('link', { name: /Query events/ })
     await expect.poll(() => active.getAttribute('href')).toBe('/cards/CT-3')
     await expect.poll(() => active.innerText().then(text => text.replace(/\s+/g, ' '))).toContain('CT-3')
+    await expect.poll(() => row.getByRole('link', { name: 'Overview' }).getAttribute('href'))
+      .toBe(`/projects/${counted!.id}`)
     await expect.poll(() => row.getByRole('link', { name: 'Board' }).getAttribute('href'))
       .toBe(`/projects/${counted!.id}/board`)
     await expect.poll(() => row.getByRole('link', { name: 'Epics' }).getAttribute('href'))

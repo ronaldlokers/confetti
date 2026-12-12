@@ -55,7 +55,6 @@
     },
     "detail": {
       "overview": "Overview",
-      "openBacklog": "Open backlog",
       "newIssue": "New issue",
       "backlog": "Backlog",
       "backlogError": "We couldn't load this project's backlog. Try again.",
@@ -64,6 +63,51 @@
       "boardEmpty": "No cards here.",
       "boardColumns": "Board columns",
       "dropHere": "Drop {key} here"
+    },
+    "overview": {
+      "counts": "{open} open · {inProgress} in progress · {done} done",
+      "epicProgress": "Epic progress",
+      "allEpics": "All epics",
+      "allEpicsMore": "All epics ({count})",
+      "epicsDone": "All epics are done.",
+      "noEpics": "No epics yet.",
+      "epicsError": "We couldn't load this project's epics.",
+      "inProgress": "In progress",
+      "nothingInProgress": "Nothing in progress. Pull a card from Ready to get started.",
+      "onlyOne": "Only one card in flight.",
+      "nextInReady": "Next up in Ready: {card}",
+      "inProgressError": "We couldn't load the cards in progress.",
+      "stuckSummary": "{cards} · {stuck} over 5 days",
+      "cards": "No cards | 1 card | {count} cards",
+      "inProgressFor": "in progress {age}",
+      "today": "today",
+      "yesterday": "yesterday",
+      "days": "{count} day | {count} days",
+      "overviewError": "We couldn't load this part of the overview.",
+      "throughput": {
+        "heading": "Throughput",
+        "done": "{count} done this week",
+        "up": "+{count} vs last week",
+        "down": "−{count} vs last week",
+        "same": "same as last week",
+        "last8": "Last 8 weeks",
+        "chart": "Cards done per week, last 8 weeks, oldest first: {weeks}, and {current} this week"
+      },
+      "backlogHealth": {
+        "heading": "Backlog health",
+        "backlog": "Backlog",
+        "inbox": "Inbox",
+        "refined": "Refined",
+        "ready": "Ready",
+        "runningLow": "running low",
+        "lowReady": "Ready: {count} — {link}",
+        "refineMore": "refine more work"
+      },
+      "recentlyDone": {
+        "heading": "Recently done",
+        "board": "Done column",
+        "empty": "Nothing finished yet."
+      }
     },
     "timeline": {
       "heading": "Timeline",
