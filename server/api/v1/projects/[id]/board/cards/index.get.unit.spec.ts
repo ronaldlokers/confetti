@@ -15,8 +15,8 @@ const cardId = '4c7a097e-7539-4c7d-a216-8a63bca91432'
 const database = {}
 const authenticatedUser = { id: 'user-id' }
 
-function createEvent(id = projectId) {
-  const req = new Request(`http://localhost/api/v1/projects/${id}/board/cards`)
+function createEvent(id = projectId, query = '') {
+  const req = new Request(`http://localhost/api/v1/projects/${id}/board/cards${query}`)
 
   return {
     req,
@@ -68,7 +68,19 @@ test('lists ready board cards, including completed cards', async () => {
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString()
   }])
-  expect(listBoardCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id)
+  expect(listBoardCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, 'recent')
+})
+
+test('passes done=all on to the service', async () => {
+  vi.mocked(listBoardCards).mockResolvedValue([])
+
+  await expect(handler(createEvent(projectId, '?done=all'))).resolves.toEqual([])
+  expect(listBoardCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, 'all')
+})
+
+test('rejects an unknown done value', async () => {
+  await expect(handler(createEvent(projectId, '?done=old'))).rejects.toMatchObject({ statusCode: 400 })
+  expect(listBoardCards).not.toHaveBeenCalled()
 })
 
 test('returns not found for an invalid project id', async () => {

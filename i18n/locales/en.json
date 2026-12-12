@@ -61,6 +61,8 @@
       "board": "Board",
       "boardError": "We couldn't load this project's board. Try again.",
       "boardEmpty": "No cards here.",
+      "doneShowAll": "Show all",
+      "doneShowRecent": "Show recent",
       "boardColumns": "Board columns",
       "dropHere": "Drop {key} here"
     },
