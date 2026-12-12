@@ -1,0 +1,116 @@
+import { createProjectSchema } from '#shared/contracts/project'
+
+import { draftsFor, type ActivityEntry, type ActivityInput } from './card-activity'
+import { dayKey } from './format-date'
+
+/** Consecutive same-kind events by one actor merge while each is at most this far from the previous one. */
+export const MERGE_WINDOW_MS = 10 * 60 * 1000
+
+/** Draft keys whose lines read naturally as "created 3 epics: CF-1, CF-2, CF-3"; each has a `projects.timeline.merged` string. */
+const MERGEABLE = new Set(['created', 'createdEpic', 'completed', 'reopened', 'deleted', 'reordered', 'descriptionChanged', 'movedSection'])
+
+export type TimelineInput = ActivityInput & { card: { key: string, title: string, type: string } | null }
+
+/** The card a line is about; `href` is missing when the card no longer exists, so it renders as plain text. */
+/** `key` alone is what a merged line shows; `label` adds the title for a single-card line. */
+export type TimelineSubject = { key?: string, label?: string, href?: string }
+
+export type TimelineEntry = {
+  id: string
+  actor: string
+  actorId: string
+  occurredAt: string
+  icon: string
+  tone: ActivityEntry['tone']
+  /** Full i18n keypath: `cards.activity.*` for one card, `projects.timeline.merged.*` for a merged line. */
+  keypath: string
+  params: ActivityEntry['params']
+  /** One per card, oldest first. More than one means a merged line. */
+  subjects: TimelineSubject[]
+  count: number
+  kind: string
+}
+
+export type TimelineDay = { key: string, entries: TimelineEntry[] }
+
+export type ProjectTimeline = {
+  days: TimelineDay[]
+  /** The creation of the project, kept apart because it closes the timeline. */
+  start?: { id: string, actor: string, occurredAt: string, name: string, prefix: string }
+}
+
+// Only the key and title are read, never the rest of the payload.
+function peekCard(payload: unknown) {
+  const { key, title } = (payload ?? {}) as Record<string, unknown>
+  return typeof key === 'string' ? { key, title: typeof title === 'string' ? title : undefined } : undefined
+}
+
+function subjectOf(event: TimelineInput): TimelineSubject {
+  if (event.card) return { key: event.card.key, label: `${event.card.key} ${event.card.title}`, href: `/cards/${encodeURIComponent(event.card.key)}` }
+  const known = peekCard(event.payload)
+  return { key: known?.key, label: known && (known.title ? `${known.key} ${known.title}` : known.key) }
+}
+
+/**
+ * Maps the API's newest-first events to day groups of readable entries. Sentences come from the card
+ * activity logic with the card itself as the subject. Consecutive events of the same kind by the same actor
+ * on the same day, each within MERGE_WINDOW_MS of the previous one, collapse into one counted line.
+ */
+export function buildProjectTimeline(events: readonly TimelineInput[], timeZone?: string | null): ProjectTimeline {
+  let start: ProjectTimeline['start']
+  const entries: TimelineEntry[] = []
+
+  for (const event of [...events].reverse()) {
+    if (event.type === 'project.created') {
+      const payload = createProjectSchema.safeParse(event.payload)
+      if (payload.success) {
+        start = { id: event.id, actor: event.actor.name, occurredAt: event.occurredAt, ...payload.data }
+        continue
+      }
+    }
+    const subject = subjectOf(event)
+    for (const [index, draft] of draftsFor(event, event.card?.type === 'epic' ? 'epic' : 'issue').entries()) {
+      const { params, key, icon, tone = 'neutral' } = draft
+      // Same kind: same sentence with the same section or status change.
+      const kind = [key, params.section, params.fromStatus, params.toStatus].join('|')
+      const entry: TimelineEntry = {
+        id: index ? `${event.id}:${index}` : event.id,
+        actor: event.actor.name,
+        actorId: event.actor.id,
+        occurredAt: event.occurredAt,
+        icon,
+        tone,
+        keypath: `cards.activity.${key}`,
+        params,
+        subjects: params.task ? [] : [subject],
+        count: 1,
+        kind
+      }
+      const last = entries.at(-1)
+      const mergeable = MERGEABLE.has(key)
+        && last?.kind === kind
+        && last.actorId === entry.actorId
+        && dayKey(last.occurredAt, timeZone) === dayKey(entry.occurredAt, timeZone)
+        && Date.parse(entry.occurredAt) - Date.parse(last.occurredAt) <= MERGE_WINDOW_MS
+      if (!mergeable) {
+        entries.push(entry)
+        continue
+      }
+      const labelled = (candidate: TimelineSubject) => last.subjects.some(known => known.label === candidate.label)
+      if (!labelled(subject)) {
+        last.subjects.push(subject)
+        last.keypath = `projects.timeline.merged.${key}`
+        last.count = last.subjects.length
+      }
+      last.occurredAt = entry.occurredAt
+    }
+  }
+
+  const days: TimelineDay[] = []
+  for (const entry of entries.reverse()) {
+    const key = dayKey(entry.occurredAt, timeZone)
+    if (days.at(-1)?.key === key) days.at(-1)!.entries.push(entry)
+    else days.push({ key, entries: [entry] })
+  }
+  return { days, start }
+}
