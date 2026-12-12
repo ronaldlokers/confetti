@@ -5,6 +5,10 @@
   },
   "navigation": {
     "main": "Main navigation",
+    "open": "Open navigation",
+    "close": "Close navigation",
+    "drawer": "Navigation",
+    "drawerDescription": "Switch between your projects and their pages.",
     "search": "Search or jump to…",
     "searchDescription": "Search projects and actions, then press Enter to go there.",
     "searchPlaceholder": "Type a project or action…",

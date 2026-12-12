@@ -114,4 +114,23 @@ describe('login page', async () => {
       () => page.getByRole('heading', { name: 'Log in' }).isVisible()
     ).toBe(true)
   })
+
+  test('fits a narrow screen without sideways scrolling', async () => {
+    const page = await createPage('/login')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect.poll(
+      () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    ).toBeLessThanOrEqual(0)
+    const fields = await page.locator('input').evaluateAll(
+      inputs => inputs.map(input => input.getBoundingClientRect())
+    )
+    expect(fields.length).toBeGreaterThan(1)
+    for (const field of fields) {
+      expect(field.left).toBeGreaterThanOrEqual(0)
+      expect(field.right).toBeLessThanOrEqual(390)
+      expect(field.width).toBeGreaterThanOrEqual(200)
+    }
+    const submit = await page.getByRole('button', { name: 'Log in' }).boundingBox()
+    expect(submit!.x + submit!.width).toBeLessThanOrEqual(390)
+  })
 })

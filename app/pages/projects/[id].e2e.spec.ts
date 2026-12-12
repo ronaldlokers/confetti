@@ -1307,4 +1307,58 @@ describe('project page', async () => {
     await page.reload()
     await expect.poll(() => ownCards('todo')).toEqual(['CF-205', 'CF-202', 'CF-201', 'CF-203', 'CF-204'])
   })
+
+  test('lays the backlog out as two-line rows on a phone and keeps opening and reordering working', { timeout: 60_000 }, async () => {
+    const page = await openBacklog([['ready'], ['ready'], ['ready'], ['inbox']])
+    await database.update(card).set({
+      title: 'A card with a very long title that has to truncate on a phone screen',
+      status: 'in_progress'
+    }).where(and(eq(card.projectId, projectId!), eq(card.number, 1)))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
+
+    const ready = page.locator('[data-backlog-section="ready"]')
+    const row = ready.locator('tr:has([data-card-row="CF-1"])')
+    await expect.poll(() => row.isVisible()).toBe(true)
+    const boxOf = async (selector: string) => (await row.locator(selector).first().boundingBox())!
+    const key = await boxOf('[data-key-prefix]')
+    const pill = await boxOf('[data-status-pill]')
+    const title = await boxOf('[data-card-key="CF-1"]')
+    // Key and status share the first line, the title sits below them.
+    expect(Math.abs(key.y - pill.y)).toBeLessThan(16)
+    expect(title.y).toBeGreaterThanOrEqual(key.y + key.height)
+    expect(title.y).toBeGreaterThanOrEqual(pill.y + pill.height)
+    expect(pill.x + pill.width).toBeLessThanOrEqual(390)
+    expect(title.x + title.width).toBeLessThanOrEqual(390)
+    expect(await row.locator('[data-status-label]').textContent()).toBe('In progress')
+    expect((await boxOf('[data-status-label]')).width).toBeGreaterThan(20)
+    // Sections stay: a header with a count per section.
+    for (const section of ['ready', 'refined', 'inbox']) {
+      expect(await page.locator(`[data-backlog-section="${section}"] button[aria-expanded]`).first().isVisible()).toBe(true)
+    }
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    await expect.poll(overflow).toBeLessThanOrEqual(0)
+    const rightmost = () => page.locator('[data-backlog-list]').evaluate(list => Math.max(...[...list.querySelectorAll('*')].map(child => child.getBoundingClientRect().right)))
+    await expect.poll(rightmost).toBeLessThanOrEqual(390)
+
+    // Keyboard reordering still works from the handle.
+    const order = () => ready.locator('[data-card-row]').evaluateAll(rows => rows.map(r => r.getAttribute('data-card-row')))
+    await expect.poll(order).toEqual(['CF-1', 'CF-2', 'CF-3'])
+    const handle = ready.getByRole('button', { name: 'Reorder CF-1' })
+    expect(await handle.isVisible()).toBe(true)
+    await handle.focus()
+    await page.keyboard.press('Space')
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3'])
+    const saved = page.waitForResponse(response => response.request().method() === 'PATCH' && response.url().includes('/position'))
+    await page.keyboard.press('Enter')
+    await saved
+    await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3'])
+
+    // Tapping a title opens the card.
+    await page.locator('[data-card-key="CF-3"]').click()
+    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe('CF-3')
+    await expect.poll(() => page.getByRole('dialog').isVisible()).toBe(true)
+  })
 })

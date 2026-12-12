@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CommandPaletteGroup, CommandPaletteItem, DropdownMenuItem, NavigationMenuItem } from '@nuxt/ui'
+import type { ButtonProps, CommandPaletteGroup, CommandPaletteItem, DropdownMenuItem, NavigationMenuItem } from '@nuxt/ui'
 import { authClient } from '~~/lib/auth-client'
 import type { ProjectResponse } from '~~/shared/contracts/project'
 
@@ -11,7 +11,14 @@ const { data: projects, refresh } = await useFetch<ProjectResponse[]>('/api/v1/p
   default: () => []
 })
 
+const closeToggle = { 'aria-label': t('navigation.close') } as ButtonProps
 const searchOpen = ref(false)
+// The sidebar's own auto-close watches the layout's route, which does not follow client-side navigation, so close on the router instead.
+const drawerOpen = ref(false)
+// The hook outlives the layout unless removed: the layout remounts after logging out and in again.
+onBeforeUnmount(useRouter().afterEach(() => {
+  drawerOpen.value = false
+}))
 defineShortcuts({
   j: () => {
     searchOpen.value = !searchOpen.value
@@ -97,10 +104,13 @@ const userMenu = computed<DropdownMenuItem[]>(() => [
     storage-key="confetti-sidebar"
   >
     <UDashboardSidebar
+      v-model:open="drawerOpen"
       collapsible
       :default-size="15"
       :collapsed-size="3.5"
-      :ui="{ root: 'min-w-14 bg-muted', header: 'px-3', body: 'px-2', footer: 'px-2' }"
+      :ui="{ root: 'min-w-14 bg-muted', content: 'w-76 max-w-[calc(100%-3rem)]', header: 'px-3', body: 'px-2', footer: 'px-2' }"
+      :toggle="closeToggle"
+      :menu="{ title: $t('navigation.drawer'), description: $t('navigation.drawerDescription') }"
     >
       <template #header="{ collapsed }">
         <NuxtLink
