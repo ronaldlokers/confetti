@@ -43,8 +43,6 @@ describe('dates in the browser time zone', { timeout: 60000 }, async () => {
     const { page, hydrationWarnings } = await seed()
     await clearZoneCookie(page)
 
-    // The card page already logs an unrelated mismatch (the sidebar's project accordion), so only the
-    // projects home is checked for hydration warnings.
     await page.goto(url('/'))
     await waitForHydration(page, '/', 'hydration')
     await expect.poll(() => page.getByText('updated Dec 10').count()).toBe(1)
@@ -55,6 +53,7 @@ describe('dates in the browser time zone', { timeout: 60000 }, async () => {
     await page.goto(url('/cards/CF-1'))
     await waitForHydration(page, '/cards/CF-1', 'hydration')
     await expect.poll(() => createdDate(page)).toBe('Dec 10')
+    expect(hydrationWarnings).toEqual([])
   })
 
   test('with the cookie the server renders the local day directly', async () => {

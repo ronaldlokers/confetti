@@ -25,10 +25,12 @@ defineShortcuts({
   }
 })
 
-// Card pages have no project in the route; they publish it themselves.
-const cardProjectId = useState<string | undefined>('card-project-id')
+// Card pages have no project id in the route, but the key's prefix names it (/cards/CF-1), which the server knows too.
 const projectId = computed(() => {
-  if (route.path.startsWith('/cards/')) return cardProjectId.value
+  if (route.path.startsWith('/cards/')) {
+    const prefix = String(route.params.key).replace(/-\d+$/, '')
+    return projects.value.find(project => project.prefix === prefix)?.id
+  }
   const id = route.path.match(/^\/projects\/([^/]+)/)?.[1]
   return id === 'new' ? undefined : id
 })

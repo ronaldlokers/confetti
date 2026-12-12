@@ -26,8 +26,9 @@ const breadcrumb = [
 ]
 
 // The backlog list (every open issue, all sections) comes from the project store, shared with the backlog page.
+// Pinia state is not sent to the client, so loading on the server would render content the client starts without.
 const store = useProjectStore()
-void store.load(projectId).catch(() => undefined)
+if (import.meta.client) void store.load(projectId).catch(() => undefined)
 const { data: epics, status: epicsStatus, error: epicsError, refresh: refreshEpics } = useLazyFetch<EpicSummaryResponse[]>(`/api/v1/projects/${projectId}/epics`)
 
 // Event-derived numbers (throughput, recently done, since when a card is in progress), in the user's time zone.
