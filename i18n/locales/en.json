@@ -94,6 +94,7 @@
         "empty": "No issues are linked to this epic yet. Use + to add one or create a new one.",
         "add": "Add issue to {key}",
         "link": "Link an issue",
+        "remove": "Remove {key} from the epic",
         "listLabel": "Issues in {key}",
         "emptyShort": "No issues are linked to this epic yet.",
         "placeholder": "Find an issue or type a title",
@@ -111,6 +112,10 @@
         "createError": {
           "title": "Issue not created",
           "description": "We couldn't create this issue. Try again."
+        },
+        "removeError": {
+          "title": "Issue not removed",
+          "description": "We couldn't remove this issue from the epic. Try again."
         }
       }
     },

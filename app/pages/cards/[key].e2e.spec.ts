@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage, setup } from '@nuxt/test-utils/e2e'
+import { createPage, setup, waitForHydration } from '@nuxt/test-utils/e2e'
 import type { Locator } from 'playwright-core'
 import { and, eq, or, sql } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
@@ -414,6 +414,38 @@ describe('card details', async () => {
 
     await page.reload()
     await expect.poll(() => issues.getByRole('link', { name: 'CF-7 Brand new issue, To do' }).isVisible()).toBe(true)
+  })
+
+  test('removes an issue from the epic with the keyboard, keeping its status, section and rank', { timeout: 60_000 }, async () => {
+    const { page, id, issues, epicId } = await seedEpic()
+    // Non-default status and section so a removal that resets them is noticed.
+    await database.update(card).set({ status: 'in_progress', backlogSection: 'ready' })
+      .where(and(eq(card.projectId, id), eq(card.number, 4)))
+    await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
+    const [before] = await database.select({ status: card.status, backlogSection: card.backlogSection, rank: card.rank })
+      .from(card).where(and(eq(card.projectId, id), eq(card.number, 4)))
+    expect(before).toMatchObject({ status: 'in_progress', backlogSection: 'ready' })
+    const remove = issues.getByRole('button', { name: 'Remove CF-4 from the epic' })
+    await expect.poll(() => remove.count()).toBe(1)
+    await remove.focus()
+    await page.keyboard.press('Enter')
+
+    await expect.poll(() => issues.getByRole('link', { name: /CF-4/ }).count()).toBe(0)
+    await expect.poll(() => issues.getByText('1 of 1', { exact: true }).isVisible()).toBe(true)
+    await expect.poll(() => issues.getByRole('img', { name: '1 of 1 issues done' }).isVisible()).toBe(true)
+    // The list updates optimistically; the PATCH lands after it.
+    await expect.poll(async () => (await epicOf(id, 4)).epicId).toBeNull()
+    const [after] = await database.select({ status: card.status, backlogSection: card.backlogSection, rank: card.rank })
+      .from(card).where(and(eq(card.projectId, id), eq(card.number, 4)))
+    expect(after).toEqual(before)
+    await expect.poll(async () => {
+      const events = await database.select({ payload: domainEvent.payload }).from(domainEvent)
+        .where(and(eq(domainEvent.projectId, id), eq(domainEvent.type, 'card.updated')))
+      return events.map(event => event.payload)
+    }).toContainEqual({ key: 'CF-4', previous: { epicKey: 'CF-1' }, changes: { epicKey: null } })
+    // The other row stays linked.
+    expect((await epicOf(id, 3)).epicId).toBe(epicId)
   })
 
   test('picks with the keyboard and closes with Escape back on the add button', { timeout: 60_000 }, async () => {
