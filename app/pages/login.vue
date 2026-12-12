@@ -51,68 +51,60 @@ async function login(event: FormSubmitEvent<Schema>) {
   }
 }
 
+const inputUi = { base: 'h-11 rounded-[10px] bg-default px-3 text-sm' }
+
 definePageMeta({ layout: 'auth' })
 </script>
 
 <template>
-  <UContainer class="max-w-md py-16">
-    <UCard>
-      <template #header>
-        <div>
-          <h1 class="text-2xl font-semibold">
-            {{ $t('auth.login.title') }}
-          </h1>
-          <p class="mt-1 text-sm text-muted">
-            {{ $t('auth.login.description') }}
-          </p>
-        </div>
-      </template>
-
-      <UForm
-        :schema="schema"
-        :state="state"
-        class="space-y-4"
-        @submit="login"
+  <AuthCard mode="login">
+    <UForm
+      :schema="schema"
+      :state="state"
+      class="flex flex-col gap-4"
+      @submit="login"
+    >
+      <UFormField
+        :label="$t('auth.login.email')"
+        name="email"
       >
-        <UFormField
-          :label="$t('auth.login.email')"
-          name="email"
-        >
-          <UInput
-            v-model="state.email"
-            type="email"
-            autocomplete="email"
-            class="w-full"
-          />
-        </UFormField>
-
-        <UFormField
-          :label="$t('auth.login.password')"
-          name="password"
-        >
-          <UInput
-            v-model="state.password"
-            type="password"
-            autocomplete="current-password"
-            class="w-full"
-          />
-        </UFormField>
-
-        <UAlert
-          v-if="error"
-          color="error"
-          :description="error"
-          role="alert"
+        <UInput
+          v-model="state.email"
+          type="email"
+          autocomplete="email"
+          class="w-full"
+          :ui="inputUi"
         />
+      </UFormField>
 
-        <UButton
-          type="submit"
-          block
-          :loading="pending"
-        >
-          {{ $t('auth.login.submit') }}
-        </UButton>
-      </UForm>
-    </UCard>
-  </UContainer>
+      <UFormField
+        :label="$t('auth.login.password')"
+        name="password"
+      >
+        <UInput
+          v-model="state.password"
+          type="password"
+          autocomplete="current-password"
+          class="w-full"
+          :ui="inputUi"
+        />
+      </UFormField>
+
+      <UAlert
+        v-if="error"
+        color="error"
+        :description="error"
+        role="alert"
+      />
+
+      <UButton
+        type="submit"
+        block
+        class="mt-1 h-11 rounded-[10px] text-sm font-semibold"
+        :loading="pending"
+      >
+        {{ $t('auth.login.submit') }}
+      </UButton>
+    </UForm>
+  </AuthCard>
 </template>
