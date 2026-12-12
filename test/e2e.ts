@@ -1,3 +1,4 @@
+import type { Page } from 'playwright-core'
 import { setup } from '@nuxt/test-utils/e2e'
 import { inject } from 'vitest'
 
@@ -9,3 +10,8 @@ declare module 'vitest' {
     e2eHost: string
   }
 }
+
+// Resolves after the browser has run its pending event handlers and painted twice. For "nothing happened"
+// checks: the click or key press has been fully handled, with no fixed pause.
+export const settle = (page: Page) =>
+  page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))

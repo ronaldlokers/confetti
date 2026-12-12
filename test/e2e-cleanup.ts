@@ -1,0 +1,61 @@
+/// <reference types="node" />
+import { env } from 'node:process'
+
+import { eq, or, sql } from 'drizzle-orm'
+import { afterAll, afterEach } from 'vitest'
+
+import { createDatabase } from '~~/server/database'
+import { user } from '~~/server/database/schema/auth'
+import { card } from '~~/server/database/schema/card'
+import { domainEvent } from '~~/server/database/schema/domain-event'
+import { project } from '~~/server/database/schema/project'
+
+const databaseUrl = env.NUXT_DATABASE_URL
+
+if (!databaseUrl) {
+  throw new Error('NUXT_DATABASE_URL is required for E2E tests')
+}
+
+if (new URL(databaseUrl).pathname !== '/confetti_test') {
+  throw new Error('E2E tests require the confetti_test database')
+}
+
+export const database = createDatabase(databaseUrl)
+
+export interface CreatedRows {
+  projectId?: string
+  userId?: string
+  email?: string
+}
+
+// Deletes what a test created, so the shared test database stays small. `take` hands over the
+// ids the spec tracked and clears them there. Call it at the top level of a spec file.
+export function registerCleanup(take: () => CreatedRows) {
+  afterEach(async () => {
+    const { projectId, userId, email } = take()
+
+    if (projectId || userId) {
+      await database.transaction(async (transaction) => {
+        await transaction.execute(sql`set local session_replication_role = replica`)
+        await transaction
+          .delete(domainEvent)
+          .where(or(
+            projectId ? eq(domainEvent.projectId, projectId) : undefined,
+            userId ? eq(domainEvent.actorId, userId) : undefined
+          ))
+        if (projectId) {
+          await transaction.delete(card).where(eq(card.projectId, projectId))
+          await transaction.delete(project).where(eq(project.id, projectId))
+        }
+      })
+    }
+
+    if (email) {
+      await database.delete(user).where(eq(user.email, email))
+    }
+  })
+
+  afterAll(async () => {
+    await database.$client.end()
+  })
+}
