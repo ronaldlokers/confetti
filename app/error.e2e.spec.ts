@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import { env } from 'node:process'
-import { fileURLToPath } from 'node:url'
 
-import { createPage, setup } from '@nuxt/test-utils/e2e'
+import { createPage } from '@nuxt/test-utils/e2e'
+import { setupE2e } from '~~/test/e2e'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
 
@@ -52,20 +52,7 @@ afterAll(async () => {
 })
 
 describe('error page', async () => {
-  await setup({
-    browser: true,
-    nuxtConfig: {
-      hooks: {
-        'pages:extend'(pages) {
-          pages.push({
-            name: 'test-error',
-            path: '/test-error',
-            file: fileURLToPath(new URL('./unexpected-error.e2e.fixture.vue', import.meta.url))
-          })
-        }
-      }
-    }
-  })
+  await setupE2e()
   beforeAll(async () => {
     account = await createTestAccount()
     sharedEmail = account.email

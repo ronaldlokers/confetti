@@ -1,7 +1,8 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage, setup, waitForHydration } from '@nuxt/test-utils/e2e'
+import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
+import { setupE2e } from '~~/test/e2e'
 import type { Page } from 'playwright-core'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
@@ -32,7 +33,7 @@ afterAll(async () => {
 })
 
 describe('application shell', async () => {
-  await setup({ browser: true })
+  await setupE2e()
 
   beforeAll(async () => {
     account = await createTestAccount({ name: 'Shell Tester' })

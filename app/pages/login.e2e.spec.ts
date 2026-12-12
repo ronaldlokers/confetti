@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
 import type { Locator } from 'playwright-core'
-import { createPage, setup, waitForHydration } from '@nuxt/test-utils/e2e'
+import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
+import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 import { createDatabase } from '~~/server/database'
@@ -35,9 +36,7 @@ afterAll(async () => {
 })
 
 describe('login page', async () => {
-  await setup({
-    browser: true
-  })
+  await setupE2e()
 
   test('validates the login form', async () => {
     const page = await createPage('/login')

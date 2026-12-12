@@ -1,7 +1,8 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage, setup } from '@nuxt/test-utils/e2e'
+import { createPage } from '@nuxt/test-utils/e2e'
+import { setupE2e } from '~~/test/e2e'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 
@@ -49,7 +50,7 @@ afterAll(async () => {
 })
 
 describe('create project API', async () => {
-  await setup({ browser: true })
+  await setupE2e()
 
   test('enforces authentication and validation before creating a project', async () => {
     const page = await createPage('/login')

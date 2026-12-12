@@ -37,6 +37,7 @@ export default defineConfig(() => {
         {
           test: {
             name: 'e2e',
+            globalSetup: ['./test/e2e-global-setup.ts'],
             include: ['**/*.e2e.spec.ts'],
             environment: 'node',
             fileParallelism: false

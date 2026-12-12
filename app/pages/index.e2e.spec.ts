@@ -1,7 +1,8 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage, setup, waitForHydration } from '@nuxt/test-utils/e2e'
+import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
+import { setupE2e } from '~~/test/e2e'
 import { inArray } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 import type { Locator } from 'playwright-core'
@@ -43,7 +44,7 @@ afterAll(async () => {
 })
 
 describe('project list', { timeout: 30000 }, async () => {
-  await setup({ browser: true })
+  await setupE2e()
 
   test('shows an empty state and only projects owned by the user', async () => {
     const page = await createPage('/login')
