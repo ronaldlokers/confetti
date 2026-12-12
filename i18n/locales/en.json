@@ -314,7 +314,6 @@
     "account": "Account",
     "register": {
       "title": "Create your account",
-      "description": "Start organizing your work with Confetti.",
       "name": "Name",
       "email": "Email address",
       "password": "Password",
@@ -323,21 +322,27 @@
       "emailInvalid": "Enter a valid email address.",
       "passwordTooShort": "Use at least 8 characters.",
       "passwordTooLong": "Use no more than 128 characters.",
-      "error": "We couldn't create your account. Check your details and try again."
+      "error": "We couldn't create your account. Check your details and try again.",
+      "tab": "Register",
+      "switchPrompt": "Already have an account?",
+      "switchLink": "Log in"
     },
     "login": {
       "title": "Log in",
-      "description": "Start organizing your work with Confetti.",
       "email": "Email address",
       "password": "Password",
       "submit": "Log in",
       "emailInvalid": "Enter a valid email address.",
       "passwordTooShort": "Use at least 8 characters.",
       "passwordTooLong": "Use no more than 128 characters.",
-      "error": "Incorrect email address or password. Check your details and try again."
+      "error": "Incorrect email address or password. Check your details and try again.",
+      "tab": "Log in",
+      "switchPrompt": "New here?",
+      "switchLink": "Create an account"
     },
     "logout": {
       "submit": "Log out"
-    }
+    },
+    "switch": "Account"
   }
 }
