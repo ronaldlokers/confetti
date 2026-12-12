@@ -88,7 +88,7 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
               </div>
               <div class="flex min-w-0 flex-[1_1_15rem] flex-col gap-0.5">
                 <NuxtLink
-                  :to="`/projects/${project.id}/backlog`"
+                  :to="`/projects/${project.id}`"
                   class="w-fit text-[17px] font-semibold text-highlighted"
                 >
                   {{ project.name }}
@@ -193,6 +193,14 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
                 class="flex flex-wrap gap-2 border-t border-default pt-3.5"
                 :aria-label="$t('projects.list.views', { name: project.name })"
               >
+                <UButton
+                  :to="`/projects/${project.id}`"
+                  color="neutral"
+                  variant="outline"
+                  :class="outlineClass"
+                >
+                  {{ $t('projects.detail.overview') }}
+                </UButton>
                 <UButton
                   :to="`/projects/${project.id}/backlog`"
                   color="neutral"

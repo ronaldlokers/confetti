@@ -25,7 +25,7 @@ useState('card-project-id').value = currentCard.project.id
 const projectPath = `/projects/${currentCard.project.id}`
 const isEpic = currentCard.type === 'epic'
 const breadcrumb = [
-  { label: currentCard.project.name, to: `${projectPath}/backlog` },
+  { label: currentCard.project.name, to: projectPath },
   isEpic
     ? { label: t('projects.epics.title'), to: `${projectPath}/epics` }
     : { label: t('projects.detail.backlog'), to: `${projectPath}/backlog` },
@@ -34,7 +34,10 @@ const breadcrumb = [
 </script>
 
 <template>
-  <AppPage :breadcrumb="breadcrumb">
+  <AppPage
+    :breadcrumb="breadcrumb"
+    :prefix="currentCard.key.slice(0, currentCard.key.lastIndexOf('-'))"
+  >
     <CardDetail :card="currentCard" />
   </AppPage>
 </template>

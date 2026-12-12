@@ -20,10 +20,13 @@ export const projectResponseSchema = z.object({
 
 const count = z.number().int().nonnegative()
 
-export const projectSummaryResponseSchema = projectResponseSchema.extend({
+export const projectDetailResponseSchema = projectResponseSchema.extend({
   openIssues: count,
   inProgressIssues: count,
-  doneIssues: count,
+  doneIssues: count
+})
+
+export const projectSummaryResponseSchema = projectDetailResponseSchema.extend({
   epics: count,
   lastActivityAt: z.iso.datetime(),
   inProgressCard: z.object({ key: z.string(), title: z.string() }).nullable()
@@ -33,4 +36,5 @@ export const projectListResponseSchema = z.array(projectSummaryResponseSchema)
 
 export type CreateProjectInput = z.output<typeof createProjectSchema>
 export type ProjectResponse = z.output<typeof projectResponseSchema>
+export type ProjectDetailResponse = z.output<typeof projectDetailResponseSchema>
 export type ProjectSummaryResponse = z.output<typeof projectSummaryResponseSchema>

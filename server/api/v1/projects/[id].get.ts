@@ -7,7 +7,7 @@ import {
 import { useDatabase } from '#server/database'
 import { getProject } from '#server/services/projects/get-project'
 import { requireUser } from '#server/utils/require-user'
-import { projectResponseSchema } from '#shared/contracts/project'
+import { projectDetailResponseSchema, projectResponseSchema } from '#shared/contracts/project'
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
@@ -23,11 +23,14 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   }
 
-  return projectResponseSchema.parse({
+  return projectDetailResponseSchema.parse({
     id: project.id,
     name: project.name,
     prefix: project.prefix,
     createdAt: project.createdAt.toISOString(),
-    updatedAt: project.updatedAt.toISOString()
+    updatedAt: project.updatedAt.toISOString(),
+    openIssues: project.openIssues,
+    inProgressIssues: project.inProgressIssues,
+    doneIssues: project.doneIssues
   })
 })

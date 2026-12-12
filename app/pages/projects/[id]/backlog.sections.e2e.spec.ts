@@ -100,7 +100,7 @@ describe('backlog sections and layout', async () => {
     const sidebar = page.getByRole('navigation', { name: 'Main navigation' })
     await expect.poll(
       () => page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('listitem').allTextContents()
-    ).toEqual(['Confetti', 'Backlog'])
+    ).toEqual(['CFConfetti', 'Backlog'])
     await expect.poll(
       () => sidebar.getByRole('link', { name: 'Backlog' }).getAttribute('aria-current')
     ).toBe('page')

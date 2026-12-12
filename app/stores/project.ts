@@ -582,6 +582,7 @@ export const useProjectStore = defineStore('project', () => {
     boardCards,
     details,
     loading,
+    loaded,
     boardLoading,
     boardLoaded,
     activityVersion,
