@@ -1,10 +1,12 @@
-import { createPage } from '@nuxt/test-utils/e2e'
+import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
+import type { Page } from 'playwright-core'
 import { describe, expect, test } from 'vitest'
 
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
+import { domainEvent } from '~~/server/database/schema/domain-event'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
@@ -241,6 +243,7 @@ describe('card details', async () => {
     ])
 
     await page.goto(new URL('/cards/CF-1', page.url()).href)
+    await waitForHydration(page, '/cards/CF-1', 'hydration')
     const banner = page.locator('[data-card-completed]')
     await expect.poll(() => banner.textContent().then(text => text?.replace(/\s+/g, ' ').trim()))
       .toBe('Completed · all 2 tasks done. Nice one.')
@@ -264,5 +267,53 @@ describe('card details', async () => {
     await page.locator('[data-card-fields]').waitFor()
     expect(await page.locator('[data-card-completed]').count()).toBe(0)
     expect(await page.getByRole('button', { name: 'Reopen' }).count()).toBe(0)
+  })
+
+  describe('completion date', () => {
+    const bannerText = (page: Page) =>
+      page.locator('[data-card-completed]').textContent().then(text => text?.replace(/\s+/g, ' ').trim())
+
+    async function seedCard(status: 'done' | 'in_progress', doneAt?: string) {
+      const { page, projectId } = await seed()
+      const [owner] = await database.select({ id: project.ownerId }).from(project).where(eq(project.id, projectId))
+      const [issue] = await database.insert(card).values({
+        projectId, number: 1, rank: 1, title: 'Ship it', backlogSection: 'ready', status
+      }).returning({ id: card.id })
+      if (doneAt) {
+        await database.insert(domainEvent).values({
+          type: 'card.updated', version: 1, actorId: owner!.id, projectId, aggregateType: 'card', aggregateId: issue!.id,
+          payload: { key: 'CF-1', changes: { status: 'done' } }, occurredAt: new Date(doneAt)
+        })
+      }
+      await page.goto(new URL('/cards/CF-1', page.url()).href)
+      await waitForHydration(page, '/cards/CF-1', 'hydration')
+      return page
+    }
+
+    test('shows when a done card was completed and keeps it through a title edit', { timeout: 60_000 }, async () => {
+      const page = await seedCard('done', '2026-12-09T12:00:00Z')
+      await expect.poll(() => bannerText(page)).toBe('Completed Dec 9 · Nice one.')
+
+      await page.getByRole('heading', { name: 'Ship it', level: 1 }).click()
+      await page.getByRole('textbox').fill('Shipped it')
+      await page.getByRole('button', { name: 'Confirm title' }).click()
+      await expect.poll(() => page.getByRole('heading', { name: 'Shipped it', level: 1 }).isVisible()).toBe(true)
+      expect(await bannerText(page)).toBe('Completed Dec 9 · Nice one.')
+      // The title change is now the latest event: a reload must still derive the move to done.
+      await page.reload()
+      await waitForHydration(page, '/cards/CF-1', 'hydration')
+      await expect.poll(() => page.getByRole('heading', { name: 'Shipped it', level: 1 }).isVisible()).toBe(true)
+      await expect.poll(() => bannerText(page)).toBe('Completed Dec 9 · Nice one.')
+    })
+
+    test('completing a card shows today without a reload', { timeout: 60_000 }, async () => {
+      const page = await seedCard('in_progress')
+      await page.locator('[data-status-button]').click()
+      await page.getByRole('menuitemcheckbox', { name: 'Done' }).click()
+      const today = new Date().toLocaleDateString('en', { month: 'short', day: 'numeric' })
+      await expect.poll(() => bannerText(page)).toBe(`Completed ${today} · Nice one.`)
+      // The banner is optimistic: let the PATCH land before cleanup removes the rows.
+      await expect.poll(async () => (await database.select({ status: card.status }).from(card).where(eq(card.projectId, projectId!)))[0]?.status).toBe('done')
+    })
   })
 })

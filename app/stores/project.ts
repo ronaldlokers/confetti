@@ -328,7 +328,7 @@ export const useProjectStore = defineStore('project', () => {
         }
       : card)
     if (details.value[key]) {
-      details.value = { ...details.value, [key]: { ...details.value[key], ...input } }
+      details.value = { ...details.value, [key]: { ...details.value[key], ...input, ...(input.status && { completedAt: input.status === 'done' ? new Date().toISOString() : null }) } }
     }
 
     try {
@@ -438,8 +438,10 @@ export const useProjectStore = defineStore('project', () => {
       })
       if (mutationVersions.get(key) === mutationVersion) {
         upsertCard(moved)
-        if (details.value[key]) {
-          details.value = { ...details.value, [key]: { ...details.value[key], ...moved } }
+        const detail = details.value[key]
+        if (detail) {
+          const completedAt = moved.status === detail.status ? detail.completedAt : moved.status === 'done' ? new Date().toISOString() : null
+          details.value = { ...details.value, [key]: { ...detail, ...moved, completedAt } }
         }
       }
       activityVersion.value++
