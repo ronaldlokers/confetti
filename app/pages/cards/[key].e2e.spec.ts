@@ -107,10 +107,10 @@ describe('card details', async () => {
     ).toBe(true)
     await expect.poll(
       () => page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Backlog' }).getAttribute('href')
-    ).toBe(`/projects/${projectId}`)
+    ).toBe(`/projects/${projectId}/backlog`)
     const sidebarBacklog = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Backlog' })
     await expect.poll(() => sidebarBacklog.count()).toBe(1)
-    await expect.poll(() => sidebarBacklog.getAttribute('href')).toBe(`/projects/${projectId}`)
+    await expect.poll(() => sidebarBacklog.getAttribute('href')).toBe(`/projects/${projectId}/backlog`)
     const details = page.locator('[data-card-fields]')
     await expect.poll(() => details.isVisible()).toBe(true)
     await expect.poll(() => page.getByText('In progress', { exact: true }).isVisible()).toBe(true)
@@ -119,7 +119,7 @@ describe('card details', async () => {
     ).toBe(true)
     await expect.poll(
       () => page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Confetti' }).getAttribute('href')
-    ).toBe(`/projects/${projectId}`)
+    ).toBe(`/projects/${projectId}/backlog`)
 
     const outsideLink = page.getByRole('link', { name: 'Outside' })
     await expect.poll(() => outsideLink.getAttribute('target')).toBe('_blank')

@@ -49,7 +49,7 @@ describe('navigation drawer', async () => {
       .returning()
     projectId = created!.id
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
     await waitForHydration(page, page.url(), 'hydration')
 
     const menu = page.getByRole('button', { name: 'Open navigation' })

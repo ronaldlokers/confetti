@@ -25,10 +25,10 @@ useState('card-project-id').value = currentCard.project.id
 const projectPath = `/projects/${currentCard.project.id}`
 const isEpic = currentCard.type === 'epic'
 const breadcrumb = [
-  { label: currentCard.project.name, to: projectPath },
+  { label: currentCard.project.name, to: `${projectPath}/backlog` },
   isEpic
     ? { label: t('projects.epics.title'), to: `${projectPath}/epics` }
-    : { label: t('projects.detail.backlog'), to: projectPath },
+    : { label: t('projects.detail.backlog'), to: `${projectPath}/backlog` },
   { label: currentCard.key }
 ]
 </script>

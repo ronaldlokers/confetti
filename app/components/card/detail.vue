@@ -20,7 +20,7 @@ const allTasksDone = computed(() => currentCard.value.tasks.length > 0
 function cardLink(key: string) {
   if (!route.path.startsWith('/projects/')) return `/cards/${key}`
   return {
-    path: route.path.endsWith('/board') ? route.path : `/projects/${currentCard.value.project.id}`,
+    path: route.path.endsWith('/board') ? route.path : `/projects/${currentCard.value.project.id}/backlog`,
     query: { ...route.query, card: key }
   }
 }

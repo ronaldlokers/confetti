@@ -72,7 +72,7 @@ async function openProject(path: 'backlog' | 'board' | 'epics') {
   await database.insert(card).values({
     projectId, number: 1, rank: 1, title: 'Existing card', backlogSection: 'ready'
   })
-  const url = new URL(`/projects/${projectId}${path === 'backlog' ? '' : `/${path}`}`, page.url()).href
+  const url = new URL(`/projects/${projectId}/${path}`, page.url()).href
   await page.goto(url)
   await waitForHydration(page, url, 'hydration')
   return page

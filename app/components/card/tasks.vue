@@ -33,7 +33,7 @@ function openAdd() {
 function taskLink(key: string) {
   if (!route.path.startsWith('/projects/')) return `/cards/${key}`
   return {
-    path: route.path.endsWith('/board') ? route.path : `/projects/${props.projectId}`,
+    path: route.path.endsWith('/board') ? route.path : `/projects/${props.projectId}/backlog`,
     query: { ...route.query, card: key }
   }
 }

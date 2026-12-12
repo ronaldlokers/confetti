@@ -52,7 +52,8 @@ async function logout() {
 const pages = computed(() => {
   const base = `/projects/${projectId.value}`
   return [
-    { label: t('projects.detail.backlog'), icon: 'i-tabler-list', to: base, exact: true },
+    { label: t('projects.detail.overview'), icon: 'i-tabler-layout-dashboard', to: base, exact: true },
+    { label: t('projects.detail.backlog'), icon: 'i-tabler-list', to: `${base}/backlog` },
     { label: t('projects.detail.board'), icon: 'i-tabler-layout-kanban', to: `${base}/board` },
     { label: t('projects.epics.title'), icon: 'i-tabler-bolt', to: `${base}/epics` }
   ]
@@ -65,7 +66,7 @@ const navigation = computed<NavigationMenuItem[]>(() => [
   { label: t('projects.list.title'), type: 'label' },
   ...projects.value.map(project => project.id === projectId.value
     ? { label: project.name, prefix: project.prefix, slot: 'project' as const, defaultOpen: true, children: pages.value }
-    : { label: project.name, prefix: project.prefix, slot: 'project' as const, to: `/projects/${project.id}` }),
+    : { label: project.name, prefix: project.prefix, slot: 'project' as const, to: `/projects/${project.id}/backlog` }),
   { label: t('navigation.newProject'), icon: 'i-tabler-plus', to: '/projects/new' }
 ])
 
@@ -77,7 +78,7 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
       label: project.name,
       prefix: project.prefix,
       slot: 'project' as const,
-      to: `/projects/${project.id}`
+      to: `/projects/${project.id}/backlog`
     }))
   },
   ...(currentProject.value

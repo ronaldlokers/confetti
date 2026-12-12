@@ -80,7 +80,7 @@ describe('project list', { timeout: 30000 }, async () => {
       () => page.locator('[data-project="VP"] div[aria-hidden="true"]').first().innerText()
     ).toBe('VP')
     await expect.poll(() => projectLink.getAttribute('href')).toBe(
-      `/projects/${created[0]!.id}`
+      `/projects/${created[0]!.id}/backlog`
     )
     await expect.poll(
       () => page.getByText('Hidden project').count()
@@ -163,7 +163,7 @@ describe('project list', { timeout: 30000 }, async () => {
     const quietRow = page.locator('[data-project="QT"]')
     await expect.poll(() => quietRow.getByText('No cards yet').isVisible()).toBe(true)
     await expect.poll(() => quietRow.getByRole('link', { name: 'Create first card' }).getAttribute('href'))
-      .toBe(`/projects/${quiet!.id}`)
+      .toBe(`/projects/${quiet!.id}/backlog`)
     await expect.poll(() => quietRow.locator('dl').count()).toBe(0)
   })
 

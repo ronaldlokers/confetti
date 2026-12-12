@@ -89,7 +89,7 @@ describe('project epics', async () => {
       projectId, number: 2, rank: 2, title: 'Check links', type: 'task', parentCardId: issue.id
     })
 
-    await page.goto(new URL(`/projects/${projectId}`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
     const sidebar = page.getByRole('navigation', { name: 'Main navigation' })
     const epicsLink = sidebar.getByRole('link', { name: 'Epics' })
     await expect.poll(() => epicsLink.getAttribute('href')).toBe(`/projects/${projectId}/epics`)
@@ -129,13 +129,13 @@ describe('project epics', async () => {
     await trigger.click()
     await expect.poll(
       () => page.getByRole('menuitem', { name: 'Open CF-3' }).getAttribute('href')
-    ).toBe(`/projects/${projectId}?card=CF-3`)
+    ).toBe(`/projects/${projectId}/backlog?card=CF-3`)
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: 'Close card details' }).click()
     await page.waitForURL(url => !url.searchParams.has('card'))
     await expect.poll(() => launchEpic.isVisible()).toBe(true)
     await page.reload()
-    await expect.poll(() => launchEpic.getAttribute('href')).toBe(`/projects/${projectId}?card=CF-3`)
+    await expect.poll(() => launchEpic.getAttribute('href')).toBe(`/projects/${projectId}/backlog?card=CF-3`)
     await expect.poll(() => backlogRow.locator('[data-card-epic]').textContent()).toBe('Launch')
     const issueLink = backlogRow.getByRole('link', { name: /CF-1: Review release notes/ })
     await issueLink.click()
@@ -143,7 +143,7 @@ describe('project epics', async () => {
     await page.getByRole('button', { name: 'Close card details' }).click()
     await page.waitForURL(url => !url.searchParams.has('card'))
     await backlogRow.getByRole('link', { name: 'Follow-up', exact: true }).click()
-    await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}`)
+    await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}/backlog`)
     await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe('CF-4')
     await expect.poll(() => detail.getByText('0 of 1', { exact: true }).count()).toBe(1)
     await expect.poll(() => page.getByRole('dialog').locator('[data-card-type]').textContent()).toBe('Epic')
