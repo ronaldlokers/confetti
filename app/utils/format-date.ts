@@ -24,7 +24,7 @@ export function formatDate(iso: string, locale: string, timeZone?: string | null
 
 /** Hour and minute in the given zone. */
 export function formatTime(iso: string, locale: string, timeZone?: string | null) {
-  return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: resolveTimeZone(timeZone) }).format(new Date(iso))
+  return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone: resolveTimeZone(timeZone) }).format(new Date(iso))
 }
 
 /** The calendar day (YYYY-MM-DD) the instant falls on in the given zone. */

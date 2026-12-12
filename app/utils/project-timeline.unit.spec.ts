@@ -1,0 +1,117 @@
+import { describe, expect, test } from 'vitest'
+
+import { buildProjectTimeline, type TimelineInput } from './project-timeline'
+
+const ada = { id: 'u1', name: 'Ada' }
+const bob = { id: 'u2', name: 'Bob' }
+let n = 0
+
+type Card = TimelineInput['card']
+const cardOf = (key: string, title = `Title ${key}`, type = 'issue'): Card => ({ key, title, type })
+
+function event(type: string, payload: unknown, at: string, card: Card = null, actor = ada): TimelineInput {
+  n += 1
+  return { id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, version: 1, type, occurredAt: at, actor, payload, card }
+}
+const created = (key: string, at: string, actor = ada, type?: 'epic') => event(
+  'card.created',
+  { key, title: `Title ${key}`, description: null, backlogSection: 'inbox', status: 'todo', rank: 1, type },
+  at,
+  cardOf(key, undefined, type ?? 'issue'),
+  actor
+)
+const update = (key: string, changes: object, at: string, previous?: object, card: Card = cardOf(key)) =>
+  event('card.updated', { key, changes, previous }, at, card)
+// The API lists newest first.
+const build = (events: TimelineInput[], zone?: string) => buildProjectTimeline([...events].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)), zone)
+const entriesOf = (events: TimelineInput[], zone?: string) => build(events, zone).days.flatMap(day => day.entries)
+
+describe('buildProjectTimeline', () => {
+  test('uses the card activity sentences with the card as subject, linked to its page', () => {
+    const [entry] = entriesOf([update('CF-12', { status: 'done' }, '2026-12-09T10:00:00Z', { status: 'in_progress' })])
+    expect(entry).toMatchObject({
+      keypath: 'cards.activity.completed',
+      tone: 'done',
+      subjects: [{ key: 'CF-12', label: 'CF-12 Title CF-12', href: '/cards/CF-12' }],
+      count: 1
+    })
+    const [moved] = entriesOf([update('CF-12', { status: 'in_progress' }, '2026-12-09T10:00:00Z', { status: 'todo' })])
+    expect(moved).toMatchObject({ keypath: 'cards.activity.statusMoved', params: { fromStatus: 'todo', toStatus: 'in_progress' } })
+  })
+
+  test('maps creation of an epic and a task line', () => {
+    expect(entriesOf([created('CF-60', '2026-12-09T10:00:00Z', ada, 'epic')])[0]?.keypath).toBe('cards.activity.createdEpic')
+    const [task] = entriesOf([event('card.subtask.changed', { key: 'CF-1', taskKey: 'CF-3', taskId: '8f8e7f0e-0000-4000-8000-000000000001', title: 'T', action: 'created' }, '2026-12-09T10:00:00Z', cardOf('CF-1'))])
+    expect(task).toMatchObject({ keypath: 'cards.activity.taskCreated', params: { task: 'CF-3 T' }, subjects: [] })
+  })
+
+  test('a deleted card gets no link, falling back to the key and title in the event', () => {
+    const gone = event('card.deleted', { key: 'CF-9', title: 'Old' }, '2026-12-09T10:00:00Z', null)
+    expect(entriesOf([gone])[0]?.subjects).toEqual([{ key: 'CF-9', label: 'CF-9 Old', href: undefined }])
+    const moved = event('card.moved', { key: 'CF-9', previousBacklogSection: 'inbox', backlogSection: 'ready', previousRank: 1, rank: 2 }, '2026-12-09T10:00:00Z', null)
+    expect(entriesOf([moved])[0]?.subjects).toEqual([{ key: 'CF-9', label: 'CF-9', href: undefined }])
+  })
+
+  test('an unknown event gets the generic line and never shows its payload', () => {
+    const unknown = event('card.exploded', { key: 'CF-1', secret: 'SECRET-PAYLOAD' }, '2026-12-09T10:00:00Z', null)
+    const [entry] = entriesOf([unknown])
+    expect(entry).toMatchObject({ keypath: 'cards.activity.generic' })
+    expect(JSON.stringify(entry)).not.toContain('SECRET-PAYLOAD')
+  })
+
+  test('takes the project creation out of the days as the start of the project', () => {
+    const start = event('project.created', { name: 'Confetti', prefix: 'CF' }, '2026-12-01T09:00:00Z')
+    const timeline = build([created('CF-1', '2026-12-02T09:00:00Z'), start])
+    expect(timeline.start).toMatchObject({ actor: 'Ada', name: 'Confetti', prefix: 'CF', occurredAt: '2026-12-01T09:00:00Z' })
+    expect(timeline.days.flatMap(day => day.entries)).toHaveLength(1)
+  })
+
+  test('groups by the calendar day in the given zone, across a UTC midnight', () => {
+    const late = created('CF-1', '2026-12-10T23:30:00Z') // 15:30 Dec 10 in Los Angeles, Dec 10 in UTC
+    const early = created('CF-2', '2026-12-11T03:00:00Z') // 19:00 Dec 10 in Los Angeles, Dec 11 in UTC
+    expect(build([late, early], 'America/Los_Angeles').days.map(day => day.key)).toEqual(['2026-12-10'])
+    expect(build([late, early], 'UTC').days.map(day => day.key)).toEqual(['2026-12-11', '2026-12-10'])
+  })
+
+  describe('merging', () => {
+    const merged = (events: TimelineInput[], zone?: string) => entriesOf(events, zone).map(entry => ({ keypath: entry.keypath, labels: entry.subjects.map(subject => subject.label), count: entry.count }))
+
+    test('merges the same kind by the same actor within the window, oldest card first', () => {
+      const result = entriesOf([
+        created('CF-60', '2026-12-09T11:00:00Z', ada, 'epic'),
+        created('CF-61', '2026-12-09T11:05:00Z', ada, 'epic'),
+        created('CF-62', '2026-12-09T11:14:00Z', ada, 'epic')
+      ])
+      expect(result).toHaveLength(1)
+      expect(result[0]).toMatchObject({
+        keypath: 'projects.timeline.merged.createdEpic',
+        count: 3,
+        occurredAt: '2026-12-09T11:14:00Z',
+        subjects: [{ label: 'CF-60 Title CF-60' }, { label: 'CF-61 Title CF-61' }, { label: 'CF-62 Title CF-62' }]
+      })
+    })
+
+    test('does not merge across the window, actors, kinds or days', () => {
+      expect(merged([created('CF-1', '2026-12-09T11:00:00Z'), created('CF-2', '2026-12-09T11:10:01Z')])).toHaveLength(2)
+      expect(merged([created('CF-1', '2026-12-09T11:00:00Z'), created('CF-2', '2026-12-09T11:01:00Z', bob)])).toHaveLength(2)
+      expect(merged([created('CF-1', '2026-12-09T11:00:00Z', ada, 'epic'), created('CF-2', '2026-12-09T11:01:00Z')])).toHaveLength(2)
+      expect(merged([created('CF-1', '2026-12-09T23:58:00Z'), created('CF-2', '2026-12-10T00:03:00Z')])).toHaveLength(2)
+      // Same instants merge in a zone where they share a day.
+      expect(merged([created('CF-1', '2026-12-09T23:58:00Z'), created('CF-2', '2026-12-10T00:03:00Z')], 'Pacific/Auckland')).toHaveLength(1)
+    })
+
+    test('does not merge across an unrelated event in between, nor kinds that carry their own details', () => {
+      expect(merged([
+        created('CF-1', '2026-12-09T11:00:00Z'),
+        update('CF-9', { title: 'New' }, '2026-12-09T11:02:00Z'),
+        created('CF-2', '2026-12-09T11:04:00Z')
+      ])).toHaveLength(3)
+      expect(merged([update('CF-1', { title: 'A' }, '2026-12-09T11:00:00Z'), update('CF-2', { title: 'B' }, '2026-12-09T11:01:00Z')])).toHaveLength(2)
+    })
+
+    test('several events on one card stay a single line', () => {
+      const [entry] = entriesOf([update('CF-1', { description: 'a' }, '2026-12-09T11:00:00Z'), update('CF-1', { description: 'b' }, '2026-12-09T11:01:00Z')])
+      expect(entry).toMatchObject({ keypath: 'cards.activity.descriptionChanged', count: 1 })
+    })
+  })
+})

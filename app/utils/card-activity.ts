@@ -27,7 +27,7 @@ export type ActivityInput = {
   payload?: unknown
 }
 
-type Draft = Omit<ActivityEntry, 'id' | 'actor' | 'occurredAt' | 'tone'> & { group?: string, tone?: ActivityEntry['tone'] }
+export type Draft = Omit<ActivityEntry, 'id' | 'actor' | 'occurredAt' | 'tone'> & { group?: string, tone?: ActivityEntry['tone'] }
 
 const generic: Draft = { key: 'generic', icon: 'i-tabler-point', params: {} }
 
@@ -39,7 +39,7 @@ function statusLine(from: CardStatus | undefined, to: CardStatus, done: string, 
   return { key: set, icon: 'i-tabler-arrow-right', params: { ...params, toStatus: to }, tone }
 }
 
-function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft[] {
+export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft[] {
   const parsed = cardTimelineEventSchema.safeParse(event)
   if (!parsed.success) return [generic]
   const entry = parsed.data

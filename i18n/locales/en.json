@@ -55,7 +55,6 @@
     },
     "detail": {
       "overview": "Overview",
-      "overviewIntro": "The project overview is coming soon. For now, your work lives in the backlog.",
       "openBacklog": "Open backlog",
       "newIssue": "New issue",
       "backlog": "Backlog",
@@ -65,6 +64,27 @@
       "boardEmpty": "No cards here.",
       "boardColumns": "Board columns",
       "dropHere": "Drop {key} here"
+    },
+    "timeline": {
+      "heading": "Timeline",
+      "empty": "Nothing yet. Create a card and the party starts here.",
+      "loadError": "Couldn't load the timeline.",
+      "loadMoreError": "Couldn't load earlier activity.",
+      "retry": "Retry",
+      "showEarlier": "Show earlier activity",
+      "startOfProject": "Start of project",
+      "start": "created the project {project} with prefix {prefix}",
+      "unknownCard": "a card that no longer exists",
+      "merged": {
+        "created": "created {count} cards in {section}: {cards}",
+        "createdEpic": "created {count} epics: {cards}",
+        "completed": "completed {count} cards: {cards}",
+        "reopened": "reopened {count} cards: {cards}",
+        "deleted": "deleted {count} cards: {cards}",
+        "reordered": "reordered {count} cards: {cards}",
+        "descriptionChanged": "changed the description of {count} cards: {cards}",
+        "movedSection": "moved {count} cards to {section}: {cards}"
+      }
     },
     "epics": {
       "title": "Epics",

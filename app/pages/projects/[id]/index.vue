@@ -36,9 +36,6 @@ const breadcrumb = [
           {{ currentProject.name }}
         </h1>
       </div>
-      <p class="mt-4 text-muted">
-        {{ $t('projects.detail.overviewIntro') }}
-      </p>
       <UButton
         :to="`/projects/${currentProject.id}/backlog`"
         class="mt-4"
@@ -46,6 +43,10 @@ const breadcrumb = [
       >
         {{ $t('projects.detail.openBacklog') }}
       </UButton>
+      <ProjectsProjectTimeline
+        :project-id="currentProject.id"
+        class="mt-8"
+      />
     </UContainer>
   </AppPage>
 </template>

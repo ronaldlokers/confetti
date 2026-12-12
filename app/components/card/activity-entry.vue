@@ -1,0 +1,107 @@
+<script setup lang="ts">
+import type { CardStatus } from '#shared/constants/card'
+
+// One activity line: avatar with a tone badge, the sentence and its time. Slots named after a sentence
+// param (`subject`, `cards`, ...) replace that param's plain text, so callers can render links.
+const props = defineProps<{
+  actor: string
+  icon: string
+  tone: ActivityEntry['tone']
+  keypath: string
+  params: ActivityEntry['params']
+  count?: number
+  datetime: string
+  time: string
+}>()
+const slots = useSlots()
+const { t } = useI18n()
+
+const statuses = ['fromStatus', 'toStatus'] as const
+
+// Status names render as pills in the template; everything else is translated to plain text here.
+const plain = computed(() => {
+  const { fromStatus: _from, toStatus: _to, ...rest } = props.params
+  const named: Record<string, string | number | undefined> = { ...rest, count: props.count ?? 1 }
+  if (props.params.subject) named.subject = t(`cards.activity.subject.${props.params.subject}`)
+  if (props.params.section) named.section = t(`cards.detail.backlogSection.${props.params.section}`)
+  return named
+})
+const names = computed(() => [...new Set([...Object.keys(plain.value), ...Object.keys(slots)])])
+
+const badgeTone = {
+  progress: 'bg-progress text-inverted',
+  done: 'bg-done text-white',
+  neutral: 'bg-accented text-highlighted'
+}
+</script>
+
+<template>
+  <li
+    class="flex items-center gap-3.5 text-[13px] text-muted"
+    data-activity-entry
+  >
+    <span
+      class="relative size-7 flex-none"
+      aria-hidden="true"
+    >
+      <UAvatar
+        :text="initials(actor)"
+        alt=""
+        class="size-7 ring-[3px] ring-(--ui-bg)"
+        :style="{ background: avatarGradient(actor) }"
+        :ui="{ fallback: 'text-[11px] font-semibold text-white' }"
+      />
+      <span
+        class="absolute -right-[5px] -bottom-1 grid size-4 place-items-center rounded-full border-2 border-(--ui-bg)"
+        :class="badgeTone[tone]"
+      >
+        <UIcon
+          :name="icon"
+          class="size-2.5"
+        />
+      </span>
+    </span>
+    <span
+      class="min-w-0 flex-1 break-words"
+      data-activity-text
+    >
+      <b class="font-semibold text-highlighted">{{ actor }}</b>{{ ' ' }}
+      <i18n-t
+        :keypath="keypath"
+        :plural="count ?? 1"
+        scope="global"
+        tag="span"
+      >
+        <template
+          v-for="name in names"
+          :key="name"
+          #[name]
+        >
+          <slot
+            v-if="slots[name]"
+            :name="name"
+          />
+          <template v-else>
+            {{ plain[name] }}
+          </template>
+        </template>
+        <template
+          v-for="name in statuses"
+          :key="name"
+          #[name]
+        >
+          <span
+            v-if="params[name]"
+            class="inline-flex h-5 items-center rounded-full px-2 align-middle text-xs font-medium whitespace-nowrap"
+            :class="STATUS_PILL[params[name] as CardStatus]"
+            data-activity-status-pill
+          >{{ $t(`cards.detail.status.${params[name]}`) }}</span>
+        </template>
+      </i18n-t>
+    </span>
+    <time
+      class="text-xs whitespace-nowrap text-dimmed"
+      :datetime="datetime"
+    >{{ time }}</time>
+  </li>
+</template>
