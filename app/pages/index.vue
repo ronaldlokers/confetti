@@ -6,6 +6,13 @@ const { data: projects, error } = await useFetch<ProjectSummaryResponse[]>('/api
   default: () => []
 })
 
+// Ignored while typing and with modifiers; each page decides what C does.
+defineShortcuts({
+  c: () => {
+    void navigateTo('/projects/new')
+  }
+})
+
 // UTC keeps the server and client rendering identical.
 function formatDate(iso: string) {
   return new Intl.DateTimeFormat(locale.value, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(iso))
@@ -24,6 +31,25 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
 
 <template>
   <AppPage :breadcrumb="[{ label: $t('projects.list.title') }]">
+    <template
+      v-if="projects.length"
+      #actions
+    >
+      <UButton
+        to="/projects/new"
+        icon="i-tabler-plus"
+        aria-keyshortcuts="C"
+        data-new-project
+      >
+        {{ $t('projects.list.new') }}
+        <UKbd
+          value="C"
+          variant="onPrimary"
+          class="hidden sm:inline-flex"
+          aria-hidden="true"
+        />
+      </UButton>
+    </template>
     <div class="mx-auto flex w-full max-w-[1120px] flex-col text-sm/normal gap-6 px-4 pt-6 pb-16 sm:px-8 sm:pt-8">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div class="flex flex-col gap-1">
@@ -37,15 +63,6 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
             {{ $t('projects.list.summary', projects.length) }}
           </p>
         </div>
-        <UButton
-          v-if="projects.length"
-          to="/projects/new"
-          icon="i-tabler-plus"
-          :class="buttonClass"
-          :ui="buttonUi"
-        >
-          {{ $t('projects.list.new') }}
-        </UButton>
       </div>
 
       <UAlert

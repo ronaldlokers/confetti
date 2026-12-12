@@ -1,0 +1,38 @@
+<script setup lang="ts">
+import type { CardResponse } from '#shared/contracts/card'
+
+// Header button plus the C shortcut; also meant for the project overview.
+defineProps<{ projectId: string, linkToast?: boolean }>()
+const emit = defineEmits<{ created: [card: CardResponse] }>()
+const open = ref(false)
+
+// defineShortcuts ignores keys typed into inputs, textareas and contenteditables, and keys with modifiers.
+defineShortcuts({
+  c: () => {
+    open.value = true
+  }
+})
+</script>
+
+<template>
+  <UButton
+    icon="i-tabler-plus"
+    aria-keyshortcuts="C"
+    data-new-issue
+    @click="open = true"
+  >
+    {{ $t('projects.detail.newIssue') }}
+    <UKbd
+      value="C"
+      variant="onPrimary"
+      class="hidden sm:inline-flex"
+      aria-hidden="true"
+    />
+  </UButton>
+  <CardCreateModal
+    v-model:open="open"
+    :project-id="projectId"
+    :link-toast="linkToast"
+    @created="emit('created', $event)"
+  />
+</template>

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage, setup } from '@nuxt/test-utils/e2e'
+import { createPage, setup, waitForHydration } from '@nuxt/test-utils/e2e'
 import { inArray } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 import type { Locator } from 'playwright-core'
@@ -96,6 +96,24 @@ describe('project list', { timeout: 30000 }, async () => {
     await expect.poll(
       () => navigation.getByText('Hidden project').count()
     ).toBe(0)
+  })
+  test('the header New project button and C lead to the new project page', async () => {
+    const page = await createPage('/login')
+    const owner = await createTestAccount({ name: 'Shortcut Owner' })
+    emails.push(owner.email)
+    await loginTestAccount(page, owner)
+    const [{ id: ownerId }] = await database.select({ id: user.id }).from(user)
+      .where(inArray(user.email, [owner.email])) as [{ id: string }]
+    const [created] = await database.insert(project).values({ ownerId, name: 'Shortcut', prefix: 'SC' })
+      .returning({ id: project.id })
+    projectIds.push(created!.id)
+    const url = new URL('/', page.url()).href
+    await page.goto(url)
+    await waitForHydration(page, url, 'hydration')
+
+    await expect.poll(() => page.locator('[data-new-project]').getAttribute('href')).toBe('/projects/new')
+    await page.keyboard.press('c')
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/projects/new')
   })
   test('summarises each project with counts derived from its cards', async () => {
     const page = await createPage('/login')

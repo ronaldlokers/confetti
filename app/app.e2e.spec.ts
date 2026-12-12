@@ -66,6 +66,8 @@ describe('application shell', async () => {
     ['Ctrl+K', 'Control+k']
   ])('opens the command palette with %s and jumps to a project page', async (_name, key) => {
     const { page, projectId } = await signIn('/')
+    // The search button hints the design's J shortcut.
+    expect(await page.getByRole('button', { name: /Search/ }).first().locator('kbd').allTextContents()).toEqual(['J'])
 
     await page.getByRole('link', { name: 'Shell project' }).first().waitFor()
     await page.keyboard.press(key)

@@ -133,6 +133,7 @@ const userMenu = computed<DropdownMenuItem[]>(() => [
         <UDashboardSearchButton
           :collapsed="collapsed"
           :label="$t('navigation.search')"
+          :kbds="['J']"
         />
         <UNavigationMenu
           :key="projectId"
