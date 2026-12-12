@@ -239,6 +239,31 @@ export const useProjectStore = defineStore('project', () => {
     return sections.value.find(item => item.key === key)?.name ?? key
   }
 
+  /** Adds an empty section (the server places it above Inbox) and shows it without a reload. */
+  async function addSection(nextProjectId: string, name: string) {
+    reset(nextProjectId)
+    const created = await apiFetch<SectionResponse>(`/api/v1/projects/${nextProjectId}/sections`, { method: 'POST', body: { name } })
+    if (projectId.value !== nextProjectId) return created
+    sections.value = [
+      ...sections.value.map(item => item.position >= created.position ? { ...item, position: item.position + 1 } : item),
+      created
+    ].sort((a, b) => a.position - b.position)
+    return created
+  }
+
+  /** Renames a section: the name changes, the key and the cards in it do not. */
+  async function renameSection(nextProjectId: string, key: string, name: string) {
+    reset(nextProjectId)
+    const renamed = await apiFetch<SectionResponse>(
+      `/api/v1/projects/${nextProjectId}/sections/${encodeURIComponent(key)}`,
+      { method: 'PATCH', body: { name } }
+    )
+    if (projectId.value === nextProjectId) {
+      sections.value = sections.value.map(item => item.key === key ? { ...item, name: renamed.name } : item)
+    }
+    return renamed
+  }
+
   async function load(nextProjectId: string) {
     reset(nextProjectId)
     if (loaded.value || loading.value) return
@@ -638,6 +663,8 @@ export const useProjectStore = defineStore('project', () => {
     sections,
     sectionName,
     loadSections,
+    addSection,
+    renameSection,
     cards,
     boardCards,
     details,

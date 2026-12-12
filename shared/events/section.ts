@@ -1,0 +1,27 @@
+import { z } from 'zod'
+
+import { sectionNameSchema } from '../contracts/section'
+
+const eventFields = {
+  id: z.uuid(),
+  version: z.literal(1),
+  actorId: z.string().min(1),
+  projectId: z.uuid(),
+  aggregateType: z.literal('section'),
+  // The section key.
+  aggregateId: z.string().min(1).max(36),
+  occurredAt: z.date()
+}
+
+export const sectionCreatedEventSchema = z.strictObject({
+  ...eventFields,
+  type: z.literal('section.created'),
+  payload: z.strictObject({ key: z.string().min(1).max(36), name: sectionNameSchema })
+})
+
+export const sectionRenamedEventSchema = z.strictObject({
+  ...eventFields,
+  type: z.literal('section.renamed'),
+  // previousName is not held to 50 characters: it may be a name from before this limit.
+  payload: z.strictObject({ key: z.string().min(1).max(36), name: sectionNameSchema, previousName: z.string().min(1).max(100) })
+})

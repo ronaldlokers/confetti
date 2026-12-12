@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { DropdownMenuItem } from '@nuxt/ui'
+
 const props = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ select: [cardKey: string] }>()
 const epicLink = useContextualCardLink()
@@ -40,6 +42,38 @@ const {
   tableDropTarget,
   updatingCardKey
 } = useProjectBacklog(props.projectId)
+
+// Sections are collapsed by key; the header (with its rename field and menu) lives outside the collapsible.
+const collapsed = ref(new Set<string>())
+const isOpen = (section: string) => !collapsed.value.has(section)
+function toggleSection(section: string) {
+  const next = new Set(collapsed.value)
+  if (!next.delete(section)) next.add(section)
+  collapsed.value = next
+}
+
+const { t } = useI18n()
+const renamingKey = ref<string>()
+const sectionMenu = (section: string): DropdownMenuItem[] => [{
+  label: t('cards.backlog.sections.rename'),
+  icon: 'i-tabler-pencil',
+  onSelect: () => {
+    renamingKey.value = section
+  }
+}]
+// The menu gives focus back to its button as it closes; while renaming it goes to the name field instead.
+const keepFocusWhenRenaming = (event: Event) => {
+  if (!renamingKey.value) return
+  event.preventDefault()
+  const field = document.querySelector<HTMLInputElement>('[data-section-rename] input')
+  field?.focus()
+  field?.select()
+}
+async function finishRename(section: string) {
+  renamingKey.value = undefined
+  await nextTick()
+  document.querySelector<HTMLElement>(`[data-section-actions="${section}"]`)?.focus()
+}
 
 function isDraggingBoundary(upper: string, lower?: string) {
   return boundaryDrag.value?.fromSection === upper && boundaryDrag.value.toSection === lower
@@ -111,6 +145,9 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
         </span>
       </p>
     </div>
+    <div class="mb-3 flex justify-end">
+      <ProjectsProjectSectionAdd :project-id="props.projectId" />
+    </div>
     <UAlert
       v-if="backlogError"
       color="error"
@@ -132,15 +169,37 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
           :data-backlog-section="section"
           :aria-labelledby="`backlog-${section}`"
         >
-          <UCollapsible :default-open="true">
+          <div class="flex items-center gap-1">
+            <div
+              v-if="renamingKey === section"
+              class="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-1 md:min-h-9"
+            >
+              <span
+                :id="`backlog-${section}`"
+                class="sr-only"
+                role="heading"
+                aria-level="3"
+              >
+                {{ sectionLabel(section) }}
+              </span>
+              <ProjectsProjectSectionRename
+                :project-id="props.projectId"
+                :section-key="section"
+                @done="finishRename(section)"
+              />
+            </div>
             <button
+              v-else
               type="button"
-              class="group flex h-11 w-full md:h-9 cursor-pointer items-center gap-2 rounded-md px-1 text-start focus-visible:outline-2 focus-visible:outline-primary"
+              class="group flex h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-1 text-start focus-visible:outline-2 focus-visible:outline-primary md:h-9"
+              :aria-expanded="isOpen(section)"
+              @click="toggleSection(section)"
             >
               <span class="grid size-7 shrink-0 place-items-center text-dimmed">
                 <UIcon
                   name="i-tabler-chevron-down"
-                  class="size-3.5 transition-transform duration-200 group-data-[state=closed]:-rotate-90"
+                  class="size-3.5 transition-transform duration-200"
+                  :class="{ '-rotate-90': !isOpen(section) }"
                   aria-hidden="true"
                 />
               </span>
@@ -163,7 +222,22 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 {{ cardsBySection[section]!.length }}
               </span>
             </button>
-
+            <UDropdownMenu
+              :items="sectionMenu(section)"
+              :content="{ onCloseAutoFocus: keepFocusWhenRenaming }"
+            >
+              <UButton
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                icon="i-tabler-dots"
+                class="size-7 justify-center"
+                :aria-label="$t('cards.backlog.sections.actions', { section: sectionLabel(section) })"
+                :data-section-actions="section"
+              />
+            </UDropdownMenu>
+          </div>
+          <UCollapsible :open="isOpen(section)">
             <template #content>
               <div
                 class="relative"
