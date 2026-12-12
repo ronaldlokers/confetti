@@ -1,0 +1,153 @@
+import { describe, expect, test } from 'vitest'
+
+import { buildActivity, type ActivityInput } from './card-activity'
+
+const actor = { id: 'u1', name: 'Ada' }
+let n = 0
+const at = (minute: number) => new Date(Date.UTC(2026, 11, 1, 10, minute)).toISOString()
+// Newest first, like the API: callers list events in chronological order and `feed` reverses them.
+function event(type: string, payload: unknown, minute = n, who = actor): ActivityInput {
+  n += 1
+  return { id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, version: 1, type, occurredAt: at(minute), actor: who, payload }
+}
+const feed = (...events: ActivityInput[]) => buildActivity(events.reverse(), 'issue')
+const task = (action: string, key: string, extra: object = {}) =>
+  event('card.subtask.changed', { key: 'CF-1', taskKey: key, taskId: '8f8e7f0e-0000-4000-8000-000000000001', title: `Title ${key}`, action, ...extra })
+const lines = (entries: ReturnType<typeof buildActivity>) => entries.map(({ key, params, count }) => ({ key, params, count }))
+
+describe('buildActivity', () => {
+  test('orders chronologically and names the actor', () => {
+    const entries = feed(
+      event('card.updated', { key: 'CF-1', changes: { description: 'x' } }, 1),
+      event('card.updated', { key: 'CF-1', changes: { title: 'Newer' } }, 2)
+    )
+    expect(entries.map(entry => entry.key)).toEqual(['descriptionChanged', 'titleChanged'])
+    expect(entries[0]).toMatchObject({ actor: 'Ada', occurredAt: at(1) })
+  })
+
+  test('describes card creation, with and without an epic type', () => {
+    const created = { key: 'CF-1', title: 'T', description: null, backlogSection: 'inbox', status: 'todo', rank: 1 }
+    expect(lines(feed(event('card.created', created)))).toEqual([{ key: 'created', params: { subject: 'issue', section: 'inbox' }, count: undefined }])
+    expect(feed(event('card.created', { ...created, type: 'epic' }))[0]?.key).toBe('createdEpic')
+  })
+
+  test('describes status changes, completion and reopening', () => {
+    const update = (changes: object, previous?: object) => event('card.updated', { key: 'CF-1', changes, previous })
+    expect(lines(feed(
+      update({ status: 'in_progress' }, { status: 'todo' }),
+      update({ status: 'done' }, { status: 'in_progress' }),
+      update({ status: 'todo' }, { status: 'done' }),
+      update({ status: 'in_progress' })
+    )).map(({ key, params }) => [key, params.fromStatus, params.toStatus])).toEqual([
+      ['statusMoved', 'todo', 'in_progress'],
+      ['completed', undefined, undefined],
+      ['reopened', undefined, undefined],
+      ['statusSet', undefined, 'in_progress']
+    ])
+  })
+
+  test('splits one update into a line per changed field without dumping content', () => {
+    const entries = feed(event('card.updated', { key: 'CF-1', changes: { title: 'New', description: 'SECRET body' } }))
+    expect(entries.map(entry => entry.key)).toEqual(['titleChanged', 'descriptionChanged'])
+    expect(new Set(entries.map(entry => entry.id)).size).toBe(2)
+    expect(JSON.stringify(entries)).not.toContain('SECRET')
+  })
+
+  test('describes epic links, changes and removals', () => {
+    const update = (changes: object, previous?: object) => event('card.updated', { key: 'CF-1', changes, previous })
+    expect(lines(feed(
+      update({ epicKey: 'CF-9' }, { epicKey: null }),
+      update({ epicKey: 'CF-8' }, { epicKey: 'CF-9' }),
+      update({ epicKey: null }, { epicKey: 'CF-8' }),
+      update({ epicKey: null })
+    )).map(({ key, params }) => [key, params.epic, params.from, params.to])).toEqual([
+      ['epicLinked', 'CF-9', undefined, undefined],
+      ['epicChanged', undefined, 'CF-9', 'CF-8'],
+      ['epicUnlinked', 'CF-8', undefined, undefined],
+      ['epicUnlinkedAny', undefined, undefined, undefined]
+    ])
+  })
+
+  test('tells a section move from a reorder within the section', () => {
+    const moved = (from: string, to: string) => event('card.moved', { key: 'CF-1', previousBacklogSection: from, backlogSection: to, previousRank: 1, rank: 2 })
+    expect(lines(feed(moved('inbox', 'refined'), moved('ready', 'ready')))).toEqual([
+      { key: 'movedSection', params: { subject: 'issue', section: 'refined' }, count: undefined },
+      { key: 'reordered', params: { subject: 'issue' }, count: undefined }
+    ])
+  })
+
+  test('describes task events by key and title', () => {
+    expect(lines(feed(
+      task('updated', 'CF-2', { changes: { status: 'done' }, previous: { status: 'todo' } }),
+      task('updated', 'CF-2', { changes: { status: 'todo' }, previous: { status: 'done' } }),
+      task('updated', 'CF-3', { changes: { title: 'Better' } }),
+      task('updated', 'CF-3', { changes: { description: 'SECRET' } }),
+      task('moved', 'CF-3', { previousPosition: 1, position: 2 }),
+      task('deleted', 'CF-4')
+    )).map(({ key, params }) => [key, params.task, params.title])).toEqual([
+      ['taskCompleted', 'CF-2 Title CF-2', undefined],
+      ['taskReopened', 'CF-2 Title CF-2', undefined],
+      ['taskRenamed', 'CF-3', 'Better'],
+      ['taskDescriptionChanged', 'CF-3 Title CF-3', undefined],
+      ['taskReordered', 'CF-3 Title CF-3', undefined],
+      ['taskDeleted', 'CF-4 Title CF-4', undefined]
+    ])
+  })
+
+  test('groups consecutive task creations by one actor into a counted entry', () => {
+    const entries = feed(task('created', 'CF-2', {}), task('created', 'CF-3'), task('created', 'CF-4'))
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).toMatchObject({ key: 'taskCreated', count: 3, params: { count: 3 }, occurredAt: at(n - 1) })
+  })
+
+  test('groups consecutive completions and deletions but never across other events or actors', () => {
+    const grace = { id: 'u2', name: 'Grace' }
+    const done = (key: string, who = actor) => event('card.subtask.changed', { key: 'CF-1', taskKey: key, taskId: '8f8e7f0e-0000-4000-8000-000000000001', title: 'T', action: 'updated', changes: { status: 'done' } }, n, who)
+    const entries = feed(
+      done('CF-2'), done('CF-3'),
+      event('card.updated', { key: 'CF-1', changes: { title: 'Between' } }),
+      done('CF-4'), done('CF-5', grace),
+      task('created', 'CF-6'), task('created', 'CF-7', {}), task('deleted', 'CF-8'), task('deleted', 'CF-9')
+    )
+    expect(entries.map(({ key, actor, count }) => [key, actor, count])).toEqual([
+      ['taskCompleted', 'Ada', 2],
+      ['titleChanged', 'Ada', undefined],
+      ['taskCompleted', 'Ada', undefined],
+      ['taskCompleted', 'Grace', undefined],
+      ['taskCreated', 'Ada', 2],
+      ['taskDeleted', 'Ada', 2]
+    ])
+  })
+
+  test('card deletion reads as a sentence', () => {
+    expect(feed(event('card.deleted', { key: 'CF-1', title: 'Gone' }))[0]?.key).toBe('deleted')
+  })
+
+  test('unknown types, unknown versions and malformed payloads fall back to a generic line, never the payload', () => {
+    const entries = feed(
+      event('card.exploded', { leak: 'SECRET-PAYLOAD' }),
+      { ...event('card.updated', { key: 'CF-1', changes: { title: 'SECRET-TITLE' } }), version: 2 } as ActivityInput,
+      event('card.updated', { key: 'CF-1', changes: { unheardOf: 'SECRET-FIELD' } }),
+      event('card.updated', 'SECRET-STRING'),
+      event('card.moved', undefined)
+    )
+    expect(entries.map(entry => entry.key)).toEqual(['generic', 'generic', 'generic', 'generic', 'generic'])
+    expect(JSON.stringify(entries)).not.toContain('SECRET')
+  })
+
+  test('uses the subject of the card it is shown on', () => {
+    expect(buildActivity([event('card.deleted', { key: 'CF-1', title: 'X' })], 'epic')[0]?.params.subject).toBe('epic')
+  })
+
+  test('tints the badge for moves into progress and to done, including completed tasks', () => {
+    const update = (changes: object, previous?: object) => event('card.updated', { key: 'CF-1', changes, previous })
+    expect(feed(
+      update({ status: 'in_progress' }, { status: 'todo' }),
+      update({ status: 'done' }, { status: 'in_progress' }),
+      update({ status: 'todo' }, { status: 'done' }),
+      update({ status: 'todo' }, { status: 'in_progress' }),
+      task('updated', 'CF-2', { changes: { status: 'done' }, previous: { status: 'todo' } }),
+      update({ description: 'x' })
+    ).map(entry => entry.tone)).toEqual(['progress', 'done', 'neutral', 'neutral', 'done', 'neutral'])
+  })
+})

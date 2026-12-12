@@ -17,17 +17,6 @@ const updating = ref(false)
 const allTasksDone = computed(() => currentCard.value.tasks.length > 0
   && currentCard.value.tasks.every(task => task.status === 'done'))
 
-// UTC keeps the server and client rendering identical; the year only shows when it is not the current one.
-function formatDate(iso: string) {
-  const date = new Date(iso)
-  return new Intl.DateTimeFormat(locale.value, {
-    month: 'short',
-    day: 'numeric',
-    year: date.getUTCFullYear() === new Date().getUTCFullYear() ? undefined : 'numeric',
-    timeZone: 'UTC'
-  }).format(date)
-}
-
 function cardLink(key: string) {
   if (!route.path.startsWith('/projects/')) return `/cards/${key}`
   return {
@@ -388,13 +377,13 @@ const backlogSectionItems = computed(() => [CARD_BACKLOG_SECTIONS.map(backlogSec
           {{ $t('cards.detail.createdLabel') }}
         </dt>
         <dd class="max-md:hidden">
-          <time :datetime="currentCard.createdAt">{{ formatDate(currentCard.createdAt) }}</time>
+          <time :datetime="currentCard.createdAt">{{ formatDate(currentCard.createdAt, locale) }}</time>
         </dd>
         <dt class="text-dimmed max-md:hidden">
           {{ $t('cards.detail.updatedLabel') }}
         </dt>
         <dd class="max-md:hidden">
-          <time :datetime="currentCard.updatedAt">{{ formatDate(currentCard.updatedAt) }}</time>
+          <time :datetime="currentCard.updatedAt">{{ formatDate(currentCard.updatedAt, locale) }}</time>
         </dd>
       </template>
     </dl>
@@ -477,6 +466,11 @@ const backlogSectionItems = computed(() => [CARD_BACKLOG_SECTIONS.map(backlogSec
         :project-id="currentCard.project.id"
         :epic-key="currentCard.key"
         :issues="currentCard.issues"
+      />
+      <CardActivity
+        :card-key="currentCard.key"
+        :subject="currentCard.type"
+        :panel="panel"
       />
     </div>
   </article>
