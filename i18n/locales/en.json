@@ -98,11 +98,8 @@
       "backlogHealth": {
         "heading": "Backlog health",
         "backlog": "Backlog",
-        "inbox": "Inbox",
-        "refined": "Refined",
-        "ready": "Ready",
         "runningLow": "running low",
-        "lowReady": "Ready: {count} — {link}",
+        "lowReady": "{section}: {count} — {link}",
         "refineMore": "refine more work"
       },
       "recentlyDone": {
@@ -215,11 +212,7 @@
     "backlog": {
       "cardLabel": "Card",
       "hasSubtasks": "Has subtasks",
-      "sectionEmpty": {
-        "ready": "Nothing ready yet. Drag issues here or move the divider.",
-        "refined": "Nothing refined yet. Drag issues here.",
-        "inbox": "Inbox is empty."
-      },
+      "sectionEmpty": "{section} is empty. Drag issues here.",
       "changeStatus": "Change the status of {key}",
       "confirmTitle": "Confirm title",
       "cancelTitleEditing": "Cancel title editing",
@@ -238,7 +231,7 @@
         "toDrop": "to drop",
         "toCancel": "to cancel"
       },
-      "cardsToMove": "1 card | {count} cards",
+      "boundaryMove": "Move 1 card to {section} | Move {count} cards to {section}",
       "moveBoundary": "Move cards between {from} and {to}",
       "moveError": {
         "title": "Card not moved",
@@ -322,11 +315,6 @@
         "todo": "To do",
         "in_progress": "In progress",
         "done": "Done"
-      },
-      "backlogSection": {
-        "inbox": "Inbox",
-        "refined": "Refined",
-        "ready": "Ready"
       }
     },
     "create": {

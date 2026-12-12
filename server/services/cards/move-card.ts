@@ -9,6 +9,7 @@ import { project } from '#server/database/schema/project'
 import type { MoveCardInput } from '#shared/contracts/card'
 import { moveCardSchema } from '#shared/contracts/card'
 import { cardMovedEventSchema, cardUpdatedEventSchema } from '#shared/events/card'
+import { sectionPositions } from '../projects/sections'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -54,6 +55,7 @@ export async function moveCard(
       throw new CardNotFoundError()
     }
 
+    await sectionPositions(transaction, existing.card.projectId, values.backlogSection)
     await transaction.execute(
       sql`select pg_advisory_xact_lock(hashtext(${existing.card.projectId}))`
     )

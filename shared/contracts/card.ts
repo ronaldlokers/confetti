@@ -1,11 +1,12 @@
 import { z } from 'zod'
 
-import { CARD_BACKLOG_SECTIONS, CARD_STATUSES, CARD_TYPES } from '../constants/card'
+import { CARD_STATUSES, CARD_TYPES } from '../constants/card'
 import { PROJECT_PREFIX_REGEX } from '../constants/project'
 
 export const cardTitleSchema = z.string().trim().min(1).max(200)
 export const cardDescriptionSchema = z.string().max(10_000)
-const cardBacklogSectionSchema = z.enum(CARD_BACKLOG_SECTIONS)
+// A section key of the project: inbox, refined, ready or a uuid; the services check it exists in the project.
+const cardBacklogSectionSchema = z.string().min(1).max(36)
 export const cardStatusSchema = z.enum(CARD_STATUSES)
 export const cardTypeSchema = z.enum(CARD_TYPES)
 export const cardKeySchema = z.string().refine((value) => {

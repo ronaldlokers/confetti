@@ -9,4 +9,5 @@ export const sectionResponseSchema = z.object({
 
 export const sectionListResponseSchema = z.object({ items: z.array(sectionResponseSchema) })
 
+export type SectionResponse = z.output<typeof sectionResponseSchema>
 export type SectionListResponse = z.output<typeof sectionListResponseSchema>

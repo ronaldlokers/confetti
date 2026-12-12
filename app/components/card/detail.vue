@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CARD_BACKLOG_SECTIONS, CARD_STATUSES, type CardBacklogSection, type CardStatus } from '#shared/constants/card'
+import { CARD_STATUSES, type CardStatus } from '#shared/constants/card'
 import type { CardDetailResponse } from '#shared/contracts/card'
 import { useProjectStore } from '~/stores/project'
 
@@ -98,7 +98,7 @@ async function updateStatus(status: CardStatus) {
   await updateCard({ status })
 }
 
-async function updateBacklogSection(backlogSection: CardBacklogSection) {
+async function updateBacklogSection(backlogSection: string) {
   if (currentCard.value.status === 'done'
     || backlogSection === currentCard.value.backlogSection
     || updating.value) return
@@ -163,8 +163,8 @@ const moveItems = computed(() => [MOVES.map(({ move, icon, label }) => ({
   onSelect: () => moveWithinSection(move)
 }))])
 
-const backlogSectionItems = computed(() => [CARD_BACKLOG_SECTIONS.map(backlogSection => ({
-  label: t(`cards.detail.backlogSection.${backlogSection}`),
+const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: backlogSection, name }) => ({
+  label: name,
   type: 'checkbox' as const,
   checked: backlogSection === currentCard.value.backlogSection,
   disabled: backlogSection === currentCard.value.backlogSection || updating.value,
@@ -348,7 +348,7 @@ const backlogSectionItems = computed(() => [CARD_BACKLOG_SECTIONS.map(backlogSec
               :aria-label="$t('cards.detail.changeBacklogSection', { key: currentCard.key })"
               class="inline-flex cursor-pointer items-center gap-1 rounded focus-visible:outline-2 focus-visible:outline-primary"
             >
-              {{ $t(`cards.detail.backlogSection.${currentCard.backlogSection}`) }}
+              {{ projectStore.sectionName(currentCard.backlogSection) }}
               <UIcon
                 name="i-tabler-chevron-down"
                 class="size-3 text-dimmed"
@@ -356,7 +356,7 @@ const backlogSectionItems = computed(() => [CARD_BACKLOG_SECTIONS.map(backlogSec
               />
             </button>
           </UDropdownMenu>
-          <span v-else>{{ $t(`cards.detail.backlogSection.${currentCard.backlogSection}`) }}</span>
+          <span v-else>{{ projectStore.sectionName(currentCard.backlogSection) }}</span>
           <UDropdownMenu
             v-if="currentCard.type === 'issue' && currentCard.status !== 'done'"
             :items="moveItems"

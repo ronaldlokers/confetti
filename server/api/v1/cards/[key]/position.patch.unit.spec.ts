@@ -7,6 +7,7 @@ import {
   CardPositionTargetNotFoundError,
   moveCard
 } from '#server/services/cards/move-card'
+import { SectionNotFoundError } from '#server/services/projects/sections'
 import { requireUser } from '#server/utils/require-user'
 import handler from './position.patch'
 
@@ -98,7 +99,8 @@ test('moves a card relative to another card', async () => {
 
 test.each([
   { key: 'invalid', body: { backlogSection: 'ready', beforeCardKey: null }, statusCode: 404 },
-  { key: 'CF-1', body: { backlogSection: 'invalid', beforeCardKey: null }, statusCode: 400 },
+  { key: 'CF-1', body: { backlogSection: '', beforeCardKey: null }, statusCode: 400 },
+  { key: 'CF-1', body: { backlogSection: 'x'.repeat(37), beforeCardKey: null }, statusCode: 400 },
   { key: 'CF-1', body: { backlogSection: 'ready' }, statusCode: 400 },
   { key: 'CF-1', body: { backlogSection: 'ready', beforeCardKey: null, rank: 1 }, statusCode: 400 }
 ])('rejects an invalid key or body', async ({ key, body, statusCode }) => {
@@ -113,6 +115,12 @@ test('returns not found for a missing or foreign card', async () => {
     backlogSection: 'ready',
     beforeCardKey: null
   }))).rejects.toMatchObject({ statusCode: 404 })
+})
+
+test('answers 422 for a section that is not in the project', async () => {
+  vi.mocked(moveCard).mockRejectedValue(new SectionNotFoundError())
+
+  await expect(handler(createEvent({ backlogSection: 'nope', beforeCardKey: null }))).rejects.toMatchObject({ statusCode: 422 })
 })
 
 test('rejects a missing or foreign position target', async () => {

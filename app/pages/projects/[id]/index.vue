@@ -2,6 +2,7 @@
 import type { CardResponse, EpicSummaryResponse } from '#shared/contracts/card'
 import type { ProjectDetailResponse } from '#shared/contracts/project'
 import type { ProjectOverviewResponse } from '#shared/contracts/project-overview'
+import { BOARD_SECTION_KEY } from '#shared/constants/card'
 import { useProjectStore } from '~/stores/project'
 
 const route = useRoute()
@@ -58,12 +59,15 @@ const inProgress = computed(() => store.cards
 const stuckCount = computed(() => inProgress.value.filter(row => row.stuck).length)
 const ageLabel = (elapsed: number) => elapsed < DAY ? t('projects.overview.today') : t('projects.overview.days', { count: Math.floor(elapsed / DAY) }, Math.floor(elapsed / DAY))
 
-const backlogHealth = computed(() => (['inbox', 'refined', 'ready'] as const).map(section => ({
-  section,
-  count: store.cards.filter(card => card.backlogSection === section).length
+// Every stored section in stored order; the warning watches the section that feeds the board.
+const backlogHealth = computed(() => store.sections.map(({ key, name }) => ({
+  section: key,
+  name,
+  count: store.cards.filter(card => card.backlogSection === key).length
 })))
 const LOW_READY = 3
-const readyCount = computed(() => backlogHealth.value[2]!.count)
+const feedSection = computed(() => backlogHealth.value.find(({ section }) => section === BOARD_SECTION_KEY))
+const feedLow = computed(() => !!feedSection.value && feedSection.value.count < LOW_READY)
 
 const weeks = computed(() => overview.value?.throughput ?? [])
 const thisWeek = computed(() => weeks.value.at(-1)?.done ?? 0)
@@ -346,7 +350,7 @@ async function addCreatedCard(card: CardResponse) {
         >
           <div class="grid grid-cols-3 gap-2">
             <NuxtLink
-              v-for="{ section, count } in backlogHealth"
+              v-for="{ section, name, count } in backlogHealth"
               :key="section"
               :to="`/projects/${currentProject.id}/backlog`"
               class="flex min-w-0 flex-col gap-0.5 rounded-[10px] bg-elevated px-3 py-2.5 text-highlighted hover:bg-accented"
@@ -354,18 +358,18 @@ async function addCreatedCard(card: CardResponse) {
             >
               <span
                 class="text-xl leading-7 font-semibold tabular-nums"
-                :class="section === 'ready' && count < LOW_READY ? 'text-amber-700 dark:text-amber-300' : ''"
+                :class="section === BOARD_SECTION_KEY && count < LOW_READY ? 'text-amber-700 dark:text-amber-300' : ''"
               >{{ count }}</span>
               <span class="text-xs text-muted">
-                {{ $t(`projects.overview.backlogHealth.${section}`) }}<span
-                  v-if="section === 'ready' && count < LOW_READY"
+                {{ name }}<span
+                  v-if="section === BOARD_SECTION_KEY && count < LOW_READY"
                   class="sr-only"
                 >, {{ $t('projects.overview.backlogHealth.runningLow') }}</span>
               </span>
             </NuxtLink>
           </div>
           <p
-            v-if="readyCount < LOW_READY"
+            v-if="feedLow"
             class="flex items-start gap-2 rounded-lg bg-amber-100 px-2.5 py-2 text-[13px] text-highlighted dark:bg-amber-400/10"
             data-health-low
           >
@@ -388,8 +392,11 @@ async function addCreatedCard(card: CardResponse) {
               scope="global"
               tag="span"
             >
+              <template #section>
+                {{ feedSection?.name }}
+              </template>
               <template #count>
-                {{ readyCount }}
+                {{ feedSection?.count }}
               </template>
               <template #link>
                 <NuxtLink

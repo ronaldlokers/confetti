@@ -11,6 +11,7 @@ import {
   BacklogCardsNotFoundError,
   moveBacklogCards
 } from '#server/services/cards/move-backlog-cards'
+import { SectionNotFoundError } from '#server/services/projects/sections'
 import { requireUser } from '#server/utils/require-user'
 import {
   moveBacklogCardsResponseSchema,
@@ -34,6 +35,10 @@ export default defineEventHandler(async (event) => {
   } catch (error) {
     if (error instanceof BacklogCardsNotFoundError) {
       throw createError({ statusCode: 404, statusMessage: error.message })
+    }
+
+    if (error instanceof SectionNotFoundError) {
+      throw createError({ statusCode: 422, statusMessage: error.message })
     }
 
     if (error instanceof BacklogCardsConflictError) {

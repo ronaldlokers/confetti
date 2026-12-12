@@ -7,7 +7,6 @@ import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { project } from '~~/server/database/schema/project'
-import type { CardBacklogSection } from '#shared/constants/card'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { openBacklogPage } from '~~/test/helpers/backlog-page'
@@ -34,7 +33,7 @@ registerCleanup(() => {
 describe('backlog sections and layout', async () => {
   await setupE2e()
 
-  const openBacklog = (sections: Array<[CardBacklogSection]>) => openBacklogPage(sections, track)
+  const openBacklog = (sections: Array<[string]>) => openBacklogPage(sections, track)
 
   test('shows its workflow and creates a card', { timeout: 60_000 }, async () => {
     const page = await createPage('/login')

@@ -28,6 +28,8 @@ const {
   isBoundaryPreviewEnd,
   isBoundaryPreviewLine,
   isDropTarget,
+  boundaryLabel,
+  sectionLabel,
   sectionOrder,
   saveTitle,
   showDropTarget,
@@ -148,7 +150,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 role="heading"
                 aria-level="3"
               >
-                {{ $t(`cards.detail.backlogSection.${section}`) }}
+                {{ sectionLabel(section) }}
               </span>
               <USkeleton
                 v-if="backlogLoading"
@@ -158,14 +160,14 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 v-else
                 class="text-xs font-normal tabular-nums text-dimmed"
               >
-                {{ cardsBySection[section].length }}
+                {{ cardsBySection[section]!.length }}
               </span>
             </button>
 
             <template #content>
               <div
                 class="relative"
-                :class="{ 'border-t border-default': cardsBySection[section].length }"
+                :class="{ 'border-t border-default': cardsBySection[section]!.length }"
                 data-section-body
                 @dragenter.prevent="tableDropTarget($event, section)"
                 @dragover.prevent="tableDropTarget($event, section)"
@@ -173,16 +175,16 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
               >
                 <div>
                   <div
-                    v-if="!backlogLoading && !cardsBySection[section].length"
+                    v-if="!backlogLoading && !cardsBySection[section]!.length"
                     class="my-1 flex h-11 items-center justify-center rounded-[10px] border-[1.5px] border-dashed px-3 text-center text-xs text-dimmed transition-colors"
                     :class="isDropTarget(section, null) ? 'border-primary bg-primary/5' : 'border-default'"
                     data-section-empty
                   >
-                    {{ $t(`cards.backlog.sectionEmpty.${section}`) }}
+                    {{ $t('cards.backlog.sectionEmpty', { section: sectionLabel(section) }) }}
                   </div>
                   <UTable
                     v-else
-                    :data="cardsBySection[section]"
+                    :data="cardsBySection[section]!"
                     :columns="backlogColumns"
                     :loading="backlogLoading"
                     :meta="{ style: { tr: row => backlogRowStyle(section, row, selectedCardKey) } }"
@@ -221,7 +223,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                             data-boundary-count
                             class="absolute start-0.5 top-0 z-20 inline-flex h-5 -translate-y-1/2 items-center rounded-full bg-(--cf-button) px-2 text-[11px] font-semibold whitespace-nowrap text-white"
                           >
-                            {{ $t('cards.backlog.cardsToMove', boundaryDrag?.cardKeys.length ?? 0) }}
+                            {{ boundaryLabel }}
                           </span>
                         </div>
                         <div class="flex w-full min-w-0 items-center gap-2.5 max-md:contents">
@@ -359,7 +361,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                   </UTable>
                 </div>
                 <div
-                  v-if="(isDropTarget(section, null) || isBoundaryPreviewEnd(section)) && cardsBySection[section].length"
+                  v-if="(isDropTarget(section, null) || isBoundaryPreviewEnd(section)) && cardsBySection[section]!.length"
                   class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-0.5 items-center"
                   data-boundary-preview
                 >
@@ -372,7 +374,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                     data-boundary-count
                     class="pointer-events-none relative z-20 ml-1.5 inline-flex h-5 items-center rounded-full bg-(--cf-button) px-2 text-[11px] font-semibold whitespace-nowrap text-white"
                   >
-                    {{ $t('cards.backlog.cardsToMove', boundaryDrag?.cardKeys.length ?? 0) }}
+                    {{ boundaryLabel }}
                   </span>
                 </div>
               </div>
@@ -396,8 +398,8 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
           tabindex="0"
           aria-describedby="backlog-boundary-hint"
           :aria-label="$t('cards.backlog.moveBoundary', {
-            from: $t(`cards.detail.backlogSection.${section}`),
-            to: $t(`cards.detail.backlogSection.${sectionOrder[sectionIndex + 1]}`)
+            from: sectionLabel(section),
+            to: sectionLabel(sectionOrder[sectionIndex + 1]!)
           })"
           @pointerdown="startBoundaryDrag($event, section, sectionOrder[sectionIndex + 1]!)"
           @keydown="handleBoundaryKeydown($event, section, sectionOrder[sectionIndex + 1]!)"

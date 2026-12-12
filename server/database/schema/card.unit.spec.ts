@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, expect, test } from 'vitest'
 
 import { createDatabase } from '..'
-import type { CardBacklogSection, CardStatus } from '../../../shared/constants/card'
+import type { CardStatus } from '../../../shared/constants/card'
 import { user } from './auth'
 import { card } from './card'
 import { project } from './project'
@@ -96,7 +96,7 @@ test.each([
       number: 1,
       rank: 1,
       title,
-      backlogSection: backlogSection as CardBacklogSection,
+      backlogSection: backlogSection,
       status: status as CardStatus
     })
   ).rejects.toThrow()
@@ -109,10 +109,10 @@ test('rejects a card in a section that only exists in another project', async ()
 
   try {
     await expect(
-      database.insert(card).values({ projectId, number: 1, rank: 1, title: 'Wrong project', backlogSection: key as CardBacklogSection })
+      database.insert(card).values({ projectId, number: 1, rank: 1, title: 'Wrong project', backlogSection: key })
     ).rejects.toThrow()
     await expect(
-      database.insert(card).values({ projectId: other!.id, number: 1, rank: 1, title: 'Right project', backlogSection: key as CardBacklogSection })
+      database.insert(card).values({ projectId: other!.id, number: 1, rank: 1, title: 'Right project', backlogSection: key })
     ).resolves.toBeDefined()
   } finally {
     await database.delete(card).where(eq(card.projectId, other!.id))

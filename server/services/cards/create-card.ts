@@ -10,6 +10,7 @@ import type { CreateCardInput, CreateEpicInput } from '#shared/contracts/card'
 import { createCardSchema, createEpicSchema } from '#shared/contracts/card'
 import { cardCreatedEventSchema } from '#shared/events/card'
 import { allocateCardNumberAndRank } from './allocate-card-number-and-rank'
+import { sectionPositions } from '../projects/sections'
 import { resolveEpicId } from './update-card-epic'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
@@ -52,6 +53,8 @@ async function createProjectCard(
     if (!ownedProject) {
       throw new CardProjectNotFoundError()
     }
+
+    if ('backlogSection' in values) await sectionPositions(transaction, projectId, values.backlogSection)
 
     const epicId = epicKey ? await resolveEpicId(transaction, projectId, ownedProject.prefix, epicKey) : undefined
     const allocation = await allocateCardNumberAndRank(transaction, projectId)

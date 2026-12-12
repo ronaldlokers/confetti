@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import type { CardResponse } from '#shared/contracts/card'
-import type { CardBacklogSection } from '#shared/constants/card'
 import { useProjectStore } from '~/stores/project'
 
 const props = defineProps<{
   projectId: string
-  backlogSection: CardBacklogSection
+  backlogSection: string
 }>()
 const emit = defineEmits<{
   created: [card: CardResponse]
@@ -102,7 +101,7 @@ async function create() {
       v-else
       type="button"
       class="group/create mt-1.5 inline-flex h-[30px] items-center gap-2 rounded-lg ps-[13px] pe-2.5 text-[13px] text-muted hover:bg-accented hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
-      :aria-label="$t('cards.create.inlineCreate.ariaLabel', { section: $t(`cards.detail.backlogSection.${backlogSection}`) })"
+      :aria-label="$t('cards.create.inlineCreate.ariaLabel', { section: projectStore.sectionName(backlogSection) })"
       @click="begin"
     >
       <UIcon

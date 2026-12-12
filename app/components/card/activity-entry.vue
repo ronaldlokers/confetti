@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { CardStatus } from '#shared/constants/card'
+import { useProjectStore } from '~/stores/project'
 
 // One activity line: avatar with a tone badge, the sentence and its time. Slots named after a sentence
 // param (`subject`, `cards`, ...) replace that param's plain text, so callers can render links.
@@ -15,6 +16,7 @@ const props = defineProps<{
 }>()
 const slots = useSlots()
 const { t } = useI18n()
+const projectStore = useProjectStore()
 
 const statuses = ['fromStatus', 'toStatus'] as const
 
@@ -23,7 +25,7 @@ const plain = computed(() => {
   const { fromStatus: _from, toStatus: _to, ...rest } = props.params
   const named: Record<string, string | number | undefined> = { ...rest, count: props.count ?? 1 }
   if (props.params.subject) named.subject = t(`cards.activity.subject.${props.params.subject}`)
-  if (props.params.section) named.section = t(`cards.detail.backlogSection.${props.params.section}`)
+  if (props.params.section) named.section = projectStore.sectionName(String(props.params.section))
   return named
 })
 const names = computed(() => [...new Set([...Object.keys(plain.value), ...Object.keys(slots)])])

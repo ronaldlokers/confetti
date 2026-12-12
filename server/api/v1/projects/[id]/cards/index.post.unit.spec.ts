@@ -7,6 +7,7 @@ import {
   createCard
 } from '#server/services/cards/create-card'
 import { CardEpicValidationError } from '#server/services/cards/update-card-epic'
+import { SectionNotFoundError } from '#server/services/projects/sections'
 import { requireUser } from '#server/utils/require-user'
 import handler from './index.post'
 
@@ -122,6 +123,12 @@ test('returns not found for a missing or foreign project', async () => {
   await expect(handler(createEvent({ title: 'Create a card' }))).rejects.toMatchObject({
     statusCode: 404
   })
+})
+
+test('answers 422 for a section that is not in the project', async () => {
+  vi.mocked(createCard).mockRejectedValue(new SectionNotFoundError())
+
+  await expect(handler(createEvent({ title: 'Create a card', backlogSection: 'nope' }))).rejects.toMatchObject({ statusCode: 422 })
 })
 
 test('passes the epic key through and answers 422 for an invalid epic', async () => {

@@ -173,6 +173,7 @@ describe('card details', async () => {
     const labels = () => page.locator('[data-card-fields] dt').allInnerTexts()
 
     await page.goto(new URL('/cards/CF-1', page.url()).href)
+    await waitForHydration(page, '/cards/CF-1', 'hydration')
     await page.locator('[data-card-fields]').waitFor()
     expect((await labels()).map(label => label.trim())).toEqual(['Status', 'Backlog section', 'Epic', 'Created', 'Updated'])
     await expect.poll(() => page.locator('[data-card-type]').textContent()).toBe('Issue')
