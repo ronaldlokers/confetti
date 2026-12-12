@@ -17,13 +17,13 @@ Confetti helps people organise work without turning project management into a jo
 This describes the intended product model. The first release deliberately implements only the subset listed below.
 
 - A project is the private collaboration boundary and represents the team workspace.
-- Each project owns one ordered backlog, shared statuses and cards. Later releases can add labels, sprints and multiple boards.
+- Each project owns one ordered backlog, shared statuses and cards. Later releases can add labels and multiple boards.
 - Cards belong to projects, not boards. Boards are filtered views of project cards.
 - A card has one canonical status and one project-wide rank, so changes appear consistently on every board.
-- Backlog sections are configurable. Cards selected for work retain their backlog section and rank so they can return to the same context.
+- Backlog sections are configurable. A section is a list or a sprint, and a card is in exactly one section. In kanban mode one section feeds the board; in sprint mode the active sprint does.
 - Project prefixes and project-local card numbers produce keys such as `CF-42`. Prefixes are immutable in V1, and card numbers are never reused. Moving a card to another project later assigns a new key while every previous key remains a permanent alias.
 - `Done`, `Archived` and `Deleted` are distinct lifecycle states. Normal deletion is recoverable; permanent deletion is a privileged privacy operation.
-- Sprints are project resources. A project has at most one active sprint, and unfinished work requires an explicit destination when the sprint completes.
+- A sprint is a backlog section that is planned, active or completed. A project has at most one active sprint, and unfinished work requires an explicit destination when the sprint completes.
 - Card types initially are Story, Bug and Task. Cards also support labels, multiple assignees, priority, an optional positive-integer estimate, a due date, ordered checklist tasks and card relationships.
 - Descriptions and comments use sanitized Markdown. File attachments are deferred.
 - Projects start private. Project roles are Owner, Member and Viewer; Administrator is a system-wide role.
@@ -32,7 +32,7 @@ This describes the intended product model. The first release deliberately implem
 
 - V1 delivers the core workflow defined in [the roadmap](roadmap.md).
 - Each project has one implicit board showing active cards in the fixed `To Do`, `In Progress` and `Done` statuses.
-- The backlog uses the fixed `Inbox`, `Refined` and `Ready` sections.
+- The backlog starts with the `Inbox`, `Refined` and `Ready` sections. Owners can add, rename, reorder and delete sections, and run the project in kanban mode or in sprints.
 - Boards are not stored or configurable yet. A board entity becomes relevant when multiple saved views are introduced.
 - English is the only locale, while Nuxt i18n remains in place.
 - A small authenticated, versioned REST API uses the same application services as the web UI.
@@ -42,12 +42,12 @@ This describes the intended product model. The first release deliberately implem
 ### Deferred from the first release
 
 - Project memberships beyond the initial owner, groups and scoped permissions.
-- Multiple boards, saved board filters, board templates and configurable statuses or backlog sections.
+- Multiple boards, saved board filters, board templates and configurable statuses.
 - MCP, complete OpenAPI coverage and persistent idempotency infrastructure.
 - Cross-project transfers, historical key aliases, card relationships and extended lifecycle management.
 - Administrator bootstrap, administrative MFA and recovery codes.
 - Comments, multiple assignees, watchers, mentions and notifications.
-- Sprints, releases, analytics, public extensions and embedded AI.
+- Releases, analytics, public extensions and embedded AI.
 - File attachments, custom card types, custom estimation schemes and arbitrary board query languages.
 
 ## Principles
@@ -82,7 +82,7 @@ Shared application services support both the web application and versioned REST 
 
 Current state lives in ordinary relational tables. Small, typed and versioned domain events are appended in the same transaction as each completed business operation. Events are immutable and power activity timelines, internal reactions and later integrations; Confetti is not event sourced. Consumers use at-least-once delivery and deduplicate with stable event IDs.
 
-The first release board is an implicit view of a project's active cards grouped by canonical status. It has no table, filters or settings. When multiple boards are needed, add saved filtered views without changing card ownership or status.
+The first release board is an implicit view of the cards in the section that feeds it, grouped by canonical status. It has no table or filters. When multiple boards are needed, add saved filtered views without changing card ownership or status.
 
 One explicit project-wide card rank defines ordering. Its implementation only changes if concurrent real-world usage shows it is insufficient.
 
