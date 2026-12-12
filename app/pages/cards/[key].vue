@@ -21,7 +21,6 @@ try {
 useSeoMeta({ title: `[${currentCard.key}] ${currentCard.title}` })
 
 const { t } = useI18n()
-useState('card-project-id').value = currentCard.project.id
 const projectPath = `/projects/${currentCard.project.id}`
 const isEpic = currentCard.type === 'epic'
 const breadcrumb = [
