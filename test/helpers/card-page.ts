@@ -1,0 +1,28 @@
+import { createPage } from '@nuxt/test-utils/e2e'
+import type { Locator } from 'playwright-core'
+import { eq } from 'drizzle-orm'
+
+import { user } from '~~/server/database/schema/auth'
+import { project } from '~~/server/database/schema/project'
+import { type CreatedRows, database } from '~~/test/e2e-cleanup'
+import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+
+export const box = async (locator: Locator) => (await locator.boundingBox())!
+
+// Logs in a fresh owner and creates their project. `track` gets the created ids as soon as
+// they exist, so the spec's cleanup can remove them.
+export async function seedCardPage(track: (rows: CreatedRows) => void, options: { prefix?: string } = {}) {
+  const page = await createPage('/login')
+  const account = await createTestAccount({ name: 'Project Owner' })
+  track({ email: account.email })
+  await loginTestAccount(page, account)
+  const [owner] = await database.select({ id: user.id }).from(user).where(eq(user.email, account.email))
+  if (!owner) throw new Error('Project owner was not found')
+  const [createdProject] = await database
+    .insert(project)
+    .values({ ownerId: owner.id, name: 'Confetti', prefix: options.prefix ?? 'CF' })
+    .returning({ id: project.id })
+  if (!createdProject) throw new Error('Project was not returned after creation')
+  track({ email: account.email, userId: owner.id, projectId: createdProject.id })
+  return { page, projectId: createdProject.id }
+}

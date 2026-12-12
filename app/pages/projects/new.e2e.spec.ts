@@ -2,7 +2,7 @@
 import { env } from 'node:process'
 
 import { createPage } from '@nuxt/test-utils/e2e'
-import { setupE2e } from '~~/test/e2e'
+import { setupE2e, settle } from '~~/test/e2e'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 
@@ -157,7 +157,7 @@ describe('create project page', { timeout: 30000 }, async () => {
     await expect.poll(() => previewText()).toBe('ZZ-1 First card title ZZ-2 …and so on')
     await expect.poll(() => source.innerText()).toContain('Set manually')
     await page.getByLabel('Project name').fill('Other name')
-    await page.waitForTimeout(200)
+    await settle(page)
     expect(await prefix.inputValue()).toBe('zz')
 
     await page.getByRole('button', { name: 'Use suggestion' }).click()
