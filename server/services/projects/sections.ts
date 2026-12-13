@@ -7,9 +7,11 @@ import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { section } from '#server/database/schema/section'
-import { BOARD_SECTION_KEY } from '#shared/constants/card'
+import type { BoardSectionInput } from '#shared/contracts/project'
+import { boardSectionInputSchema } from '#shared/contracts/project'
 import { deleteSectionInputSchema, moveSectionInputSchema, sectionNameInputSchema, type DeleteSectionInput, type MoveSectionInput, type SectionNameInput } from '#shared/contracts/section'
 import { cardMovedEventSchema } from '#shared/events/card'
+import { projectBoardSectionChangedEventSchema } from '#shared/events/project'
 import { sectionCreatedEventSchema, sectionDeletedEventSchema, sectionMovedEventSchema, sectionRenamedEventSchema } from '#shared/events/section'
 
 // Names and stored order of the sections every project starts with: the display order, top to bottom.
@@ -41,8 +43,8 @@ export class SectionPinnedError extends Error {
 }
 
 export class SectionProtectedError extends Error {
-  constructor(key: string) {
-    super(key === BOARD_SECTION_KEY ? 'The section that feeds the board can\'t be deleted' : 'Inbox can\'t be deleted')
+  constructor(feedsBoard: boolean) {
+    super(feedsBoard ? 'The section that feeds the board can\'t be deleted' : 'Inbox can\'t be deleted')
     this.name = 'SectionProtectedError'
   }
 }
@@ -91,6 +93,12 @@ export async function listSections(database: Pick<Database, 'select'>, projectId
     .orderBy(asc(section.position))
 }
 
+/** The key of the section that feeds the board; the one place outside the services' own lock that reads it. */
+export async function boardSectionKeyOf(database: Pick<Database, 'select'>, projectId: string) {
+  const [row] = await database.select({ key: project.boardSectionKey }).from(project).where(eq(project.id, projectId)).limit(1)
+  return row?.key
+}
+
 /** The names of the sections the owner deleted, so history can still say where cards used to be. */
 export async function listDeletedSections(database: Pick<Database, 'select'>, projectId: string) {
   return database
@@ -101,18 +109,18 @@ export async function listDeletedSections(database: Pick<Database, 'select'>, pr
 
 const sectionColumns = { key: section.key, name: section.name, position: section.position }
 
-/** Takes the project lock and checks ownership; false when the project is not the owner's. */
+/** Takes the project lock and checks ownership; undefined when the project is not the owner's, else the key of the section that feeds the board. */
 async function lockOwnedProject(transaction: Pick<Database, 'select' | 'execute'>, projectId: string, ownerId: string) {
   const [owned] = await transaction
-    .select({ id: project.id })
+    .select({ boardSectionKey: project.boardSectionKey })
     .from(project)
     .where(and(eq(project.id, projectId), eq(project.ownerId, ownerId)))
     .limit(1)
-  if (!owned) return false
+  if (!owned) return undefined
 
   // The same project lock the card moves take, so positions are not shifted by two requests at once.
   await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${projectId}))`)
-  return true
+  return owned
 }
 
 /**
@@ -195,61 +203,109 @@ export async function moveSection(database: Pick<Database, 'transaction'>, actor
   const { beforeKey } = moveSectionInputSchema.parse(input)
 
   return database.transaction(async (transaction) => {
-    if (!await lockOwnedProject(transaction, projectId, actorId)) return undefined
+    const owned = await lockOwnedProject(transaction, projectId, actorId)
+    if (!owned) return undefined
+
+    return moveLockedSection(transaction, actorId, projectId, key, beforeKey, owned.boardSectionKey)
+  })
+}
+
+type LockedTransaction = Parameters<Parameters<Database['transaction']>[0]>[0]
+
+/** moveSection's work, inside a transaction that holds the project lock; `pinnedKey` is the feed section (null: none is pinned). */
+async function moveLockedSection(transaction: LockedTransaction, actorId: string, projectId: string, key: string, beforeKey: string | null, pinnedKey: string | null) {
+  const sections = await transaction.select(sectionColumns).from(section)
+    .where(and(eq(section.projectId, projectId), isNull(section.deletedAt)))
+    .orderBy(asc(section.position))
+  const moved = sections.find(item => item.key === key)
+  if (!moved) return undefined
+  // The section that feeds the board stays on top: it cannot move, and nothing goes above it.
+  if ((pinnedKey !== null && (key === pinnedKey || beforeKey === pinnedKey))) throw new SectionPinnedError()
+  if (beforeKey !== null && (beforeKey === key || !sections.some(item => item.key === beforeKey))) {
+    throw new SectionPositionTargetNotFoundError()
+  }
+
+  const others = sections.filter(item => item.key !== key)
+  const index = beforeKey === null ? others.length : others.findIndex(item => item.key === beforeKey)
+  const ordered = [...others.slice(0, index), moved, ...others.slice(index)].map((item, position) => ({ ...item, position }))
+  const changed = ordered.filter((item, position) => item.position !== sections[position]!.position || item.key !== sections[position]!.key)
+  if (!changed.length) return ordered
+
+  const positions = sql.join(ordered.map(item => sql`when ${section.key} = ${item.key} then cast(${item.position} as integer)`), sql.raw(' '))
+  await transaction.update(section)
+    .set({ position: sql`case ${positions} end` })
+    .where(and(eq(section.projectId, projectId), isNull(section.deletedAt)))
+
+  const positionOf = new Map(ordered.map(item => [item.key, item.position]))
+  const cards = await transaction.select({ id: card.id, rank: card.rank, backlogSection: card.backlogSection })
+    .from(card).where(eq(card.projectId, projectId)).orderBy(asc(card.rank))
+  const slots = cards.map(item => item.rank)
+  // Stable: cards of one section keep their order.
+  const renumbered = cards.toSorted((a, b) => positionOf.get(a.backlogSection)! - positionOf.get(b.backlogSection)!)
+    .map((item, index) => ({ id: item.id, previousRank: item.rank, rank: slots[index]! }))
+    .filter(item => item.previousRank !== item.rank)
+
+  if (renumbered.length) {
+    // Ranks are unique per project: lift the changed ones out of the way first.
+    const offset = cards.length + Math.max(...slots)
+    const ids = renumbered.map(item => item.id)
+    await transaction.execute(sql`update ${card} set "rank" = "rank" + ${offset} where ${inArray(card.id, ids)}`)
+    const ranks = sql.join(renumbered.map(item => sql`when ${card.id} = ${item.id} then ${item.rank}`), sql.raw(' '))
+    await transaction.execute(sql`update ${card} set "rank" = case ${ranks} else "rank" end where ${inArray(card.id, ids)}`)
+  }
+
+  await transaction.insert(domainEvent).values(sectionMovedEventSchema.parse({
+    id: randomUUID(),
+    type: 'section.moved',
+    version: 1,
+    actorId,
+    projectId,
+    aggregateType: 'section',
+    aggregateId: key,
+    payload: { key, name: moved.name, previousPosition: moved.position, position: positionOf.get(key)! },
+    occurredAt: new Date()
+  }))
+
+  return ordered
+}
+
+/**
+ * Makes `sectionKey` the section that feeds the board: sets it on the project, moves that section to the top
+ * (the others keep their order; card ranks follow, with `section.moved`) and writes `project.board_section_changed`,
+ * all in one transaction under the project lock. The same key again changes nothing.
+ * Undefined when the project is not the owner's; throws SectionNotFoundError for an unknown or deleted section.
+ */
+export async function setBoardSection(database: Pick<Database, 'transaction'>, actorId: string, projectId: string, input: BoardSectionInput) {
+  const { sectionKey } = boardSectionInputSchema.parse(input)
+
+  return database.transaction(async (transaction) => {
+    const owned = await lockOwnedProject(transaction, projectId, actorId)
+    if (!owned) return undefined
 
     const sections = await transaction.select(sectionColumns).from(section)
       .where(and(eq(section.projectId, projectId), isNull(section.deletedAt)))
       .orderBy(asc(section.position))
-    const moved = sections.find(item => item.key === key)
-    if (!moved) return undefined
-    // The section that feeds the board stays on top: it cannot move, and nothing goes above it.
-    if (key === BOARD_SECTION_KEY || beforeKey === BOARD_SECTION_KEY) throw new SectionPinnedError()
-    if (beforeKey !== null && (beforeKey === key || !sections.some(item => item.key === beforeKey))) {
-      throw new SectionPositionTargetNotFoundError()
-    }
+    const target = sections.find(item => item.key === sectionKey)
+    if (!target) throw new SectionNotFoundError()
+    if (sectionKey === owned.boardSectionKey) return { boardSectionKey: sectionKey, items: sections }
 
-    const others = sections.filter(item => item.key !== key)
-    const index = beforeKey === null ? others.length : others.findIndex(item => item.key === beforeKey)
-    const ordered = [...others.slice(0, index), moved, ...others.slice(index)].map((item, position) => ({ ...item, position }))
-    const changed = ordered.filter((item, position) => item.position !== sections[position]!.position || item.key !== sections[position]!.key)
-    if (!changed.length) return ordered
-
-    const positions = sql.join(ordered.map(item => sql`when ${section.key} = ${item.key} then cast(${item.position} as integer)`), sql.raw(' '))
-    await transaction.update(section)
-      .set({ position: sql`case ${positions} end` })
-      .where(and(eq(section.projectId, projectId), isNull(section.deletedAt)))
-
-    const positionOf = new Map(ordered.map(item => [item.key, item.position]))
-    const cards = await transaction.select({ id: card.id, rank: card.rank, backlogSection: card.backlogSection })
-      .from(card).where(eq(card.projectId, projectId)).orderBy(asc(card.rank))
-    const slots = cards.map(item => item.rank)
-    // Stable: cards of one section keep their order.
-    const renumbered = cards.toSorted((a, b) => positionOf.get(a.backlogSection)! - positionOf.get(b.backlogSection)!)
-      .map((item, index) => ({ id: item.id, previousRank: item.rank, rank: slots[index]! }))
-      .filter(item => item.previousRank !== item.rank)
-
-    if (renumbered.length) {
-      // Ranks are unique per project: lift the changed ones out of the way first.
-      const offset = cards.length + Math.max(...slots)
-      const ids = renumbered.map(item => item.id)
-      await transaction.execute(sql`update ${card} set "rank" = "rank" + ${offset} where ${inArray(card.id, ids)}`)
-      const ranks = sql.join(renumbered.map(item => sql`when ${card.id} = ${item.id} then ${item.rank}`), sql.raw(' '))
-      await transaction.execute(sql`update ${card} set "rank" = case ${ranks} else "rank" end where ${inArray(card.id, ids)}`)
-    }
-
-    await transaction.insert(domainEvent).values(sectionMovedEventSchema.parse({
+    const previous = sections.find(item => item.key === owned.boardSectionKey)
+    await transaction.update(project).set({ boardSectionKey: sectionKey }).where(eq(project.id, projectId))
+    // Nothing is pinned during the move: the old feed section is the one that has to make room.
+    const items = sections[0]!.key === sectionKey ? sections : await moveLockedSection(transaction, actorId, projectId, sectionKey, sections[0]!.key, null)
+    await transaction.insert(domainEvent).values(projectBoardSectionChangedEventSchema.parse({
       id: randomUUID(),
-      type: 'section.moved',
+      type: 'project.board_section_changed',
       version: 1,
       actorId,
       projectId,
-      aggregateType: 'section',
-      aggregateId: key,
-      payload: { key, name: moved.name, previousPosition: moved.position, position: positionOf.get(key)! },
+      aggregateType: 'project',
+      aggregateId: projectId,
+      payload: { previousKey: owned.boardSectionKey, previousName: previous?.name ?? owned.boardSectionKey, key: sectionKey, name: target.name },
       occurredAt: new Date()
     }))
 
-    return ordered
+    return { boardSectionKey: sectionKey, items: items! }
   })
 }
 
@@ -266,16 +322,17 @@ export async function deleteSection(database: Pick<Database, 'transaction'>, act
   const { destinationKey } = deleteSectionInputSchema.parse(input)
 
   return database.transaction(async (transaction) => {
-    if (!await lockOwnedProject(transaction, projectId, actorId)) return undefined
+    const owned = await lockOwnedProject(transaction, projectId, actorId)
+    if (!owned) return undefined
 
     const sections = await transaction.select(sectionColumns).from(section)
       .where(and(eq(section.projectId, projectId), isNull(section.deletedAt)))
       .orderBy(asc(section.position))
     const deleted = sections.find(item => item.key === key)
     if (!deleted) return undefined
-    if (key === BOARD_SECTION_KEY || key === 'inbox') throw new SectionProtectedError(key)
+    if (key === owned.boardSectionKey || key === 'inbox') throw new SectionProtectedError(key === owned.boardSectionKey)
 
-    const [owned] = await transaction.select({ prefix: project.prefix }).from(project).where(eq(project.id, projectId)).limit(1)
+    const [prefixRow] = await transaction.select({ prefix: project.prefix }).from(project).where(eq(project.id, projectId)).limit(1)
     const cards = await transaction.select().from(card).where(eq(card.projectId, projectId)).orderBy(asc(card.rank))
     const held = cards.filter(item => item.backlogSection === key)
     const destination = destinationKey === undefined ? undefined : sections.find(item => item.key === destinationKey)
@@ -320,7 +377,7 @@ export async function deleteSection(database: Pick<Database, 'transaction'>, act
         aggregateType: 'card',
         aggregateId: item.id,
         payload: {
-          key: `${owned!.prefix}-${item.number}`,
+          key: `${prefixRow!.prefix}-${item.number}`,
           previousBacklogSection: key,
           backlogSection: destinationKey,
           previousRank: item.rank,

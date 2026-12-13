@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
 
+import { and, eq } from 'drizzle-orm'
 import { TransactionRollbackError } from 'drizzle-orm/errors'
 import { afterAll, expect, test } from 'vitest'
 
@@ -146,4 +147,14 @@ test('To Do and In Progress are unchanged, in rank order, whatever their age', a
       expect(await keys(transaction, projectId, ownerId, 'all')).toEqual(['CF-3', 'CF-1', 'CF-2', 'CF-4'])
     }
   )
+})
+
+test('shows the cards of the section the project chose, not of Ready', async () => {
+  await withBoard([{ number: 1, status: 'todo' }, { number: 2, status: 'todo' }], [], async (transaction, { projectId, ownerId }) => {
+    await transaction.update(card).set({ backlogSection: 'refined' }).where(and(eq(card.projectId, projectId), eq(card.number, 2)))
+    expect(await keys(transaction, projectId, ownerId)).toEqual(['CF-1'])
+
+    await transaction.update(project).set({ boardSectionKey: 'refined' }).where(eq(project.id, projectId))
+    expect(await keys(transaction, projectId, ownerId)).toEqual(['CF-2'])
+  })
 })

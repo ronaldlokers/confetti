@@ -1,0 +1,1 @@
+ALTER TABLE "project" ADD COLUMN "board_section_key" varchar(36) DEFAULT 'ready' NOT NULL;

@@ -63,6 +63,10 @@ const sectionEventPayload = z.object({
 
 // "added the section Sprint 13" / "renamed the section Inbox to Triage" / "moved the section Sprint 13"; never merged, since each names a section.
 function sectionDraft(event: TimelineInput) {
+  if (event.type === 'project.board_section_changed') {
+    const payload = sectionEventPayload.safeParse(event.payload)
+    return payload.success ? { key: 'boardSectionChanged', icon: 'i-tabler-layout-columns', params: { name: payload.data.name } } : undefined
+  }
   if (event.type !== 'section.created' && event.type !== 'section.renamed' && event.type !== 'section.moved' && event.type !== 'section.deleted') return
   const payload = sectionEventPayload.safeParse(event.payload)
   if (!payload.success) return

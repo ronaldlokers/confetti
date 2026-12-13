@@ -2,12 +2,12 @@ import type { RequestEvent } from 'nuxt/server'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { useDatabase } from '#server/database'
-import { listDeletedSections, listSections } from '#server/services/projects/sections'
+import { boardSectionKeyOf, listDeletedSections, listSections } from '#server/services/projects/sections'
 import { requireUser } from '#server/utils/require-user'
 import handler from './sections.get'
 
 vi.mock('#server/database', () => ({ useDatabase: vi.fn() }))
-vi.mock('#server/services/projects/sections', () => ({ listSections: vi.fn(), listDeletedSections: vi.fn() }))
+vi.mock('#server/services/projects/sections', () => ({ listSections: vi.fn(), listDeletedSections: vi.fn(), boardSectionKeyOf: vi.fn() }))
 vi.mock('#server/utils/require-user', () => ({ requireUser: vi.fn() }))
 
 const projectId = '1a8c4cb2-bcaa-45e9-930b-81a46cc86319'
@@ -37,8 +37,9 @@ beforeEach(() => {
 test('lists the sections of an owned project in order', async () => {
   vi.mocked(listSections).mockResolvedValue(items)
   vi.mocked(listDeletedSections).mockResolvedValue([{ key: 'old', name: 'Old sprint' }])
+  vi.mocked(boardSectionKeyOf).mockResolvedValue('ready')
 
-  await expect(handler(createEvent())).resolves.toEqual({ items, deleted: [{ key: 'old', name: 'Old sprint' }] })
+  await expect(handler(createEvent())).resolves.toEqual({ items, deleted: [{ key: 'old', name: 'Old sprint' }], boardSectionKey: 'ready' })
   expect(listSections).toHaveBeenCalledWith(database, projectId, authenticatedUser.id)
 })
 

@@ -15,7 +15,7 @@ import { project } from '#server/database/schema/project'
 import { moveBacklogCards } from '../cards/move-backlog-cards'
 import { moveCard } from '../cards/move-card'
 import { createCard } from '../cards/create-card'
-import { addSection, deleteSection, listDeletedSections, listSections, moveSection, renameSection, SectionDestinationError, SectionNotFoundError, SectionPinnedError, SectionPositionTargetNotFoundError, SectionProtectedError, sectionPositions } from './sections'
+import { addSection, deleteSection, listDeletedSections, listSections, moveSection, renameSection, SectionDestinationError, SectionNotFoundError, SectionPinnedError, SectionPositionTargetNotFoundError, SectionProtectedError, sectionPositions, setBoardSection } from './sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -482,5 +482,107 @@ test('writes nothing when an event cannot be written', async () => {
     await expect(deleteSection(failingEventInsert(transaction), ownerId, projectId, extra, { destinationKey: 'inbox' })).rejects.toThrow('event insert failed')
     expect(await cardOrder(transaction, projectId)).toEqual(before)
     expect((await listSections(transaction, projectId, ownerId))!.map(item => item.key)).toContain(extra)
+  })
+})
+
+const boardKeyOf = async (transaction: DatabaseTransaction, projectId: string) =>
+  (await transaction.select({ key: project.boardSectionKey }).from(project).where(eq(project.id, projectId)))[0]!.key
+
+test('new projects feed the board from Ready', async () => {
+  await inRolledBackTransaction(async (transaction) => {
+    const created = await createProject(transaction, await createOwner(transaction), { name: 'Confetti', prefix: 'CF' })
+    expect(created.boardSectionKey).toBe('ready')
+  })
+})
+
+test('choosing a section sets it, puts it on top, keeps the others in order and keeps card ranks in section order', async () => {
+  await inRolledBackTransaction(async (transaction) => {
+    const ownerId = await createOwner(transaction)
+    const { projectId, extra } = await seedMoveProject(transaction, ownerId)
+
+    const result = await setBoardSection(transaction as never, ownerId, projectId, { sectionKey: extra })
+    expect(result).toMatchObject({ boardSectionKey: extra })
+    expect(result!.items.map(item => item.key)).toEqual([extra, 'ready', 'refined', 'inbox'])
+    expect(await boardKeyOf(transaction, projectId)).toBe(extra)
+    expect(await keys(transaction, projectId, ownerId)).toEqual([`0:${extra}`, '1:ready', '2:refined', '3:inbox'])
+    expect(await cardOrder(transaction, projectId)).toEqual([
+      `6@${extra}:1`, '1@ready:2', '2@ready:3', '3@refined:4', '4@inbox:5', '5@inbox:6'
+    ])
+
+    expect((await eventsOf(transaction, projectId, 'section.moved')).map(item => item.payload))
+      .toEqual([{ key: extra, name: 'Sprint', previousPosition: 3, position: 0 }])
+    const changed = await eventsOf(transaction, projectId, 'project.board_section_changed')
+    expect(changed).toHaveLength(1)
+    expect(changed[0]).toMatchObject({
+      actorId: ownerId, aggregateType: 'project', aggregateId: projectId, version: 1,
+      payload: { previousKey: 'ready', previousName: 'Ready', key: extra, name: 'Sprint' }
+    })
+  })
+})
+
+test('choosing the section that already feeds the board changes nothing and writes no event', async () => {
+  await inRolledBackTransaction(async (transaction) => {
+    const ownerId = await createOwner(transaction)
+    const { projectId } = await seedMoveProject(transaction, ownerId)
+    const before = await cardOrder(transaction, projectId)
+
+    await expect(setBoardSection(transaction as never, ownerId, projectId, { sectionKey: 'ready' })).resolves.toMatchObject({ boardSectionKey: 'ready' })
+    expect(await cardOrder(transaction, projectId)).toEqual(before)
+    expect(await eventsOf(transaction, projectId, 'project.board_section_changed')).toHaveLength(0)
+    expect(await eventsOf(transaction, projectId, 'section.moved')).toHaveLength(0)
+  })
+})
+
+test('does not change the board of someone else\'s project, and refuses an unknown or deleted section', async () => {
+  await inRolledBackTransaction(async (transaction) => {
+    const ownerId = await createOwner(transaction)
+    const otherId = await createOwner(transaction)
+    const { projectId, extra } = await seedMoveProject(transaction, ownerId)
+    await deleteSection(transaction as never, ownerId, projectId, extra, { destinationKey: 'inbox' })
+
+    await expect(setBoardSection(transaction as never, otherId, projectId, { sectionKey: 'refined' })).resolves.toBeUndefined()
+    await expect(setBoardSection(transaction as never, ownerId, projectId, { sectionKey: 'nope' })).rejects.toBeInstanceOf(SectionNotFoundError)
+    await expect(setBoardSection(transaction as never, ownerId, projectId, { sectionKey: extra })).rejects.toBeInstanceOf(SectionNotFoundError)
+    expect(await boardKeyOf(transaction, projectId)).toBe('ready')
+    expect(await eventsOf(transaction, projectId, 'project.board_section_changed')).toHaveLength(0)
+  })
+})
+
+test('writes nothing when the event cannot be written', async () => {
+  await inRolledBackTransaction(async (transaction) => {
+    const ownerId = await createOwner(transaction)
+    const { projectId, extra } = await seedMoveProject(transaction, ownerId)
+    const before = await cardOrder(transaction, projectId)
+
+    await expect(setBoardSection(failingEventInsert(transaction), ownerId, projectId, { sectionKey: extra })).rejects.toThrow('event insert failed')
+    expect(await boardKeyOf(transaction, projectId)).toBe('ready')
+    expect(await keys(transaction, projectId, ownerId)).toEqual(['0:ready', '1:refined', '2:inbox', expect.stringMatching(/^3:/)])
+    expect(await cardOrder(transaction, projectId)).toEqual(before)
+  })
+})
+
+test('the pin rule and the delete protection follow the chosen section', async () => {
+  await inRolledBackTransaction(async (transaction) => {
+    const ownerId = await createOwner(transaction)
+    const { projectId, extra } = await seedMoveProject(transaction, ownerId)
+    await setBoardSection(transaction as never, ownerId, projectId, { sectionKey: 'refined' })
+    // Now: refined, ready, inbox, extra.
+    const move = (key: string, beforeKey: string | null) => moveSection(transaction as never, ownerId, projectId, key, { beforeKey })
+
+    await expect(move('refined', null)).rejects.toBeInstanceOf(SectionPinnedError)
+    await expect(move(extra, 'refined')).rejects.toBeInstanceOf(SectionPinnedError)
+    // Ready is an ordinary section again.
+    await move('ready', null)
+    expect(await keys(transaction, projectId, ownerId)).toEqual(['0:refined', '1:inbox', `2:${extra}`, '3:ready'])
+    await expect(deleteSection(transaction as never, ownerId, projectId, 'refined', { destinationKey: 'inbox' })).rejects.toThrow('The section that feeds the board can\'t be deleted')
+    await expect(deleteSection(transaction as never, ownerId, projectId, 'ready', { destinationKey: 'inbox' })).resolves.toMatchObject({ movedCards: 2 })
+  })
+})
+
+test('migration default: a project row without the column set feeds the board from Ready', async () => {
+  await inRolledBackTransaction(async (transaction) => {
+    const ownerId = await createOwner(transaction)
+    const { rows: [row] } = await transaction.execute(sql`insert into project (owner_id, name, prefix) values (${ownerId}, 'Old', 'OLD') returning board_section_key`)
+    expect(row).toMatchObject({ board_section_key: 'ready' })
   })
 })

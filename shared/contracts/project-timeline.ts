@@ -20,6 +20,16 @@ const projectCreatedEventSchema = cardTimelineEventSchema.options[0].extend({
 
 const sectionKey = sectionResponseSchema.shape.key
 
+const boardSectionChangedEventSchema = cardTimelineEventSchema.options[0].extend({
+  type: z.literal('project.board_section_changed'),
+  payload: z.object({
+    previousKey: sectionKey,
+    previousName: sectionResponseSchema.shape.name,
+    key: sectionKey,
+    name: sectionResponseSchema.shape.name
+  })
+})
+
 const sectionCreatedEventSchema = cardTimelineEventSchema.options[0].extend({
   type: z.literal('section.created'),
   payload: z.object({ key: sectionKey, name: sectionNameSchema })
@@ -61,6 +71,7 @@ export const projectTimelineEventSchema = z.discriminatedUnion('type', [
   deleted.extend(entryFields),
   subtask.extend(entryFields),
   projectCreatedEventSchema.extend(entryFields),
+  boardSectionChangedEventSchema.extend(entryFields),
   sectionCreatedEventSchema.extend(entryFields),
   sectionRenamedEventSchema.extend(entryFields),
   sectionMovedEventSchema.extend(entryFields),

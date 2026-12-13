@@ -296,6 +296,18 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
               >
                 {{ cardsBySection[section]!.length }}
               </span>
+              <span
+                v-if="isPinnedSection(section)"
+                class="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-primary bg-primary/10 px-2 text-xs font-medium text-highlighted"
+                data-board-tag
+              >
+                <UIcon
+                  name="i-tabler-layout-columns"
+                  class="size-3"
+                  aria-hidden="true"
+                />
+                {{ $t('projects.detail.feedsBoard') }}
+              </span>
             </button>
             <UDropdownMenu
               :items="sectionMenu(section)"

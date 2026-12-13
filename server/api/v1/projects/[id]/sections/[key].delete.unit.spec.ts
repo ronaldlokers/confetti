@@ -37,9 +37,9 @@ test('deletes the section with the destination from the query and answers the re
 })
 
 test('answers 422 with the reason for Inbox, the board section and a bad destination', async () => {
-  vi.mocked(deleteSection).mockRejectedValueOnce(new SectionProtectedError('inbox'))
+  vi.mocked(deleteSection).mockRejectedValueOnce(new SectionProtectedError(false))
   await expect(handler(createEvent('', projectId, 'inbox'))).rejects.toMatchObject({ statusCode: 422, statusMessage: 'Inbox can\'t be deleted' })
-  vi.mocked(deleteSection).mockRejectedValueOnce(new SectionProtectedError('ready'))
+  vi.mocked(deleteSection).mockRejectedValueOnce(new SectionProtectedError(true))
   await expect(handler(createEvent('', projectId, 'ready'))).rejects.toMatchObject({ statusCode: 422, statusMessage: 'The section that feeds the board can\'t be deleted' })
   vi.mocked(deleteSection).mockRejectedValueOnce(new SectionDestinationError('Choose a section to move the cards to'))
   await expect(handler(createEvent())).rejects.toMatchObject({ statusCode: 422, statusMessage: 'Choose a section to move the cards to' })
