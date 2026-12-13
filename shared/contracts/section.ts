@@ -19,3 +19,8 @@ export const sectionNameSchema = z.string().trim().min(1).max(50)
 export const sectionNameInputSchema = z.object({ name: sectionNameSchema })
 
 export type SectionNameInput = z.output<typeof sectionNameInputSchema>
+
+/** Body of PATCH /sections/:key/position: the section goes above `beforeKey`, or to the bottom for null. */
+export const moveSectionInputSchema = z.object({ beforeKey: sectionResponseSchema.shape.key.nullable() })
+
+export type MoveSectionInput = z.output<typeof moveSectionInputSchema>

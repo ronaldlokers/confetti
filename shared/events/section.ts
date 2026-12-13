@@ -25,3 +25,14 @@ export const sectionRenamedEventSchema = z.strictObject({
   // previousName is not held to 50 characters: it may be a name from before this limit.
   payload: z.strictObject({ key: z.string().min(1).max(36), name: sectionNameSchema, previousName: z.string().min(1).max(100) })
 })
+
+export const sectionMovedEventSchema = z.strictObject({
+  ...eventFields,
+  type: z.literal('section.moved'),
+  payload: z.strictObject({
+    key: z.string().min(1).max(36),
+    name: z.string().min(1).max(100),
+    previousPosition: z.int().nonnegative(),
+    position: z.int().nonnegative()
+  })
+})

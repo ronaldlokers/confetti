@@ -50,6 +50,34 @@ describe('project store', () => {
     expect(store.sectionName('deleted-key')).toBe('deleted-key')
   })
 
+  test('moves a section optimistically, renumbers the cards to follow it, and restores both when the API fails', async () => {
+    const inboxCard = { ...card, key: 'CF-2', id: '00000000-0000-4000-8000-000000000002', rank: 3, backlogSection: 'inbox' as const }
+    const readyCard = { ...card, key: 'CF-1', rank: 1, backlogSection: 'ready' as const }
+    const sprintCard = { ...card, key: 'CF-3', id: '00000000-0000-4000-8000-000000000003', rank: 2, backlogSection: 'sprint-13' as const }
+    apiFetch.mockResolvedValueOnce([readyCard, sprintCard, inboxCard])
+    const store = useProjectStore()
+    await store.load('project-a')
+
+    let fail!: (error: Error) => void
+    apiFetch.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+    const moving = store.moveSection('project-a', 'inbox', 'sprint-13')
+    expect(store.sections.map(item => [item.key, item.position])).toEqual([['ready', 0], ['inbox', 1], ['sprint-13', 2]])
+    expect(store.cards.map(item => [item.key, item.rank])).toEqual([['CF-1', 1], ['CF-2', 2], ['CF-3', 3]])
+    expect(apiFetch).toHaveBeenLastCalledWith('/api/v1/projects/project-a/sections/inbox/position', { method: 'PATCH', body: { beforeKey: 'sprint-13' } })
+
+    fail(new Error('boom'))
+    await expect(moving).rejects.toThrow('boom')
+    expect(store.sections).toEqual(sectionItems)
+    expect(store.cards.map(item => [item.key, item.rank])).toEqual([['CF-1', 1], ['CF-3', 2], ['CF-2', 3]])
+
+    // Nothing moves above or out of the section that feeds the board, and no request is made.
+    apiFetch.mockClear()
+    await store.moveSection('project-a', 'inbox', 'ready')
+    await store.moveSection('project-a', 'ready', null)
+    expect(apiFetch).not.toHaveBeenCalled()
+    expect(store.sections).toEqual(sectionItems)
+  })
+
   test('isolates cards when switching projects', async () => {
     apiFetch.mockResolvedValueOnce([card]).mockResolvedValueOnce([])
     const store = useProjectStore()

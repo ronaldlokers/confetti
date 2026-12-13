@@ -56,12 +56,13 @@ function subjectOf(event: TimelineInput): TimelineSubject {
 
 const sectionEventPayload = z.object({ name: sectionNameSchema, previousName: sectionResponseSchema.shape.name.optional() })
 
-// "added the section Sprint 13" / "renamed the section Inbox to Triage"; never merged, since each names a section.
+// "added the section Sprint 13" / "renamed the section Inbox to Triage" / "moved the section Sprint 13"; never merged, since each names a section.
 function sectionDraft(event: TimelineInput) {
-  if (event.type !== 'section.created' && event.type !== 'section.renamed') return
+  if (event.type !== 'section.created' && event.type !== 'section.renamed' && event.type !== 'section.moved') return
   const payload = sectionEventPayload.safeParse(event.payload)
   if (!payload.success) return
   const { name, previousName } = payload.data
+  if (event.type === 'section.moved') return { key: 'sectionMoved', icon: 'i-tabler-arrows-move-vertical', params: { name } }
   return event.type === 'section.created' || !previousName
     ? { key: 'sectionCreated', icon: 'i-tabler-plus', params: { name } }
     : { key: 'sectionRenamed', icon: 'i-tabler-pencil', params: { name, previousName } }

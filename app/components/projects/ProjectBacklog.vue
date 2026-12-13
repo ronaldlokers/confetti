@@ -19,8 +19,18 @@ const {
   cancelKeyboardMoveOnBlur,
   cancelTitleEditing,
   dropCard,
+  canStepSection,
+  dropSection,
+  isPinnedSection,
   dropTableCard,
+  draggedSectionKey,
   finishDragging,
+  finishSectionDrag,
+  movingSection,
+  overSection,
+  sectionDropTarget,
+  startSectionDrag,
+  stepSection,
   handleBoundaryKeydown,
   handleRowKeydown,
   keyboardHint,
@@ -54,13 +64,23 @@ function toggleSection(section: string) {
 
 const { t } = useI18n()
 const renamingKey = ref<string>()
-const sectionMenu = (section: string): DropdownMenuItem[] => [{
+const sectionMenu = (section: string): DropdownMenuItem[][] => [[{
   label: t('cards.backlog.sections.rename'),
   icon: 'i-tabler-pencil',
   onSelect: () => {
     renamingKey.value = section
   }
-}]
+}], [{
+  label: t('cards.backlog.sections.moveUp'),
+  icon: 'i-tabler-arrow-up',
+  disabled: !canStepSection(section, -1) || movingSection.value,
+  onSelect: () => stepSection(section, -1)
+}, {
+  label: t('cards.backlog.sections.moveDown'),
+  icon: 'i-tabler-arrow-down',
+  disabled: !canStepSection(section, 1) || movingSection.value,
+  onSelect: () => stepSection(section, 1)
+}]]
 // The menu gives focus back to its button as it closes; while renaming it goes to the name field instead.
 const keepFocusWhenRenaming = (event: Event) => {
   if (!renamingKey.value) return
@@ -165,11 +185,36 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
         :key="section"
       >
         <section
-          class="flex flex-col"
+          class="flex flex-col rounded-lg transition-colors"
+          :class="{ 'bg-primary/5 ring-2 ring-primary/50 ring-inset': draggedSectionKey && sectionDropTarget === section }"
+          :data-section-drop-target="draggedSectionKey && sectionDropTarget === section ? '' : undefined"
           :data-backlog-section="section"
           :aria-labelledby="`backlog-${section}`"
+          @dragenter="overSection($event, section)"
+          @dragover="overSection($event, section)"
+          @drop="dropSection"
         >
-          <div class="flex items-center gap-1">
+          <div
+            class="flex items-center gap-1"
+            :class="{ 'opacity-50': draggedSectionKey === section }"
+            data-section-header
+          >
+            <span
+              class="grid size-7 shrink-0 place-items-center rounded max-md:hidden"
+              :class="isPinnedSection(section) ? 'text-transparent' : 'cursor-grab active:cursor-grabbing'"
+              :draggable="!isPinnedSection(section)"
+              :title="isPinnedSection(section) ? undefined : $t('cards.backlog.sections.reorder', { section: sectionLabel(section) })"
+              data-section-handle
+              @dragstart="startSectionDrag($event, section)"
+              @dragend="finishSectionDrag"
+            >
+              <UIcon
+                v-if="!isPinnedSection(section)"
+                name="i-lucide-grip-vertical"
+                class="size-4 text-dimmed"
+                aria-hidden="true"
+              />
+            </span>
             <div
               v-if="renamingKey === section"
               class="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-1 md:min-h-9"
@@ -459,6 +504,16 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
               />
             </template>
           </UCollapsible>
+          <!-- Where the dragged section lands: right under the section it is over. -->
+          <div
+            v-if="draggedSectionKey && sectionDropTarget === section"
+            class="relative h-0.5 rounded bg-primary"
+            data-section-drop-line
+          >
+            <span class="absolute end-1.5 top-0 inline-flex h-5 -translate-y-1/2 items-center rounded-full bg-(--cf-button) px-2 text-[11px] font-semibold whitespace-nowrap text-white">
+              {{ $t('cards.backlog.sections.dropUnder', { section: sectionLabel(draggedSectionKey), target: sectionLabel(section) }) }}
+            </span>
+          </div>
         </section>
 
         <div

@@ -29,6 +29,8 @@ export default defineAppConfig({
       }]
     },
     dashboardNavbar: { slots: { root: 'bg-muted' } },
+    // A menu item that cannot be used now reads as unavailable at a glance, not just slightly dimmer.
+    dropdownMenu: { slots: { item: 'data-disabled:opacity-40' } },
     navigationMenu: {
       compoundVariants: [{
         color: 'primary',

@@ -264,6 +264,44 @@ export const useProjectStore = defineStore('project', () => {
     return renamed
   }
 
+  /**
+   * Moves a section above `beforeKey` (to the bottom for null). The order shows at once, cards follow their
+   * section, and a failed request puts everything back and rethrows. Card ranks are renumbered like the server does.
+   */
+  async function moveSection(nextProjectId: string, key: string, beforeKey: string | null) {
+    reset(nextProjectId)
+    const previousSections = sections.value
+    const previousCards = cards.value
+    const moved = previousSections.find(item => item.key === key)
+    // The section that feeds the board stays on top.
+    if (!moved || beforeKey === key || key === BOARD_SECTION_KEY || beforeKey === BOARD_SECTION_KEY) return
+    const others = previousSections.filter(item => item.key !== key)
+    const index = beforeKey === null ? others.length : others.findIndex(item => item.key === beforeKey)
+    if (index < 0) return
+    const ordered = [...others.slice(0, index), moved, ...others.slice(index)].map((item, position) => ({ ...item, position }))
+    if (ordered.every((item, position) => item.key === previousSections[position]!.key)) return
+
+    sections.value = ordered
+    const positionOf = new Map(ordered.map(item => [item.key, item.position]))
+    const slots = previousCards.map(item => item.rank).toSorted((a, b) => a - b)
+    cards.value = previousCards.toSorted((a, b) => a.rank - b.rank)
+      .toSorted((a, b) => (positionOf.get(a.backlogSection) ?? 0) - (positionOf.get(b.backlogSection) ?? 0))
+      .map((item, rankIndex) => ({ ...item, rank: slots[rankIndex]! }))
+    try {
+      const { items } = await apiFetch<SectionListResponse>(
+        `/api/v1/projects/${nextProjectId}/sections/${encodeURIComponent(key)}/position`,
+        { method: 'PATCH', body: { beforeKey } }
+      )
+      if (projectId.value === nextProjectId) sections.value = items
+    } catch (cause) {
+      if (projectId.value === nextProjectId) {
+        sections.value = previousSections
+        cards.value = previousCards
+      }
+      throw cause
+    }
+  }
+
   async function load(nextProjectId: string) {
     reset(nextProjectId)
     if (loaded.value || loading.value) return
@@ -665,6 +703,7 @@ export const useProjectStore = defineStore('project', () => {
     loadSections,
     addSection,
     renameSection,
+    moveSection,
     cards,
     boardCards,
     details,

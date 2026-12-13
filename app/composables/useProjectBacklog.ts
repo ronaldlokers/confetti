@@ -1,7 +1,7 @@
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import { storeToRefs } from 'pinia'
 
-import { CARD_STATUSES } from '#shared/constants/card'
+import { BOARD_SECTION_KEY, CARD_STATUSES } from '#shared/constants/card'
 import type { CardResponse, CardSummaryResponse, UpdateCardInput } from '#shared/contracts/card'
 import { applyCardMove, boundaryPreview, stepCardMove } from '~/utils/backlog'
 import { useProjectStore } from '~/stores/project'
@@ -365,6 +365,89 @@ export function useProjectBacklog(projectId: string) {
     return t('cards.backlog.keyboard.movingBoundary', names, names.count)
   })
 
+  // Section reorder: by dragging the header grip, or by Move up / Move down in the section menu.
+  const draggedSectionKey = ref<string>()
+  const sectionDropBefore = ref<string | null>()
+  /** The section a dragged section is over: dropping puts the dragged section right under it. */
+  const sectionDropTarget = ref<string>()
+  const movingSection = ref(false)
+
+  // The section that feeds the board stays on top: it cannot move and nothing goes above it.
+  const isPinnedSection = (key: string) => key === BOARD_SECTION_KEY
+  const canStepSection = (key: string, step: -1 | 1) => {
+    const order = sectionOrder.value
+    const neighbour = order[order.indexOf(key) + step]
+    return !isPinnedSection(key) && Boolean(neighbour) && !isPinnedSection(neighbour!)
+  }
+
+  async function moveSection(key: string, beforeKey: string | null, announce = false) {
+    if (movingSection.value || isPinnedSection(key) || (beforeKey !== null && isPinnedSection(beforeKey))) return
+    movingSection.value = true
+    const before = sectionOrder.value.indexOf(key)
+    try {
+      await projectStore.moveSection(projectId, key, beforeKey)
+      const position = sectionOrder.value.indexOf(key)
+      if (announce && position !== before) {
+        announceResult(t('cards.backlog.sections.moved', { section: sectionLabel(key), position: position + 1, total: sectionOrder.value.length }))
+      }
+    } catch {
+      toast.add({
+        title: t('cards.backlog.sections.moveError.title'),
+        description: t('cards.backlog.sections.moveError.description'),
+        color: 'error'
+      })
+    } finally {
+      movingSection.value = false
+    }
+  }
+
+  function stepSection(key: string, step: -1 | 1) {
+    if (!canStepSection(key, step)) return
+    const order = sectionOrder.value
+    const index = order.indexOf(key)
+    const neighbour = order[index + step]!
+    return moveSection(key, step < 0 ? neighbour : order[index + 2] ?? null, true)
+  }
+
+  function startSectionDrag(event: DragEvent, key: string) {
+    if (movingSection.value || isPinnedSection(key)) return event.preventDefault()
+    draggedSectionKey.value = key
+    event.dataTransfer?.setData('application/x-confetti-section', key)
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move'
+      const header = (event.currentTarget as HTMLElement).closest<HTMLElement>('[data-section-header]')
+      if (header) event.dataTransfer.setDragImage(header, 12, header.offsetHeight / 2)
+    }
+  }
+
+  // Dropping a section on another one puts it right under that section.
+  function overSection(event: DragEvent, key: string) {
+    const dragged = draggedSectionKey.value
+    if (!dragged) return
+    event.preventDefault()
+    const order = sectionOrder.value
+    const before = order[order.indexOf(key) + 1] ?? null
+    // Dropping a section on itself, or on the one it already sits under, changes nothing.
+    const changes = key !== dragged && before !== dragged && (before === null || !isPinnedSection(before))
+    sectionDropTarget.value = changes ? key : undefined
+    sectionDropBefore.value = changes ? before : undefined
+  }
+
+  function finishSectionDrag() {
+    draggedSectionKey.value = undefined
+    sectionDropBefore.value = undefined
+    sectionDropTarget.value = undefined
+  }
+
+  function dropSection(event: DragEvent) {
+    const key = draggedSectionKey.value
+    const before = sectionDropBefore.value
+    finishSectionDrag()
+    if (!key || before === undefined) return
+    event.preventDefault()
+    void moveSection(key, before)
+  }
+
   function announceResult(text: string) {
     clearTimeout(resultTimer)
     keyboardResult.value = text
@@ -606,7 +689,18 @@ export function useProjectBacklog(projectId: string) {
     boundaryDrag,
     cardsBySection,
     dropCard,
+    canStepSection,
+    dropSection,
+    isPinnedSection,
+    draggedSectionKey,
     finishDragging,
+    finishSectionDrag,
+    movingSection,
+    overSection,
+    sectionDropBefore,
+    sectionDropTarget,
+    startSectionDrag,
+    stepSection,
     highlightedCardId,
     editingTitle,
     editingTitleCardKey,
