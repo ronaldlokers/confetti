@@ -21,6 +21,7 @@ export const section = pgTable(
     sprintState: varchar('sprint_state', { length: 10 }),
     startDate: date('start_date'),
     endDate: date('end_date'),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
     // Set when the owner deletes the section: the row stays so cards' history keeps its name, and it is ignored everywhere else.
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

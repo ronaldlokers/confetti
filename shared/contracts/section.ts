@@ -49,10 +49,10 @@ export const moveSectionInputSchema = z.object({ beforeKey: sectionResponseSchem
 
 export type MoveSectionInput = z.output<typeof moveSectionInputSchema>
 
-/** Query of DELETE /sections/:key: where the cards go; required when the section holds any. */
-export const deleteSectionInputSchema = z.object({ destinationKey: sectionResponseSchema.shape.key.optional() })
+/** Destination for cards leaving a deleted section or a completed sprint. */
+export const closeSectionInputSchema = z.object({ destinationKey: sectionResponseSchema.shape.key.optional() })
 
-export type DeleteSectionInput = z.output<typeof deleteSectionInputSchema>
+export type CloseSectionInput = z.output<typeof closeSectionInputSchema>
 
 export const startSprintInputSchema = z.object({ name: sectionNameSchema.optional(), endDate: z.iso.date(), tz: z.string().max(100).optional() })
 export type StartSprintInput = z.output<typeof startSprintInputSchema>

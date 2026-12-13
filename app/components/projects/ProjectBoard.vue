@@ -83,7 +83,8 @@ void store.loadBoard(props.projectId).catch(() => undefined)
 
 <template>
   <section
-    class="mt-6 md:flex md:min-h-0 md:flex-1 md:flex-col"
+    class="md:flex md:min-h-0 md:flex-1 md:flex-col"
+    :class="{ 'mt-6': mode === 'kanban' }"
     data-board-list
   >
     <UAlert
@@ -126,42 +127,55 @@ void store.loadBoard(props.projectId).catch(() => undefined)
       </div>
     </div>
 
-    <p
+    <div
       v-if="!boardError && boardLoaded && !noSprint"
-      class="mb-3 flex flex-wrap items-center gap-1.5 px-1 text-[13px] text-muted"
+      class="mb-3 flex flex-wrap items-center text-[13px] text-muted"
+      :class="store.activeSprint ? 'gap-x-4 gap-y-2' : 'gap-1.5 px-1'"
       data-board-source
     >
-      <UIcon
-        name="i-tabler-layout-columns"
-        class="size-3.5"
-        aria-hidden="true"
-      />
       <template v-if="store.activeSprint">
         <NuxtLink
           :to="`/projects/${projectId}/backlog`"
-          class="font-semibold text-highlighted hover:underline"
+          class="text-[22px]/7 font-semibold wrap-anywhere text-highlighted hover:underline md:max-w-1/3"
         >{{ store.activeSprint.name }}</NuxtLink>
-        <span v-if="store.activeSprint.startDate && store.activeSprint.endDate">
+        <span
+          v-if="store.activeSprint.startDate && store.activeSprint.endDate"
+          class="inline-flex items-center gap-1.5 whitespace-nowrap max-md:order-2"
+        >
+          <UIcon
+            name="i-tabler-calendar"
+            class="size-3.5"
+          />
           {{ formatDate(store.activeSprint.startDate, locale) }} – {{ formatDate(store.activeSprint.endDate, locale) }}
         </span>
-        <span>{{ $t('sprint.progress', { done: cardsByStatus.done.length, total: boardCards.length }) }}</span>
+        <ProjectsProjectSprintProgress class="max-md:order-3 max-md:w-full" />
+        <ProjectsProjectSprintComplete
+          :project-id="projectId"
+          :section-key="store.activeSprint.key"
+        />
       </template>
-      <i18n-t
-        v-else
-        keypath="projects.detail.boardShowing"
-        tag="span"
-        scope="global"
-      >
-        <template #section>
-          <NuxtLink
-            :to="`/projects/${projectId}/backlog`"
-            class="text-primary underline-offset-2 hover:underline"
-          >
-            {{ store.sectionName(pinnedSectionKey ?? store.boardSectionKey) }}
-          </NuxtLink>
-        </template>
-      </i18n-t>
-    </p>
+      <template v-else>
+        <UIcon
+          name="i-tabler-layout-columns"
+          class="size-3.5"
+          aria-hidden="true"
+        />
+        <i18n-t
+          keypath="projects.detail.boardShowing"
+          tag="span"
+          scope="global"
+        >
+          <template #section>
+            <NuxtLink
+              :to="`/projects/${projectId}/backlog`"
+              class="text-primary underline-offset-2 hover:underline"
+            >
+              {{ store.sectionName(pinnedSectionKey ?? store.boardSectionKey) }}
+            </NuxtLink>
+          </template>
+        </i18n-t>
+      </template>
+    </div>
 
     <div
       v-if="!boardError && !noSprint"
@@ -169,6 +183,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
       role="region"
       tabindex="0"
       :aria-label="$t('projects.detail.boardColumns')"
+      :class="{ '-mx-1': store.activeSprint }"
       data-board-scroll
     >
       <section

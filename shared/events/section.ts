@@ -73,3 +73,7 @@ export const sprintStartedEventSchema = z.strictObject({
     endDate: z.iso.date()
   })
 })
+
+export const sprintCompletedEventSchema = sectionDeletedEventSchema.extend({
+  type: z.literal('section.sprint_completed')
+})

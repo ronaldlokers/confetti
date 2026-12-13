@@ -11,9 +11,13 @@ import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { section } from '#server/database/schema/section'
+import { createCard } from '../cards/create-card'
+import { moveBacklogCards } from '../cards/move-backlog-cards'
+import { moveCard } from '../cards/move-card'
+import { updateCard } from '../cards/update-card'
 import { listBoardCards } from '../cards/list-board-cards'
 import { createProject } from './create-project'
-import { addSection, deleteSection, listSections, moveSection, SectionPinnedError, SectionProtectedError, setBoardSection, setProjectMode, setSectionType, SprintRuleError, startSprint } from './sections'
+import { addSection, completeSprint, SectionDestinationError, SectionNotFoundError, deleteSection, listSections, moveSection, SectionPinnedError, SectionProtectedError, setBoardSection, setProjectMode, setSectionType, SprintRuleError, startSprint } from './sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -274,5 +278,57 @@ test('starting requires the owner, sprint mode, a planned sprint and a valid end
       .where(and(eq(section.projectId, projectId), eq(section.key, 'refined'))))).rejects.toMatchObject({
       cause: { constraint: 'section_one_active_sprint' }
     })
+  })
+})
+
+test('completion carries unfinished issues to the top in order, preserves done cards and closes the section to writes', async () => {
+  await inRolledBackTransaction(async (transaction, ownerId, projectId) => {
+    await sprints(transaction, ownerId, projectId)
+    await setSectionType(transaction, ownerId, projectId, 'ready', { type: 'sprint' })
+    const complete = (destinationKey?: string, actor = ownerId) =>
+      completeSprint(transaction, actor, projectId, 'ready', { destinationKey })
+    await expect(complete('inbox')).rejects.toBeInstanceOf(SprintRuleError)
+    await startSprint(transaction, ownerId, projectId, 'ready', { endDate: '2099-12-26' })
+    await transaction.insert(card).values([
+      { projectId, number: 1, title: 'First', rank: 1, backlogSection: 'ready', status: 'in_progress' },
+      { projectId, number: 2, title: 'Done', rank: 2, backlogSection: 'ready', status: 'done' },
+      { projectId, number: 3, title: 'Second', rank: 3, backlogSection: 'ready' },
+      { projectId, number: 4, title: 'Before Inbox', rank: 4, backlogSection: 'refined' },
+      { projectId, number: 5, title: 'Already there', rank: 5, backlogSection: 'inbox' }
+    ])
+    await expect(complete('inbox', randomUUID())).resolves.toBeUndefined()
+    for (const invalid of [undefined, 'ready', 'missing']) {
+      await expect(complete(invalid)).rejects.toBeInstanceOf(SectionDestinationError)
+    }
+    expect(await eventsOf(transaction, projectId, 'section.sprint_completed')).toHaveLength(0)
+    await expect(complete('inbox')).resolves.toMatchObject({ movedCards: 2 })
+    expect(await order(transaction, projectId)).toEqual(['refined', 'inbox'])
+    const rows = await transaction.select().from(card).where(eq(card.projectId, projectId)).orderBy(card.rank)
+    expect(rows.filter(item => item.backlogSection === 'inbox').map(item => item.number)).toEqual([1, 3, 5])
+    expect(rows.find(item => item.number === 1)?.status).toBe('in_progress')
+    expect(rows.find(item => item.number === 2)?.backlogSection).toBe('ready')
+    expect(await listBoardCards(transaction, projectId, ownerId)).toEqual([])
+    expect(await eventsOf(transaction, projectId, 'card.moved')).toHaveLength(2)
+    expect(await eventsOf(transaction, projectId, 'section.sprint_completed')).toHaveLength(1)
+    await expect(complete('inbox')).resolves.toBeUndefined()
+    await expect(createCard(transaction, ownerId, projectId, { title: 'Late', description: null, backlogSection: 'ready' })).rejects.toBeInstanceOf(SectionNotFoundError)
+    await expect(moveCard(transaction, ownerId, 'CF-1', { backlogSection: 'ready', beforeCardKey: null })).rejects.toBeInstanceOf(SectionNotFoundError)
+    await expect(moveBacklogCards(transaction, ownerId, projectId, { fromSection: 'inbox', toSection: 'ready', cardKeys: ['CF-1'] })).rejects.toBeInstanceOf(SectionNotFoundError)
+    await expect(updateCard(transaction, ownerId, 'CF-2', { title: 'Still done' })).resolves.toMatchObject({ backlogSection: 'ready' })
+    await expect(updateCard(transaction, ownerId, 'CF-2', { status: 'todo' })).resolves.toMatchObject({ backlogSection: 'inbox', status: 'todo' })
+  })
+})
+
+test('an all-done sprint needs no destination and reopening via a position change goes to Inbox', async () => {
+  await inRolledBackTransaction(async (transaction, ownerId, projectId) => {
+    await sprints(transaction, ownerId, projectId)
+    await setSectionType(transaction, ownerId, projectId, 'ready', { type: 'sprint' })
+    await startSprint(transaction, ownerId, projectId, 'ready', { endDate: '2099-12-26' })
+    await transaction.insert(card).values({ projectId, number: 1, title: 'Done', rank: 1, backlogSection: 'ready', status: 'done' })
+    await expect(completeSprint(transaction, ownerId, projectId, 'ready', {})).resolves.toMatchObject({ movedCards: 0 })
+    const [past] = await transaction.select().from(section).where(and(eq(section.projectId, projectId), eq(section.key, 'ready')))
+    expect(past).toMatchObject({ sprintState: 'completed', completedAt: expect.any(Date), deletedAt: null })
+    await expect(moveCard(transaction, ownerId, 'CF-1', { backlogSection: 'refined', beforeCardKey: null, status: 'in_progress' }))
+      .resolves.toMatchObject({ backlogSection: 'inbox', status: 'in_progress' })
   })
 })

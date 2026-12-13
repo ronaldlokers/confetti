@@ -84,6 +84,9 @@ watch(selectedCardKey, async (_key, previous) => {
 
 // The board fills the panel body from md up; backlog and epics keep their natural height.
 const fillHeight = computed(() => selectedTab.value === 'board')
+const backlog = useTemplateRef('backlog')
+const sprintBacklog = computed(() => selectedTab.value === 'backlog' && store.mode === 'sprints')
+const sprintBoard = computed(() => fillHeight.value && store.mode === 'sprints')
 
 useSeoMeta({ title: props.project.name })
 </script>
@@ -98,12 +101,24 @@ useSeoMeta({ title: props.project.name })
         v-if="selectedTab === 'epics'"
         :project-id="project.id"
       />
-      <ProjectsProjectNewIssue
-        v-else
-        :project-id="project.id"
-        :link-toast="selectedTab === 'board'"
-        @created="addCreatedCard"
-      />
+      <template v-else>
+        <UButton
+          v-if="sprintBacklog"
+          class="md:hidden"
+          color="neutral"
+          variant="ghost"
+          icon="i-tabler-search"
+          :aria-label="$t('sprint.search')"
+          @click="backlog?.focusSearch()"
+        />
+        <div :class="sprintBacklog ? 'md:contents max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:border-t max-md:border-default max-md:bg-elevated max-md:p-3 max-md:pb-[max(12px,env(safe-area-inset-bottom))] max-md:[&>button]:h-11 max-md:[&>button]:w-full max-md:[&>button]:justify-center' : 'contents'">
+          <ProjectsProjectNewIssue
+            :project-id="project.id"
+            :link-toast="selectedTab === 'board'"
+            @created="addCreatedCard"
+          />
+        </div>
+      </template>
     </template>
     <h1 class="sr-only">
       {{ project.name }}
@@ -121,13 +136,13 @@ useSeoMeta({ title: props.project.name })
       >
         <UContainer
           :class="[
-            selectedTab === 'backlog' ? 'max-w-none pt-5 pb-10 lg:px-6' : 'pt-2 pb-8',
+            selectedTab === 'backlog' || sprintBoard ? 'max-w-none pt-5 pb-10 lg:px-6' : 'pt-2 pb-8',
             { 'md:flex md:min-h-0 md:flex-1 md:flex-col md:pb-4': fillHeight }
           ]"
         >
           <div
             class="flex-none"
-            :class="{ 'mt-2': selectedTab !== 'backlog', 'md:flex md:min-h-0 md:flex-1 md:flex-col': fillHeight }"
+            :class="{ 'mt-2': selectedTab !== 'backlog' && !sprintBoard, 'md:flex md:min-h-0 md:flex-1 md:flex-col': fillHeight }"
             data-card-layout
           >
             <div
@@ -140,6 +155,7 @@ useSeoMeta({ title: props.project.name })
               >
                 <ProjectsProjectBacklog
                   v-if="selectedTab === 'backlog'"
+                  ref="backlog"
                   :project-id="project.id"
                   @select="selectCard"
                 />

@@ -36,17 +36,17 @@ async function submit() {
 </script>
 
 <template>
-  <div class="flex flex-col items-end gap-1 md:flex-row md:items-center md:gap-3">
+  <div class="flex items-center gap-2.5 max-md:order-last max-md:w-full max-md:flex-row-reverse max-md:justify-end max-md:pb-3">
     <span
       v-if="store.activeSprint"
       :id="`blocked-${sectionKey}`"
-      class="max-w-36 text-right text-xs wrap-anywhere text-muted md:max-w-64"
+      class="max-w-36 text-xs wrap-anywhere text-dimmed md:max-w-64"
     >
       {{ $t('sprint.blocked', { name: store.activeSprint.name }) }}
     </span>
     <UButton
       icon="i-tabler-player-play"
-      size="sm"
+      class="h-11 shrink-0 justify-center rounded-[9px] border border-default bg-transparent px-3 text-[13px] ring-0 enabled:cursor-pointer enabled:hover:border-primary enabled:hover:bg-tint disabled:border-dashed disabled:bg-transparent disabled:text-dimmed disabled:opacity-100 max-md:flex-1 md:h-[34px]"
       color="neutral"
       variant="outline"
       :disabled="!!store.activeSprint"

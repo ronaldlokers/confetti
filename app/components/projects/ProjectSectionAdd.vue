@@ -45,10 +45,11 @@ async function submit() {
     color="neutral"
     variant="outline"
     icon="i-tabler-plus"
+    :class="{ 'h-11 shrink-0 cursor-pointer rounded-[9px] bg-elevated px-3 text-[13px] hover:bg-tint max-md:w-11 max-md:justify-center md:h-[34px]': sprintMode }"
     data-add-section
     @click="open = true"
   >
-    {{ $t('cards.backlog.sections.add') }}
+    <span :class="{ 'max-md:sr-only': sprintMode }">{{ $t('cards.backlog.sections.add') }}</span>
   </UButton>
   <UModal
     v-model:open="open"

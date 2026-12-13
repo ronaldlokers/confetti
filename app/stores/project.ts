@@ -59,6 +59,7 @@ export const useProjectStore = defineStore('project', () => {
   const pinnedSectionKey = computed(() => mode.value === 'kanban' ? boardSectionKey.value : activeSprint.value?.key)
   const cards = ref<CardSummaryResponse[]>([])
   const boardCards = ref<CardSummaryResponse[]>([])
+  const sprintDone = computed(() => boardCards.value.filter(item => item.status === 'done').length)
   const details = ref<Record<string, CardDetailResponse>>({})
   const loading = ref(false)
   const error = ref<ProjectStoreError>()
@@ -387,12 +388,28 @@ export const useProjectStore = defineStore('project', () => {
       { method: 'DELETE', query: destinationKey ? { destinationKey } : undefined }
     )
     if (projectId.value !== nextProjectId) return
+    await removeSection(key, name, items)
+  }
+
+  async function completeSprint(nextProjectId: string, key: string, destinationKey?: string) {
+    const name = sectionName(key)
+    const { items } = await apiFetch<SectionListResponse>(
+      `/api/v1/projects/${nextProjectId}/sections/${encodeURIComponent(key)}/complete`,
+      { method: 'POST', body: { destinationKey } }
+    )
+    if (projectId.value !== nextProjectId) return
+    await removeSection(key, name, items)
+  }
+
+  async function removeSection(key: string, name: string, items: SectionResponse[]) {
+    cancelBoardRequest()
     sections.value = items
     deletedSections.value = [...deletedSections.value, { key, name }]
     details.value = {}
-    boardLoaded.value = false
-    activityVersion.value += 1
-    cards.value = await apiFetch<CardSummaryResponse[]>(`/api/v1/projects/${nextProjectId}/cards`)
+    boardCards.value = []
+    boardLoaded.value = mode.value === 'sprints' && !activeSprint.value
+    activityVersion.value++
+    await refresh()
   }
 
   /**
@@ -829,6 +846,8 @@ export const useProjectStore = defineStore('project', () => {
     mode,
     activeSprint,
     startSprint,
+    completeSprint,
+    sprintDone,
     pinnedSectionKey,
     changeMode,
     changeSectionType,

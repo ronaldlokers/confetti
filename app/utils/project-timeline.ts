@@ -75,6 +75,10 @@ function sectionDraft(event: TimelineInput) {
       ? { key: payload.data.mode === 'sprints' ? 'modeSprints' : 'modeKanban', icon: 'i-tabler-layout-columns', params: {} }
       : undefined
   }
+  if (event.type === 'section.sprint_completed') {
+    const payload = sectionEventPayload.safeParse(event.payload)
+    return payload.success ? { key: 'sprintCompleted', icon: 'i-tabler-flag-check', params: { name: payload.data.name } } : undefined
+  }
   if (event.type === 'section.sprint_started') {
     const payload = sectionEventPayload.safeParse(event.payload)
     return payload.success ? { key: 'sprintStarted', icon: 'i-tabler-player-play', params: { name: payload.data.name } } : undefined

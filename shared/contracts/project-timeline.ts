@@ -90,6 +90,7 @@ export const projectTimelineEventSchema = z.discriminatedUnion('type', [
   sectionCreatedEventSchema.extend(entryFields),
   sectionRenamedEventSchema.extend(entryFields),
   sectionMovedEventSchema.extend(entryFields),
+  sectionDeletedEventSchema.extend({ ...entryFields, type: z.literal('section.sprint_completed') }),
   sectionDeletedEventSchema.extend(entryFields)
 ])
 

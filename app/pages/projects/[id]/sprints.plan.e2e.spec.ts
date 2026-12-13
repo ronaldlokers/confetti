@@ -46,6 +46,17 @@ const headings = (page: Page) => page.locator('[data-backlog-list] [data-backlog
 const focusedIs = (page: Page, selector: string) => page.evaluate(selector => document.activeElement?.matches(selector) ?? false, selector)
 const noMenu = (page: Page) => expect.poll(() => page.getByRole('menuitem').count()).toBe(0)
 
+async function openCompletionDialog(page: Page) {
+  const button = page.locator('[data-complete-sprint]')
+  await expect.poll(() => button.isEnabled()).toBe(true)
+  const background = () => button.evaluate(element => getComputedStyle(element).backgroundColor)
+  const initial = await background()
+  await button.hover()
+  expect(await button.evaluate(element => getComputedStyle(element).cursor)).toBe('pointer')
+  await expect.poll(background).not.toBe(initial)
+  await button.click()
+}
+
 describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, async () => {
   await setupE2e()
 
@@ -260,6 +271,86 @@ describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, 
     await open(page, `/projects/${projectId}/backlog`)
     expect(await page.locator('[data-start-sprint]').isDisabled()).toBe(true)
     expect(await page.locator('[data-backlog-list]').innerText()).toContain(`Complete ${items[0]!.name} first`)
+  })
+
+  test('sprint headers show progress, the next sprint and searchable issues on both screen sizes', async () => {
+    const { page, projectId } = await seed('sprints')
+    await database.update(section).set({ name: 'Sprint 12', type: 'sprint', sprintState: 'active', startDate: '2026-12-12', endDate: '2026-12-26' })
+      .where(and(eq(section.projectId, projectId), eq(section.key, 'ready')))
+    await database.update(section).set({ name: 'Sprint 13', type: 'sprint', sprintState: 'planned' })
+      .where(and(eq(section.projectId, projectId), eq(section.key, 'refined')))
+    await database.insert(card).values([
+      { projectId, number: 2, rank: 2, title: 'Finished', status: 'done', backlogSection: 'ready' },
+      { projectId, number: 3, rank: 3, title: 'Switch a project to sprint mode', backlogSection: 'refined' }
+    ])
+    await page.emulateMedia({ colorScheme: 'dark' })
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      for (const view of ['board', 'backlog']) {
+        await open(page, `/projects/${projectId}/${view}`)
+        await page.locator('[data-sprint-progress]').waitFor()
+        expect(await page.locator('[data-sprint-progress]').innerText()).toContain('1 of 2 done')
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+        expect(await page.locator('[data-complete-sprint]').isVisible()).toBe(true)
+      }
+    }
+    expect(await page.locator('[data-sprint-tag]').innerText()).toBe('Next')
+    const search = page.getByRole('searchbox')
+    await page.getByRole('button', { name: 'Search key or title' }).click()
+    expect(await search.evaluate(input => input === document.activeElement)).toBe(true)
+    await search.fill('CF-3')
+    await expect.poll(() => page.locator('[data-card-row]:visible').count()).toBe(1)
+    expect(await page.locator('[data-card-row]:visible').innerText()).toContain('Switch a project')
+    await search.fill('ready ONE')
+    await expect.poll(() => page.locator('[data-card-row]:visible').innerText()).toContain('Ready one')
+    await search.press('Escape')
+    await expect.poll(() => page.locator('[data-card-row]:visible').count()).toBe(2)
+  })
+
+  test('the board suggests the next sprint and completion leaves the board empty', async () => {
+    const { page, projectId } = await seed('sprints')
+    await database.update(section).set({ type: 'sprint', sprintState: 'active' })
+      .where(and(eq(section.projectId, projectId), eq(section.key, 'ready')))
+    await database.update(section).set({ type: 'sprint', sprintState: 'planned' })
+      .where(and(eq(section.projectId, projectId), eq(section.key, 'refined')))
+    await database.insert(card).values({ projectId, number: 2, rank: 2, title: 'Finished', status: 'done', backlogSection: 'ready' })
+    await open(page, `/projects/${projectId}/board`)
+    await openCompletionDialog(page)
+    const dialog = page.getByRole('dialog')
+    await dialog.waitFor()
+    expect(await dialog.innerText()).toContain('1 done')
+    expect(await dialog.innerText()).toContain('1 unfinished')
+    expect(await dialog.getByRole('combobox').inputValue()).toBe('refined')
+    await dialog.getByRole('button', { name: 'Complete sprint' }).click()
+    await page.locator('[data-board-no-sprint]').waitFor()
+    expect(await page.locator('[data-board-card]').count()).toBe(0)
+    await page.locator('[data-board-backlog-link]').click()
+    await expect.poll(() => headings(page)).toEqual(['Refined', 'Inbox'])
+    expect(await page.locator('[data-backlog-section="refined"]').innerText()).toContain('Ready one')
+    expect(await page.locator('[data-start-sprint]').isEnabled()).toBe(true)
+    await open(page, `/projects/${projectId}`)
+    await expect.poll(() => page.locator('[data-project-timeline]').innerText()).toContain('completed the sprint Ready')
+  })
+
+  test('completion from the backlog suggests Inbox and needs no destination when all cards are done', async () => {
+    const { page, projectId } = await seed('sprints')
+    await database.update(section).set({ type: 'sprint', sprintState: 'active' })
+      .where(and(eq(section.projectId, projectId), eq(section.key, 'ready')))
+    const path = `/projects/${projectId}/backlog`
+    await open(page, path)
+    await openCompletionDialog(page)
+    const dialog = page.getByRole('dialog')
+    expect(await dialog.getByRole('combobox').inputValue()).toBe('inbox')
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await database.update(card).set({ status: 'done' }).where(eq(card.projectId, projectId))
+    await open(page, path)
+    await page.locator('[data-complete-sprint]').click()
+    await dialog.waitFor()
+    expect(await dialog.innerText()).toContain('1 done')
+    expect(await dialog.getByRole('combobox').count()).toBe(0)
+    await dialog.getByRole('button', { name: 'Complete sprint' }).click()
+    await expect.poll(() => headings(page)).toEqual(['Refined', 'Inbox'])
+    expect((await stored(projectId)).find(item => item.key === 'ready')?.state).toBe('completed')
   })
 
   test('the API: sprints need sprint mode, Inbox is no sprint, and other owners get 404', async () => {
