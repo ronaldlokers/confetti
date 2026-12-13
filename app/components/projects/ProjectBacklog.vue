@@ -276,6 +276,17 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
           aria-hidden="true"
         />
       </label>
+      <UButton
+        v-if="sprintMode || projectStore.hasPastSprints"
+        :to="`/projects/${projectId}/past-sprints`"
+        icon="i-tabler-history"
+        color="neutral"
+        variant="ghost"
+        class="h-11 shrink-0 rounded-[9px] text-[13px] text-highlighted hover:bg-tint md:h-[34px]"
+        data-past-sprints-link
+      >
+        <span :class="{ 'max-md:sr-only': sprintMode }">{{ $t('sprint.history') }}</span>
+      </UButton>
       <ProjectsProjectSectionAdd :project-id="props.projectId" />
     </div>
     <UAlert

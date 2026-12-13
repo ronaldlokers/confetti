@@ -19,7 +19,7 @@ export type ProjectStoreError = {
   statusMessage?: string
 }
 
-type DeletedSection = { key: string, name: string }
+type DeletedSection = NonNullable<SectionListResponse['deleted']>[number]
 
 type ProjectState = {
   boardSectionKey: string
@@ -47,9 +47,10 @@ export const useProjectStore = defineStore('project', () => {
   const projectId = ref<string>()
   /** The project's backlog sections in stored order (top to bottom). */
   const sections = ref<SectionResponse[]>([])
-  /** Sections the owner deleted: not listed, but history still names them. */
+  /** Deleted sections and completed sprints remain available for history. */
   const deletedSections = ref<DeletedSection[]>([])
   const sectionsLoaded = ref(false)
+  const hasPastSprints = computed(() => deletedSections.value.some(item => item.completed))
   /** The key of the section that feeds the board; 'ready' until the sections are loaded. */
   const boardSectionKey = ref(DEFAULT_BOARD_SECTION_KEY)
   /** Kanban until the sections are loaded; in sprint mode the active sprint feeds the board, not boardSectionKey. */
@@ -403,8 +404,9 @@ export const useProjectStore = defineStore('project', () => {
 
   async function removeSection(key: string, name: string, items: SectionResponse[]) {
     cancelBoardRequest()
+    const completed = activeSprint.value?.key === key
     sections.value = items
-    deletedSections.value = [...deletedSections.value, { key, name }]
+    deletedSections.value = [...deletedSections.value, { key, name, completed }]
     details.value = {}
     boardCards.value = []
     boardLoaded.value = mode.value === 'sprints' && !activeSprint.value
@@ -845,6 +847,7 @@ export const useProjectStore = defineStore('project', () => {
     boardSectionKey,
     mode,
     activeSprint,
+    hasPastSprints,
     startSprint,
     completeSprint,
     sprintDone,

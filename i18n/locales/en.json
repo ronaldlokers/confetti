@@ -1,5 +1,12 @@
 {
   "sprint": {
+    "history": "Past sprints",
+    "historyIntro": "What was finished in each completed sprint.",
+    "historyCount": "0 done cards | 1 done card | {count} done cards",
+    "historyEmpty": "No completed sprints yet",
+    "historyEmptyHint": "When you complete a sprint, its dates and finished cards will appear here.",
+    "noDoneCards": "No done cards remain in this sprint.",
+    "backToBacklog": "Back to backlog",
     "search": "Search key or title",
     "noMatches": "No matching issues",
     "nextLabel": "Next",

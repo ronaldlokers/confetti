@@ -14,10 +14,10 @@ export const sectionResponseSchema = z.object({
   sprintState: z.enum(SPRINT_STATES).nullable()
 })
 
-// `deleted` names the sections the owner removed: card history still shows their names. Only GET lists them.
+// `deleted` names removed sections and completed sprints: card history still shows their names. Only GET lists them.
 export const sectionListResponseSchema = z.object({
   items: z.array(sectionResponseSchema),
-  deleted: z.array(sectionResponseSchema.pick({ key: true, name: true })).optional(),
+  deleted: z.array(sectionResponseSchema.pick({ key: true, name: true }).extend({ completed: z.boolean().optional() })).optional(),
   // The section that feeds the board; GET /sections and PATCH /board answer it.
   boardSectionKey: z.string().min(1).max(36).optional(),
   // The project's way of working; in sprint mode the active sprint feeds the board and boardSectionKey is not used.
