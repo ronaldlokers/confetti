@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { createProjectSchema } from '#shared/contracts/project'
-import { sectionNameSchema, sectionResponseSchema } from '#shared/contracts/section'
+import { sectionResponseSchema } from '#shared/contracts/section'
 
 import { draftsFor, type ActivityEntry, type ActivityInput } from './card-activity'
 import { dayKey } from './format-date'
@@ -54,14 +54,24 @@ function subjectOf(event: TimelineInput): TimelineSubject {
   return { key: known?.key, label: known && (known.title ? `${known.key} ${known.title}` : known.key) }
 }
 
-const sectionEventPayload = z.object({ name: sectionNameSchema, previousName: sectionResponseSchema.shape.name.optional() })
+const sectionEventPayload = z.object({
+  name: sectionResponseSchema.shape.name,
+  previousName: sectionResponseSchema.shape.name.optional(),
+  destinationName: sectionResponseSchema.shape.name.optional(),
+  movedCards: z.int().nonnegative().optional()
+})
 
 // "added the section Sprint 13" / "renamed the section Inbox to Triage" / "moved the section Sprint 13"; never merged, since each names a section.
 function sectionDraft(event: TimelineInput) {
-  if (event.type !== 'section.created' && event.type !== 'section.renamed' && event.type !== 'section.moved') return
+  if (event.type !== 'section.created' && event.type !== 'section.renamed' && event.type !== 'section.moved' && event.type !== 'section.deleted') return
   const payload = sectionEventPayload.safeParse(event.payload)
   if (!payload.success) return
-  const { name, previousName } = payload.data
+  const { name, previousName, destinationName, movedCards } = payload.data
+  if (event.type === 'section.deleted') {
+    return destinationName && movedCards
+      ? { key: 'sectionDeletedMoved', icon: 'i-tabler-trash', params: { name, destination: destinationName } }
+      : { key: 'sectionDeleted', icon: 'i-tabler-trash', params: { name } }
+  }
   if (event.type === 'section.moved') return { key: 'sectionMoved', icon: 'i-tabler-arrows-move-vertical', params: { name } }
   return event.type === 'section.created' || !previousName
     ? { key: 'sectionCreated', icon: 'i-tabler-plus', params: { name } }

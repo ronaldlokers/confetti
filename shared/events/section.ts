@@ -36,3 +36,16 @@ export const sectionMovedEventSchema = z.strictObject({
     position: z.int().nonnegative()
   })
 })
+
+export const sectionDeletedEventSchema = z.strictObject({
+  ...eventFields,
+  type: z.literal('section.deleted'),
+  // The destination is left out when the section was empty and none was given.
+  payload: z.strictObject({
+    key: z.string().min(1).max(36),
+    name: z.string().min(1).max(100),
+    destinationKey: z.string().min(1).max(36).optional(),
+    destinationName: z.string().min(1).max(100).optional(),
+    movedCards: z.int().nonnegative()
+  })
+})

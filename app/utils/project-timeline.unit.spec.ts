@@ -44,6 +44,17 @@ describe('buildProjectTimeline', () => {
     ])
   })
 
+  test('a deleted section names where its cards went, or just the section when it was empty', () => {
+    const entries = entriesOf([
+      event('section.deleted', { key: 'a', name: 'Sprint 13', destinationKey: 'inbox', destinationName: 'Inbox', movedCards: 4 }, '2026-12-09T10:00:00Z'),
+      event('section.deleted', { key: 'b', name: 'Empty', movedCards: 0 }, '2026-12-09T10:01:00Z')
+    ])
+    expect(entries.map(entry => [entry.keypath, entry.params])).toEqual([
+      ['projects.timeline.sectionDeleted', { name: 'Empty' }],
+      ['projects.timeline.sectionDeletedMoved', { name: 'Sprint 13', destination: 'Inbox' }]
+    ])
+  })
+
   test('uses the card activity sentences with the card as subject, linked to its page', () => {
     const [entry] = entriesOf([update('CF-12', { status: 'done' }, '2026-12-09T10:00:00Z', { status: 'in_progress' })])
     expect(entry).toMatchObject({

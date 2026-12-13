@@ -14,6 +14,8 @@ export const section = pgTable(
     key: varchar('key', { length: 36 }).notNull(),
     name: varchar('name', { length: 100 }).notNull(),
     position: integer('position').notNull(),
+    // Set when the owner deletes the section: the row stays so cards' history keeps its name, and it is ignored everywhere else.
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
