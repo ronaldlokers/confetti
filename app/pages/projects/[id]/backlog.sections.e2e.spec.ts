@@ -1,5 +1,5 @@
 import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
-import { setupE2e } from '~~/test/e2e'
+import { themeColor, setupE2e } from '~~/test/e2e'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
 
@@ -155,10 +155,11 @@ describe('backlog sections and layout', async () => {
       const card = column.querySelector('[data-board-card]')!
       return [getComputedStyle(column).backgroundColor, getComputedStyle(card).backgroundColor]
     })
-    await page.emulateMedia({ colorScheme: 'dark' })
-    await expect.poll(boardColours).toEqual(['rgb(21, 16, 51)', 'rgb(30, 24, 70)'])
-    await page.emulateMedia({ colorScheme: 'light' })
-    await expect.poll(boardColours).toEqual(['rgb(255, 255, 255)', 'rgb(241, 239, 248)'])
+    for (const mode of ['dark', 'light'] as const) {
+      await page.emulateMedia({ colorScheme: mode })
+      await page.locator(`html.${mode}`).waitFor({ state: 'attached' })
+      await expect.poll(boardColours).toEqual([await themeColor(page, '--ui-bg-elevated'), await themeColor(page, '--ui-bg-accented')])
+    }
     const fire = (selector: string, type: string) => board.locator(selector).evaluate(
       (el, eventType) => {
         const data = (window as unknown as { dragData?: DataTransfer }).dragData ??= new DataTransfer()

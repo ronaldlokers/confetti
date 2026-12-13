@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
 import type { Locator } from 'playwright-core'
 import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
-import { setupE2e } from '~~/test/e2e'
+import { themeColor, setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 import { createDatabase } from '~~/server/database'
@@ -165,12 +165,6 @@ describe('login page', async () => {
     expect(await page.locator('body').innerText()).not.toMatch(/forgot/i)
   })
 
-  // The design's palette (`.cf` / `.cf.light`) as computed colours.
-  const palette = {
-    dark: { surface: 'rgb(21, 16, 51)', border: 'rgb(43, 36, 86)', field: 'rgb(11, 6, 34)', button: 'rgb(147, 51, 234)' },
-    light: { surface: 'rgb(255, 255, 255)', border: 'rgb(227, 224, 238)', field: 'rgb(247, 246, 251)', button: 'rgb(126, 34, 206)' }
-  } as const
-
   test('styles the card, fields and button in dark and light mode', async () => {
     const page = await createPage('/login')
     const card = page.getByRole('navigation', { name: 'Account' }).locator('xpath=..')
@@ -179,13 +173,13 @@ describe('login page', async () => {
 
     for (const mode of ['dark', 'light'] as const) {
       await page.emulateMedia({ colorScheme: mode })
-      const expected = palette[mode]
-      await expect.poll(() => style(card, 'background-color')).toBe(expected.surface)
-      await expect.poll(() => style(card, 'border-top-color')).toBe(expected.border)
+      await page.locator(`html.${mode}`).waitFor({ state: 'attached' })
+      await expect.poll(() => style(card, 'background-color')).toBe(await themeColor(page, '--ui-bg-muted'))
+      await expect.poll(() => style(card, 'border-top-color')).toBe(await themeColor(page, '--ui-border'))
       await expect.poll(() => style(card, 'border-top-left-radius')).toBe('16px')
-      await expect.poll(() => style(page.getByLabel('Email address'), 'background-color')).toBe(expected.field)
+      await expect.poll(() => style(page.getByLabel('Email address'), 'background-color')).toBe(await themeColor(page, '--ui-bg'))
       await expect.poll(() => style(page.getByLabel('Email address'), 'height')).toBe('44px')
-      await expect.poll(() => style(page.getByRole('button', { name: 'Log in' }), 'background-color')).toBe(expected.button)
+      await expect.poll(() => style(page.getByRole('button', { name: 'Log in' }), 'background-color')).toBe(await themeColor(page, '--cf-button'))
     }
   })
 

@@ -97,7 +97,7 @@ async function submit() {
               name="section-type"
               :value="option"
               :disabled="pending"
-              class="mt-0.75 shrink-0 accent-confetti-600"
+              class="mt-0.75 shrink-0 accent-primary"
             >
             <span>
               <b class="block font-semibold">{{ $t(option === 'list' ? 'cards.backlog.sections.typeList' : 'cards.backlog.sections.typeSprint') }}</b>

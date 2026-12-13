@@ -79,7 +79,7 @@ onBeforeUnmount(() => {
 watch(selectedCardKey, async (_key, previous) => {
   if (_key || !previous || !docked.value) return
   await nextTick()
-  document.querySelector<HTMLElement>(`a[data-card-key="${previous}"]`)?.focus()
+  document.querySelector<HTMLElement>(`a[data-card-key="${previous}"], a[data-board-card="${previous}"]`)?.focus()
 })
 
 // The board fills the panel body from md up; backlog and epics keep their natural height.

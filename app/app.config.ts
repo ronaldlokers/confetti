@@ -1,21 +1,17 @@
 export default defineAppConfig({
   ui: {
-    colors: {
-      primary: 'confetti',
-      neutral: 'ink'
-    },
     button: {
       compoundVariants: [{
         color: 'primary',
         variant: 'solid',
-        class: 'bg-(--cf-button) text-white hover:bg-(--cf-button)/85 active:bg-(--cf-button)/85 disabled:bg-(--cf-button) aria-disabled:bg-(--cf-button)'
+        class: 'bg-button text-on-solid hover:bg-button-hover active:bg-button-active disabled:bg-button aria-disabled:bg-button'
       }]
     },
     // The design's kbd: 11px/1, 3px 5px padding, 1px border, raised background, no uppercase.
     kbd: {
       base: 'px-[5px] py-[3px] rounded-[4px] border border-default leading-none normal-case',
       variants: {
-        variant: { onPrimary: 'border-transparent bg-white/15 text-white' },
+        variant: { onPrimary: 'border-transparent bg-keycap text-keycap-label' },
         size: {
           sm: 'h-auto min-w-0 text-[11px]',
           md: 'h-auto min-w-0 text-[11px]',
@@ -36,7 +32,7 @@ export default defineAppConfig({
         color: 'primary',
         variant: 'pill',
         active: true,
-        class: { link: 'text-highlighted before:bg-tint', linkLeadingIcon: 'text-highlighted group-data-[state=open]:text-highlighted' }
+        class: { link: 'font-bold text-highlighted before:bg-tint', linkLeadingIcon: 'text-primary group-data-[state=open]:text-primary' }
       }]
     }
   }

@@ -1,5 +1,5 @@
 import { waitForHydration } from '@nuxt/test-utils/e2e'
-import { setupE2e } from '~~/test/e2e'
+import { themeColor, setupE2e } from '~~/test/e2e'
 import type { Locator } from 'playwright-core'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
@@ -220,19 +220,10 @@ describe('card details epic', async () => {
   })
   test('styles the dropdown as a quiet bordered panel with a marked active option', { timeout: 60_000 }, async () => {
     const { page, issues, menu } = await seedEpic()
-    // Resolve design tokens to the rgb() the browser computes.
-    const token = (name: string, property = 'color') => page.evaluate(([n, prop]) => {
-      const probe = document.createElement('div')
-      probe.style.setProperty(prop!, `var(${n})`)
-      document.body.append(probe)
-      const value = getComputedStyle(probe).getPropertyValue(prop!)
-      probe.remove()
-      return value
-    }, [name, property])
-    const border = await token('--ui-border')
-    const ring = await token('--cf-ring')
-    const primary = await token('--ui-primary')
-    const tint = await token('--cf-tint', 'background-color')
+    const border = await themeColor(page, '--ui-border')
+    const ring = await themeColor(page, '--cf-ring')
+    const primary = await themeColor(page, '--ui-primary')
+    const tint = await themeColor(page, '--cf-tint')
     expect(ring).not.toBe(border)
 
     await issues.getByRole('button', { name: 'Add issue to CF-1' }).click()
@@ -257,7 +248,7 @@ describe('card details epic', async () => {
     await expect.poll(() => needle.getAttribute('aria-selected')).toBe('true')
     const style = () => needle.evaluate(el => ({ bg: getComputedStyle(el).backgroundColor, shadow: getComputedStyle(el).boxShadow }))
     // Resolve the primary token at assertion time: the colour mode can still settle after hydration in a full-suite run.
-    await expect.poll(async () => (await style()).shadow.includes(await token('--ui-primary'))).toBe(true)
+    await expect.poll(async () => (await style()).shadow.includes(await themeColor(page, '--ui-primary'))).toBe(true)
     const active = await style()
     expect(active.bg).toBe(tint)
     expect(active.shadow).toContain('inset')

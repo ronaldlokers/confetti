@@ -31,8 +31,8 @@ const plain = computed(() => {
 const names = computed(() => [...new Set([...Object.keys(plain.value), ...Object.keys(slots)])])
 
 const badgeTone = {
-  progress: 'bg-progress text-inverted',
-  done: 'bg-done text-white',
+  progress: 'bg-progress-soft text-progress',
+  done: 'bg-done text-on-solid',
   neutral: 'bg-accented text-highlighted'
 }
 </script>
@@ -51,7 +51,7 @@ const badgeTone = {
         alt=""
         class="size-7 ring-[3px] ring-(--ui-bg)"
         :style="{ background: avatarGradient(actor) }"
-        :ui="{ fallback: 'text-[11px] font-semibold text-white' }"
+        :ui="{ fallback: 'text-[11px] font-semibold text-on-solid' }"
       />
       <span
         class="absolute -right-[5px] -bottom-1 grid size-4 place-items-center rounded-full border-2 border-(--ui-bg)"

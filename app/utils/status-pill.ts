@@ -6,12 +6,12 @@ import type { CardStatus } from '#shared/constants/card'
 export const STATUS_PILL: Record<CardStatus, string> = {
   todo: 'border border-default text-muted',
   in_progress: 'bg-progress-soft text-progress',
-  done: 'bg-done text-white'
+  done: 'bg-done text-on-solid'
 }
 
-/** Nuxt UI colour per card status (menus, badges): in progress is the design's orange, done its purple. */
+/** Nuxt UI colour per card status (menus, badges). */
 export function statusColor(status: CardStatus): NonNullable<BadgeProps['color']> {
-  if (status === 'done') return 'primary'
-  if (status === 'in_progress') return 'warning'
+  if (status === 'done') return 'success'
+  if (status === 'in_progress') return 'info'
   return 'neutral'
 }

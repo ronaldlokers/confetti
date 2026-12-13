@@ -13,19 +13,19 @@ const tabs = [
     <div class="relative flex flex-col items-center gap-3.5 text-center">
       <span
         aria-hidden="true"
-        class="absolute top-1.5 -left-8.5 h-0.75 w-2 -rotate-30 rounded-xs bg-confetti-orange"
+        class="absolute top-1.5 -left-8.5 h-0.75 w-2 -rotate-30 rounded-xs bg-spark"
       />
       <span
         aria-hidden="true"
-        class="absolute top-10 -left-13.5 size-1.5 rounded-full bg-confetti-cyan"
+        class="absolute top-10 -left-13.5 size-1.5 rounded-full bg-dot"
       />
       <span
         aria-hidden="true"
-        class="absolute top-0 -right-10 h-0.75 w-2.25 rotate-40 rounded-xs bg-confetti-500"
+        class="absolute top-0 -right-10 h-0.75 w-2.25 rotate-40 rounded-xs bg-ribbon"
       />
       <span
         aria-hidden="true"
-        class="absolute top-13 -right-12.5 size-1.25 rounded-full bg-confetti-orange"
+        class="absolute top-13 -right-12.5 size-1.25 rounded-full bg-spark"
       />
       <img
         src="/brand/confetti-icon-128.png"

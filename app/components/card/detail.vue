@@ -31,9 +31,13 @@ function startTitleEditing() {
   editingTitle.value = true
 }
 
+const titleHeading = useTemplateRef('titleHeading')
+const descriptionButton = useTemplateRef('descriptionButton')
+
 function cancelTitleEditing() {
   editingTitle.value = false
   titleDraft.value = ''
+  void nextTick(() => titleHeading.value?.focus())
 }
 
 function startDescriptionEditing() {
@@ -44,6 +48,7 @@ function startDescriptionEditing() {
 function cancelDescriptionEditing() {
   editingDescription.value = false
   descriptionDraft.value = ''
+  void nextTick(() => descriptionButton.value?.focus())
 }
 
 async function updateCard(input: { title?: string, description?: string | null, status?: CardStatus }) {
@@ -254,6 +259,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
         </div>
         <template v-else>
           <h1
+            ref="titleHeading"
             class="min-w-0 flex-1 cursor-text font-semibold text-balance"
             :class="panel ? 'text-xl/7' : 'text-[22px]/7 tracking-[-0.01em] md:text-[28px]/9 md:tracking-[-0.02em]'"
             tabindex="0"
@@ -276,9 +282,9 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           aria-hidden="true"
         >
           <span class="absolute inset-[3px] rounded-full bg-done" />
-          <span class="absolute top-0 -left-[3px] h-0.5 w-[5px] -rotate-[30deg] bg-confetti-orange" />
-          <span class="absolute top-px -right-[3px] size-[3px] rounded-full bg-confetti-cyan" />
-          <span class="absolute -right-0.5 bottom-0 h-0.5 w-[5px] rotate-[35deg] bg-confetti-400" />
+          <span class="absolute top-0 -left-[3px] h-0.5 w-[5px] -rotate-[30deg] bg-spark" />
+          <span class="absolute top-px -right-[3px] size-[3px] rounded-full bg-dot" />
+          <span class="absolute -right-0.5 bottom-0 h-0.5 w-[5px] rotate-[35deg] bg-ribbon" />
         </span>
         <span>
           <b class="font-semibold text-highlighted">{{ $t('cards.detail.completed.title') }}</b>
@@ -414,7 +420,9 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
             {{ $t('cards.create.cardDescription') }}
           </h2>
           <button
-            v-if="!panel && !editingDescription"
+            v-if="!editingDescription"
+            ref="descriptionButton"
+            :class="{ 'sr-only focus:not-sr-only': panel }"
             type="button"
             class="inline-flex h-7 cursor-pointer items-center rounded-lg border border-default bg-elevated px-3 text-xs font-medium text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
             data-description-edit

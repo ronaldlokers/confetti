@@ -175,7 +175,7 @@ describe('backlog panel', async () => {
     expect(new URL(page.url()).pathname).toBe(`/projects/${projectId}/backlog`)
 
     // Enter on the open card's focused title edits too; on another card it only opens that card.
-    await list.locator('a[data-card-key="CF-1"]').focus()
+    await expect.poll(() => list.locator('a[data-card-key="CF-1"]:focus').count()).toBe(1)
     await page.keyboard.press('Enter')
     await expect.poll(() => editor.count()).toBe(1)
     await editor.press('Escape')

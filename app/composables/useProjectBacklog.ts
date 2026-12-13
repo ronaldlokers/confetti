@@ -85,9 +85,11 @@ export function useProjectBacklog(projectId: string) {
     editingTitle.value = card.title
   }
 
-  function cancelTitleEditing() {
+  function cancelTitleEditing(restoreFocus = true) {
+    const key = editingTitleCardKey.value
     editingTitleCardKey.value = undefined
     editingTitle.value = ''
+    if (key && restoreFocus) void focusKeyboardTarget(`a[data-card-key="${key}"]`)
   }
 
   async function updateCard(card: CardSummaryResponse, input: UpdateCardInput) {
@@ -184,6 +186,7 @@ export function useProjectBacklog(projectId: string) {
     const keyboardRow = keyboardMove.value?.kind === 'row' && keyboardMove.value.key === row.original.key
     if (isSelected || keyboardRow) {
       style.backgroundColor = 'var(--cf-tint)'
+      style['--ui-text-dimmed'] = 'var(--ui-text-muted)'
     } else if (isHighlighted || boundaryDrag.value?.cardKeys.includes(row.original.key)) {
       style.backgroundColor = 'var(--cf-wash)'
     }

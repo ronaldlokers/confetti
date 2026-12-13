@@ -2,7 +2,7 @@
 import { env } from 'node:process'
 
 import { createPage } from '@nuxt/test-utils/e2e'
-import { setupE2e, settle } from '~~/test/e2e'
+import { themeColor, setupE2e, settle } from '~~/test/e2e'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 
@@ -212,11 +212,12 @@ describe('create project page', { timeout: 30000 }, async () => {
 
     const input = page.getByLabel('Project name')
     await input.focus()
-    for (const [mode, ring] of [['dark', 'rgb(216, 180, 254)'], ['light', 'rgb(147, 51, 234)']] as const) {
+    for (const mode of ['dark', 'light'] as const) {
       await page.emulateMedia({ colorScheme: mode })
+      await page.locator(`html.${mode}`).waitFor({ state: 'attached' })
       await expect.poll(
         () => input.evaluate(element => getComputedStyle(element).boxShadow)
-      ).toContain(ring)
+      ).toContain(await themeColor(page, '--cf-ring'))
     }
   })
 })

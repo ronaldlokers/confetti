@@ -52,7 +52,7 @@ withDefaults(defineProps<{ status: CardStatus, size?: string }>(), { size: 'size
       <path
         d="M4 7.2l2 2 4-4.2"
         fill="none"
-        stroke="#fff"
+        class="stroke-on-solid"
         stroke-width="1.5"
         stroke-linecap="round"
         stroke-linejoin="round"

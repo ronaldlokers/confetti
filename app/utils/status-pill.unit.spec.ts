@@ -3,8 +3,8 @@ import { describe, expect, test } from 'vitest'
 import { statusColor } from './status-pill'
 
 describe('statusColor', () => {
-  test('uses the design colours: orange for in progress, purple for done', () => {
+  test('maps progress to info and completion to success', () => {
     expect([statusColor('todo'), statusColor('in_progress'), statusColor('done')])
-      .toEqual(['neutral', 'warning', 'primary'])
+      .toEqual(['neutral', 'info', 'success'])
   })
 })
