@@ -7,7 +7,7 @@ import { useProjectStore } from '~/stores/project'
 const props = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ select: [cardKey: string] }>()
 const store = useProjectStore()
-const { boardCards, boardDone, boardError, boardLoading } = storeToRefs(store)
+const { boardCards, boardDone, boardError, boardLoaded, boardLoading } = storeToRefs(store)
 const { t } = useI18n()
 const toast = useToast()
 const draggingCardKey = ref<string>()
@@ -91,8 +91,34 @@ void store.loadBoard(props.projectId).catch(() => undefined)
       role="alert"
     />
 
+    <p
+      v-if="!boardError && boardLoaded"
+      class="mb-3 flex items-center gap-1.5 px-1 text-[13px] text-muted"
+      data-board-source
+    >
+      <UIcon
+        name="i-tabler-layout-columns"
+        class="size-3.5"
+        aria-hidden="true"
+      />
+      <i18n-t
+        keypath="projects.detail.boardShowing"
+        tag="span"
+        scope="global"
+      >
+        <template #section>
+          <NuxtLink
+            :to="`/projects/${projectId}/backlog`"
+            class="text-primary underline-offset-2 hover:underline"
+          >
+            {{ store.sectionName(store.boardSectionKey) }}
+          </NuxtLink>
+        </template>
+      </i18n-t>
+    </p>
+
     <div
-      v-else
+      v-if="!boardError"
       class="grid grid-cols-1 items-start gap-4 overflow-x-auto p-1 focus-visible:outline-2 focus-visible:outline-primary md:min-h-0 md:flex-1 md:grid-cols-[repeat(3,minmax(280px,1fr))] md:grid-rows-[minmax(0,1fr)]"
       role="region"
       tabindex="0"

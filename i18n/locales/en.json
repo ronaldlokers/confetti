@@ -61,6 +61,8 @@
       "board": "Board",
       "boardError": "We couldn't load this project's board. Try again.",
       "boardEmpty": "No cards here.",
+      "boardShowing": "Showing cards from {section}",
+      "feedsBoard": "Feeds the board",
       "doneShowAll": "Show all",
       "doneShowRecent": "Show recent",
       "boardColumns": "Board columns",
@@ -73,7 +75,15 @@
       "generalDescription": "The basics of this project.",
       "name": "Name",
       "prefix": "Prefix",
-      "prefixReason": "The prefix is part of every card key, so it can't change."
+      "prefixReason": "The prefix is part of every card key, so it can't change.",
+      "board": "Board",
+      "boardDescription": "Choose how cards get onto the board.",
+      "boardSection": "Section that feeds the board",
+      "boardSectionHint": "The section you choose moves to the top of the backlog and stays there.",
+      "save": "Save",
+      "boardSaved": "The board now shows this section.",
+      "boardError": "We couldn't change the board",
+      "boardErrorDescription": "Try again."
     },
     "overview": {
       "counts": "{open} open · {inProgress} in progress · {done} done",
@@ -130,6 +140,7 @@
       "sectionCreated": "added the section {name}",
       "sectionRenamed": "renamed the section {previousName} to {name}",
       "sectionMoved": "moved the section {name}",
+      "boardSectionChanged": "set the board to show {name}",
       "sectionDeleted": "deleted the section {name}",
       "sectionDeletedMoved": "deleted the section {name} and moved its cards to {destination}",
       "merged": {

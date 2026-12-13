@@ -1,6 +1,7 @@
 import { relations, sql } from 'drizzle-orm'
 import { check, index, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
 
+import { DEFAULT_BOARD_SECTION_KEY } from '../../../shared/constants/card'
 import { PROJECT_PREFIX_REGEX } from '../../../shared/constants/project'
 import { user } from './auth'
 
@@ -13,6 +14,8 @@ export const project = pgTable(
       .references(() => user.id, { onDelete: 'restrict' }),
     name: varchar('name', { length: 100 }).notNull(),
     prefix: varchar('prefix', { length: 4 }).notNull(),
+    // The section whose cards the board shows; always a live section of the project (the services keep it so).
+    boardSectionKey: varchar('board_section_key', { length: 36 }).notNull().default(DEFAULT_BOARD_SECTION_KEY),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

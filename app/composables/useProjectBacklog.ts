@@ -1,7 +1,7 @@
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import { storeToRefs } from 'pinia'
 
-import { BOARD_SECTION_KEY, CARD_STATUSES } from '#shared/constants/card'
+import { CARD_STATUSES } from '#shared/constants/card'
 import type { CardResponse, CardSummaryResponse, UpdateCardInput } from '#shared/contracts/card'
 import { applyCardMove, boundaryPreview, stepCardMove } from '~/utils/backlog'
 import { useProjectStore } from '~/stores/project'
@@ -373,7 +373,7 @@ export function useProjectBacklog(projectId: string) {
   const movingSection = ref(false)
 
   // The section that feeds the board stays on top: it cannot move and nothing goes above it.
-  const isPinnedSection = (key: string) => key === BOARD_SECTION_KEY
+  const isPinnedSection = (key: string) => key === projectStore.boardSectionKey
   const canStepSection = (key: string, step: -1 | 1) => {
     const order = sectionOrder.value
     const neighbour = order[order.indexOf(key) + step]

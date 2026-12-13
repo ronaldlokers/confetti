@@ -44,6 +44,15 @@ describe('buildProjectTimeline', () => {
     ])
   })
 
+  test('choosing the section that feeds the board names the new section', () => {
+    const entries = entriesOf([
+      event('project.board_section_changed', { previousKey: 'ready', previousName: 'Ready', key: 'b', name: 'Sprint 13' }, '2026-12-09T10:00:00Z')
+    ])
+    expect(entries.map(entry => [entry.keypath, entry.params, entry.subjects, entry.count])).toEqual([
+      ['projects.timeline.boardSectionChanged', { name: 'Sprint 13' }, [], 1]
+    ])
+  })
+
   test('a deleted section names where its cards went, or just the section when it was empty', () => {
     const entries = entriesOf([
       event('section.deleted', { key: 'a', name: 'Sprint 13', destinationKey: 'inbox', destinationName: 'Inbox', movedCards: 4 }, '2026-12-09T10:00:00Z'),

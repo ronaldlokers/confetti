@@ -10,7 +10,9 @@ export const sectionResponseSchema = z.object({
 // `deleted` names the sections the owner removed: card history still shows their names. Only GET lists them.
 export const sectionListResponseSchema = z.object({
   items: z.array(sectionResponseSchema),
-  deleted: z.array(sectionResponseSchema.pick({ key: true, name: true })).optional()
+  deleted: z.array(sectionResponseSchema.pick({ key: true, name: true })).optional(),
+  // The section that feeds the board; GET /sections and PATCH /board answer it.
+  boardSectionKey: z.string().min(1).max(36).optional()
 })
 
 export type SectionResponse = z.output<typeof sectionResponseSchema>

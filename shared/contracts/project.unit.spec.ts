@@ -55,6 +55,7 @@ test('defines the project summary with real counts', () => {
     id: randomUUID(),
     name: 'Confetti',
     prefix: 'CF',
+    boardSectionKey: 'ready',
     createdAt: '2026-11-19T12:00:00.000Z',
     updatedAt: '2026-11-19T12:00:00.000Z',
     openIssues: 4,

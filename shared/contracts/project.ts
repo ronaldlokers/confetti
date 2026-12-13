@@ -21,6 +21,8 @@ export const projectResponseSchema = z.object({
 const count = z.number().int().nonnegative()
 
 export const projectDetailResponseSchema = projectResponseSchema.extend({
+  // The key of the backlog section that feeds the board.
+  boardSectionKey: z.string().min(1).max(36),
   openIssues: count,
   inProgressIssues: count,
   doneIssues: count
@@ -32,8 +34,12 @@ export const projectSummaryResponseSchema = projectDetailResponseSchema.extend({
   inProgressCard: z.object({ key: z.string(), title: z.string() }).nullable()
 })
 
+/** Body of PATCH /projects/:id/board. */
+export const boardSectionInputSchema = z.object({ sectionKey: z.string().min(1).max(36) })
+
 export const projectListResponseSchema = z.array(projectSummaryResponseSchema)
 
+export type BoardSectionInput = z.output<typeof boardSectionInputSchema>
 export type CreateProjectInput = z.output<typeof createProjectSchema>
 export type ProjectResponse = z.output<typeof projectResponseSchema>
 export type ProjectDetailResponse = z.output<typeof projectDetailResponseSchema>

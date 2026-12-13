@@ -2,7 +2,6 @@
 import type { CardResponse, EpicSummaryResponse } from '#shared/contracts/card'
 import type { ProjectDetailResponse } from '#shared/contracts/project'
 import type { ProjectOverviewResponse } from '#shared/contracts/project-overview'
-import { BOARD_SECTION_KEY } from '#shared/constants/card'
 import { useProjectStore } from '~/stores/project'
 
 const route = useRoute()
@@ -66,7 +65,7 @@ const backlogHealth = computed(() => store.sections.map(({ key, name }) => ({
   count: store.cards.filter(card => card.backlogSection === key).length
 })))
 const LOW_READY = 3
-const feedSection = computed(() => backlogHealth.value.find(({ section }) => section === BOARD_SECTION_KEY))
+const feedSection = computed(() => backlogHealth.value.find(({ section }) => section === store.boardSectionKey))
 const feedLow = computed(() => !!feedSection.value && feedSection.value.count < LOW_READY)
 
 const weeks = computed(() => overview.value?.throughput ?? [])
@@ -93,9 +92,9 @@ function doneDay(iso: string) {
   if (key === todayKey.value) return t('projects.overview.today')
   return key === yesterdayKey.value ? t('projects.overview.yesterday') : formatDate(iso, locale.value, timeZone.value)
 }
-// The first Ready card by rank that is not already in flight.
+// The first card of the section that feeds the board by rank that is not already in flight.
 const nextReady = computed(() => store.cards
-  .filter(card => card.backlogSection === 'ready' && card.status !== 'in_progress')
+  .filter(card => card.backlogSection === store.boardSectionKey && card.status !== 'in_progress')
   .toSorted((a, b) => a.rank - b.rank)[0])
 // Only unfinished epics get a tile (an epic without issues is unfinished), in the epics page order.
 const EPIC_TILES = 8
@@ -358,11 +357,11 @@ async function addCreatedCard(card: CardResponse) {
             >
               <span
                 class="text-xl leading-7 font-semibold tabular-nums"
-                :class="section === BOARD_SECTION_KEY && count < LOW_READY ? 'text-amber-700 dark:text-amber-300' : ''"
+                :class="section === store.boardSectionKey && count < LOW_READY ? 'text-amber-700 dark:text-amber-300' : ''"
               >{{ count }}</span>
               <span class="text-xs text-muted">
                 {{ name }}<span
-                  v-if="section === BOARD_SECTION_KEY && count < LOW_READY"
+                  v-if="section === store.boardSectionKey && count < LOW_READY"
                   class="sr-only"
                 >, {{ $t('projects.overview.backlogHealth.runningLow') }}</span>
               </span>

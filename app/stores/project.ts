@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 
-import { BOARD_SECTION_KEY, type CardStatus } from '#shared/constants/card'
+import { DEFAULT_BOARD_SECTION_KEY, type CardStatus } from '#shared/constants/card'
 import type {
   BoardDoneFilter,
   CardDetailResponse,
@@ -20,6 +20,7 @@ export type ProjectStoreError = {
 type DeletedSection = { key: string, name: string }
 
 type ProjectState = {
+  boardSectionKey: string
   sections: SectionResponse[]
   deletedSections: DeletedSection[]
   cards: CardSummaryResponse[]
@@ -46,6 +47,8 @@ export const useProjectStore = defineStore('project', () => {
   /** Sections the owner deleted: not listed, but history still names them. */
   const deletedSections = ref<DeletedSection[]>([])
   const sectionsLoaded = ref(false)
+  /** The key of the section that feeds the board; 'ready' until the sections are loaded. */
+  const boardSectionKey = ref(DEFAULT_BOARD_SECTION_KEY)
   const cards = ref<CardSummaryResponse[]>([])
   const boardCards = ref<CardSummaryResponse[]>([])
   const details = ref<Record<string, CardDetailResponse>>({})
@@ -104,6 +107,7 @@ export const useProjectStore = defineStore('project', () => {
   function saveProjectState() {
     if (!projectId.value) return
     projectStates.set(projectId.value, {
+      boardSectionKey: boardSectionKey.value,
       sections: sections.value,
       deletedSections: deletedSections.value,
       sectionsLoaded: sectionsLoaded.value,
@@ -129,6 +133,7 @@ export const useProjectStore = defineStore('project', () => {
     sections.value = state?.sections ?? []
     deletedSections.value = state?.deletedSections ?? []
     sectionsLoaded.value = state?.sectionsLoaded ?? false
+    boardSectionKey.value = state?.boardSectionKey ?? DEFAULT_BOARD_SECTION_KEY
     cards.value = state?.cards ?? []
     boardCards.value = state?.boardCards ?? []
     details.value = state?.details ?? {}
@@ -158,7 +163,7 @@ export const useProjectStore = defineStore('project', () => {
     }
     const index = cards.value.findIndex(item => item.id === card.id)
     const boardIndex = boardCards.value.findIndex(item => item.id === card.id)
-    if (summary.type === 'issue' && summary.backlogSection === BOARD_SECTION_KEY) {
+    if (summary.type === 'issue' && summary.backlogSection === boardSectionKey.value) {
       boardCards.value = boardIndex < 0
         ? [...boardCards.value, { ...cards.value[index], ...summary }]
         : boardCards.value.map(item => item.id === card.id ? { ...item, ...summary } : item)
@@ -201,10 +206,14 @@ export const useProjectStore = defineStore('project', () => {
     boardLoading.value = true
     boardError.value = undefined
     try {
-      const summaries = await apiFetch<CardSummaryResponse[]>(`/api/v1/projects/${nextProjectId}/board/cards`, {
-        query: boardDone.value === 'all' ? { done: 'all' } : undefined,
-        signal: controller.signal
-      })
+      // The sections come along: the board names the section it shows, and moves keep its key.
+      const [summaries] = await Promise.all([
+        apiFetch<CardSummaryResponse[]>(`/api/v1/projects/${nextProjectId}/board/cards`, {
+          query: boardDone.value === 'all' ? { done: 'all' } : undefined,
+          signal: controller.signal
+        }),
+        loadSections(nextProjectId)
+      ])
       if (projectId.value !== nextProjectId || boardRequestVersion !== currentRequest) return
       boardCards.value = summaries
       boardLoaded.value = true
@@ -235,11 +244,34 @@ export const useProjectStore = defineStore('project', () => {
     reset(nextProjectId)
     if (sectionsLoaded.value) return
 
-    const { items, deleted } = await apiFetch<SectionListResponse>(`/api/v1/projects/${nextProjectId}/sections`)
+    const { items, deleted, boardSectionKey: feedKey } = await apiFetch<SectionListResponse>(`/api/v1/projects/${nextProjectId}/sections`)
     if (projectId.value !== nextProjectId) return
     sections.value = items
+    boardSectionKey.value = feedKey ?? DEFAULT_BOARD_SECTION_KEY
     deletedSections.value = deleted ?? []
     sectionsLoaded.value = true
+  }
+
+  /**
+   * Makes a section the one that feeds the board; it moves to the top. The cards of the board and the backlog
+   * are loaded again the next time they are shown.
+   */
+  async function changeBoardSection(nextProjectId: string, sectionKey: string) {
+    reset(nextProjectId)
+    const { items, boardSectionKey: feedKey } = await apiFetch<SectionListResponse>(`/api/v1/projects/${nextProjectId}/board`, {
+      method: 'PATCH',
+      body: { sectionKey }
+    })
+    if (projectId.value !== nextProjectId) return
+    sections.value = items
+    sectionsLoaded.value = true
+    boardSectionKey.value = feedKey ?? sectionKey
+    cards.value = []
+    boardCards.value = []
+    details.value = {}
+    loaded.value = false
+    boardLoaded.value = false
+    activityVersion.value += 1
   }
 
   /** The stored name of a section, deleted ones included; the key itself when it is unknown (or not loaded yet). */
@@ -302,7 +334,7 @@ export const useProjectStore = defineStore('project', () => {
     const previousCards = cards.value
     const moved = previousSections.find(item => item.key === key)
     // The section that feeds the board stays on top.
-    if (!moved || beforeKey === key || key === BOARD_SECTION_KEY || beforeKey === BOARD_SECTION_KEY) return
+    if (!moved || beforeKey === key || key === boardSectionKey.value || beforeKey === boardSectionKey.value) return
     const others = previousSections.filter(item => item.key !== key)
     const index = beforeKey === null ? others.length : others.findIndex(item => item.key === beforeKey)
     if (index < 0) return
@@ -580,7 +612,7 @@ export const useProjectStore = defineStore('project', () => {
     try {
       const moved = await apiFetch<CardResponse>(`/api/v1/cards/${encodeURIComponent(key)}/position`, {
         method: 'PATCH',
-        body: { backlogSection: BOARD_SECTION_KEY, ...input }
+        body: { backlogSection: boardSectionKey.value, ...input }
       })
       if (mutationVersions.get(key) === mutationVersion) {
         upsertCard(moved)
@@ -727,6 +759,8 @@ export const useProjectStore = defineStore('project', () => {
   return {
     projectId,
     sections,
+    boardSectionKey,
+    changeBoardSection,
     sectionName,
     loadSections,
     addSection,

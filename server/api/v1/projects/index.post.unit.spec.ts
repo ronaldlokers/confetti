@@ -59,6 +59,7 @@ test('creates a private project for the authenticated user', async () => {
     ownerId: authenticatedUser.id,
     name: 'Confetti',
     prefix: 'CF',
+    boardSectionKey: 'ready',
     createdAt,
     updatedAt
   })

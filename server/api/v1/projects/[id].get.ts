@@ -27,6 +27,7 @@ export default defineEventHandler(async (event) => {
     id: project.id,
     name: project.name,
     prefix: project.prefix,
+    boardSectionKey: project.boardSectionKey,
     createdAt: project.createdAt.toISOString(),
     updatedAt: project.updatedAt.toISOString(),
     openIssues: project.openIssues,
