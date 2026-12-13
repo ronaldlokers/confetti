@@ -1,4 +1,4 @@
-import { createPage } from '@nuxt/test-utils/e2e'
+import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
@@ -47,7 +47,7 @@ describe('project epics', async () => {
       projectId, number: 2, rank: 2, title: 'Check links', type: 'task', parentCardId: issue.id
     })
 
-    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
     const sidebar = page.getByRole('navigation', { name: 'Main navigation' })
     const epicsLink = sidebar.getByRole('link', { name: 'Epics' })
     await expect.poll(() => epicsLink.getAttribute('href')).toBe(`/projects/${projectId}/epics`)
@@ -57,6 +57,7 @@ describe('project epics', async () => {
     await createEpic(page, 'Follow-up')
     await page.getByRole('button', { name: /CF-4.*Follow-up/ }).waitFor()
     await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
     await page.getByRole('button', { name: /CF-4.*Follow-up/ }).waitFor()
     await page.getByRole('button', { name: /CF-4.*Follow-up/ }).click()
     await page.getByRole('link', { name: 'Open epic' }).click()
@@ -93,6 +94,7 @@ describe('project epics', async () => {
     await page.waitForURL(url => !url.searchParams.has('card'))
     await expect.poll(() => launchEpic.isVisible()).toBe(true)
     await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
     await expect.poll(() => launchEpic.getAttribute('href')).toBe(`/projects/${projectId}/backlog?card=CF-3`)
     await expect.poll(() => backlogRow.locator('[data-card-epic]').textContent()).toBe('Launch')
     const issueLink = backlogRow.getByRole('link', { name: /CF-1: Review release notes/ })
@@ -109,7 +111,7 @@ describe('project epics', async () => {
     await detail.getByRole('textbox').fill('Release follow-up')
     await detail.getByRole('button', { name: 'Confirm title' }).click()
     await page.getByRole('heading', { name: 'Release follow-up' }).waitFor()
-    await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href, { waitUntil: 'hydration' })
     const boardCard = page.locator('[data-board-card="CF-1"]')
     const epicBadge = boardCard.locator('[data-card-epic]')
     await expect.poll(() => epicBadge.textContent()).toContain('Release follow-up')

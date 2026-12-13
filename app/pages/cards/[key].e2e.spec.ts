@@ -140,7 +140,7 @@ describe('card details', async () => {
     await database.insert(card).values({ projectId: id, number: 2, rank: 2, title: 'First task', type: 'task', parentCardId: issue!.id })
 
     await page.setViewportSize({ width: 1440, height: 1000 })
-    await page.goto(new URL('/cards/CF-1', page.url()).href)
+    await page.goto(new URL('/cards/CF-1', page.url()).href, { waitUntil: 'hydration' })
     const fields = page.locator('[data-card-fields]')
     const title = page.getByRole('heading', { name: 'Lay out the card page', level: 1 })
     const description = page.locator('[data-card-description]')
@@ -185,7 +185,7 @@ describe('card details', async () => {
     await expect.poll(() => page.getByRole('menuitemcheckbox', { name: 'No epic' }).isVisible()).toBe(true)
     await page.keyboard.press('Escape')
 
-    await page.goto(new URL('/cards/CF-2', page.url()).href)
+    await page.goto(new URL('/cards/CF-2', page.url()).href, { waitUntil: 'hydration' })
     await expect.poll(() => page.locator('[data-card-type]').textContent()).toBe('Epic')
     expect((await labels()).map(label => label.trim())).toEqual(['Status', 'Created', 'Updated'])
   })
@@ -200,7 +200,7 @@ describe('card details', async () => {
       { projectId: id, number: 3, rank: 3, title: 'Open task', type: 'task', parentCardId: issue!.id }
     ])
 
-    await page.goto(new URL('/cards/CF-1', page.url()).href)
+    await page.goto(new URL('/cards/CF-1', page.url()).href, { waitUntil: 'hydration' })
     const tasks = page.locator('[data-card-tasks]')
     await tasks.waitFor()
     await expect.poll(() => tasks.getByRole('heading', { name: 'Tasks', level: 2 }).isVisible()).toBe(true)
@@ -269,7 +269,7 @@ describe('card details', async () => {
     }).toBe('todo')
 
     // A card that was never done shows neither the banner nor Reopen.
-    await page.goto(new URL('/cards/CF-4', page.url()).href)
+    await page.goto(new URL('/cards/CF-4', page.url()).href, { waitUntil: 'hydration' })
     await page.locator('[data-card-fields]').waitFor()
     expect(await page.locator('[data-card-completed]').count()).toBe(0)
     expect(await page.getByRole('button', { name: 'Reopen' }).count()).toBe(0)

@@ -287,7 +287,7 @@ describe('backlog keyboard', async () => {
     ])
     await database.insert(card).values({ projectId, number: 4, rank: 4, title: 'Fourth ready', backlogSection: 'ready' })
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto(new URL(`/projects/${projectId}/backlog?card=CF-2`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog?card=CF-2`, page.url()).href, { waitUntil: 'hydration' })
     const dialog = page.getByRole('dialog')
     const ready = page.locator('[data-backlog-section="ready"]')
     const order = () => ready.locator('[data-card-row]').evaluateAll(rows => rows.map(row => row.getAttribute('data-card-row')))
@@ -317,6 +317,7 @@ describe('backlog keyboard', async () => {
     await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3', 'CF-4'])
 
     await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
     await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3', 'CF-4'])
   })
 })

@@ -52,6 +52,7 @@ describe('project settings', { timeout: 60000 }, async () => {
     await general.click()
     await page.waitForURL(u => u.searchParams.get('tab') === 'general')
     await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
     await expect.poll(() => general.getAttribute('aria-current')).toBe('page')
     expect(new URL(page.url()).searchParams.get('tab')).toBe('general')
   })
@@ -61,7 +62,7 @@ describe('project settings', { timeout: 60000 }, async () => {
     let other: CreatedRows = {}
     const otherPage = await seedCardPage(next => (other = next))
     try {
-      await page.goto(url(`/projects/${otherPage.projectId}/settings`))
+      await page.goto(url(`/projects/${otherPage.projectId}/settings`), { waitUntil: 'hydration' })
       await expect.poll(() => page.getByText('404', { exact: true }).isVisible()).toBe(true)
       expect(await page.locator('[data-settings-name]').count()).toBe(0)
     } finally {

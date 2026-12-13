@@ -209,7 +209,7 @@ describe('backlog sections and layout', async () => {
       payload: { key: `CF-${row.number}`, changes: { status: 'done' } },
       occurredAt: new Date()
     })))
-    await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href, { waitUntil: 'hydration' })
     await page.setViewportSize({ width: 1280, height: 900 })
     await expect.poll(
       () => board.evaluate((el) => {
@@ -231,7 +231,7 @@ describe('backlog sections and layout', async () => {
       })
     ).toBe('fits')
     await database.delete(card).where(and(eq(card.projectId, ownerProjectId), eq(card.status, 'done'), eq(card.backlogSection, 'ready')))
-    await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href, { waitUntil: 'hydration' })
     await page.setViewportSize({ width: 1024, height: 800 })
     await expect.poll(async () => new Set(await columnTops()).size).toBe(1)
     await page.setViewportSize({ width: 800, height: 800 })
@@ -262,10 +262,10 @@ describe('backlog sections and layout', async () => {
     await sidebar.getByRole('link', { name: 'Backlog' }).click()
     await expect.poll(() => backlog.isVisible()).toBe(true)
 
-    await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href, { waitUntil: 'hydration' })
     await expect.poll(() => page.locator('[data-board-list]').isVisible()).toBe(true)
     await expect.poll(() => page.locator('[data-backlog-list]').count()).toBe(0)
-    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
     await expect.poll(() => page.locator('[data-backlog-list]').isVisible()).toBe(true)
 
     const readySectionToggle = ready.getByRole('button', { name: /^Ready/ })
@@ -400,7 +400,7 @@ describe('backlog sections and layout', async () => {
       backlogSection: 'ready' as const,
       status: index > 4 ? 'in_progress' as const : 'todo' as const
     })))
-    await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href, { waitUntil: 'hydration' })
     const ownCards = (status: string) => page.locator(`[data-board-column="${status}"] [data-board-card]`)
       .evaluateAll(cards => cards.map(item => item.getAttribute('data-board-card')).filter(key => /^CF-2\d\d$/.test(key ?? '')))
     const move = async (source: string, target: string) => {
@@ -440,6 +440,7 @@ describe('backlog sections and layout', async () => {
     await expect.poll(() => ownCards('todo')).toEqual(['CF-205', 'CF-202', 'CF-201', 'CF-203', 'CF-204'])
 
     await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
     await expect.poll(() => ownCards('todo')).toEqual(['CF-205', 'CF-202', 'CF-201', 'CF-203', 'CF-204'])
   })
 

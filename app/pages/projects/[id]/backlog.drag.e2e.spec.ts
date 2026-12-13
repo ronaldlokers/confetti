@@ -1,4 +1,4 @@
-import { createPage } from '@nuxt/test-utils/e2e'
+import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
@@ -51,7 +51,7 @@ describe('backlog drag and drop', async () => {
       { projectId, number: 5, rank: 5, title: 'In the inbox', backlogSection: 'inbox' }
     ])
 
-    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
     const backlog = page.locator('[data-backlog-list]')
     await expect.poll(
       () => backlog.locator('[data-backlog-section] [role="heading"]').allTextContents()
@@ -163,7 +163,7 @@ describe('backlog drag and drop', async () => {
     ])
 
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
     const backlog = page.locator('[data-backlog-list]')
     const refined = backlog.locator('[data-backlog-section="refined"]')
     const inbox = backlog.locator('[data-backlog-section="inbox"]')
@@ -213,6 +213,7 @@ describe('backlog drag and drop', async () => {
     await expect.poll(() => keys('ready')).toEqual(['CF-1', 'CF-3'])
     expect(await refined.locator('[data-section-empty]').count()).toBe(0)
     await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
     await expect.poll(() => keys('refined')).toEqual(['CF-2'])
     await expect.poll(() => backlog.locator('[data-section-empty]').count()).toBe(1)
   })
@@ -241,7 +242,7 @@ describe('backlog drag and drop', async () => {
       { projectId, number: 4, rank: 4, title: 'Third task', type: 'task', parentCardId: issue.id }
     ])
 
-    await page.goto(new URL(`/projects/${projectId}/backlog?card=CF-1`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog?card=CF-1`, page.url()).href, { waitUntil: 'hydration' })
     const list = page.getByRole('region', { name: 'Tasks' }).getByRole('list')
     const order = () => list.getByRole('link').allTextContents()
     await list.waitFor()
@@ -264,6 +265,7 @@ describe('backlog drag and drop', async () => {
     await drag('CF-2', 'CF-3', 'bottom')
     await expect.poll(order).toEqual(['CF-4', 'CF-3', 'CF-2'])
     await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
     await list.waitFor()
     await expect.poll(order).toEqual(['CF-4', 'CF-3', 'CF-2'])
   })

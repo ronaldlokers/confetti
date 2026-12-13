@@ -203,6 +203,7 @@ describe('application shell', async () => {
     await expect.poll(width).toBe(56)
 
     await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
     await expect.poll(width).toBe(56)
     await expect.poll(
       () => page.getByRole('button', { name: 'Expand sidebar' }).isVisible()
@@ -219,7 +220,7 @@ describe('application shell', async () => {
     expect(await page.locator('div[data-slot="root"][data-collapsed]').count()).toBe(0)
     expect(await page.getByRole('navigation', { name: 'Main navigation' }).count()).toBe(0)
 
-    await page.goto(new URL('/register', page.url()).href)
+    await page.goto(new URL('/register', page.url()).href, { waitUntil: 'hydration' })
     await expect.poll(
       () => page.getByRole('heading', { name: 'Create your account' }).isVisible()
     ).toBe(true)

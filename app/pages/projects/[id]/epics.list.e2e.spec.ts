@@ -53,7 +53,7 @@ describe('project epics list', async () => {
         { projectId, number: 7, rank: 7, title: 'Unlinked issue', backlogSection: 'ready' }
       ])
     }
-    await page.goto(new URL(`/projects/${projectId}/epics`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/epics`, page.url()).href, { waitUntil: 'hydration' })
   }
 
   test('removes an issue from an expanded epic and updates its counts without a reload', { timeout: 60_000 }, async () => {
@@ -197,6 +197,7 @@ describe('project epics list', async () => {
     await expect.poll(() => page.getByRole('status').textContent()).toBe('Created CF-8 Notifications')
     await expect.poll(() => focusedIs('[data-epic-new]')).toBe(true)
     await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
     await expect.poll(() => page.locator('[data-epic="CF-8"]').count()).toBe(1)
 
     // The description path creates with Ctrl+Enter and the text shows when the epic is expanded.
