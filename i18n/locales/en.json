@@ -64,7 +64,16 @@
       "doneShowAll": "Show all",
       "doneShowRecent": "Show recent",
       "boardColumns": "Board columns",
+      "settings": "Settings",
       "dropHere": "Drop {key} here"
+    },
+    "settings": {
+      "tabs": "Settings",
+      "general": "General",
+      "generalDescription": "The basics of this project.",
+      "name": "Name",
+      "prefix": "Prefix",
+      "prefixReason": "The prefix is part of every card key, so it can't change."
     },
     "overview": {
       "counts": "{open} open · {inProgress} in progress · {done} done",
