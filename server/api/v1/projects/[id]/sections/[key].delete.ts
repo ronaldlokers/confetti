@@ -4,7 +4,7 @@ import { useDatabase } from '#server/database'
 import { deleteSection, SectionDestinationError, SectionProtectedError } from '#server/services/projects/sections'
 import { requireUser } from '#server/utils/require-user'
 import { projectResponseSchema } from '#shared/contracts/project'
-import { deleteSectionInputSchema, sectionListResponseSchema, sectionResponseSchema } from '#shared/contracts/section'
+import { closeSectionInputSchema, sectionListResponseSchema, sectionResponseSchema } from '#shared/contracts/section'
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Section not found' })
   }
 
-  const input = deleteSectionInputSchema.safeParse(getQuery(event))
+  const input = closeSectionInputSchema.safeParse(getQuery(event))
 
   if (!input.success) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid destination' })

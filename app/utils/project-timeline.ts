@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { PROJECT_MODES, SECTION_TYPES } from '#shared/constants/project'
 import { createProjectSchema } from '#shared/contracts/project'
 import { sectionResponseSchema } from '#shared/contracts/section'
 
@@ -58,7 +59,8 @@ const sectionEventPayload = z.object({
   name: sectionResponseSchema.shape.name,
   previousName: sectionResponseSchema.shape.name.optional(),
   destinationName: sectionResponseSchema.shape.name.optional(),
-  movedCards: z.int().nonnegative().optional()
+  movedCards: z.int().nonnegative().optional(),
+  type: z.enum(SECTION_TYPES).optional()
 })
 
 // "added the section Sprint 13" / "renamed the section Inbox to Triage" / "moved the section Sprint 13"; never merged, since each names a section.
@@ -66,6 +68,26 @@ function sectionDraft(event: TimelineInput) {
   if (event.type === 'project.board_section_changed') {
     const payload = sectionEventPayload.safeParse(event.payload)
     return payload.success ? { key: 'boardSectionChanged', icon: 'i-tabler-layout-columns', params: { name: payload.data.name } } : undefined
+  }
+  if (event.type === 'project.mode_changed') {
+    const payload = z.object({ mode: z.enum(PROJECT_MODES) }).safeParse(event.payload)
+    return payload.success
+      ? { key: payload.data.mode === 'sprints' ? 'modeSprints' : 'modeKanban', icon: 'i-tabler-layout-columns', params: {} }
+      : undefined
+  }
+  if (event.type === 'section.sprint_completed') {
+    const payload = sectionEventPayload.safeParse(event.payload)
+    return payload.success ? { key: 'sprintCompleted', icon: 'i-tabler-flag-check', params: { name: payload.data.name } } : undefined
+  }
+  if (event.type === 'section.sprint_started') {
+    const payload = sectionEventPayload.safeParse(event.payload)
+    return payload.success ? { key: 'sprintStarted', icon: 'i-tabler-player-play', params: { name: payload.data.name } } : undefined
+  }
+  if (event.type === 'section.type_changed') {
+    const payload = sectionEventPayload.safeParse(event.payload)
+    return payload.success && payload.data.type
+      ? { key: payload.data.type === 'sprint' ? 'sectionTypeSprint' : 'sectionTypeList', icon: 'i-tabler-flag', params: { name: payload.data.name } }
+      : undefined
   }
   if (event.type !== 'section.created' && event.type !== 'section.renamed' && event.type !== 'section.moved' && event.type !== 'section.deleted') return
   const payload = sectionEventPayload.safeParse(event.payload)
@@ -77,7 +99,12 @@ function sectionDraft(event: TimelineInput) {
       : { key: 'sectionDeleted', icon: 'i-tabler-trash', params: { name } }
   }
   if (event.type === 'section.moved') return { key: 'sectionMoved', icon: 'i-tabler-arrows-move-vertical', params: { name } }
-  return event.type === 'section.created' || !previousName
+  if (event.type === 'section.created') {
+    return payload.data.type === 'sprint'
+      ? { key: 'sprintCreated', icon: 'i-tabler-flag', params: { name } }
+      : { key: 'sectionCreated', icon: 'i-tabler-plus', params: { name } }
+  }
+  return !previousName
     ? { key: 'sectionCreated', icon: 'i-tabler-plus', params: { name } }
     : { key: 'sectionRenamed', icon: 'i-tabler-pencil', params: { name, previousName } }
 }

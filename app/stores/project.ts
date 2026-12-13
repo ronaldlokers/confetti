@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { computed } from 'vue'
 
 import { DEFAULT_BOARD_SECTION_KEY, type CardStatus } from '#shared/constants/card'
 import type {
@@ -9,7 +10,8 @@ import type {
   MoveCardInput,
   UpdateCardInput
 } from '#shared/contracts/card'
-import type { SectionListResponse, SectionResponse } from '#shared/contracts/section'
+import type { ProjectMode, SectionType } from '#shared/constants/project'
+import type { SectionListResponse, SectionResponse, StartSprintInput } from '#shared/contracts/section'
 
 export type ProjectStoreError = {
   message: string
@@ -21,6 +23,7 @@ type DeletedSection = { key: string, name: string }
 
 type ProjectState = {
   boardSectionKey: string
+  mode: ProjectMode
   sections: SectionResponse[]
   deletedSections: DeletedSection[]
   cards: CardSummaryResponse[]
@@ -49,8 +52,14 @@ export const useProjectStore = defineStore('project', () => {
   const sectionsLoaded = ref(false)
   /** The key of the section that feeds the board; 'ready' until the sections are loaded. */
   const boardSectionKey = ref(DEFAULT_BOARD_SECTION_KEY)
+  /** Kanban until the sections are loaded; in sprint mode the active sprint feeds the board, not boardSectionKey. */
+  const mode = ref<ProjectMode>('kanban')
+  /** The section that feeds the board right now (pinned on top): the chosen one in kanban, the active sprint in sprint mode, none without one. */
+  const activeSprint = computed(() => mode.value === 'sprints' ? sections.value.find(item => item.sprintState === 'active') : undefined)
+  const pinnedSectionKey = computed(() => mode.value === 'kanban' ? boardSectionKey.value : activeSprint.value?.key)
   const cards = ref<CardSummaryResponse[]>([])
   const boardCards = ref<CardSummaryResponse[]>([])
+  const sprintDone = computed(() => boardCards.value.filter(item => item.status === 'done').length)
   const details = ref<Record<string, CardDetailResponse>>({})
   const loading = ref(false)
   const error = ref<ProjectStoreError>()
@@ -108,6 +117,7 @@ export const useProjectStore = defineStore('project', () => {
     if (!projectId.value) return
     projectStates.set(projectId.value, {
       boardSectionKey: boardSectionKey.value,
+      mode: mode.value,
       sections: sections.value,
       deletedSections: deletedSections.value,
       sectionsLoaded: sectionsLoaded.value,
@@ -134,6 +144,7 @@ export const useProjectStore = defineStore('project', () => {
     deletedSections.value = state?.deletedSections ?? []
     sectionsLoaded.value = state?.sectionsLoaded ?? false
     boardSectionKey.value = state?.boardSectionKey ?? DEFAULT_BOARD_SECTION_KEY
+    mode.value = state?.mode ?? 'kanban'
     cards.value = state?.cards ?? []
     boardCards.value = state?.boardCards ?? []
     details.value = state?.details ?? {}
@@ -163,7 +174,7 @@ export const useProjectStore = defineStore('project', () => {
     }
     const index = cards.value.findIndex(item => item.id === card.id)
     const boardIndex = boardCards.value.findIndex(item => item.id === card.id)
-    if (summary.type === 'issue' && summary.backlogSection === boardSectionKey.value) {
+    if (summary.type === 'issue' && summary.backlogSection === pinnedSectionKey.value) {
       boardCards.value = boardIndex < 0
         ? [...boardCards.value, { ...cards.value[index], ...summary }]
         : boardCards.value.map(item => item.id === card.id ? { ...item, ...summary } : item)
@@ -244,10 +255,11 @@ export const useProjectStore = defineStore('project', () => {
     reset(nextProjectId)
     if (sectionsLoaded.value) return
 
-    const { items, deleted, boardSectionKey: feedKey } = await apiFetch<SectionListResponse>(`/api/v1/projects/${nextProjectId}/sections`)
+    const { items, deleted, boardSectionKey: feedKey, mode: projectMode } = await apiFetch<SectionListResponse>(`/api/v1/projects/${nextProjectId}/sections`)
     if (projectId.value !== nextProjectId) return
     sections.value = items
     boardSectionKey.value = feedKey ?? DEFAULT_BOARD_SECTION_KEY
+    mode.value = projectMode ?? 'kanban'
     deletedSections.value = deleted ?? []
     sectionsLoaded.value = true
   }
@@ -274,15 +286,75 @@ export const useProjectStore = defineStore('project', () => {
     activityVersion.value += 1
   }
 
+  /**
+   * Switches between kanban and sprints. The sections come back in their order (going to kanban puts the feed
+   * section on top again); the cards of the board and the backlog are loaded again the next time they are shown.
+   */
+  async function changeMode(nextProjectId: string, nextMode: ProjectMode) {
+    reset(nextProjectId)
+    const { items, boardSectionKey: feedKey } = await apiFetch<SectionListResponse>(`/api/v1/projects/${nextProjectId}/mode`, {
+      method: 'PATCH',
+      body: { mode: nextMode }
+    })
+    if (projectId.value !== nextProjectId) return
+    sections.value = items
+    sectionsLoaded.value = true
+    mode.value = nextMode
+    boardSectionKey.value = feedKey ?? boardSectionKey.value
+    cards.value = []
+    boardCards.value = []
+    details.value = {}
+    loaded.value = false
+    boardLoaded.value = false
+    activityVersion.value += 1
+  }
+
+  function applySectionOrder(ordered: SectionResponse[]) {
+    sections.value = ordered
+    const positionOf = new Map(ordered.map(item => [item.key, item.position]))
+    const slots = cards.value.map(item => item.rank).toSorted((a, b) => a - b)
+    cards.value = cards.value.toSorted((a, b) => a.rank - b.rank)
+      .toSorted((a, b) => (positionOf.get(a.backlogSection) ?? 0) - (positionOf.get(b.backlogSection) ?? 0))
+      .map((item, rankIndex) => ({ ...item, rank: slots[rankIndex]! }))
+  }
+
+  async function startSprint(nextProjectId: string, key: string, input: StartSprintInput) {
+    const { items } = await apiFetch<SectionListResponse>(
+      `/api/v1/projects/${nextProjectId}/sections/${encodeURIComponent(key)}/start`,
+      { method: 'POST', body: input }
+    )
+    if (projectId.value !== nextProjectId) return
+    applySectionOrder(items)
+    cancelBoardRequest()
+    boardCards.value = []
+    boardLoaded.value = false
+    details.value = {}
+    activityVersion.value++
+  }
+
+  /** Makes a section a list or a planned sprint. */
+  async function changeSectionType(nextProjectId: string, key: string, type: SectionType) {
+    reset(nextProjectId)
+    const changed = await apiFetch<SectionResponse>(
+      `/api/v1/projects/${nextProjectId}/sections/${encodeURIComponent(key)}/type`,
+      { method: 'PATCH', body: { type } }
+    )
+    if (projectId.value === nextProjectId) {
+      sections.value = sections.value.map(item => item.key === key ? { ...item, type: changed.type, sprintState: changed.sprintState } : item)
+      activityVersion.value += 1
+    }
+    return changed
+  }
+
   /** The stored name of a section, deleted ones included; the key itself when it is unknown (or not loaded yet). */
   function sectionName(key: string) {
     return (sections.value.find(item => item.key === key) ?? deletedSections.value.find(item => item.key === key))?.name ?? key
   }
 
   /** Adds an empty section (the server places it above Inbox) and shows it without a reload. */
-  async function addSection(nextProjectId: string, name: string) {
+  async function addSection(nextProjectId: string, name: string, type?: SectionType) {
     reset(nextProjectId)
-    const created = await apiFetch<SectionResponse>(`/api/v1/projects/${nextProjectId}/sections`, { method: 'POST', body: { name } })
+    const created = await apiFetch<SectionResponse>(`/api/v1/projects/${nextProjectId}/sections`, { method: 'POST', body: { name, type } })
     if (projectId.value !== nextProjectId) return created
     sections.value = [
       ...sections.value.map(item => item.position >= created.position ? { ...item, position: item.position + 1 } : item),
@@ -316,12 +388,28 @@ export const useProjectStore = defineStore('project', () => {
       { method: 'DELETE', query: destinationKey ? { destinationKey } : undefined }
     )
     if (projectId.value !== nextProjectId) return
+    await removeSection(key, name, items)
+  }
+
+  async function completeSprint(nextProjectId: string, key: string, destinationKey?: string) {
+    const name = sectionName(key)
+    const { items } = await apiFetch<SectionListResponse>(
+      `/api/v1/projects/${nextProjectId}/sections/${encodeURIComponent(key)}/complete`,
+      { method: 'POST', body: { destinationKey } }
+    )
+    if (projectId.value !== nextProjectId) return
+    await removeSection(key, name, items)
+  }
+
+  async function removeSection(key: string, name: string, items: SectionResponse[]) {
+    cancelBoardRequest()
     sections.value = items
     deletedSections.value = [...deletedSections.value, { key, name }]
     details.value = {}
-    boardLoaded.value = false
-    activityVersion.value += 1
-    cards.value = await apiFetch<CardSummaryResponse[]>(`/api/v1/projects/${nextProjectId}/cards`)
+    boardCards.value = []
+    boardLoaded.value = mode.value === 'sprints' && !activeSprint.value
+    activityVersion.value++
+    await refresh()
   }
 
   /**
@@ -334,19 +422,14 @@ export const useProjectStore = defineStore('project', () => {
     const previousCards = cards.value
     const moved = previousSections.find(item => item.key === key)
     // The section that feeds the board stays on top.
-    if (!moved || beforeKey === key || key === boardSectionKey.value || beforeKey === boardSectionKey.value) return
+    if (!moved || beforeKey === key || key === pinnedSectionKey.value || beforeKey === pinnedSectionKey.value) return
     const others = previousSections.filter(item => item.key !== key)
     const index = beforeKey === null ? others.length : others.findIndex(item => item.key === beforeKey)
     if (index < 0) return
     const ordered = [...others.slice(0, index), moved, ...others.slice(index)].map((item, position) => ({ ...item, position }))
     if (ordered.every((item, position) => item.key === previousSections[position]!.key)) return
 
-    sections.value = ordered
-    const positionOf = new Map(ordered.map(item => [item.key, item.position]))
-    const slots = previousCards.map(item => item.rank).toSorted((a, b) => a - b)
-    cards.value = previousCards.toSorted((a, b) => a.rank - b.rank)
-      .toSorted((a, b) => (positionOf.get(a.backlogSection) ?? 0) - (positionOf.get(b.backlogSection) ?? 0))
-      .map((item, rankIndex) => ({ ...item, rank: slots[rankIndex]! }))
+    applySectionOrder(ordered)
     try {
       const { items } = await apiFetch<SectionListResponse>(
         `/api/v1/projects/${nextProjectId}/sections/${encodeURIComponent(key)}/position`,
@@ -612,7 +695,7 @@ export const useProjectStore = defineStore('project', () => {
     try {
       const moved = await apiFetch<CardResponse>(`/api/v1/cards/${encodeURIComponent(key)}/position`, {
         method: 'PATCH',
-        body: { backlogSection: boardSectionKey.value, ...input }
+        body: { backlogSection: pinnedSectionKey.value ?? boardSectionKey.value, ...input }
       })
       if (mutationVersions.get(key) === mutationVersion) {
         upsertCard(moved)
@@ -760,6 +843,14 @@ export const useProjectStore = defineStore('project', () => {
     projectId,
     sections,
     boardSectionKey,
+    mode,
+    activeSprint,
+    startSprint,
+    completeSprint,
+    sprintDone,
+    pinnedSectionKey,
+    changeMode,
+    changeSectionType,
     changeBoardSection,
     sectionName,
     loadSections,

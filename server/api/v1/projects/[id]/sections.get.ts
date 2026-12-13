@@ -1,7 +1,7 @@
 import { createError, defineEventHandler, getRouterParam } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
-import { boardSectionKeyOf, listDeletedSections, listSections } from '#server/services/projects/sections'
+import { boardSettingsOf, listDeletedSections, listSections } from '#server/services/projects/sections'
 import { requireUser } from '#server/utils/require-user'
 import { projectResponseSchema } from '#shared/contracts/project'
 import { sectionListResponseSchema } from '#shared/contracts/section'
@@ -20,9 +20,12 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   }
 
+  const settings = await boardSettingsOf(useDatabase(), projectId.data)
+
   return sectionListResponseSchema.parse({
     items,
     deleted: await listDeletedSections(useDatabase(), projectId.data),
-    boardSectionKey: await boardSectionKeyOf(useDatabase(), projectId.data)
+    boardSectionKey: settings?.key,
+    mode: settings?.mode
   })
 })

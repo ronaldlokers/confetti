@@ -2,21 +2,21 @@ import type { RequestEvent } from 'nuxt/server'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { useDatabase } from '#server/database'
-import { boardSectionKeyOf, listDeletedSections, listSections } from '#server/services/projects/sections'
+import { boardSettingsOf, listDeletedSections, listSections } from '#server/services/projects/sections'
 import { requireUser } from '#server/utils/require-user'
 import handler from './sections.get'
 
 vi.mock('#server/database', () => ({ useDatabase: vi.fn() }))
-vi.mock('#server/services/projects/sections', () => ({ listSections: vi.fn(), listDeletedSections: vi.fn(), boardSectionKeyOf: vi.fn() }))
+vi.mock('#server/services/projects/sections', () => ({ listSections: vi.fn(), listDeletedSections: vi.fn(), boardSettingsOf: vi.fn() }))
 vi.mock('#server/utils/require-user', () => ({ requireUser: vi.fn() }))
 
 const projectId = '1a8c4cb2-bcaa-45e9-930b-81a46cc86319'
 const database = {}
 const authenticatedUser = { id: 'user-id' }
 const items = [
-  { key: 'ready', name: 'Ready', position: 0 },
-  { key: 'refined', name: 'Refined', position: 1 },
-  { key: 'inbox', name: 'Inbox', position: 2 }
+  { key: 'ready', name: 'Ready', position: 0, type: 'list' as const, sprintState: null, startDate: null, endDate: null },
+  { key: 'refined', name: 'Refined', position: 1, type: 'list' as const, sprintState: null, startDate: null, endDate: null },
+  { key: 'inbox', name: 'Inbox', position: 2, type: 'list' as const, sprintState: null, startDate: null, endDate: null }
 ]
 
 function createEvent(id = projectId) {
@@ -37,9 +37,9 @@ beforeEach(() => {
 test('lists the sections of an owned project in order', async () => {
   vi.mocked(listSections).mockResolvedValue(items)
   vi.mocked(listDeletedSections).mockResolvedValue([{ key: 'old', name: 'Old sprint' }])
-  vi.mocked(boardSectionKeyOf).mockResolvedValue('ready')
+  vi.mocked(boardSettingsOf).mockResolvedValue({ key: 'ready', mode: 'kanban' })
 
-  await expect(handler(createEvent())).resolves.toEqual({ items, deleted: [{ key: 'old', name: 'Old sprint' }], boardSectionKey: 'ready' })
+  await expect(handler(createEvent())).resolves.toEqual({ items, deleted: [{ key: 'old', name: 'Old sprint' }], boardSectionKey: 'ready', mode: 'kanban' })
   expect(listSections).toHaveBeenCalledWith(database, projectId, authenticatedUser.id)
 })
 

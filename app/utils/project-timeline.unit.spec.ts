@@ -53,6 +53,24 @@ describe('buildProjectTimeline', () => {
     ])
   })
 
+  test('switching the way of working, adding a sprint and changing a type each get their own line', () => {
+    const entries = entriesOf([
+      event('project.mode_changed', { previousMode: 'kanban', mode: 'sprints' }, '2026-12-09T10:00:00Z'),
+      event('section.created', { key: 'a', name: 'Sprint 1', type: 'sprint' }, '2026-12-09T10:01:00Z'),
+      event('section.type_changed', { key: 'b', name: 'Refined', previousType: 'list', type: 'sprint' }, '2026-12-09T10:02:00Z'),
+      event('section.type_changed', { key: 'b', name: 'Refined', previousType: 'sprint', type: 'list' }, '2026-12-09T10:03:00Z'),
+      event('project.mode_changed', { previousMode: 'sprints', mode: 'kanban' }, '2026-12-09T10:04:00Z')
+    ])
+    // Newest first.
+    expect(entries.map(entry => [entry.keypath, entry.params])).toEqual([
+      ['projects.timeline.modeKanban', {}],
+      ['projects.timeline.sectionTypeList', { name: 'Refined' }],
+      ['projects.timeline.sectionTypeSprint', { name: 'Refined' }],
+      ['projects.timeline.sprintCreated', { name: 'Sprint 1' }],
+      ['projects.timeline.modeSprints', {}]
+    ])
+  })
+
   test('a deleted section names where its cards went, or just the section when it was empty', () => {
     const entries = entriesOf([
       event('section.deleted', { key: 'a', name: 'Sprint 13', destinationKey: 'inbox', destinationName: 'Inbox', movedCards: 4 }, '2026-12-09T10:00:00Z'),

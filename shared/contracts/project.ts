@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { PROJECT_PREFIX_REGEX } from '../constants/project'
+import { PROJECT_MODES, PROJECT_PREFIX_REGEX } from '../constants/project'
 
 const projectNameSchema = z.string().trim().min(1).max(100)
 const projectPrefixSchema = z.string().regex(PROJECT_PREFIX_REGEX)
@@ -23,6 +23,8 @@ const count = z.number().int().nonnegative()
 export const projectDetailResponseSchema = projectResponseSchema.extend({
   // The key of the backlog section that feeds the board.
   boardSectionKey: z.string().min(1).max(36),
+  // Kanban (the default) or sprints.
+  mode: z.enum(PROJECT_MODES),
   openIssues: count,
   inProgressIssues: count,
   doneIssues: count
@@ -37,8 +39,12 @@ export const projectSummaryResponseSchema = projectDetailResponseSchema.extend({
 /** Body of PATCH /projects/:id/board. */
 export const boardSectionInputSchema = z.object({ sectionKey: z.string().min(1).max(36) })
 
+/** Body of PATCH /projects/:id/mode. */
+export const projectModeInputSchema = z.object({ mode: z.enum(PROJECT_MODES) })
+
 export const projectListResponseSchema = z.array(projectSummaryResponseSchema)
 
+export type ProjectModeInput = z.output<typeof projectModeInputSchema>
 export type BoardSectionInput = z.output<typeof boardSectionInputSchema>
 export type CreateProjectInput = z.output<typeof createProjectSchema>
 export type ProjectResponse = z.output<typeof projectResponseSchema>

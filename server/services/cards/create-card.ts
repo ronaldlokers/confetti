@@ -54,10 +54,10 @@ async function createProjectCard(
       throw new CardProjectNotFoundError()
     }
 
-    if ('backlogSection' in values) await sectionPositions(transaction, projectId, values.backlogSection)
-
     const epicId = epicKey ? await resolveEpicId(transaction, projectId, ownedProject.prefix, epicKey) : undefined
     const allocation = await allocateCardNumberAndRank(transaction, projectId)
+    if ('backlogSection' in values) await sectionPositions(transaction, projectId, values.backlogSection)
+
     const [created] = await transaction
       .insert(card)
       .values({ projectId, type, ...values, ...allocation, ...(epicId ? { epicId } : {}) })

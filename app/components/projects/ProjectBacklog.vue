@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 
+import { useProjectStore } from '~/stores/project'
+
 const props = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ select: [cardKey: string] }>()
 const epicLink = useContextualCardLink()
@@ -62,11 +64,62 @@ function toggleSection(section: string) {
   collapsed.value = next
 }
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const toast = useToast()
+const projectStore = useProjectStore()
+// Sprint controls exist only in sprint mode; a kanban project sees none of them, whatever type its sections have.
+const sprintMode = computed(() => projectStore.mode === 'sprints')
+const nextSprint = computed(() => projectStore.activeSprint && projectStore.sections.find(item => item.sprintState === 'planned')?.key)
+const search = ref('')
+const searchInput = ref<HTMLInputElement>()
+const query = computed(() => sprintMode.value ? search.value.trim().toLowerCase() : '')
+const visibleCards = computed(() => {
+  if (!query.value) return cardsBySection.value
+  return Object.fromEntries(sectionOrder.value.map(key => [
+    key, cardsBySection.value[key]!.filter(card => `${card.key} ${card.title}`.toLowerCase().includes(query.value))
+  ]))
+})
+function focusSearch() {
+  searchInput.value?.focus()
+}
+defineExpose({ focusSearch })
+defineShortcuts({ '/': focusSearch })
+const sectionOf = (key: string) => projectStore.sections.find(item => item.key === key)
+// The backlog omits done cards. Use the board for the full sprint count and completion dialog.
+watch(() => [projectStore.activeSprint?.key, projectStore.boardLoaded], () => {
+  if (projectStore.activeSprint && !projectStore.boardLoaded) void projectStore.loadBoard(props.projectId).catch(() => undefined)
+}, { immediate: true })
+const isPlannedSprint = (key: string) => sprintMode.value && sectionOf(key)?.sprintState === 'planned'
+async function changeType(key: string, type: 'list' | 'sprint') {
+  try {
+    await projectStore.changeSectionType(props.projectId, key, type)
+  } catch {
+    toast.add({ title: t('cards.backlog.sections.typeError.title'), description: t('cards.backlog.sections.typeError.description'), color: 'error' })
+  }
+}
 const renamingKey = ref<string>()
 const deletingKey = ref<string>()
 let deletingIndex = -1
 const canDeleteSection = (section: string) => section !== 'inbox' && !isPinnedSection(section)
+// A list can become a planned sprint (not Inbox: visible but disabled, with the reason), and a planned sprint a list.
+const typeItems = (section: string): DropdownMenuItem[] => {
+  if (!sprintMode.value) return []
+  if (isPinnedSection(section)) {
+    return [{ label: t('cards.backlog.sections.makeList'), disabled: true, description: t('sprint.activeReason') }]
+  }
+  if (isPlannedSprint(section)) {
+    return [{ label: t('cards.backlog.sections.makeList'), icon: 'i-tabler-list', onSelect: () => changeType(section, 'list') }]
+  }
+  const blocked = section === 'inbox'
+  return [{
+    label: t('cards.backlog.sections.makeSprint'),
+    icon: 'i-tabler-flag',
+    disabled: blocked,
+    ui: blocked ? { item: 'data-disabled:opacity-100', itemLabel: 'opacity-40', itemLeadingIcon: 'opacity-40' } : undefined,
+    description: blocked ? t('cards.backlog.sections.sprintInboxReason') : undefined,
+    onSelect: () => changeType(section, 'sprint')
+  }]
+}
 const sectionMenu = (section: string): DropdownMenuItem[][] => [[{
   label: t('cards.backlog.sections.rename'),
   icon: 'i-tabler-pencil',
@@ -83,7 +136,7 @@ const sectionMenu = (section: string): DropdownMenuItem[][] => [[{
   icon: 'i-tabler-arrow-down',
   disabled: !canStepSection(section, 1) || movingSection.value,
   onSelect: () => stepSection(section, 1)
-}], [{
+}, ...typeItems(section)], [{
   label: t('cards.backlog.sections.delete'),
   icon: 'i-tabler-trash',
   color: 'error',
@@ -155,7 +208,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
 </script>
 
 <template>
-  <section>
+  <section :class="{ 'max-md:pb-16': sprintMode }">
     <p
       id="backlog-reorder-hint"
       class="sr-only"
@@ -195,7 +248,34 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
         </span>
       </p>
     </div>
-    <div class="mb-3 flex justify-end">
+    <div
+      class="flex items-center justify-end gap-3"
+      :class="sprintMode ? 'mb-3 -mt-2 md:mt-0 md:mb-4' : 'mb-3'"
+    >
+      <label
+        v-if="sprintMode"
+        class="me-auto flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[9px] border border-default bg-elevated px-2.5 text-[13px] text-dimmed focus-within:border-primary md:h-[34px] md:max-w-80"
+      >
+        <UIcon
+          name="i-tabler-search"
+          class="size-3.5 shrink-0"
+        />
+        <input
+          ref="searchInput"
+          v-model="search"
+          type="search"
+          :aria-label="$t('sprint.search')"
+          :placeholder="$t('sprint.search')"
+          aria-keyshortcuts="/"
+          class="min-w-0 flex-1 text-highlighted outline-none placeholder:text-dimmed"
+          @keydown.esc="search = ''"
+        >
+        <UKbd
+          value="/"
+          class="hidden md:inline-flex"
+          aria-hidden="true"
+        />
+      </label>
       <ProjectsProjectSectionAdd :project-id="props.projectId" />
     </div>
     <UAlert
@@ -205,9 +285,17 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
       role="alert"
     />
 
+    <p
+      v-else-if="query && !Object.values(visibleCards).some(items => items.length)"
+      class="py-8 text-center text-sm text-muted"
+      role="status"
+    >
+      {{ $t('sprint.noMatches') }}
+    </p>
     <div
       v-else
-      class="flex flex-col gap-2"
+      class="flex flex-col"
+      :class="sprintMode ? ['max-sm:-mx-4', { 'md:gap-4': query }] : 'gap-2'"
       data-backlog-list
     >
       <template
@@ -215,8 +303,13 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
         :key="section"
       >
         <section
-          class="flex flex-col rounded-lg transition-colors"
-          :class="{ 'bg-primary/5 ring-2 ring-primary/50 ring-inset': draggedSectionKey && sectionDropTarget === section }"
+          v-show="!query || visibleCards[section]!.length"
+          class="flex flex-col transition-colors"
+          :class="[
+            sprintMode ? 'border bg-elevated max-md:border-x-0 md:rounded-xl' : 'rounded-lg',
+            sprintMode && (isPinnedSection(section) ? 'border-primary' : 'border-default'),
+            { 'bg-primary/5 ring-2 ring-primary/50 ring-inset': draggedSectionKey && sectionDropTarget === section }
+          ]"
           :data-section-drop-target="draggedSectionKey && sectionDropTarget === section ? '' : undefined"
           :data-backlog-section="section"
           :aria-labelledby="`backlog-${section}`"
@@ -225,14 +318,18 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
           @drop="dropSection"
         >
           <div
-            class="flex items-center gap-1"
-            :class="{ 'opacity-50': draggedSectionKey === section }"
+            class="flex items-center"
+            :class="[
+              sprintMode ? 'min-h-12 gap-x-2 px-4 max-md:flex-wrap md:min-h-[52px] md:px-2.5' : 'gap-1',
+              { 'opacity-50': draggedSectionKey === section }
+            ]"
             data-section-header
           >
             <span
+              v-if="!sprintMode || !isPinnedSection(section)"
               class="grid size-7 shrink-0 place-items-center rounded max-md:hidden"
               :class="isPinnedSection(section) ? 'text-transparent' : 'cursor-grab active:cursor-grabbing'"
-              :draggable="!isPinnedSection(section)"
+              :draggable="!query && !isPinnedSection(section)"
               :title="isPinnedSection(section) ? undefined : $t('cards.backlog.sections.reorder', { section: sectionLabel(section) })"
               data-section-handle
               @dragstart="startSectionDrag($event, section)"
@@ -266,38 +363,51 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
             <button
               v-else
               type="button"
-              class="group flex h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-1 text-start focus-visible:outline-2 focus-visible:outline-primary md:h-9"
-              :aria-expanded="isOpen(section)"
+              class="group flex min-h-11 min-w-0 flex-1 flex-wrap cursor-pointer items-center gap-2 rounded-md text-start focus-visible:outline-2 focus-visible:outline-primary md:min-h-9"
+              :class="{ 'px-1': !sprintMode, 'md:flex-initial': projectStore.activeSprint?.key === section && projectStore.activeSprint.endDate, 'cursor-default': query }"
+              :aria-expanded="!!query || isOpen(section)"
+              :disabled="!!query"
               @click="toggleSection(section)"
             >
-              <span class="grid size-7 shrink-0 place-items-center text-dimmed">
+              <span
+                class="grid shrink-0 place-items-center text-dimmed"
+                :class="sprintMode ? 'size-3.5 md:w-6' : 'size-7'"
+              >
                 <UIcon
                   name="i-tabler-chevron-down"
                   class="size-3.5 transition-transform duration-200"
-                  :class="{ '-rotate-90': !isOpen(section) }"
+                  :class="{ '-rotate-90': !query && !isOpen(section) }"
                   aria-hidden="true"
                 />
               </span>
               <span
                 :id="`backlog-${section}`"
-                class="text-[13px] font-semibold text-highlighted"
+                class="font-semibold wrap-anywhere text-highlighted"
+                :class="sprintMode ? 'text-sm' : 'text-[13px]'"
                 role="heading"
                 aria-level="3"
               >
                 {{ sectionLabel(section) }}
+              </span>
+              <span
+                v-if="isPlannedSprint(section)"
+                class="inline-flex h-[22px] items-center rounded-full border border-default px-2 text-xs font-medium text-muted"
+                data-sprint-tag
+              >
+                {{ section === nextSprint ? $t('sprint.nextLabel') : $t('cards.backlog.sections.planned') }}
               </span>
               <USkeleton
                 v-if="backlogLoading"
                 class="h-4 w-5 rounded"
               />
               <span
-                v-else
+                v-else-if="projectStore.activeSprint?.key !== section"
                 class="text-xs font-normal tabular-nums text-dimmed"
               >
-                {{ cardsBySection[section]!.length }}
+                {{ sprintMode ? $t('sprint.cardCount', cardsBySection[section]!.length) : cardsBySection[section]!.length }}
               </span>
               <span
-                v-if="isPinnedSection(section)"
+                v-if="isPinnedSection(section) && !sprintMode"
                 class="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-primary bg-primary/10 px-2 text-xs font-medium text-highlighted"
                 data-board-tag
               >
@@ -308,7 +418,63 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 />
                 {{ $t('projects.detail.feedsBoard') }}
               </span>
+              <span
+                v-if="projectStore.activeSprint?.key === section"
+                class="inline-flex h-[22px] items-center gap-1 rounded-full border border-primary bg-tint px-2 text-xs font-medium text-highlighted"
+                data-active-sprint
+              >
+                <UIcon
+                  name="i-tabler-player-play"
+                  class="hidden size-3.5 md:block"
+                />
+                {{ $t('sprint.active') }}
+              </span>
             </button>
+            <template v-if="projectStore.activeSprint?.key === section">
+              <span
+                v-if="projectStore.activeSprint.endDate"
+                class="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted max-md:order-2 max-md:mb-2.5 max-md:w-full md:me-auto"
+              >
+                <UIcon
+                  name="i-tabler-calendar"
+                  class="size-3.5"
+                />
+                {{ $t('sprint.endsOn', { date: formatDate(projectStore.activeSprint.endDate, locale) }) }}
+              </span>
+              <ProjectsProjectSprintProgress
+                compact
+                class="max-md:order-1 max-md:mb-2.5 max-md:w-full"
+              />
+            </template>
+            <ProjectsProjectSprintStart
+              v-if="isPlannedSprint(section)"
+              :project-id="projectId"
+              :section-key="section"
+              :name="sectionLabel(section)"
+              :count="cardsBySection[section]!.length"
+            />
+            <div
+              v-if="projectStore.activeSprint?.key === section"
+              class="flex gap-2 max-md:order-3 max-md:mb-3.5 max-md:w-full"
+            >
+              <UButton
+                :to="`/projects/${projectId}/board`"
+                class="h-11 cursor-pointer justify-center rounded-[9px] bg-transparent px-3 text-[13px] ring-default hover:bg-tint hover:ring-primary max-md:flex-1 md:h-[34px]"
+                color="neutral"
+                variant="outline"
+              >
+                <UIcon
+                  name="i-tabler-layout-columns"
+                  class="hidden size-3.5 md:block"
+                />
+                {{ $t('sprint.board') }}
+              </UButton>
+              <ProjectsProjectSprintComplete
+                primary
+                :project-id="projectId"
+                :section-key="section"
+              />
+            </div>
             <UDropdownMenu
               :items="sectionMenu(section)"
               :content="{ onCloseAutoFocus: keepFocusWhenRenaming }"
@@ -324,7 +490,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
               />
             </UDropdownMenu>
           </div>
-          <UCollapsible :open="isOpen(section)">
+          <UCollapsible :open="!!query || isOpen(section)">
             <template #content>
               <div
                 class="relative"
@@ -338,15 +504,16 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                   <div
                     v-if="!backlogLoading && !cardsBySection[section]!.length"
                     class="my-1 flex h-11 items-center justify-center rounded-[10px] border-[1.5px] border-dashed px-3 text-center text-xs text-dimmed transition-colors"
-                    :class="isDropTarget(section, null) ? 'border-primary bg-primary/5' : 'border-default'"
+                    :class="[isDropTarget(section, null) ? 'border-primary bg-primary/5' : 'border-default', { 'mx-2 my-2': sprintMode }]"
                     data-section-empty
                   >
                     {{ $t('cards.backlog.sectionEmpty', { section: sectionLabel(section) }) }}
                   </div>
                   <UTable
                     v-else
-                    :data="cardsBySection[section]!"
+                    :data="visibleCards[section]!"
                     :columns="backlogColumns"
+                    :class="{ 'max-md:[&_tr]:py-1.5 md:[&_tr:hover]:bg-accented': sprintMode }"
                     :loading="backlogLoading"
                     :meta="{ style: { tr: row => backlogRowStyle(section, row, selectedCardKey) } }"
                     :ui="{
@@ -366,9 +533,9 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                         class="relative flex w-full min-w-0 cursor-grab items-center active:cursor-grabbing max-md:contents"
                         :class="{ 'z-20': editingTitleCardKey === row.original.key }"
                         :data-card-row="row.original.key"
-                        draggable="true"
+                        :draggable="!query"
                         @click="openCard(row.original.key)"
-                        @dragstart="startDragging($event, row.original)"
+                        @dragstart="query ? $event.preventDefault() : startDragging($event, row.original)"
                         @dragend="finishDragging"
                         @dragenter.prevent="showDropTarget(section, row.original.key)"
                         @dragover.prevent="showDropTarget(section, row.original.key)"
@@ -393,6 +560,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                             :aria-label="$t('cards.backlog.reorder', { key: row.original.key })"
                             aria-describedby="backlog-reorder-hint"
                             class="grid size-7 shrink-0 cursor-grab place-items-center rounded focus-visible:outline-2 focus-visible:outline-primary max-md:col-start-1 max-md:row-span-2 max-md:row-start-1 max-md:self-start"
+                            :disabled="!!query"
                             data-row-handle
                             @click.stop
                             @keydown="handleRowKeydown($event, row.original)"
@@ -505,7 +673,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                           type="button"
                           :aria-label="$t('cards.backlog.changeStatus', { key: row.original.key })"
                           class="box-content inline-flex h-[22px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary"
-                          :class="[STATUS_PILL[row.original.status], { 'opacity-60': updatingCardKey === row.original.key }]"
+                          :class="[STATUS_PILL[row.original.status], { 'opacity-60': updatingCardKey === row.original.key, 'max-md:bg-transparent max-md:px-0': sprintMode }]"
                           :data-status-pill="row.original.status"
                         >
                           <CardStatusIcon
@@ -539,11 +707,25 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                   </span>
                 </div>
               </div>
-              <CardInlineCreate
-                :project-id="props.projectId"
-                :backlog-section="section"
-                @created="addCreatedCard"
-              />
+              <div
+                v-if="!query"
+                :class="sprintMode ? 'flex flex-wrap items-center justify-between border-t border-default' : 'contents'"
+              >
+                <NuxtLink
+                  v-if="projectStore.activeSprint?.key === section && projectStore.sprintDone"
+                  :to="`/projects/${projectId}/board`"
+                  class="flex h-[39px] items-center gap-2 px-3 text-xs text-muted hover:text-highlighted"
+                >
+                  <CardStatusIcon status="done" />
+                  {{ $t('sprint.onBoard', projectStore.sprintDone) }}
+                </NuxtLink>
+                <CardInlineCreate
+                  :class="{ 'min-w-0 pb-1.5 has-[form]:w-full': sprintMode }"
+                  :project-id="props.projectId"
+                  :backlog-section="section"
+                  @created="addCreatedCard"
+                />
+              </div>
             </template>
           </UCollapsible>
           <!-- Where the dragged section lands: right under the section it is over. -->
@@ -559,9 +741,9 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
         </section>
 
         <div
-          v-if="sectionIndex < sectionOrder.length - 1"
-          class="group/divider flex h-6 cursor-ns-resize items-center gap-2 rounded-md text-dimmed touch-none focus-visible:outline-2 focus-visible:outline-primary hover:text-primary focus-visible:text-primary [@media(pointer:coarse)]:hidden"
-          :class="{ 'text-primary': isDraggingBoundary(section, sectionOrder[sectionIndex + 1]) }"
+          v-if="!query && sectionIndex < sectionOrder.length - 1"
+          class="group/divider flex cursor-ns-resize items-center gap-2 rounded-md text-dimmed touch-none focus-visible:outline-2 focus-visible:outline-primary hover:text-primary focus-visible:text-primary [@media(pointer:coarse)]:hidden"
+          :class="[sprintMode ? 'mx-2 h-8 max-md:hidden' : 'h-6', { 'text-primary': isDraggingBoundary(section, sectionOrder[sectionIndex + 1]) }]"
           :data-active="isDraggingBoundary(section, sectionOrder[sectionIndex + 1])"
           :data-backlog-boundary="`${section}-${sectionOrder[sectionIndex + 1]}`"
           role="separator"
@@ -581,7 +763,8 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
             aria-hidden="true"
           />
           <span
-            class="grid h-5 w-[34px] shrink-0 place-items-center rounded-full border border-default bg-elevated group-hover/divider:border-primary group-data-[active=true]/divider:border-primary group-data-[active=true]/divider:bg-tint"
+            class="grid h-5 shrink-0 place-items-center rounded-full group-hover/divider:border-primary group-data-[active=true]/divider:border-primary group-data-[active=true]/divider:bg-tint"
+            :class="sprintMode ? 'w-4' : 'w-[34px] border border-default bg-elevated'"
             data-boundary-handle
             aria-hidden="true"
           >

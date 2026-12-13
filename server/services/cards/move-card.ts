@@ -9,7 +9,7 @@ import { project } from '#server/database/schema/project'
 import type { MoveCardInput } from '#shared/contracts/card'
 import { moveCardSchema } from '#shared/contracts/card'
 import { cardMovedEventSchema, cardUpdatedEventSchema } from '#shared/events/card'
-import { sectionPositions } from '../projects/sections'
+import { SectionNotFoundError, sectionPositions } from '../projects/sections'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -55,7 +55,6 @@ export async function moveCard(
       throw new CardNotFoundError()
     }
 
-    await sectionPositions(transaction, existing.card.projectId, values.backlogSection)
     await transaction.execute(
       sql`select pg_advisory_xact_lock(hashtext(${existing.card.projectId}))`
     )
@@ -77,6 +76,15 @@ export async function moveCard(
     if (!moved) {
       throw new CardNotFoundError()
     }
+
+    const positions = await sectionPositions(transaction, moved.projectId)
+    if (!positions.has(moved.backlogSection)) {
+      // A past sprint keeps its done cards until reopened, including through the position endpoint.
+      if (moved.status === 'done' && (!values.status || values.status === 'done')) throw new SectionNotFoundError()
+      values.backlogSection = 'inbox'
+      values.beforeCardKey = null
+    }
+    if (!positions.has(values.backlogSection)) throw new SectionNotFoundError()
 
     let insertionIndex: number
 

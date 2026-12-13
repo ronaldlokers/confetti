@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 import { cardResponseSchema } from './card'
 import { cardTimelineEventSchema } from './card-timeline'
+import { sprintStartedEventSchema } from '../events/section'
+import { PROJECT_MODES, SECTION_TYPES } from '../constants/project'
 import { createProjectSchema } from './project'
 import { sectionNameSchema, sectionResponseSchema } from './section'
 
@@ -30,9 +32,19 @@ const boardSectionChangedEventSchema = cardTimelineEventSchema.options[0].extend
   })
 })
 
+const modeChangedEventSchema = cardTimelineEventSchema.options[0].extend({
+  type: z.literal('project.mode_changed'),
+  payload: z.object({ previousMode: z.enum(PROJECT_MODES), mode: z.enum(PROJECT_MODES) })
+})
+
+const sectionTypeChangedEventSchema = cardTimelineEventSchema.options[0].extend({
+  type: z.literal('section.type_changed'),
+  payload: z.object({ key: sectionKey, name: sectionResponseSchema.shape.name, previousType: z.enum(SECTION_TYPES), type: z.enum(SECTION_TYPES) })
+})
+
 const sectionCreatedEventSchema = cardTimelineEventSchema.options[0].extend({
   type: z.literal('section.created'),
-  payload: z.object({ key: sectionKey, name: sectionNameSchema })
+  payload: z.object({ key: sectionKey, name: sectionNameSchema, type: z.enum(SECTION_TYPES).optional() })
 })
 
 const sectionRenamedEventSchema = cardTimelineEventSchema.options[0].extend({
@@ -72,9 +84,13 @@ export const projectTimelineEventSchema = z.discriminatedUnion('type', [
   subtask.extend(entryFields),
   projectCreatedEventSchema.extend(entryFields),
   boardSectionChangedEventSchema.extend(entryFields),
+  modeChangedEventSchema.extend(entryFields),
+  cardTimelineEventSchema.options[0].extend({ type: sprintStartedEventSchema.shape.type, payload: sprintStartedEventSchema.shape.payload, ...entryFields }),
+  sectionTypeChangedEventSchema.extend(entryFields),
   sectionCreatedEventSchema.extend(entryFields),
   sectionRenamedEventSchema.extend(entryFields),
   sectionMovedEventSchema.extend(entryFields),
+  sectionDeletedEventSchema.extend({ ...entryFields, type: z.literal('section.sprint_completed') }),
   sectionDeletedEventSchema.extend(entryFields)
 ])
 

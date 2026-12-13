@@ -46,6 +46,8 @@ export async function moveBacklogCards(
       throw new BacklogCardsNotFoundError()
     }
 
+    await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${projectId}))`)
+
     // Section order is the stored position, whatever the number of sections.
     const positions = await sectionPositions(transaction, projectId, values.fromSection, values.toSection)
     const fromPosition = positions.get(values.fromSection)!
@@ -56,8 +58,6 @@ export async function moveBacklogCards(
     if (fromPosition === toPosition) {
       throw new BacklogCardsConflictError()
     }
-
-    await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${projectId}))`)
 
     const projectCards = await transaction
       .select()

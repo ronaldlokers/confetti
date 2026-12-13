@@ -1,10 +1,17 @@
 import { z } from 'zod'
 
+import { PROJECT_MODES, SECTION_TYPES, SPRINT_STATES } from '../constants/project'
+
 export const sectionResponseSchema = z.object({
   // The value `card.backlogSection` holds: inbox, refined, ready, or a uuid for sections added later.
   key: z.string().min(1).max(36),
   name: z.string().min(1).max(100),
-  position: z.int().nonnegative()
+  position: z.int().nonnegative(),
+  // A list, or a sprint (only in a project in sprint mode); a sprint has a state, a list has none.
+  type: z.enum(SECTION_TYPES),
+  startDate: z.iso.date().nullable(),
+  endDate: z.iso.date().nullable(),
+  sprintState: z.enum(SPRINT_STATES).nullable()
 })
 
 // `deleted` names the sections the owner removed: card history still shows their names. Only GET lists them.
@@ -12,7 +19,9 @@ export const sectionListResponseSchema = z.object({
   items: z.array(sectionResponseSchema),
   deleted: z.array(sectionResponseSchema.pick({ key: true, name: true })).optional(),
   // The section that feeds the board; GET /sections and PATCH /board answer it.
-  boardSectionKey: z.string().min(1).max(36).optional()
+  boardSectionKey: z.string().min(1).max(36).optional(),
+  // The project's way of working; in sprint mode the active sprint feeds the board and boardSectionKey is not used.
+  mode: z.enum(PROJECT_MODES).optional()
 })
 
 export type SectionResponse = z.output<typeof sectionResponseSchema>
@@ -21,8 +30,17 @@ export type SectionListResponse = z.output<typeof sectionListResponseSchema>
 // Trimmed first, so a name of only spaces is blank and fails min(1).
 export const sectionNameSchema = z.string().trim().min(1).max(50)
 
-/** Body of POST /sections and PATCH /sections/:key. */
+/** Body of PATCH /sections/:key. */
 export const sectionNameInputSchema = z.object({ name: sectionNameSchema })
+
+/** Body of POST /sections: `type` is a list unless it says sprint, which only a project in sprint mode accepts. */
+export const sectionCreateInputSchema = sectionNameInputSchema.extend({ type: z.enum(SECTION_TYPES).optional() })
+
+/** Body of PATCH /sections/:key/type. */
+export const sectionTypeInputSchema = z.object({ type: z.enum(SECTION_TYPES) })
+
+export type SectionCreateInput = z.output<typeof sectionCreateInputSchema>
+export type SectionTypeInput = z.output<typeof sectionTypeInputSchema>
 
 export type SectionNameInput = z.output<typeof sectionNameInputSchema>
 
@@ -31,7 +49,10 @@ export const moveSectionInputSchema = z.object({ beforeKey: sectionResponseSchem
 
 export type MoveSectionInput = z.output<typeof moveSectionInputSchema>
 
-/** Query of DELETE /sections/:key: where the cards go; required when the section holds any. */
-export const deleteSectionInputSchema = z.object({ destinationKey: sectionResponseSchema.shape.key.optional() })
+/** Destination for cards leaving a deleted section or a completed sprint. */
+export const closeSectionInputSchema = z.object({ destinationKey: sectionResponseSchema.shape.key.optional() })
 
-export type DeleteSectionInput = z.output<typeof deleteSectionInputSchema>
+export type CloseSectionInput = z.output<typeof closeSectionInputSchema>
+
+export const startSprintInputSchema = z.object({ name: sectionNameSchema.optional(), endDate: z.iso.date(), tz: z.string().max(100).optional() })
+export type StartSprintInput = z.output<typeof startSprintInputSchema>

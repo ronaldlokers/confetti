@@ -6,6 +6,8 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { section } from '#server/database/schema/section'
+import { moveCard } from './move-card'
 import type { UpdateCardInput } from '#shared/contracts/card'
 import { updateCardSchema } from '#shared/contracts/card'
 import { cardUpdatedEventSchema } from '#shared/events/card'
@@ -97,6 +99,11 @@ export async function updateCard(
 
     await transaction.insert(domainEvent).values(event)
 
+    if (existing.type === 'issue' && existing.status === 'done' && updated.status !== 'done') {
+      const [past] = await transaction.select({ id: section.id }).from(section)
+        .where(and(eq(section.projectId, updated.projectId), eq(section.key, updated.backlogSection), eq(section.sprintState, 'completed')))
+      if (past) return moveCard(transaction, actorId, key, { backlogSection: 'inbox', beforeCardKey: null })
+    }
     return { ...updated, key }
   })
 }

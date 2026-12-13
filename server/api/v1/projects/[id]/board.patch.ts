@@ -1,7 +1,7 @@
 import { createError, defineEventHandler, getRouterParam, readValidatedBody } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
-import { SectionNotFoundError, setBoardSection } from '#server/services/projects/sections'
+import { SectionNotFoundError, setBoardSection, SprintRuleError } from '#server/services/projects/sections'
 import { requireUser } from '#server/utils/require-user'
 import { boardSectionInputSchema, projectResponseSchema } from '#shared/contracts/project'
 import { sectionListResponseSchema } from '#shared/contracts/section'
@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
   try {
     result = await setBoardSection(useDatabase(), user.id, projectId.data, input)
   } catch (error) {
-    if (error instanceof SectionNotFoundError) {
+    if (error instanceof SectionNotFoundError || error instanceof SprintRuleError) {
       throw createError({ statusCode: 422, statusMessage: error.message })
     }
     throw error

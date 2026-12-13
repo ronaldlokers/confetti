@@ -373,7 +373,7 @@ export function useProjectBacklog(projectId: string) {
   const movingSection = ref(false)
 
   // The section that feeds the board stays on top: it cannot move and nothing goes above it.
-  const isPinnedSection = (key: string) => key === projectStore.boardSectionKey
+  const isPinnedSection = (key: string) => key === projectStore.pinnedSectionKey
   const canStepSection = (key: string, step: -1 | 1) => {
     const order = sectionOrder.value
     const neighbour = order[order.indexOf(key) + step]
