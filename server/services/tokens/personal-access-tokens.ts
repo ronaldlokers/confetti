@@ -45,7 +45,7 @@ export async function lookupToken(database: Pick<Database, 'select'>, secret: st
   const rows = await database.select({
     id: personalAccessToken.id,
     ownerId: personalAccessToken.ownerId,
-    scope: { projectId: tokenProject.projectId, read: tokenProject.read, write: tokenProject.write }
+    scope: { prefix: project.prefix, projectId: tokenProject.projectId, read: tokenProject.read, write: tokenProject.write }
   }).from(personalAccessToken)
     .innerJoin(tokenProject, eq(tokenProject.tokenId, personalAccessToken.id))
     .innerJoin(project, and(eq(project.id, tokenProject.projectId), eq(project.ownerId, personalAccessToken.ownerId)))

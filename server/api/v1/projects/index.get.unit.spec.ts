@@ -72,7 +72,7 @@ test('lists projects for the authenticated user', async () => {
     lastActivityAt: '2026-12-04T09:00:00.000Z',
     inProgressCard: { key: 'CF-7', title: 'Query card events' }
   }])
-  expect(listProjects).toHaveBeenCalledWith(database, authenticatedUser.id)
+  expect(listProjects).toHaveBeenCalledWith(database, authenticatedUser.id, undefined)
 })
 
 test('rejects anonymous requests before listing projects', async () => {

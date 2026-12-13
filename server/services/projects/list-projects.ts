@@ -17,7 +17,7 @@ export const issueCounts = {
 }
 
 /** Owned projects with their issue and epic counts, computed in one grouped query. */
-export async function listProjects(database: ProjectDatabase, ownerId: string) {
+export async function listProjects(database: ProjectDatabase, ownerId: string, readableProjectIds?: string[]) {
   const projects = await database
     .select({
       ...getTableColumns(project),
@@ -27,7 +27,10 @@ export async function listProjects(database: ProjectDatabase, ownerId: string) {
     })
     .from(project)
     .leftJoin(card, eq(card.projectId, project.id))
-    .where(eq(project.ownerId, ownerId))
+    .where(and(
+      eq(project.ownerId, ownerId),
+      readableProjectIds && inArray(project.id, readableProjectIds)
+    ))
     .groupBy(project.id)
     .orderBy(asc(project.name), asc(project.id))
 

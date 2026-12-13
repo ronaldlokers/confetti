@@ -14,6 +14,7 @@ vi.mock('~~/lib/auth', () => ({
 const getSession = vi.mocked(auth.api.getSession)
 const headers = new Headers({ cookie: 'session=value' })
 const event = {
+  context: {},
   req: { headers }
 } as unknown as RequestEvent
 

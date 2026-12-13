@@ -6,8 +6,8 @@ import { requireUser } from '#server/utils/require-user'
 import { projectListResponseSchema } from '#shared/contracts/project'
 
 export default defineEventHandler(async (event) => {
-  const user = await requireUser(event)
-  const projects = await listProjects(useDatabase(), user.id)
+  const user = await requireUser(event, 'project-list')
+  const projects = await listProjects(useDatabase(), user.id, user.readableProjectIds)
 
   return projectListResponseSchema.parse(projects.map(project => ({
     id: project.id,
