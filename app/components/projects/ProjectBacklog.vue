@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 
+import { useProjectStore } from '~/stores/project'
+
 const props = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ select: [cardKey: string] }>()
 const epicLink = useContextualCardLink()
@@ -63,10 +65,39 @@ function toggleSection(section: string) {
 }
 
 const { t } = useI18n()
+const toast = useToast()
+const projectStore = useProjectStore()
+// Sprint controls exist only in sprint mode; a kanban project sees none of them, whatever type its sections have.
+const sprintMode = computed(() => projectStore.mode === 'sprints')
+const sectionOf = (key: string) => projectStore.sections.find(item => item.key === key)
+const isPlannedSprint = (key: string) => sprintMode.value && sectionOf(key)?.sprintState === 'planned'
+async function changeType(key: string, type: 'list' | 'sprint') {
+  try {
+    await projectStore.changeSectionType(props.projectId, key, type)
+  } catch {
+    toast.add({ title: t('cards.backlog.sections.typeError.title'), description: t('cards.backlog.sections.typeError.description'), color: 'error' })
+  }
+}
 const renamingKey = ref<string>()
 const deletingKey = ref<string>()
 let deletingIndex = -1
 const canDeleteSection = (section: string) => section !== 'inbox' && !isPinnedSection(section)
+// A list can become a planned sprint (not Inbox: visible but disabled, with the reason), and a planned sprint a list.
+const typeItems = (section: string): DropdownMenuItem[] => {
+  if (!sprintMode.value) return []
+  if (isPlannedSprint(section)) {
+    return [{ label: t('cards.backlog.sections.makeList'), icon: 'i-tabler-list', onSelect: () => changeType(section, 'list') }]
+  }
+  const blocked = section === 'inbox'
+  return [{
+    label: t('cards.backlog.sections.makeSprint'),
+    icon: 'i-tabler-flag',
+    disabled: blocked,
+    ui: blocked ? { item: 'data-disabled:opacity-100', itemLabel: 'opacity-40', itemLeadingIcon: 'opacity-40' } : undefined,
+    description: blocked ? t('cards.backlog.sections.sprintInboxReason') : undefined,
+    onSelect: () => changeType(section, 'sprint')
+  }]
+}
 const sectionMenu = (section: string): DropdownMenuItem[][] => [[{
   label: t('cards.backlog.sections.rename'),
   icon: 'i-tabler-pencil',
@@ -83,7 +114,7 @@ const sectionMenu = (section: string): DropdownMenuItem[][] => [[{
   icon: 'i-tabler-arrow-down',
   disabled: !canStepSection(section, 1) || movingSection.value,
   onSelect: () => stepSection(section, 1)
-}], [{
+}, ...typeItems(section)], [{
   label: t('cards.backlog.sections.delete'),
   icon: 'i-tabler-trash',
   color: 'error',
@@ -297,6 +328,13 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 {{ cardsBySection[section]!.length }}
               </span>
               <span
+                v-if="isPlannedSprint(section)"
+                class="inline-flex h-[22px] items-center rounded-full border border-default px-2 text-xs font-medium text-muted"
+                data-sprint-tag
+              >
+                {{ $t('cards.backlog.sections.planned') }}
+              </span>
+              <span
                 v-if="isPinnedSection(section)"
                 class="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-primary bg-primary/10 px-2 text-xs font-medium text-highlighted"
                 data-board-tag
@@ -309,6 +347,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 {{ $t('projects.detail.feedsBoard') }}
               </span>
             </button>
+            <!-- CF-470: the Start sprint button of a planned sprint goes here, before the actions menu. -->
             <UDropdownMenu
               :items="sectionMenu(section)"
               :content="{ onCloseAutoFocus: keepFocusWhenRenaming }"

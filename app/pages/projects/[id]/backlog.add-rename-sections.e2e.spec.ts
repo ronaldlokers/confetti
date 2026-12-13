@@ -170,7 +170,7 @@ describe('adding and renaming backlog sections', async () => {
 
     expect(added.created.status).toBe(201)
     expect(added.created.body).toMatchObject({ name: 'Sprint 13', position: 2 })
-    expect(added.renamed).toEqual({ status: 200, body: { key: 'inbox', name: 'Triage', position: 3 } })
+    expect(added.renamed).toEqual({ status: 200, body: { key: 'inbox', name: 'Triage', position: 3, type: 'list', sprintState: null } })
     expect([added.blank.status, added.tooLong.status, added.missing.status]).toEqual([400, 400, 404])
 
     await open(page, `/projects/${projectId}`)

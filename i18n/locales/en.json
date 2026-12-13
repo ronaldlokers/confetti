@@ -63,6 +63,9 @@
       "boardEmpty": "No cards here.",
       "boardShowing": "Showing cards from {section}",
       "feedsBoard": "Feeds the board",
+      "noSprintTitle": "No sprint is running",
+      "noSprintDescription": "The board shows the active sprint. Start a sprint in the backlog to fill it.",
+      "goToBacklog": "Go to the backlog",
       "doneShowAll": "Show all",
       "doneShowRecent": "Show recent",
       "boardColumns": "Board columns",
@@ -78,10 +81,22 @@
       "prefixReason": "The prefix is part of every card key, so it can't change.",
       "board": "Board",
       "boardDescription": "Choose how cards get onto the board.",
+      "mode": "Way of working",
+      "modes": {
+        "kanban": {
+          "title": "Kanban",
+          "description": "One backlog section feeds the board all the time."
+        },
+        "sprints": {
+          "title": "Sprints",
+          "description": "Plan sprints in the backlog and start them one at a time."
+        }
+      },
       "boardSection": "Section that feeds the board",
       "boardSectionHint": "The section you choose moves to the top of the backlog and stays there.",
       "save": "Save",
       "boardSaved": "The board now shows this section.",
+      "modeSaved": "The way of working is saved.",
       "boardError": "We couldn't change the board",
       "boardErrorDescription": "Try again."
     },
@@ -141,6 +156,11 @@
       "sectionRenamed": "renamed the section {previousName} to {name}",
       "sectionMoved": "moved the section {name}",
       "boardSectionChanged": "set the board to show {name}",
+      "modeKanban": "switched the project to kanban",
+      "modeSprints": "switched the project to sprints",
+      "sectionTypeSprint": "made the section {name} a sprint",
+      "sectionTypeList": "made the section {name} a list",
+      "sprintCreated": "added the sprint {name}",
       "sectionDeleted": "deleted the section {name}",
       "sectionDeletedMoved": "deleted the section {name} and moved its cards to {destination}",
       "merged": {
@@ -242,6 +262,19 @@
         "add": "Add section",
         "addTitle": "Add a section",
         "addDescription": "The new section is empty and goes just above Inbox.",
+        "type": "Type",
+        "typeList": "List",
+        "typeListDescription": "Holds cards until you plan them.",
+        "typeSprint": "Planned sprint",
+        "typeSprintDescription": "Can be started, and then feeds the board.",
+        "makeSprint": "Make it a sprint",
+        "makeList": "Make it a list",
+        "sprintInboxReason": "Inbox can't be a sprint.",
+        "planned": "Planned",
+        "typeError": {
+          "title": "Type not changed",
+          "description": "We couldn't change this section. Try again."
+        },
         "name": "Name",
         "nameRequired": "Enter a name.",
         "nameTooLong": "Use no more than 50 characters.",

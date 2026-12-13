@@ -56,6 +56,7 @@ test('defines the project summary with real counts', () => {
     name: 'Confetti',
     prefix: 'CF',
     boardSectionKey: 'ready',
+    mode: 'kanban',
     createdAt: '2026-11-19T12:00:00.000Z',
     updatedAt: '2026-11-19T12:00:00.000Z',
     openIssues: 4,

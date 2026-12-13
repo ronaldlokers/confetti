@@ -30,7 +30,7 @@ beforeEach(() => {
 })
 
 test('renames a section with the trimmed name', async () => {
-  const renamed = { key: 'inbox', name: 'Triage', position: 2 }
+  const renamed = { key: 'inbox', name: 'Triage', position: 2, type: 'list' as const, sprintState: null }
   vi.mocked(renameSection).mockResolvedValue(renamed)
 
   await expect(handler(createEvent({ name: ' Triage ' }))).resolves.toEqual(renamed)
@@ -38,7 +38,7 @@ test('renames a section with the trimmed name', async () => {
 })
 
 test('accepts 50 characters and answers 400 for a blank, whitespace or 51 character name', async () => {
-  vi.mocked(renameSection).mockResolvedValue({ key: 'inbox', name: 'x', position: 0 })
+  vi.mocked(renameSection).mockResolvedValue({ key: 'inbox', name: 'x', position: 0, type: 'list' as const, sprintState: null })
   await expect(handler(createEvent({ name: 'a'.repeat(50) }))).resolves.toBeDefined()
 
   for (const name of ['', '   ', 'a'.repeat(51)]) {

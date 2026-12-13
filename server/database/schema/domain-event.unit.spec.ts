@@ -38,8 +38,10 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  // shortcut: TRUNCATE bypasses the trigger; use isolated schemas before event tests run in parallel.
-  await database.execute(sql`truncate table ${domainEvent}`)
+  await database.transaction(async (transaction) => {
+    await transaction.execute(sql`set local session_replication_role = replica`)
+    await transaction.delete(domainEvent).where(eq(domainEvent.projectId, projectId))
+  })
   await database.delete(project).where(eq(project.id, projectId))
   await database.delete(user).where(eq(user.id, actorId))
 })

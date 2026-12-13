@@ -7,12 +7,13 @@ import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { section } from '#server/database/schema/section'
-import type { BoardSectionInput } from '#shared/contracts/project'
-import { boardSectionInputSchema } from '#shared/contracts/project'
-import { deleteSectionInputSchema, moveSectionInputSchema, sectionNameInputSchema, type DeleteSectionInput, type MoveSectionInput, type SectionNameInput } from '#shared/contracts/section'
+import type { ProjectMode } from '#shared/constants/project'
+import type { BoardSectionInput, ProjectModeInput } from '#shared/contracts/project'
+import { boardSectionInputSchema, projectModeInputSchema } from '#shared/contracts/project'
+import { deleteSectionInputSchema, moveSectionInputSchema, sectionCreateInputSchema, sectionNameInputSchema, sectionTypeInputSchema, type DeleteSectionInput, type MoveSectionInput, type SectionCreateInput, type SectionNameInput, type SectionTypeInput } from '#shared/contracts/section'
 import { cardMovedEventSchema } from '#shared/events/card'
-import { projectBoardSectionChangedEventSchema } from '#shared/events/project'
-import { sectionCreatedEventSchema, sectionDeletedEventSchema, sectionMovedEventSchema, sectionRenamedEventSchema } from '#shared/events/section'
+import { projectBoardSectionChangedEventSchema, projectModeChangedEventSchema } from '#shared/events/project'
+import { sectionCreatedEventSchema, sectionDeletedEventSchema, sectionMovedEventSchema, sectionRenamedEventSchema, sectionTypeChangedEventSchema } from '#shared/events/section'
 
 // Names and stored order of the sections every project starts with: the display order, top to bottom.
 const DEFAULT_SECTIONS = [
@@ -46,6 +47,14 @@ export class SectionProtectedError extends Error {
   constructor(feedsBoard: boolean) {
     super(feedsBoard ? 'The section that feeds the board can\'t be deleted' : 'Inbox can\'t be deleted')
     this.name = 'SectionProtectedError'
+  }
+}
+
+/** The request does not fit the project's way of working or the section's type (sprints in kanban, Inbox as a sprint, ...). */
+export class SprintRuleError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SprintRuleError'
   }
 }
 
@@ -87,17 +96,19 @@ export async function listSections(database: Pick<Database, 'select'>, projectId
   if (!owned) return undefined
 
   return database
-    .select({ key: section.key, name: section.name, position: section.position })
+    .select(sectionColumns)
     .from(section)
     .where(and(eq(section.projectId, projectId), isNull(section.deletedAt)))
     .orderBy(asc(section.position))
 }
 
-/** The key of the section that feeds the board; the one place outside the services' own lock that reads it. */
-export async function boardSectionKeyOf(database: Pick<Database, 'select'>, projectId: string) {
-  const [row] = await database.select({ key: project.boardSectionKey }).from(project).where(eq(project.id, projectId)).limit(1)
-  return row?.key
+/** The stored feed section and the way of working of a project; the one place outside the services' own lock that reads them. */
+export async function boardSettingsOf(database: Pick<Database, 'select'>, projectId: string) {
+  const [row] = await database.select({ key: project.boardSectionKey, mode: project.mode }).from(project).where(eq(project.id, projectId)).limit(1)
+  return row
 }
+
+const sectionColumns = { key: section.key, name: section.name, position: section.position, type: section.type, sprintState: section.sprintState }
 
 /** The names of the sections the owner deleted, so history can still say where cards used to be. */
 export async function listDeletedSections(database: Pick<Database, 'select'>, projectId: string) {
@@ -107,31 +118,40 @@ export async function listDeletedSections(database: Pick<Database, 'select'>, pr
     .where(and(eq(section.projectId, projectId), isNotNull(section.deletedAt)))
 }
 
-const sectionColumns = { key: section.key, name: section.name, position: section.position }
-
-/** Takes the project lock and checks ownership; undefined when the project is not the owner's, else the key of the section that feeds the board. */
+/**
+ * Takes the project lock and checks ownership; undefined when the project is not the owner's. Else the way of
+ * working, the stored feed section, and `feedKey`: the section that feeds the board right now, which is pinned on top
+ * and cannot be deleted. In kanban that is the stored one; in sprint mode it is the active sprint, none when no sprint runs.
+ */
 async function lockOwnedProject(transaction: Pick<Database, 'select' | 'execute'>, projectId: string, ownerId: string) {
+  // Read the mode and board key only after any pending settings change commits.
+  await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${projectId}))`)
   const [owned] = await transaction
-    .select({ boardSectionKey: project.boardSectionKey })
+    .select({ boardSectionKey: project.boardSectionKey, mode: project.mode })
     .from(project)
     .where(and(eq(project.id, projectId), eq(project.ownerId, ownerId)))
     .limit(1)
   if (!owned) return undefined
 
-  // The same project lock the card moves take, so positions are not shifted by two requests at once.
-  await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${projectId}))`)
-  return owned
+  if (owned.mode === 'kanban') return { ...owned, feedKey: owned.boardSectionKey as string | null }
+
+  const [active] = await transaction.select({ key: section.key }).from(section)
+    .where(and(eq(section.projectId, projectId), isNull(section.deletedAt), eq(section.sprintState, 'active')))
+    .limit(1)
+  return { ...owned, feedKey: active?.key ?? null }
 }
 
 /**
  * Adds an empty section just above Inbox (at the bottom when there is no Inbox), keyed by a fresh uuid, and
  * writes `section.created` in the same transaction. Undefined when the project is not the owner's.
  */
-export async function addSection(database: Pick<Database, 'transaction'>, actorId: string, projectId: string, input: SectionNameInput) {
-  const { name } = sectionNameInputSchema.parse(input)
+export async function addSection(database: Pick<Database, 'transaction'>, actorId: string, projectId: string, input: SectionCreateInput) {
+  const { name, type = 'list' } = sectionCreateInputSchema.parse(input)
 
   return database.transaction(async (transaction) => {
-    if (!await lockOwnedProject(transaction, projectId, actorId)) return undefined
+    const owned = await lockOwnedProject(transaction, projectId, actorId)
+    if (!owned) return undefined
+    if (type === 'sprint' && owned.mode !== 'sprints') throw new SprintRuleError('Sprints need a project in sprint mode')
 
     const rows = await transaction.select({ key: section.key, position: section.position }).from(section).where(and(eq(section.projectId, projectId), isNull(section.deletedAt)))
     const inbox = rows.find(row => row.key === 'inbox')
@@ -141,7 +161,8 @@ export async function addSection(database: Pick<Database, 'transaction'>, actorI
     await transaction.update(section)
       .set({ position: sql`${section.position} + 1` })
       .where(and(eq(section.projectId, projectId), isNull(section.deletedAt), gte(section.position, position)))
-    await transaction.insert(section).values({ projectId, key, name, position })
+    const sprintState = type === 'sprint' ? 'planned' as const : null
+    await transaction.insert(section).values({ projectId, key, name, position, type, sprintState })
     await transaction.insert(domainEvent).values(sectionCreatedEventSchema.parse({
       id: randomUUID(),
       type: 'section.created',
@@ -150,11 +171,11 @@ export async function addSection(database: Pick<Database, 'transaction'>, actorI
       projectId,
       aggregateType: 'section',
       aggregateId: key,
-      payload: { key, name },
+      payload: { key, name, ...(type === 'sprint' ? { type } : {}) },
       occurredAt: new Date()
     }))
 
-    return { key, name, position }
+    return { key, name, position, type, sprintState }
   })
 }
 
@@ -206,7 +227,7 @@ export async function moveSection(database: Pick<Database, 'transaction'>, actor
     const owned = await lockOwnedProject(transaction, projectId, actorId)
     if (!owned) return undefined
 
-    return moveLockedSection(transaction, actorId, projectId, key, beforeKey, owned.boardSectionKey)
+    return moveLockedSection(transaction, actorId, projectId, key, beforeKey, owned.feedKey)
   })
 }
 
@@ -220,7 +241,7 @@ async function moveLockedSection(transaction: LockedTransaction, actorId: string
   const moved = sections.find(item => item.key === key)
   if (!moved) return undefined
   // The section that feeds the board stays on top: it cannot move, and nothing goes above it.
-  if ((pinnedKey !== null && (key === pinnedKey || beforeKey === pinnedKey))) throw new SectionPinnedError()
+  if (pinnedKey !== null && (key === pinnedKey || beforeKey === pinnedKey)) throw new SectionPinnedError()
   if (beforeKey !== null && (beforeKey === key || !sections.some(item => item.key === beforeKey))) {
     throw new SectionPositionTargetNotFoundError()
   }
@@ -281,6 +302,7 @@ export async function setBoardSection(database: Pick<Database, 'transaction'>, a
   return database.transaction(async (transaction) => {
     const owned = await lockOwnedProject(transaction, projectId, actorId)
     if (!owned) return undefined
+    if (owned.mode !== 'kanban') throw new SprintRuleError('In sprint mode the active sprint feeds the board')
 
     const sections = await transaction.select(sectionColumns).from(section)
       .where(and(eq(section.projectId, projectId), isNull(section.deletedAt)))
@@ -330,7 +352,7 @@ export async function deleteSection(database: Pick<Database, 'transaction'>, act
       .orderBy(asc(section.position))
     const deleted = sections.find(item => item.key === key)
     if (!deleted) return undefined
-    if (key === owned.boardSectionKey || key === 'inbox') throw new SectionProtectedError(key === owned.boardSectionKey)
+    if (key === owned.feedKey || key === 'inbox') throw new SectionProtectedError(key === owned.feedKey)
 
     const [prefixRow] = await transaction.select({ prefix: project.prefix }).from(project).where(eq(project.id, projectId)).limit(1)
     const cards = await transaction.select().from(card).where(eq(card.projectId, projectId)).orderBy(asc(card.rank))
@@ -405,5 +427,99 @@ export async function deleteSection(database: Pick<Database, 'transaction'>, act
     }))
 
     return { items: remaining, movedCards: held.length }
+  })
+}
+
+/**
+ * Switches the project between kanban and sprints and writes `project.mode_changed`, in one transaction under
+ * the project lock. The same mode again changes nothing. Sections keep their type, so switching back to sprints
+ * finds the planned sprints again. Going back to kanban is refused while a sprint is active; the section that
+ * feeds the board is then pinned on top again (the first section stands in when the stored one was deleted
+ * meanwhile, since sprint mode does not protect it).
+ * Undefined when the project is not the owner's. Returns the sections in order and the stored feed section.
+ */
+export async function setProjectMode(database: Pick<Database, 'transaction'>, actorId: string, projectId: string, input: ProjectModeInput) {
+  const { mode } = projectModeInputSchema.parse(input)
+
+  return database.transaction(async (transaction) => {
+    const owned = await lockOwnedProject(transaction, projectId, actorId)
+    if (!owned) return undefined
+
+    let sections = await transaction.select(sectionColumns).from(section)
+      .where(and(eq(section.projectId, projectId), isNull(section.deletedAt)))
+      .orderBy(asc(section.position))
+    let boardSectionKey = owned.boardSectionKey
+    if (mode === owned.mode) return { mode, boardSectionKey, items: sections }
+
+    if (mode === 'kanban') {
+      if (sections.some(item => item.sprintState === 'active')) throw new SprintRuleError('Complete the active sprint before you switch to kanban')
+
+      if (!sections.some(item => item.key === boardSectionKey)) {
+        boardSectionKey = sections[0]!.key
+        await transaction.update(project).set({ boardSectionKey }).where(eq(project.id, projectId))
+      }
+      if (sections[0]!.key !== boardSectionKey) {
+        sections = (await moveLockedSection(transaction, actorId, projectId, boardSectionKey, sections[0]!.key, null))!
+      }
+    }
+
+    await transaction.update(project).set({ mode }).where(eq(project.id, projectId))
+    await transaction.insert(domainEvent).values(projectModeChangedEventSchema.parse({
+      id: randomUUID(),
+      type: 'project.mode_changed',
+      version: 1,
+      actorId,
+      projectId,
+      aggregateType: 'project',
+      aggregateId: projectId,
+      payload: { previousMode: owned.mode as ProjectMode, mode },
+      occurredAt: new Date()
+    }))
+
+    return { mode, boardSectionKey, items: sections }
+  })
+}
+
+/**
+ * Makes a section a list or a planned sprint and writes `section.type_changed`, in one transaction under the
+ * project lock. The same type again changes nothing. A sprint needs a project in sprint mode and cannot be Inbox;
+ * a sprint that has started can no longer become a list. Throws SprintRuleError for those. Undefined when the project is not the owner's
+ * or has no such section.
+ */
+export async function setSectionType(database: Pick<Database, 'transaction'>, actorId: string, projectId: string, key: string, input: SectionTypeInput) {
+  const { type } = sectionTypeInputSchema.parse(input)
+
+  return database.transaction(async (transaction) => {
+    const owned = await lockOwnedProject(transaction, projectId, actorId)
+    if (!owned) return undefined
+
+    const [existing] = await transaction.select(sectionColumns).from(section)
+      .where(and(eq(section.projectId, projectId), eq(section.key, key), isNull(section.deletedAt)))
+      .limit(1)
+    if (!existing) return undefined
+    if (existing.type === type) return existing
+
+    if (type === 'sprint') {
+      if (owned.mode !== 'sprints') throw new SprintRuleError('Sprints need a project in sprint mode')
+      if (key === 'inbox') throw new SprintRuleError('Inbox can\'t be a sprint')
+    } else if (existing.sprintState !== 'planned') {
+      throw new SprintRuleError('A sprint that has started can\'t become a list')
+    }
+
+    const sprintState = type === 'sprint' ? 'planned' as const : null
+    await transaction.update(section).set({ type, sprintState }).where(and(eq(section.projectId, projectId), eq(section.key, key)))
+    await transaction.insert(domainEvent).values(sectionTypeChangedEventSchema.parse({
+      id: randomUUID(),
+      type: 'section.type_changed',
+      version: 1,
+      actorId,
+      projectId,
+      aggregateType: 'section',
+      aggregateId: key,
+      payload: { key, name: existing.name, previousType: existing.type, type },
+      occurredAt: new Date()
+    }))
+
+    return { ...existing, type, sprintState }
   })
 }

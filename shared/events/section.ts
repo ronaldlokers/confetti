@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { SECTION_TYPES } from '../constants/project'
 import { sectionNameSchema } from '../contracts/section'
 
 const eventFields = {
@@ -16,7 +17,19 @@ const eventFields = {
 export const sectionCreatedEventSchema = z.strictObject({
   ...eventFields,
   type: z.literal('section.created'),
-  payload: z.strictObject({ key: z.string().min(1).max(36), name: sectionNameSchema })
+  // `type` is only there for a sprint; a list is what a section was before sprints existed.
+  payload: z.strictObject({ key: z.string().min(1).max(36), name: sectionNameSchema, type: z.enum(SECTION_TYPES).optional() })
+})
+
+export const sectionTypeChangedEventSchema = z.strictObject({
+  ...eventFields,
+  type: z.literal('section.type_changed'),
+  payload: z.strictObject({
+    key: z.string().min(1).max(36),
+    name: z.string().min(1).max(100),
+    previousType: z.enum(SECTION_TYPES),
+    type: z.enum(SECTION_TYPES)
+  })
 })
 
 export const sectionRenamedEventSchema = z.strictObject({

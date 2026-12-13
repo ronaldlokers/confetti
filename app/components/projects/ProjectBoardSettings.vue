@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PROJECT_MODES, type ProjectMode } from '#shared/constants/project'
 import type { SectionListResponse } from '#shared/contracts/section'
 import { useProjectStore } from '~/stores/project'
 
@@ -8,15 +9,20 @@ const toast = useToast()
 const store = useProjectStore()
 const { data: list, refresh } = await useFetch<SectionListResponse>(`/api/v1/projects/${props.projectId}/sections`)
 const selected = ref(list.value?.boardSectionKey ?? '')
+const mode = ref<ProjectMode>(list.value?.mode ?? 'kanban')
 const pending = ref(false)
 
 async function save() {
   pending.value = true
   try {
-    await store.changeBoardSection(props.projectId, selected.value)
+    // The mode first: going back to kanban puts the stored feed section on top, and the pick comes after.
+    const modeChanged = mode.value !== (list.value?.mode ?? 'kanban')
+    if (modeChanged) await store.changeMode(props.projectId, mode.value)
+    if (mode.value === 'kanban' && selected.value !== list.value?.boardSectionKey) await store.changeBoardSection(props.projectId, selected.value)
     await refresh()
+    mode.value = list.value?.mode ?? mode.value
     selected.value = list.value?.boardSectionKey ?? selected.value
-    toast.add({ title: t('projects.settings.boardSaved'), color: 'success' })
+    toast.add({ title: t(modeChanged ? 'projects.settings.modeSaved' : 'projects.settings.boardSaved'), color: 'success' })
   } catch {
     toast.add({ title: t('projects.settings.boardError'), description: t('projects.settings.boardErrorDescription'), color: 'error' })
   } finally {
@@ -31,7 +37,37 @@ async function save() {
     data-settings-board
     @submit.prevent="save"
   >
-    <div class="flex max-w-80 flex-col gap-1.5">
+    <fieldset
+      class="flex flex-col gap-2"
+      data-settings-mode
+    >
+      <legend class="mb-2 p-0 text-[13px] font-medium">
+        {{ $t('projects.settings.mode') }}
+      </legend>
+      <label
+        v-for="option in PROJECT_MODES"
+        :key="option"
+        class="flex cursor-pointer items-start gap-2.5 rounded-[10px] border p-3 text-[13px]"
+        :class="mode === option ? 'border-primary bg-primary/10' : 'border-default'"
+        :data-settings-mode-option="option"
+      >
+        <input
+          v-model="mode"
+          type="radio"
+          name="mode"
+          :value="option"
+          class="mt-0.75 shrink-0 accent-confetti-600"
+        >
+        <span>
+          <b class="block font-semibold">{{ $t(`projects.settings.modes.${option}.title`) }}</b>
+          <span class="text-muted">{{ $t(`projects.settings.modes.${option}.description`) }}</span>
+        </span>
+      </label>
+    </fieldset>
+    <div
+      v-if="mode === 'kanban'"
+      class="flex max-w-80 flex-col gap-1.5"
+    >
       <label
         for="settings-board-section"
         class="text-[13px] font-medium"

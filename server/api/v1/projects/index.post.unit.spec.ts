@@ -60,6 +60,7 @@ test('creates a private project for the authenticated user', async () => {
     name: 'Confetti',
     prefix: 'CF',
     boardSectionKey: 'ready',
+    mode: 'kanban',
     createdAt,
     updatedAt
   })

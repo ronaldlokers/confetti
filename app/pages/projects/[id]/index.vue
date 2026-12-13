@@ -65,7 +65,7 @@ const backlogHealth = computed(() => store.sections.map(({ key, name }) => ({
   count: store.cards.filter(card => card.backlogSection === key).length
 })))
 const LOW_READY = 3
-const feedSection = computed(() => backlogHealth.value.find(({ section }) => section === store.boardSectionKey))
+const feedSection = computed(() => backlogHealth.value.find(({ section }) => section === store.pinnedSectionKey))
 const feedLow = computed(() => !!feedSection.value && feedSection.value.count < LOW_READY)
 
 const weeks = computed(() => overview.value?.throughput ?? [])
@@ -94,7 +94,7 @@ function doneDay(iso: string) {
 }
 // The first card of the section that feeds the board by rank that is not already in flight.
 const nextReady = computed(() => store.cards
-  .filter(card => card.backlogSection === store.boardSectionKey && card.status !== 'in_progress')
+  .filter(card => card.backlogSection === store.pinnedSectionKey && card.status !== 'in_progress')
   .toSorted((a, b) => a.rank - b.rank)[0])
 // Only unfinished epics get a tile (an epic without issues is unfinished), in the epics page order.
 const EPIC_TILES = 8
@@ -357,11 +357,11 @@ async function addCreatedCard(card: CardResponse) {
             >
               <span
                 class="text-xl leading-7 font-semibold tabular-nums"
-                :class="section === store.boardSectionKey && count < LOW_READY ? 'text-amber-700 dark:text-amber-300' : ''"
+                :class="section === store.pinnedSectionKey && count < LOW_READY ? 'text-amber-700 dark:text-amber-300' : ''"
               >{{ count }}</span>
               <span class="text-xs text-muted">
                 {{ name }}<span
-                  v-if="section === store.boardSectionKey && count < LOW_READY"
+                  v-if="section === store.pinnedSectionKey && count < LOW_READY"
                   class="sr-only"
                 >, {{ $t('projects.overview.backlogHealth.runningLow') }}</span>
               </span>

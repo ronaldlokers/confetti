@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { PROJECT_MODES } from '../constants/project'
 import { createProjectSchema } from '../contracts/project'
 
 export const projectCreatedEventSchema = z.strictObject({
@@ -28,6 +29,18 @@ export const projectBoardSectionChangedEventSchema = z.strictObject({
     key: z.string().min(1).max(36),
     name: z.string().min(1).max(100)
   }),
+  occurredAt: z.date()
+})
+
+export const projectModeChangedEventSchema = z.strictObject({
+  id: z.uuid(),
+  type: z.literal('project.mode_changed'),
+  version: z.literal(1),
+  actorId: z.string().min(1),
+  projectId: z.uuid(),
+  aggregateType: z.literal('project'),
+  aggregateId: z.uuid(),
+  payload: z.strictObject({ previousMode: z.enum(PROJECT_MODES), mode: z.enum(PROJECT_MODES) }),
   occurredAt: z.date()
 })
 
