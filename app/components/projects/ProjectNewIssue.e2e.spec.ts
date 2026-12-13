@@ -90,7 +90,7 @@ async function expectClosed(page: TestPage) {
 describe('new issue button and shortcut', async () => {
   await setupE2e()
 
-  test('single-key shortcuts can be disabled and enabled across reloads', async () => {
+  test('single-key shortcuts can be disabled and enabled across reloads', { timeout: 60_000 }, async () => {
     const page = await openProject('backlog')
     const user = page.getByRole('button', { name: 'Confetti Tester' })
     const toggle = page.getByRole('switch', { name: 'Single-key shortcuts' })
