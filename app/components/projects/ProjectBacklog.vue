@@ -64,6 +64,9 @@ function toggleSection(section: string) {
 
 const { t } = useI18n()
 const renamingKey = ref<string>()
+const deletingKey = ref<string>()
+let deletingIndex = -1
+const canDeleteSection = (section: string) => section !== 'inbox' && !isPinnedSection(section)
 const sectionMenu = (section: string): DropdownMenuItem[][] => [[{
   label: t('cards.backlog.sections.rename'),
   icon: 'i-tabler-pencil',
@@ -80,9 +83,25 @@ const sectionMenu = (section: string): DropdownMenuItem[][] => [[{
   icon: 'i-tabler-arrow-down',
   disabled: !canStepSection(section, 1) || movingSection.value,
   onSelect: () => stepSection(section, 1)
+}], [{
+  label: t('cards.backlog.sections.delete'),
+  icon: 'i-tabler-trash',
+  color: 'error',
+  // Not allowed stays visible and disabled, with the reason as the item's description.
+  disabled: !canDeleteSection(section),
+  // The reason stays at full strength: only the label and icon fade like other disabled items.
+  ui: canDeleteSection(section) ? undefined : { item: 'data-disabled:opacity-100', itemLabel: 'opacity-40', itemLeadingIcon: 'opacity-40' },
+  description: section === 'inbox'
+    ? t('cards.backlog.sections.deleteInboxReason')
+    : isPinnedSection(section) ? t('cards.backlog.sections.deleteBoardReason') : undefined,
+  onSelect: () => {
+    deletingIndex = sectionOrder.value.indexOf(section)
+    deletingKey.value = section
+  }
 }]]
 // The menu gives focus back to its button as it closes; while renaming it goes to the name field instead.
 const keepFocusWhenRenaming = (event: Event) => {
+  if (deletingKey.value) return event.preventDefault()
   if (!renamingKey.value) return
   event.preventDefault()
   const field = document.querySelector<HTMLInputElement>('[data-section-rename] input')
@@ -93,6 +112,17 @@ async function finishRename(section: string) {
   renamingKey.value = undefined
   await nextTick()
   document.querySelector<HTMLElement>(`[data-section-actions="${section}"]`)?.focus()
+}
+
+// After the dialog: back to the menu button of the section (or, once deleted, of the one that took its place).
+async function finishDelete(deletedKey: string | undefined) {
+  const key = deletingKey.value
+  deletingKey.value = undefined
+  await nextTick()
+  const next = deletedKey ? sectionOrder.value[deletingIndex] ?? sectionOrder.value[deletingIndex - 1] : key
+  const target = (next && document.querySelector<HTMLElement>(`[data-section-actions="${next}"]`))
+    || document.querySelector<HTMLElement>('[data-add-section]')
+  target?.focus()
 }
 
 function isDraggingBoundary(upper: string, lower?: string) {
@@ -555,5 +585,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
         </div>
       </template>
     </div>
+    <ProjectsProjectSectionDelete
+      :project-id="props.projectId"
+      :section-key="deletingKey"
+      :card-count="deletingKey ? cardsBySection[deletingKey]?.length ?? 0 : 0"
+      @close="finishDelete"
+    />
   </section>
 </template>

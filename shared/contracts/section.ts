@@ -7,7 +7,11 @@ export const sectionResponseSchema = z.object({
   position: z.int().nonnegative()
 })
 
-export const sectionListResponseSchema = z.object({ items: z.array(sectionResponseSchema) })
+// `deleted` names the sections the owner removed: card history still shows their names. Only GET lists them.
+export const sectionListResponseSchema = z.object({
+  items: z.array(sectionResponseSchema),
+  deleted: z.array(sectionResponseSchema.pick({ key: true, name: true })).optional()
+})
 
 export type SectionResponse = z.output<typeof sectionResponseSchema>
 export type SectionListResponse = z.output<typeof sectionListResponseSchema>
@@ -24,3 +28,8 @@ export type SectionNameInput = z.output<typeof sectionNameInputSchema>
 export const moveSectionInputSchema = z.object({ beforeKey: sectionResponseSchema.shape.key.nullable() })
 
 export type MoveSectionInput = z.output<typeof moveSectionInputSchema>
+
+/** Query of DELETE /sections/:key: where the cards go; required when the section holds any. */
+export const deleteSectionInputSchema = z.object({ destinationKey: sectionResponseSchema.shape.key.optional() })
+
+export type DeleteSectionInput = z.output<typeof deleteSectionInputSchema>

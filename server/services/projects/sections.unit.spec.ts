@@ -14,7 +14,8 @@ import { createProject } from './create-project'
 import { project } from '#server/database/schema/project'
 import { moveBacklogCards } from '../cards/move-backlog-cards'
 import { moveCard } from '../cards/move-card'
-import { addSection, listSections, moveSection, renameSection, SectionPinnedError, SectionPositionTargetNotFoundError } from './sections'
+import { createCard } from '../cards/create-card'
+import { addSection, deleteSection, listDeletedSections, listSections, moveSection, renameSection, SectionDestinationError, SectionNotFoundError, SectionPinnedError, SectionPositionTargetNotFoundError, SectionProtectedError, sectionPositions } from './sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -340,8 +341,9 @@ test('takes the project lock, and parallel moves leave consistent positions and 
     expect(finished).toBe(true)
 
     // Now two moves at once: whichever runs last wins, and nothing is duplicated or out of order.
+    // Both change the order whichever runs first (Ready, Inbox, Refined, Sprint), so each writes an event.
     await Promise.all([
-      moveSection(database, ownerId, projectId, 'refined', { beforeKey: null }),
+      moveSection(database, ownerId, projectId, 'refined', { beforeKey: 'inbox' }),
       moveSection(database, ownerId, projectId, extra, { beforeKey: 'inbox' })
     ])
     const sections = (await listSections(database, projectId, ownerId))!
@@ -365,4 +367,120 @@ test('takes the project lock, and parallel moves leave consistent positions and 
     })
     await database.delete(user).where(eq(user.id, ownerId))
   }
+})
+
+// Ready: 1, 2; Refined: 3; Inbox: 4, 5; Sprint (last): 6 (done), 7 (todo), 8 (an epic).
+async function seedDeleteProject(transaction: DatabaseTransaction, ownerId: string) {
+  const { projectId, extra } = await seedMoveProject(transaction, ownerId)
+  await transaction.update(card).set({ status: 'done' }).where(and(eq(card.projectId, projectId), eq(card.number, 6)))
+  await transaction.insert(card).values([
+    { projectId, number: 7, rank: 7, title: 'S2', backlogSection: extra },
+    { projectId, number: 8, rank: 8, title: 'S3 epic', type: 'epic', backlogSection: extra }
+  ])
+  return { projectId, extra }
+}
+
+test('deletes a section with all its cards (done ones and epics too) to the end of the destination, in order, with events', async () => {
+  await inRolledBackTransaction(async (transaction) => {
+    const ownerId = await createOwner(transaction)
+    const { projectId, extra } = await seedDeleteProject(transaction, ownerId)
+    const result = await deleteSection(transaction as never, ownerId, projectId, extra, { destinationKey: 'refined' })
+
+    expect(result!.movedCards).toBe(3)
+    expect(result!.items.map(item => `${item.position}:${item.key}`)).toEqual(['0:ready', '1:refined', '2:inbox'])
+    expect(await keys(transaction, projectId, ownerId)).toEqual(['0:ready', '1:refined', '2:inbox'])
+    // Sprint was last, so the ranks are handed out again to stay in section order: Refined's own card first, then the moved ones in their old order; ranks follow the section order.
+    expect(await cardOrder(transaction, projectId)).toEqual([
+      '1@ready:1', '2@ready:2', '3@refined:3', '6@refined:4', '7@refined:5', '8@refined:6', '4@inbox:7', '5@inbox:8'
+    ])
+    expect(await transaction.select().from(card).where(and(eq(card.projectId, projectId), eq(card.backlogSection, extra)))).toHaveLength(0)
+
+    const [deletedRow] = await transaction.select().from(section).where(and(eq(section.projectId, projectId), eq(section.key, extra)))
+    expect(deletedRow!.deletedAt).toBeInstanceOf(Date)
+    expect(await listDeletedSections(transaction, projectId)).toEqual([{ key: extra, name: 'Sprint' }])
+
+    expect((await eventsOf(transaction, projectId, 'section.deleted')).map(item => item.payload)).toEqual([
+      { key: extra, name: 'Sprint', destinationKey: 'refined', destinationName: 'Refined', movedCards: 3 }
+    ])
+    const moves = await eventsOf(transaction, projectId, 'card.moved')
+    expect(moves.map(item => item.payload)).toEqual(expect.arrayContaining([
+      { key: 'CF-6', previousBacklogSection: extra, backlogSection: 'refined', previousRank: 6, rank: 4 }
+    ]))
+    expect(moves).toHaveLength(3)
+  })
+})
+
+test('deletes an empty section without a destination, and renumbers the positions', async () => {
+  await inRolledBackTransaction(async (transaction) => {
+    const ownerId = await createOwner(transaction)
+    const created = await createProject(transaction, ownerId, { name: 'Confetti', prefix: 'CF' })
+    const added = await addSection(transaction as never, ownerId, created.id, { name: 'Empty' })
+
+    const result = await deleteSection(transaction as never, ownerId, created.id, added!.key, {})
+
+    expect(result).toMatchObject({ movedCards: 0 })
+    expect(await keys(transaction, created.id, ownerId)).toEqual(['0:ready', '1:refined', '2:inbox'])
+    expect((await eventsOf(transaction, created.id, 'section.deleted')).map(item => item.payload)).toEqual([
+      { key: added!.key, name: 'Empty', movedCards: 0 }
+    ])
+    expect(await eventsOf(transaction, created.id, 'card.moved')).toHaveLength(0)
+  })
+})
+
+test('a deleted section is ignored: not listed, not a card, section or position target, not renamable', async () => {
+  await inRolledBackTransaction(async (transaction) => {
+    const ownerId = await createOwner(transaction)
+    const { projectId, extra } = await seedDeleteProject(transaction, ownerId)
+    await deleteSection(transaction as never, ownerId, projectId, extra, { destinationKey: 'inbox' })
+
+    expect((await listSections(transaction, projectId, ownerId))!.map(item => item.key)).toEqual(['ready', 'refined', 'inbox'])
+    await expect(sectionPositions(transaction, projectId, extra)).rejects.toBeInstanceOf(SectionNotFoundError)
+    await expect(createCard(transaction as never, ownerId, projectId, { title: 'New', description: null, backlogSection: extra })).rejects.toBeInstanceOf(SectionNotFoundError)
+    await expect(moveCard(transaction as never, ownerId, 'CF-1', { backlogSection: extra, beforeCardKey: null })).rejects.toBeInstanceOf(SectionNotFoundError)
+    await expect(moveBacklogCards(transaction as never, ownerId, projectId, { fromSection: 'ready', toSection: extra, cardKeys: ['CF-1'] })).rejects.toBeInstanceOf(SectionNotFoundError)
+    await expect(moveSection(transaction as never, ownerId, projectId, extra, { beforeKey: null })).resolves.toBeUndefined()
+    await expect(moveSection(transaction as never, ownerId, projectId, 'inbox', { beforeKey: extra })).rejects.toBeInstanceOf(SectionPositionTargetNotFoundError)
+    await expect(renameSection(transaction as never, ownerId, projectId, extra, { name: 'Back' })).resolves.toBeUndefined()
+    await expect(deleteSection(transaction as never, ownerId, projectId, extra, { destinationKey: 'inbox' })).resolves.toBeUndefined()
+    // New sections are placed among the live ones only.
+    const added = await addSection(transaction as never, ownerId, projectId, { name: 'Next' })
+    expect(added!.position).toBe(2)
+  })
+})
+
+test('refuses Inbox and the section that feeds the board, a missing, unknown, deleted or own destination, and others\' projects', async () => {
+  await inRolledBackTransaction(async (transaction) => {
+    const ownerId = await createOwner(transaction)
+    const otherId = await createOwner(transaction)
+    const { projectId, extra } = await seedDeleteProject(transaction, ownerId)
+    const gone = await addSection(transaction as never, ownerId, projectId, { name: 'Gone' })
+    await deleteSection(transaction as never, ownerId, projectId, gone!.key, {})
+    const remove = (key: string, destinationKey?: string, actor = ownerId) => deleteSection(transaction as never, actor, projectId, key, { destinationKey })
+    const before = await cardOrder(transaction, projectId)
+
+    await expect(remove('inbox', 'refined')).rejects.toBeInstanceOf(SectionProtectedError)
+    await expect(remove('ready', 'refined')).rejects.toThrow('The section that feeds the board can\'t be deleted')
+    await expect(remove(extra)).rejects.toBeInstanceOf(SectionDestinationError)
+    await expect(remove(extra, 'nope')).rejects.toBeInstanceOf(SectionDestinationError)
+    await expect(remove(extra, gone!.key)).rejects.toBeInstanceOf(SectionDestinationError)
+    await expect(remove(extra, extra)).rejects.toBeInstanceOf(SectionDestinationError)
+    await expect(remove(extra, 'refined', otherId)).resolves.toBeUndefined()
+    await expect(remove('nope', 'refined')).resolves.toBeUndefined()
+
+    expect(await cardOrder(transaction, projectId)).toEqual(before)
+    expect((await listSections(transaction, projectId, ownerId))!.map(item => item.key)).toEqual(['ready', 'refined', 'inbox', extra])
+    expect(await eventsOf(transaction, projectId, 'section.deleted')).toHaveLength(1)
+  })
+})
+
+test('writes nothing when an event cannot be written', async () => {
+  await inRolledBackTransaction(async (transaction) => {
+    const ownerId = await createOwner(transaction)
+    const { projectId, extra } = await seedDeleteProject(transaction, ownerId)
+    const before = await cardOrder(transaction, projectId)
+
+    await expect(deleteSection(failingEventInsert(transaction), ownerId, projectId, extra, { destinationKey: 'inbox' })).rejects.toThrow('event insert failed')
+    expect(await cardOrder(transaction, projectId)).toEqual(before)
+    expect((await listSections(transaction, projectId, ownerId))!.map(item => item.key)).toContain(extra)
+  })
 })

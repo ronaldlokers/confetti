@@ -35,6 +35,17 @@ const sectionMovedEventSchema = cardTimelineEventSchema.options[0].extend({
   payload: z.object({ key: sectionKey, name: sectionResponseSchema.shape.name, previousPosition: z.int().nonnegative(), position: z.int().nonnegative() })
 })
 
+const sectionDeletedEventSchema = cardTimelineEventSchema.options[0].extend({
+  type: z.literal('section.deleted'),
+  payload: z.object({
+    key: sectionKey,
+    name: sectionResponseSchema.shape.name,
+    destinationKey: sectionKey.optional(),
+    destinationName: sectionResponseSchema.shape.name.optional(),
+    movedCards: z.int().nonnegative()
+  })
+})
+
 const entryFields = {
   aggregate: z.object({ type: z.string(), id: z.string() }),
   // Current state of the card the event belongs to; null when it no longer exists or the event is not about a card.
@@ -52,7 +63,8 @@ export const projectTimelineEventSchema = z.discriminatedUnion('type', [
   projectCreatedEventSchema.extend(entryFields),
   sectionCreatedEventSchema.extend(entryFields),
   sectionRenamedEventSchema.extend(entryFields),
-  sectionMovedEventSchema.extend(entryFields)
+  sectionMovedEventSchema.extend(entryFields),
+  sectionDeletedEventSchema.extend(entryFields)
 ])
 
 export const projectTimelineResponseSchema = z.object({

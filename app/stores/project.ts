@@ -17,8 +17,11 @@ export type ProjectStoreError = {
   statusMessage?: string
 }
 
+type DeletedSection = { key: string, name: string }
+
 type ProjectState = {
   sections: SectionResponse[]
+  deletedSections: DeletedSection[]
   cards: CardSummaryResponse[]
   boardCards: CardSummaryResponse[]
   details: Record<string, CardDetailResponse>
@@ -40,6 +43,8 @@ export const useProjectStore = defineStore('project', () => {
   const projectId = ref<string>()
   /** The project's backlog sections in stored order (top to bottom). */
   const sections = ref<SectionResponse[]>([])
+  /** Sections the owner deleted: not listed, but history still names them. */
+  const deletedSections = ref<DeletedSection[]>([])
   const sectionsLoaded = ref(false)
   const cards = ref<CardSummaryResponse[]>([])
   const boardCards = ref<CardSummaryResponse[]>([])
@@ -100,6 +105,7 @@ export const useProjectStore = defineStore('project', () => {
     if (!projectId.value) return
     projectStates.set(projectId.value, {
       sections: sections.value,
+      deletedSections: deletedSections.value,
       sectionsLoaded: sectionsLoaded.value,
       cards: cards.value,
       boardCards: boardCards.value,
@@ -121,6 +127,7 @@ export const useProjectStore = defineStore('project', () => {
     projectId.value = nextProjectId
     const state = projectStates.get(nextProjectId)
     sections.value = state?.sections ?? []
+    deletedSections.value = state?.deletedSections ?? []
     sectionsLoaded.value = state?.sectionsLoaded ?? false
     cards.value = state?.cards ?? []
     boardCards.value = state?.boardCards ?? []
@@ -228,15 +235,16 @@ export const useProjectStore = defineStore('project', () => {
     reset(nextProjectId)
     if (sectionsLoaded.value) return
 
-    const { items } = await apiFetch<SectionListResponse>(`/api/v1/projects/${nextProjectId}/sections`)
+    const { items, deleted } = await apiFetch<SectionListResponse>(`/api/v1/projects/${nextProjectId}/sections`)
     if (projectId.value !== nextProjectId) return
     sections.value = items
+    deletedSections.value = deleted ?? []
     sectionsLoaded.value = true
   }
 
-  /** The stored name of a section; the key itself when the section is gone (or not loaded yet). */
+  /** The stored name of a section, deleted ones included; the key itself when it is unknown (or not loaded yet). */
   function sectionName(key: string) {
-    return sections.value.find(item => item.key === key)?.name ?? key
+    return (sections.value.find(item => item.key === key) ?? deletedSections.value.find(item => item.key === key))?.name ?? key
   }
 
   /** Adds an empty section (the server places it above Inbox) and shows it without a reload. */
@@ -262,6 +270,26 @@ export const useProjectStore = defineStore('project', () => {
       sections.value = sections.value.map(item => item.key === key ? { ...item, name: renamed.name } : item)
     }
     return renamed
+  }
+
+  /**
+   * Deletes a section; its cards go to the end of `destinationKey` (none needed for an empty one). No optimistic
+   * update: the sections and the cards are taken from the server afterwards, since the cards were renumbered.
+   */
+  async function deleteSection(nextProjectId: string, key: string, destinationKey?: string) {
+    reset(nextProjectId)
+    const name = sectionName(key)
+    const { items } = await apiFetch<SectionListResponse>(
+      `/api/v1/projects/${nextProjectId}/sections/${encodeURIComponent(key)}`,
+      { method: 'DELETE', query: destinationKey ? { destinationKey } : undefined }
+    )
+    if (projectId.value !== nextProjectId) return
+    sections.value = items
+    deletedSections.value = [...deletedSections.value, { key, name }]
+    details.value = {}
+    boardLoaded.value = false
+    activityVersion.value += 1
+    cards.value = await apiFetch<CardSummaryResponse[]>(`/api/v1/projects/${nextProjectId}/cards`)
   }
 
   /**
@@ -703,6 +731,7 @@ export const useProjectStore = defineStore('project', () => {
     loadSections,
     addSection,
     renameSection,
+    deleteSection,
     moveSection,
     cards,
     boardCards,

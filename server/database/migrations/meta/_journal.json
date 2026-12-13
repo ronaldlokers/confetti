@@ -71,6 +71,13 @@
       "when": 1797111809754,
       "tag": "0009_backlog_sections",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797120816880,
+      "tag": "0010_section_soft_delete",
+      "breakpoints": true
     }
   ]
 }

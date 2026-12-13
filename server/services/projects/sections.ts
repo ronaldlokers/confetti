@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { and, asc, eq, gte, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
@@ -8,8 +8,9 @@ import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { section } from '#server/database/schema/section'
 import { BOARD_SECTION_KEY } from '#shared/constants/card'
-import { moveSectionInputSchema, sectionNameInputSchema, type MoveSectionInput, type SectionNameInput } from '#shared/contracts/section'
-import { sectionCreatedEventSchema, sectionMovedEventSchema, sectionRenamedEventSchema } from '#shared/events/section'
+import { deleteSectionInputSchema, moveSectionInputSchema, sectionNameInputSchema, type DeleteSectionInput, type MoveSectionInput, type SectionNameInput } from '#shared/contracts/section'
+import { cardMovedEventSchema } from '#shared/events/card'
+import { sectionCreatedEventSchema, sectionDeletedEventSchema, sectionMovedEventSchema, sectionRenamedEventSchema } from '#shared/events/section'
 
 // Names and stored order of the sections every project starts with: the display order, top to bottom.
 const DEFAULT_SECTIONS = [
@@ -39,6 +40,20 @@ export class SectionPinnedError extends Error {
   }
 }
 
+export class SectionProtectedError extends Error {
+  constructor(key: string) {
+    super(key === BOARD_SECTION_KEY ? 'The section that feeds the board can\'t be deleted' : 'Inbox can\'t be deleted')
+    this.name = 'SectionProtectedError'
+  }
+}
+
+export class SectionDestinationError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SectionDestinationError'
+  }
+}
+
 /** Gives a new project Ready, Refined and Inbox; call it in the transaction that inserts the project. */
 export async function createDefaultSections(database: Pick<Database, 'insert'>, projectId: string) {
   await database.insert(section).values(
@@ -51,7 +66,7 @@ export async function sectionPositions(database: Pick<Database, 'select'>, proje
   const rows = await database
     .select({ key: section.key, position: section.position })
     .from(section)
-    .where(eq(section.projectId, projectId))
+    .where(and(eq(section.projectId, projectId), isNull(section.deletedAt)))
   const positions = new Map(rows.map(row => [row.key, row.position]))
 
   if (required.some(key => !positions.has(key))) throw new SectionNotFoundError()
@@ -72,8 +87,16 @@ export async function listSections(database: Pick<Database, 'select'>, projectId
   return database
     .select({ key: section.key, name: section.name, position: section.position })
     .from(section)
-    .where(eq(section.projectId, projectId))
+    .where(and(eq(section.projectId, projectId), isNull(section.deletedAt)))
     .orderBy(asc(section.position))
+}
+
+/** The names of the sections the owner deleted, so history can still say where cards used to be. */
+export async function listDeletedSections(database: Pick<Database, 'select'>, projectId: string) {
+  return database
+    .select({ key: section.key, name: section.name })
+    .from(section)
+    .where(and(eq(section.projectId, projectId), isNotNull(section.deletedAt)))
 }
 
 const sectionColumns = { key: section.key, name: section.name, position: section.position }
@@ -102,14 +125,14 @@ export async function addSection(database: Pick<Database, 'transaction'>, actorI
   return database.transaction(async (transaction) => {
     if (!await lockOwnedProject(transaction, projectId, actorId)) return undefined
 
-    const rows = await transaction.select({ key: section.key, position: section.position }).from(section).where(eq(section.projectId, projectId))
+    const rows = await transaction.select({ key: section.key, position: section.position }).from(section).where(and(eq(section.projectId, projectId), isNull(section.deletedAt)))
     const inbox = rows.find(row => row.key === 'inbox')
     const position = inbox?.position ?? Math.max(-1, ...rows.map(row => row.position)) + 1
     const key: string = randomUUID()
 
     await transaction.update(section)
       .set({ position: sql`${section.position} + 1` })
-      .where(and(eq(section.projectId, projectId), gte(section.position, position)))
+      .where(and(eq(section.projectId, projectId), isNull(section.deletedAt), gte(section.position, position)))
     await transaction.insert(section).values({ projectId, key, name, position })
     await transaction.insert(domainEvent).values(sectionCreatedEventSchema.parse({
       id: randomUUID(),
@@ -138,12 +161,12 @@ export async function renameSection(database: Pick<Database, 'transaction'>, act
     if (!await lockOwnedProject(transaction, projectId, actorId)) return undefined
 
     const [existing] = await transaction.select(sectionColumns).from(section)
-      .where(and(eq(section.projectId, projectId), eq(section.key, key)))
+      .where(and(eq(section.projectId, projectId), eq(section.key, key), isNull(section.deletedAt)))
       .limit(1)
     if (!existing) return undefined
     if (existing.name === name) return existing
 
-    await transaction.update(section).set({ name }).where(and(eq(section.projectId, projectId), eq(section.key, key)))
+    await transaction.update(section).set({ name }).where(and(eq(section.projectId, projectId), eq(section.key, key), isNull(section.deletedAt)))
     await transaction.insert(domainEvent).values(sectionRenamedEventSchema.parse({
       id: randomUUID(),
       type: 'section.renamed',
@@ -175,7 +198,7 @@ export async function moveSection(database: Pick<Database, 'transaction'>, actor
     if (!await lockOwnedProject(transaction, projectId, actorId)) return undefined
 
     const sections = await transaction.select(sectionColumns).from(section)
-      .where(eq(section.projectId, projectId))
+      .where(and(eq(section.projectId, projectId), isNull(section.deletedAt)))
       .orderBy(asc(section.position))
     const moved = sections.find(item => item.key === key)
     if (!moved) return undefined
@@ -194,7 +217,7 @@ export async function moveSection(database: Pick<Database, 'transaction'>, actor
     const positions = sql.join(ordered.map(item => sql`when ${section.key} = ${item.key} then cast(${item.position} as integer)`), sql.raw(' '))
     await transaction.update(section)
       .set({ position: sql`case ${positions} end` })
-      .where(eq(section.projectId, projectId))
+      .where(and(eq(section.projectId, projectId), isNull(section.deletedAt)))
 
     const positionOf = new Map(ordered.map(item => [item.key, item.position]))
     const cards = await transaction.select({ id: card.id, rank: card.rank, backlogSection: card.backlogSection })
@@ -227,5 +250,103 @@ export async function moveSection(database: Pick<Database, 'transaction'>, actor
     }))
 
     return ordered
+  })
+}
+
+/**
+ * Deletes a section without losing its cards: every card in it (done ones, tasks and epics too) goes to the end
+ * of `destinationKey`, in their existing relative order, and the section row stays with `deleted_at` set so the
+ * activity history can still name it. Card ranks are handed out again in section order (the same rank values,
+ * as in moveSection), the remaining sections are renumbered 0..n-1, each moved card gets a `card.moved` event
+ * and the section a `section.deleted` event, all in one transaction under the project lock.
+ * Undefined when the project is not the owner's or has no such section. Throws SectionProtectedError for Inbox
+ * and the section that feeds the board, SectionDestinationError for a missing or unusable destination.
+ */
+export async function deleteSection(database: Pick<Database, 'transaction'>, actorId: string, projectId: string, key: string, input: DeleteSectionInput) {
+  const { destinationKey } = deleteSectionInputSchema.parse(input)
+
+  return database.transaction(async (transaction) => {
+    if (!await lockOwnedProject(transaction, projectId, actorId)) return undefined
+
+    const sections = await transaction.select(sectionColumns).from(section)
+      .where(and(eq(section.projectId, projectId), isNull(section.deletedAt)))
+      .orderBy(asc(section.position))
+    const deleted = sections.find(item => item.key === key)
+    if (!deleted) return undefined
+    if (key === BOARD_SECTION_KEY || key === 'inbox') throw new SectionProtectedError(key)
+
+    const [owned] = await transaction.select({ prefix: project.prefix }).from(project).where(eq(project.id, projectId)).limit(1)
+    const cards = await transaction.select().from(card).where(eq(card.projectId, projectId)).orderBy(asc(card.rank))
+    const held = cards.filter(item => item.backlogSection === key)
+    const destination = destinationKey === undefined ? undefined : sections.find(item => item.key === destinationKey)
+
+    if (held.length && destinationKey === undefined) throw new SectionDestinationError('Choose a section to move the cards to')
+    if (destinationKey !== undefined && (destinationKey === key || !destination)) throw new SectionDestinationError('Destination section not found')
+
+    const remaining = sections.filter(item => item.key !== key).map((item, position) => ({ ...item, position }))
+    const positionOf = new Map(remaining.map(item => [item.key, item.position]))
+    const now = new Date()
+
+    await transaction.update(section).set({ deletedAt: now }).where(and(eq(section.projectId, projectId), eq(section.key, key)))
+    const positions = sql.join(remaining.map(item => sql`when ${section.key} = ${item.key} then cast(${item.position} as integer)`), sql.raw(' '))
+    if (remaining.length) {
+      await transaction.update(section)
+        .set({ position: sql`case ${positions} else ${section.position} end` })
+        .where(and(eq(section.projectId, projectId), isNull(section.deletedAt)))
+    }
+
+    if (held.length) {
+      const heldIds = new Set(held.map(item => item.id))
+      // Sorted by section, and within the destination the moved cards after its own: both keep their rank order.
+      const slots = cards.map(item => item.rank)
+      const sectionOf = (item: (typeof cards)[number]) => heldIds.has(item.id) ? destinationKey! : item.backlogSection
+      const ordered = cards.toSorted((a, b) =>
+        positionOf.get(sectionOf(a))! - positionOf.get(sectionOf(b))! || Number(heldIds.has(a.id)) - Number(heldIds.has(b.id)))
+      const newRanks = new Map(ordered.map((item, index) => [item.id, slots[index]!]))
+
+      // Ranks are unique per project: lift every card out of the way first, then set the final values.
+      const offset = cards.length + Math.max(...slots)
+      await transaction.execute(sql`update ${card} set "rank" = "rank" + ${offset} where ${eq(card.projectId, projectId)}`)
+      const rankCase = sql.join(cards.map(item => sql`when ${card.id} = ${item.id} then ${newRanks.get(item.id)!}`), sql.raw(' '))
+      await transaction.execute(sql`update ${card} set "rank" = case ${rankCase} else "rank" end where ${eq(card.projectId, projectId)}`)
+      await transaction.update(card).set({ backlogSection: destinationKey!, updatedAt: now }).where(inArray(card.id, [...heldIds]))
+
+      await transaction.insert(domainEvent).values(held.map(item => cardMovedEventSchema.parse({
+        id: randomUUID(),
+        type: 'card.moved',
+        version: 1,
+        actorId,
+        projectId,
+        aggregateType: 'card',
+        aggregateId: item.id,
+        payload: {
+          key: `${owned!.prefix}-${item.number}`,
+          previousBacklogSection: key,
+          backlogSection: destinationKey,
+          previousRank: item.rank,
+          rank: newRanks.get(item.id)!
+        },
+        occurredAt: now
+      })))
+    }
+
+    await transaction.insert(domainEvent).values(sectionDeletedEventSchema.parse({
+      id: randomUUID(),
+      type: 'section.deleted',
+      version: 1,
+      actorId,
+      projectId,
+      aggregateType: 'section',
+      aggregateId: key,
+      payload: {
+        key,
+        name: deleted.name,
+        ...(destination ? { destinationKey: destination.key, destinationName: destination.name } : {}),
+        movedCards: held.length
+      },
+      occurredAt: now
+    }))
+
+    return { items: remaining, movedCards: held.length }
   })
 }
