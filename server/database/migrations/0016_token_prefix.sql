@@ -1,0 +1,1 @@
+ALTER TABLE "personal_access_token" ADD COLUMN "prefix" varchar(12);

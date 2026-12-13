@@ -45,9 +45,10 @@ async function requireProjectAccess(event: RequestEvent, token: Token) {
   }
 }
 
-export async function requireUser(event: RequestEvent, resource?: 'project-list'): Promise<{ id: string, readableProjectIds?: string[] }> {
+export async function requireUser(event: RequestEvent, resource?: 'project-list' | 'session'): Promise<{ id: string, readableProjectIds?: string[] }> {
   const token = event.context.apiToken
   if (token) {
+    if (resource === 'session') throw apiError(403, 'Forbidden')
     if (resource === 'project-list') {
       const readableProjectIds = token.projects.filter(scope => scope.read).map(scope => scope.projectId)
       return { id: token.ownerId, readableProjectIds }

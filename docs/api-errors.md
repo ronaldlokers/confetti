@@ -24,4 +24,4 @@ A request with an empty card title returns HTTP 400.
 | 422 | `validation` | The input breaks a business rule |
 | 5xx | `internal_error` | Unexpected failure with internal details withheld |
 
-An explicit bearer credential takes precedence over session cookies. Listing projects returns only readable projects. A token cannot create a project. A read or write outside its scope on its owner's project returns 403. Requests for another owner's project return 404 for both clients.
+An explicit bearer credential takes precedence over session cookies. Listing projects returns only readable projects. Creating projects and managing tokens require a browser session. A read or write outside its scope on its owner's project returns 403. Requests for another owner's project return 404 for both clients.

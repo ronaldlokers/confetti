@@ -45,7 +45,7 @@ test('stores only the digest and resolves the exact capabilities for each owned 
   expect(secret).toMatch(/^cft_[A-Za-z0-9_-]{43}$/)
   const [row] = await database.select().from(personalAccessToken).where(eq(personalAccessToken.id, id))
   expect(row).toEqual({
-    id, ownerId, name: 'Backlog export', expiresAt: input.expiresAt,
+    id, ownerId, name: 'Backlog export', prefix: secret.slice(0, 12), expiresAt: input.expiresAt,
     tokenHash: createHash('sha256').update(secret).digest('hex'),
     createdAt: expect.any(Date), lastUsedAt: null, revokedAt: null
   })

@@ -1,0 +1,189 @@
+import { randomUUID } from 'node:crypto'
+import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
+import { eq } from 'drizzle-orm'
+import { expect, test } from 'vitest'
+
+import { user } from '#server/database/schema/auth'
+import { project } from '#server/database/schema/project'
+import { createDefaultSections } from '#server/services/projects/sections'
+import { setupE2e } from '~~/test/e2e'
+import { database, registerCleanup, type CreatedRows } from '~~/test/e2e-cleanup'
+import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+
+let rows: CreatedRows = {}
+registerCleanup(() => {
+  const created = rows
+  rows = {}
+  return created
+})
+
+await setupE2e()
+
+async function open(path: string) {
+  const page = await createPage('/login')
+  const account = await createTestAccount()
+  rows.email = account.email
+  await loginTestAccount(page, account)
+  const [owner] = await database.select().from(user).where(eq(user.email, account.email))
+  rows.userId = owner!.id
+  rows.projectId = randomUUID()
+  await database.insert(project).values({ id: rows.projectId, ownerId: owner!.id, name: 'Field Guide', prefix: 'FG' })
+  await createDefaultSections(database, rows.projectId)
+  const url = new URL(path, page.url()).href
+  await page.goto(url)
+  await waitForHydration(page, url, 'hydration')
+  page.setDefaultTimeout(5000)
+  return { page, account, base: new URL('/api/v1/', url).href }
+}
+
+test('updates the display name in the sidebar and activity and navigates account links by keyboard', { timeout: 30000 }, async () => {
+  const { page, account, base } = await open('/')
+  const response = await page.request.post(base + `projects/${rows.projectId}/cards`, { data: { title: 'First issue' } })
+  expect(response.status()).toBe(201)
+  expect(await page.getByRole('link', { name: 'API tokens' }).count()).toBe(0)
+  await page.getByRole('button', { name: account.name + ' Account' }).press('Enter')
+  expect(await page.getByRole('menuitem', { name: 'API tokens' }).count()).toBe(0)
+  await page.getByRole('menuitem', { name: 'Account' }).press('Enter')
+  const nav = page.getByRole('navigation', { name: 'Account' })
+  await nav.waitFor()
+  expect(await nav.locator('[aria-current=page]').innerText()).toBe('Profile')
+  for (const theme of ['Dark', 'Light']) {
+    const button = page.getByRole('button', { name: theme, exact: true })
+    await button.click()
+    await expect.poll(() => button.getAttribute('aria-pressed')).toBe('true')
+    expect(await page.locator('html').evaluate(el => el.classList.contains('dark'))).toBe(theme === 'Dark')
+  }
+  const appearance = await page.getByText('Appearance', { exact: true }).boundingBox()
+  const shortcuts = await page.getByText('Single-key shortcuts', { exact: true }).boundingBox()
+  expect(shortcuts?.x).toBe(appearance?.x)
+  const email = page.getByLabel('Email address')
+  expect(await email.inputValue()).toBe(account.email)
+  expect(await email.isEditable()).toBe(false)
+  const field = page.getByLabel('Display name')
+  await field.fill('   ')
+  await field.press('Enter')
+  await page.getByText('Enter a name between 1 and 100 characters.').waitFor()
+  await field.fill('  New Name  ')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  const menu = page.getByRole('button', { name: 'New Name' })
+  await menu.waitFor()
+  const events = await page.request.get(base + 'cards/FG-1/events')
+  expect(await events.json()).toMatchObject([{ actor: { name: 'New Name' } }])
+  await nav.getByRole('link', { name: 'API tokens' }).press('Enter')
+  await expect.poll(() => nav.locator('[aria-current=page]').innerText()).toBe('API tokens')
+  await menu.click()
+  await page.getByRole('menuitem', { name: 'Account' }).click()
+  await field.waitFor()
+  expect(await field.inputValue()).toBe('New Name')
+})
+
+test('creates a scoped token, shows the secret once and confirms revocation', { timeout: 30000 }, async () => {
+  const { page, base } = await open('/account/tokens')
+  await page.context().grantPermissions(['clipboard-write', 'clipboard-read'])
+  await page.getByRole('button', { name: 'New token' }).click()
+  const dialog = page.getByRole('dialog')
+  const expiration = dialog.getByRole('combobox')
+  expect(await expiration.inputValue()).toBe('90')
+  expect(await expiration.locator('option').allTextContents()).toEqual(['7 days', '30 days', '90 days', '180 days', '1 year', 'Custom date'])
+  await dialog.getByLabel('Token name').fill('Reports')
+  const create = dialog.getByRole('button', { name: 'Create token' })
+  expect(await create.isDisabled()).toBe(true)
+  await dialog.getByRole('checkbox', { name: 'Read Field Guide' }).check()
+  await expiration.selectOption('custom')
+  const future = new Date().getFullYear() + 2 + '-06-01'
+  await dialog.getByLabel('Expiration date').fill(future)
+  await create.click()
+  const secret = await dialog.getByRole('textbox', { name: 'Token created' }).inputValue()
+  expect(secret.startsWith('cft_')).toBe(true)
+  await page.getByRole('button', { name: 'Copy' }).click()
+  await page.getByRole('button', { name: 'Copied' }).waitFor()
+  expect(await page.evaluate(async value => await navigator.clipboard.readText() === value, secret)).toBe(true)
+  await dialog.getByRole('button', { name: 'I’ve saved it' }).click()
+  await dialog.waitFor({ state: 'detached' })
+  const table = page.getByRole('table')
+  await table.getByText('Field Guide').waitFor()
+  expect(await table.getByText('Read', { exact: true }).count()).toBe(1)
+  expect(await page.getByRole('textbox', { name: 'Token created' }).count()).toBe(0)
+  expect((await page.locator('body').innerText()).includes(secret.slice(0, 12))).toBe(false)
+  const [created] = await (await page.request.get(base + 'tokens')).json()
+  expect(Date.parse(created.expiresAt)).toBeGreaterThan(Date.now() + 365 * 86400000)
+  const headers = { authorization: `Bearer ${secret}` }
+  expect((await page.request.get(base + 'projects', { headers })).status()).toBe(200)
+  await page.reload()
+  await page.getByRole('table').getByText('Reports', { exact: true }).waitFor()
+  expect((await page.content()).includes(secret)).toBe(false)
+  await page.getByRole('button', { name: 'Revoke' }).click()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Revoke' }).click()
+  await dialog.getByRole('button', { name: 'Revoke' }).click()
+  await page.getByText('Revoked', { exact: true }).waitFor()
+  expect((await page.request.get(base + 'projects', { headers })).status()).toBe(401)
+})
+
+test('only sessions can manage their own tokens and metadata never includes credentials', { timeout: 30000 }, async () => {
+  const { page, base } = await open('/account')
+  const api = page.request
+  const url = base + 'tokens'
+  const projectId = rows.projectId!
+  const data = {
+    name: 'Reports',
+    expiresAt: new Date(Date.now() + 730 * 86400000).toISOString(),
+    projects: [{ projectId, read: true, write: false }]
+  }
+  expect((await fetch(url)).status).toBe(401)
+  const invalid = await api.post(new URL('/api/auth/update-user', base).href, {
+    headers: { origin: new URL(base).origin }, data: { name: '  ' }
+  })
+  expect(invalid.status()).toBe(400)
+  for (const changes of [
+    { name: ' ' }, { expiresAt: undefined }, { expiresAt: 'bad' }, { expiresAt: new Date(0).toISOString() },
+    { projects: [] }, { projects: [{ projectId, read: false, write: false }] }
+  ]) {
+    expect((await api.post(url, { data: { ...data, ...changes } })).status()).toBe(400)
+  }
+  const created = await api.post(url, { data })
+  expect(created.status()).toBe(201)
+  expect(created.headers()['cache-control']).toContain('no-store')
+  const { id, secret } = await created.json()
+  const headers = { authorization: `Bearer ${secret}` }
+  expect((await api.get(url, { headers })).status()).toBe(403)
+  expect((await api.post(url, { headers, data })).status()).toBe(403)
+  expect((await api.delete(url + '/' + id, { headers })).status()).toBe(403)
+  expect((await api.get(base + 'projects', { headers })).status()).toBe(200)
+  const list = await api.get(url)
+  expect(list.headers()['cache-control']).toContain('no-store')
+  expect(await list.json()).toEqual([{
+    id, name: data.name, expiresAt: data.expiresAt, prefix: secret.slice(0, 12),
+    createdAt: expect.any(String), lastUsedAt: expect.any(String), revokedAt: null,
+    projects: [{ ...data.projects[0], prefix: 'FG', name: 'Field Guide' }]
+  }])
+  const other = await createTestAccount()
+  try {
+    await loginTestAccount(page, other)
+    expect(await (await api.get(url)).json()).toEqual([])
+    expect((await api.post(url, { data })).status()).toBe(404)
+    expect((await api.delete(url + '/' + id)).status()).toBe(404)
+    expect((await api.get(base + 'projects', { headers })).status()).toBe(200)
+  } finally {
+    await database.delete(user).where(eq(user.email, other.email))
+  }
+})
+
+test('issues tokens with each preset expiration', { timeout: 30000 }, async () => {
+  const { page } = await open('/account/tokens')
+  const dialog = page.getByRole('dialog')
+  for (const preset of ['90', '7', '30', '180', 'year']) {
+    await page.getByRole('button', { name: 'New token' }).click()
+    await dialog.getByLabel('Token name').fill('Preset ' + preset)
+    await dialog.getByRole('checkbox', { name: 'Read Field Guide' }).check()
+    if (preset !== '90') await dialog.getByRole('combobox').selectOption(preset)
+    const request = page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/api/v1/tokens'))
+    await dialog.getByRole('button', { name: 'Create token' }).click()
+    const days = (Date.parse((await request).postDataJSON().expiresAt) - Date.now()) / 86400000
+    if (preset === 'year') expect([365, 366]).toContain(Math.round(days))
+    else expect(Math.round(days)).toBe(Number(preset))
+    await dialog.getByRole('button', { name: 'I’ve saved it' }).click()
+    await dialog.waitFor({ state: 'detached' })
+  }
+})
