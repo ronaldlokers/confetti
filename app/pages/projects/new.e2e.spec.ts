@@ -66,7 +66,7 @@ describe('create project page', { timeout: 30000 }, async () => {
     const account = await createTestAccount({ name: 'Project Owner' })
     registeredEmail = account.email
     await loginTestAccount(page, account)
-    await page.goto(new URL('/', page.url()).href)
+    await page.goto(new URL('/', page.url()).href, { waitUntil: 'hydration' })
 
     const newProjectLink = page
       .getByRole('navigation', { name: 'Main navigation' })
@@ -117,7 +117,7 @@ describe('create project page', { timeout: 30000 }, async () => {
 
     expect(created).toEqual({ name: 'Confetti', prefix: 'CF' })
 
-    await page.goto(new URL('/projects/new', page.url()).href)
+    await page.goto(new URL('/projects/new', page.url()).href, { waitUntil: 'hydration' })
     await page.getByLabel('Project name').fill('Another project')
     await page.getByLabel('Key prefix').fill('CF')
     await page.getByRole('button', { name: 'Create project' }).click()
@@ -136,7 +136,7 @@ describe('create project page', { timeout: 30000 }, async () => {
     const account = await createTestAccount()
     registeredEmail = account.email
     await loginTestAccount(page, account)
-    await page.goto(new URL('/projects/new', page.url()).href)
+    await page.goto(new URL('/projects/new', page.url()).href, { waitUntil: 'hydration' })
 
     const prefix = page.getByLabel('Key prefix')
     const preview = page.locator('[data-key-preview]')
@@ -178,7 +178,7 @@ describe('create project page', { timeout: 30000 }, async () => {
     await loginTestAccount(page, account)
     const [owner] = await database.select({ id: user.id }).from(user).where(eq(user.email, account.email))
     await database.insert(project).values({ ownerId: owner!.id, name: 'First', prefix: 'CD' })
-    await page.goto(new URL('/projects/new', page.url()).href)
+    await page.goto(new URL('/projects/new', page.url()).href, { waitUntil: 'hydration' })
 
     await expect.poll(() => page.getByText('Prefixes in use: CD').isVisible()).toBe(true)
     await page.getByLabel('Project name').fill('Confetti docs')
@@ -191,7 +191,7 @@ describe('create project page', { timeout: 30000 }, async () => {
     registeredEmail = account.email
     await loginTestAccount(page, account)
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto(new URL('/projects/new', page.url()).href)
+    await page.goto(new URL('/projects/new', page.url()).href, { waitUntil: 'hydration' })
     await page.getByLabel('Project name').fill('Confetti docs')
 
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -208,7 +208,7 @@ describe('create project page', { timeout: 30000 }, async () => {
     const account = await createTestAccount()
     registeredEmail = account.email
     await loginTestAccount(page, account)
-    await page.goto(new URL('/projects/new', page.url()).href)
+    await page.goto(new URL('/projects/new', page.url()).href, { waitUntil: 'hydration' })
 
     const input = page.getByLabel('Project name')
     await input.focus()

@@ -110,6 +110,7 @@ test('creates a scoped token, shows the secret once and confirms revocation', { 
   const headers = { authorization: `Bearer ${secret}` }
   expect((await page.request.get(base + 'projects', { headers })).status()).toBe(200)
   await page.reload()
+  await waitForHydration(page, page.url(), 'hydration')
   await page.getByRole('table').getByText('Reports', { exact: true }).waitFor()
   expect((await page.content()).includes(secret)).toBe(false)
   await page.getByRole('button', { name: 'Revoke' }).click()
@@ -120,6 +121,7 @@ test('creates a scoped token, shows the secret once and confirms revocation', { 
   const empty = page.getByText('No API tokens', { exact: true })
   await empty.waitFor()
   await page.reload()
+  await waitForHydration(page, page.url(), 'hydration')
   await empty.waitFor()
   expect(await table.count()).toBe(0)
   expect((await page.request.get(base + 'projects', { headers })).status()).toBe(401)

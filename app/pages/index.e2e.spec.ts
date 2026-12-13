@@ -53,7 +53,7 @@ describe('project list', { timeout: 30000 }, async () => {
     const otherOwner = await createTestAccount({ name: 'Other Owner' })
     emails.push(owner.email, otherOwner.email)
     await loginTestAccount(page, owner)
-    await page.goto(new URL('/', page.url()).href)
+    await page.goto(new URL('/', page.url()).href, { waitUntil: 'hydration' })
 
     await expect.poll(
       () => page.getByRole('heading', { name: 'No projects yet' }).isVisible()
@@ -75,6 +75,7 @@ describe('project list', { timeout: 30000 }, async () => {
     projectIds.push(...created.map(project => project.id))
 
     await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
 
     const projectLink = page.getByRole('link', { name: /Visible project VP/ })
     await expect.poll(() => projectLink.isVisible()).toBe(true)
@@ -146,7 +147,7 @@ describe('project list', { timeout: 30000 }, async () => {
       projectId: counted!.id, number: 6, rank: 6, type: 'task', parentCardId: inProgress!.id, title: 'A task', status: 'done', updatedAt
     })
 
-    await page.goto(new URL('/', page.url()).href)
+    await page.goto(new URL('/', page.url()).href, { waitUntil: 'hydration' })
     const row = page.locator('[data-project="CT"]')
     await expect.poll(() => row.isVisible()).toBe(true)
 
@@ -186,7 +187,7 @@ describe('project list', { timeout: 30000 }, async () => {
     await createDefaultSections(database, created!.id)
     await database.insert(card).values({ projectId: created!.id, number: 1, rank: 1, title: 'A card with a very long title that has to truncate on a phone', status: 'in_progress' })
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto(new URL('/', page.url()).href)
+    await page.goto(new URL('/', page.url()).href, { waitUntil: 'hydration' })
 
     const row = page.locator('[data-project="LONG"]')
     await expect.poll(() => row.isVisible()).toBe(true)
@@ -204,7 +205,7 @@ describe('project list', { timeout: 30000 }, async () => {
     const account = await createTestAccount()
     emails.push(account.email)
     await loginTestAccount(page, account)
-    await page.goto(new URL('/', page.url()).href)
+    await page.goto(new URL('/', page.url()).href, { waitUntil: 'hydration' })
 
     const navigation = page.getByRole('navigation', { name: 'Main navigation' })
     const sidebar = navigation.locator('xpath=ancestor::div[contains(@class, "border-e")][1]')

@@ -85,7 +85,7 @@ describe('card details epic', async () => {
   test('explains an empty epic and offers the add control', { timeout: 60_000 }, async () => {
     const { page, projectId: id } = await seed()
     await database.insert(card).values({ projectId: id, number: 1, rank: 1, title: 'Empty epic', type: 'epic' })
-    await page.goto(new URL('/cards/CF-1', page.url()).href)
+    await page.goto(new URL('/cards/CF-1', page.url()).href, { waitUntil: 'hydration' })
     const issues = page.locator('[data-card-epic-issues]')
     await expect.poll(() => issues.getByText('No issues are linked to this epic yet. Use + to add one or create a new one.').isVisible()).toBe(true)
     expect(await issues.locator('ol').count()).toBe(0)
@@ -113,6 +113,7 @@ describe('card details epic', async () => {
     expect((await epicOf(id, 6)).epicId).toBe(epicId)
 
     await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
     await expect.poll(() => issues.getByRole('link', { name: 'CF-6 Needle in another epic, To do' }).isVisible()).toBe(true)
   })
 
@@ -132,6 +133,7 @@ describe('card details epic', async () => {
     expect(created).toEqual([{ epicId, backlogSection: 'inbox', type: 'issue' }])
 
     await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
     await expect.poll(() => issues.getByRole('link', { name: 'CF-7 Brand new issue, To do' }).isVisible()).toBe(true)
   })
 

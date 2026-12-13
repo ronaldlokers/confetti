@@ -1,4 +1,4 @@
-import { createPage } from '@nuxt/test-utils/e2e'
+import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
@@ -44,7 +44,7 @@ describe('backlog panel', async () => {
       { projectId, number: 2, rank: 2, title: 'No subtasks here' }
     ])
 
-    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
     const title = page.locator('[data-card-key="CF-1"]')
     const subtaskCell = title.locator('xpath=ancestor::td/following-sibling::td[1]')
     const icon = subtaskCell.locator('[class*="subtask"]')
@@ -61,6 +61,7 @@ describe('backlog panel', async () => {
     await page.getByRole('button', { name: 'Close card details' }).click()
     await page.waitForURL(url => !url.searchParams.has('card'))
     await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
     await expect.poll(() => icon.isVisible()).toBe(true)
     const emptySubtaskCell = page.locator('[data-card-key="CF-2"]')
       .locator('xpath=ancestor::td/following-sibling::td[1]')
@@ -97,7 +98,7 @@ describe('backlog panel', async () => {
     ])
 
     await page.setViewportSize({ width: 1280, height: 800 })
-    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
     const list = page.locator('[data-backlog-list]')
     const listWidth = async () => Math.round((await list.boundingBox())?.width ?? 0)
     const link = list.locator('a[data-card-key="CF-1"]')
@@ -151,7 +152,7 @@ describe('backlog panel', async () => {
       { projectId, number: 2, rank: 2, title: 'Second ready', backlogSection: 'ready' }
     ])
     await page.setViewportSize({ width: 1600, height: 900 })
-    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
     const list = page.locator('[data-backlog-list]')
     const editor = list.locator('[data-card-row="CF-1"] textarea')
 
@@ -186,6 +187,7 @@ describe('backlog panel', async () => {
     expect(await list.locator('[data-card-row="CF-2"] textarea').count()).toBe(0)
 
     await page.reload()
+    await waitForHydration(page, page.url(), 'hydration')
     await expect.poll(() => list.locator('a[data-card-key="CF-1"]').textContent()).toContain('First renamed')
   })
 
@@ -209,7 +211,7 @@ describe('backlog panel', async () => {
       { projectId, number: 3, rank: 3, title: 'Third ready', backlogSection: 'ready' }
     ])
     await page.setViewportSize({ width: 1600, height: 900 })
-    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
     const list = page.locator('[data-backlog-list]')
     const docked = page.locator('[data-card-panel-docked]')
     await list.locator('a[data-card-key="CF-1"]').click()
@@ -265,7 +267,7 @@ describe('backlog panel', async () => {
     })
 
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto(new URL(`/projects/${projectId}/backlog?card=CF-1`, page.url()).href)
+    await page.goto(new URL(`/projects/${projectId}/backlog?card=CF-1`, page.url()).href, { waitUntil: 'hydration' })
     const dialog = page.getByRole('dialog')
     const tasks = dialog.locator('[data-card-tasks]')
     await tasks.waitFor()
