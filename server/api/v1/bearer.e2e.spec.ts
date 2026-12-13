@@ -8,6 +8,7 @@ import { personalAccessToken } from '#server/database/schema/personal-access-tok
 import { project } from '#server/database/schema/project'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { createToken, revokeToken } from '#server/services/tokens/personal-access-tokens'
+import { apiErrorSchema } from '#shared/contracts/api-error'
 import { setupE2e } from '~~/test/e2e'
 import { database, registerCleanup, type CreatedRows } from '~~/test/e2e-cleanup'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
@@ -37,17 +38,18 @@ async function seed() {
   return { account, ownerId, projectId, issue }
 }
 
-function request(secret: string, path: string, method = 'GET', body?: object) {
+function request(credentials: string | Record<string, string>, path: string, method = 'GET', body?: object) {
+  const headers = typeof credentials === 'string' ? { authorization: `Bearer ${credentials}` } : credentials
   return fetch(new URL('/api/v1/' + path, inject('e2eHost')), {
     method,
-    headers: { 'authorization': `Bearer ${secret}`, 'content-type': 'application/json' },
+    headers: { ...headers, 'content-type': 'application/json' },
     body: JSON.stringify(body)
   })
 }
 
-describe('project-scoped bearer credentials', async () => {
-  await setupE2e()
+await setupE2e()
 
+describe('project-scoped bearer credentials', () => {
   test('rejects invalid, expired, revoked and query credentials even with a session', async () => {
     const { account, ownerId, projectId, issue } = await seed()
     const token = await issue(true, false)
@@ -96,6 +98,90 @@ describe('project-scoped bearer credentials', async () => {
       expect((await request(reader, 'cards/CF-1', 'DELETE')).status).toBe(403)
     } finally {
       await database.delete(project).where(eq(project.id, other))
+    }
+  })
+})
+
+describe('v1 session and bearer parity', () => {
+  test('applies the same validation, business rules and visibility to every route', { timeout: 30_000 }, async () => {
+    const { account, projectId, issue } = await seed()
+    const { secret } = await issue(true, true)
+    const page = await createPage('/login')
+    await loginTestAccount(page, account)
+    const cookie = (await page.context().cookies()).map(item => `${item.name}=${item.value}`).join('; ')
+
+    const client = (headers: Record<string, string>) => async (method: string, path: string, body?: object) => {
+      const response = await request(headers, path, method, body)
+      expect(response.headers.get('content-type')).toContain('application/json')
+      const data = await response.json()
+      if (!response.ok) apiErrorSchema.parse(data)
+      return { status: response.status, data }
+    }
+    const session = client({ cookie })
+    const bearer = client({ authorization: `Bearer ${secret}` })
+    async function both(method: string, path: string, status: number, body?: object) {
+      const expected = await session(method, path, body)
+      expect(expected.status, `${method} ${path}`).toBe(status)
+      expect(await bearer(method, path, body), `${method} ${path}`).toEqual(expected)
+      return expected.data
+    }
+
+    const base = `projects/${projectId}`
+    const sections = `${base}/sections`
+    const card = 'cards/CF-1'
+    const duplicate = { name: 'Duplicate', prefix: 'CF' }
+    expect(await client({})('GET', 'projects')).toEqual({
+      status: 401, data: { error: { code: 'unauthenticated', message: 'Unauthorized' } }
+    })
+    // Only a session can create a project. Tokens always require an existing project.
+    expect(await session('POST', 'projects', duplicate)).toMatchObject({ status: 409, data: { error: { code: 'conflict' } } })
+    expect(await bearer('POST', 'projects', duplicate)).toMatchObject({ status: 403, data: { error: { code: 'forbidden' } } })
+
+    expect(await session('POST', `${base}/cards`, { title: 'First' })).toMatchObject({ status: 201 })
+    expect(await bearer('PATCH', card, { title: 'Edited' })).toMatchObject({ status: 200 })
+    for (const path of ['projects', base, sections, card, `${card}/events`, ...[
+      'cards', 'board/cards', 'epics', 'overview', 'timeline', 'past-sprints'
+    ].map(route => `${base}/${route}`)]) {
+      await both('GET', path, 200)
+    }
+
+    expect(await both('POST', `${base}/cards`, 400, { title: '' })).toMatchObject({
+      error: { code: 'validation', details: [{ path: ['title'] }] }
+    })
+    await both('POST', `${base}/epics`, 400, {})
+    await both('PATCH', `${base}/mode`, 400, { mode: 'unknown' })
+    await both('PATCH', `${base}/board`, 422, { sectionKey: 'missing' })
+    expect(await both('PATCH', `${base}/backlog/cards`, 409, {
+      fromSection: 'inbox', toSection: 'inbox', cardKeys: ['CF-1']
+    })).toMatchObject({ error: { code: 'conflict' } })
+
+    await both('POST', sections, 422, { name: 'Sprint', type: 'sprint' })
+    await both('PATCH', `${sections}/missing`, 404, { name: 'Renamed' })
+    await both('PATCH', `${sections}/ready/position`, 422, { beforeKey: null })
+    await both('PATCH', `${sections}/inbox/type`, 422, { type: 'sprint' })
+    await both('POST', `${sections}/ready/start`, 422, { endDate: '2099-12-01' })
+    await both('POST', `${sections}/ready/complete`, 422, {})
+    await both('DELETE', `${sections}/inbox`, 422)
+
+    await both('GET', 'cards/invalid', 404)
+    await both('PATCH', card, 400, {})
+    await both('PATCH', `${card}/epic`, 422, { epicKey: 'CF-99' })
+    await both('PATCH', `${card}/position`, 422, { backlogSection: 'missing', beforeCardKey: null })
+    await both('POST', 'cards/CF-99/tasks', 404, { title: 'Task' })
+    await both('PATCH', `${card}/tasks/position`, 404, { beforeTaskKey: null })
+    await both('DELETE', card, 404)
+
+    const other = randomUUID()
+    await database.insert(user).values({ id: other, name: 'Other', email: `${other}@example.com` })
+    try {
+      const id = randomUUID()
+      await database.insert(project).values({ id, ownerId: other, name: 'Private', prefix: 'PRIV' })
+      expect(await both('GET', `projects/${id}`, 404)).toMatchObject({ error: { code: 'not_found' } })
+      await both('POST', `projects/${id}/cards`, 404, { title: 'Denied' })
+      await both('GET', 'cards/PRIV-1', 404)
+    } finally {
+      await database.delete(project).where(eq(project.ownerId, other))
+      await database.delete(user).where(eq(user.id, other))
     }
   })
 })

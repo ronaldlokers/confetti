@@ -127,11 +127,11 @@ describe('reordering backlog sections', async () => {
     const answers = await page.evaluate(async (id) => {
       const send = async (key: string, beforeKey: string | null) => {
         const response = await fetch(`/api/v1/projects/${id}/sections/${key}/position`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ beforeKey }) })
-        return { status: response.status, message: (await response.json().catch(() => ({}))).statusMessage }
+        return { status: response.status, error: (await response.json()).error }
       }
       return { above: await send('inbox', 'ready'), pinned: await send('ready', null), unknown: await send('inbox', 'nope'), missing: await send('nope', null) }
     }, projectId)
-    expect(answers.above).toEqual({ status: 422, message: 'The section that feeds the board stays at the top' })
+    expect(answers.above).toEqual({ status: 422, error: { code: 'validation', message: 'The section that feeds the board stays at the top' } })
     expect(answers.pinned).toEqual(answers.above)
     expect(answers.unknown.status).toBe(422)
     expect(answers.missing.status).toBe(404)

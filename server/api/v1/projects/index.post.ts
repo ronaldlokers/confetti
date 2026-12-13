@@ -1,5 +1,4 @@
 import {
-  createError,
   defineEventHandler,
   readValidatedBody,
   setResponseStatus
@@ -10,6 +9,7 @@ import {
   createProject,
   ProjectPrefixConflictError
 } from '#server/services/projects/create-project'
+import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
 import { createProjectSchema, projectResponseSchema } from '#shared/contracts/project'
 
@@ -22,11 +22,7 @@ export default defineEventHandler(async (event) => {
     created = await createProject(useDatabase(), user.id, input)
   } catch (error) {
     if (error instanceof ProjectPrefixConflictError) {
-      throw createError({
-        status: 409,
-        statusText: 'Conflict',
-        message: error.message
-      })
+      throw apiError(409, error.message)
     }
 
     throw error

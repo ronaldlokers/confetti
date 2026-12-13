@@ -1,7 +1,8 @@
-import { createError, defineEventHandler, getQuery, getRouterParam } from 'nuxt/server'
+import { defineEventHandler, getQuery, getRouterParam } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
 import { deleteSection, SectionDestinationError, SectionProtectedError } from '#server/services/projects/sections'
+import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
 import { projectResponseSchema } from '#shared/contracts/project'
 import { closeSectionInputSchema, sectionListResponseSchema, sectionResponseSchema } from '#shared/contracts/section'
@@ -12,13 +13,13 @@ export default defineEventHandler(async (event) => {
   const key = sectionResponseSchema.shape.key.safeParse(getRouterParam(event, 'key'))
 
   if (!projectId.success || !key.success) {
-    throw createError({ statusCode: 404, statusMessage: 'Section not found' })
+    throw apiError(404, 'Section not found')
   }
 
   const input = closeSectionInputSchema.safeParse(getQuery(event))
 
   if (!input.success) {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid destination' })
+    throw apiError(400, 'Invalid destination')
   }
 
   let deleted
@@ -27,13 +28,13 @@ export default defineEventHandler(async (event) => {
     deleted = await deleteSection(useDatabase(), user.id, projectId.data, key.data, input.data)
   } catch (error) {
     if (error instanceof SectionProtectedError || error instanceof SectionDestinationError) {
-      throw createError({ statusCode: 422, statusMessage: error.message })
+      throw apiError(422, error.message)
     }
     throw error
   }
 
   if (!deleted) {
-    throw createError({ statusCode: 404, statusMessage: 'Section not found' })
+    throw apiError(404, 'Section not found')
   }
 
   return { ...sectionListResponseSchema.parse({ items: deleted.items }), movedCards: deleted.movedCards }

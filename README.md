@@ -25,7 +25,9 @@ pnpm dev
 
 Routes under `/api/v1/` accept a browser session or an `Authorization: Bearer <personal-access-token>` header. The header takes precedence over cookies. Invalid, expired, revoked or query-string credentials return `401`.
 
-Read and write permissions are independent per project. The project list includes only readable projects. Access outside a token’s scope returns `403`. Creating a project requires a session.
+Read and write permissions are independent per project. The project list includes only readable projects. Access to an owned project outside a token’s scope returns `403`. Projects belonging to other owners return `404`. Creating a project requires a session.
+
+See [API errors](docs/api-errors.md) for the JSON response format and stable error codes.
 
 ## Checks
 

@@ -1,5 +1,4 @@
 import {
-  createError,
   defineEventHandler,
   getRouterParam,
   readValidatedBody,
@@ -14,6 +13,7 @@ import {
 } from '#server/services/cards/create-card'
 import { CardEpicValidationError } from '#server/services/cards/update-card-epic'
 import { SectionNotFoundError } from '#server/services/projects/sections'
+import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
 import { cardResponseSchema, createCardSchema } from '#shared/contracts/card'
 
@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
   const projectId = z.uuid().safeParse(getRouterParam(event, 'id'))
 
   if (!projectId.success) {
-    throw createError({ statusCode: 404, statusMessage: 'Project not found' })
+    throw apiError(404, 'Project not found')
   }
 
   const input = await readValidatedBody(event, createCardSchema)
@@ -32,15 +32,15 @@ export default defineEventHandler(async (event) => {
     created = await createCard(useDatabase(), user.id, projectId.data, input)
   } catch (error) {
     if (error instanceof CardProjectNotFoundError) {
-      throw createError({ statusCode: 404, statusMessage: error.message })
+      throw apiError(404, error.message)
     }
 
     if (error instanceof SectionNotFoundError) {
-      throw createError({ statusCode: 422, statusMessage: error.message })
+      throw apiError(422, error.message)
     }
 
     if (error instanceof CardEpicValidationError) {
-      throw createError({ statusCode: 422, statusMessage: error.message })
+      throw apiError(422, error.message)
     }
 
     throw error

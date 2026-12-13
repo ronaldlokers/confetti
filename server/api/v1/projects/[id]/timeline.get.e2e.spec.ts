@@ -115,7 +115,7 @@ describe('project timeline API', async () => {
 
     for (const projectId of [id, '1a8c4cb2-bcaa-45e9-930b-81a46cc86319', 'not-a-uuid']) {
       const response = await requestTimeline(otherPage, projectId)
-      expect(response).toMatchObject({ status: 404, body: { statusMessage: 'Project not found' } })
+      expect(response).toMatchObject({ status: 404, body: { error: { code: 'not_found', message: 'Project not found' } } })
       expect(JSON.stringify(response.body)).not.toContain('Change 1')
     }
   })
@@ -226,7 +226,7 @@ describe('project timeline API', async () => {
     'rejects the invalid query %s',
     async (query) => {
       const { id } = await createProject(owner.id)
-      expect(await requestTimeline(ownerPage, id, `?${query}`)).toMatchObject({ status: 400, body: { statusMessage: 'Invalid timeline query' } })
+      expect(await requestTimeline(ownerPage, id, `?${query}`)).toMatchObject({ status: 400, body: { error: { code: 'validation', message: 'Invalid timeline query' } } })
     }
   )
 

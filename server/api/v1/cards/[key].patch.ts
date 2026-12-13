@@ -1,5 +1,4 @@
 import {
-  createError,
   defineEventHandler,
   getRouterParam,
   readValidatedBody
@@ -7,6 +6,7 @@ import {
 
 import { useDatabase } from '#server/database'
 import { CardNotFoundError, EpicStatusUpdateError, updateCard } from '#server/services/cards/update-card'
+import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
 import { cardKeySchema, cardResponseSchema, updateCardSchema } from '#shared/contracts/card'
 
@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
   const key = cardKeySchema.safeParse(getRouterParam(event, 'key'))
 
   if (!key.success) {
-    throw createError({ statusCode: 404, statusMessage: 'Card not found' })
+    throw apiError(404, 'Card not found')
   }
 
   const input = await readValidatedBody(event, updateCardSchema)
@@ -25,11 +25,11 @@ export default defineEventHandler(async (event) => {
     updated = await updateCard(useDatabase(), user.id, key.data, input)
   } catch (error) {
     if (error instanceof CardNotFoundError) {
-      throw createError({ statusCode: 404, statusMessage: error.message })
+      throw apiError(404, error.message)
     }
 
     if (error instanceof EpicStatusUpdateError) {
-      throw createError({ statusCode: 422, statusMessage: error.message })
+      throw apiError(422, error.message)
     }
 
     throw error

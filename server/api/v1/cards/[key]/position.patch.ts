@@ -1,5 +1,4 @@
 import {
-  createError,
   defineEventHandler,
   getRouterParam,
   readValidatedBody
@@ -12,6 +11,7 @@ import {
   moveCard
 } from '#server/services/cards/move-card'
 import { SectionNotFoundError } from '#server/services/projects/sections'
+import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
 import { cardKeySchema, cardResponseSchema, moveCardSchema } from '#shared/contracts/card'
 
@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
   const key = cardKeySchema.safeParse(getRouterParam(event, 'key'))
 
   if (!key.success) {
-    throw createError({ statusCode: 404, statusMessage: 'Card not found' })
+    throw apiError(404, 'Card not found')
   }
 
   const input = await readValidatedBody(event, moveCardSchema)
@@ -30,15 +30,15 @@ export default defineEventHandler(async (event) => {
     moved = await moveCard(useDatabase(), user.id, key.data, input)
   } catch (error) {
     if (error instanceof CardNotFoundError) {
-      throw createError({ statusCode: 404, statusMessage: error.message })
+      throw apiError(404, error.message)
     }
 
     if (error instanceof SectionNotFoundError) {
-      throw createError({ statusCode: 422, statusMessage: error.message })
+      throw apiError(422, error.message)
     }
 
     if (error instanceof CardPositionTargetNotFoundError) {
-      throw createError({ statusCode: 422, statusMessage: error.message })
+      throw apiError(422, error.message)
     }
 
     throw error

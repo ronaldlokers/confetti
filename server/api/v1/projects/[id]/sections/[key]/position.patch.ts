@@ -1,7 +1,8 @@
-import { createError, defineEventHandler, getRouterParam, readValidatedBody } from 'nuxt/server'
+import { defineEventHandler, getRouterParam, readValidatedBody } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
 import { moveSection, SectionPinnedError, SectionPositionTargetNotFoundError } from '#server/services/projects/sections'
+import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
 import { projectResponseSchema } from '#shared/contracts/project'
 import { moveSectionInputSchema, sectionListResponseSchema, sectionResponseSchema } from '#shared/contracts/section'
@@ -12,7 +13,7 @@ export default defineEventHandler(async (event) => {
   const key = sectionResponseSchema.shape.key.safeParse(getRouterParam(event, 'key'))
 
   if (!projectId.success || !key.success) {
-    throw createError({ statusCode: 404, statusMessage: 'Section not found' })
+    throw apiError(404, 'Section not found')
   }
 
   const input = await readValidatedBody(event, moveSectionInputSchema)
@@ -22,13 +23,13 @@ export default defineEventHandler(async (event) => {
     items = await moveSection(useDatabase(), user.id, projectId.data, key.data, input)
   } catch (error) {
     if (error instanceof SectionPositionTargetNotFoundError || error instanceof SectionPinnedError) {
-      throw createError({ statusCode: 422, statusMessage: error.message })
+      throw apiError(422, error.message)
     }
     throw error
   }
 
   if (!items) {
-    throw createError({ statusCode: 404, statusMessage: 'Section not found' })
+    throw apiError(404, 'Section not found')
   }
 
   return sectionListResponseSchema.parse({ items })

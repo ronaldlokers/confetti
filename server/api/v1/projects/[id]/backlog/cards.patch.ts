@@ -1,5 +1,4 @@
 import {
-  createError,
   defineEventHandler,
   getRouterParam,
   readValidatedBody
@@ -12,6 +11,7 @@ import {
   moveBacklogCards
 } from '#server/services/cards/move-backlog-cards'
 import { SectionNotFoundError } from '#server/services/projects/sections'
+import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
 import {
   moveBacklogCardsResponseSchema,
@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
   const projectId = projectResponseSchema.shape.id.safeParse(getRouterParam(event, 'id'))
 
   if (!projectId.success) {
-    throw createError({ statusCode: 404, statusMessage: 'Project not found' })
+    throw apiError(404, 'Project not found')
   }
 
   const input = await readValidatedBody(event, moveBacklogCardsSchema)
@@ -34,15 +34,15 @@ export default defineEventHandler(async (event) => {
     movedCards = await moveBacklogCards(useDatabase(), user.id, projectId.data, input)
   } catch (error) {
     if (error instanceof BacklogCardsNotFoundError) {
-      throw createError({ statusCode: 404, statusMessage: error.message })
+      throw apiError(404, error.message)
     }
 
     if (error instanceof SectionNotFoundError) {
-      throw createError({ statusCode: 422, statusMessage: error.message })
+      throw apiError(422, error.message)
     }
 
     if (error instanceof BacklogCardsConflictError) {
-      throw createError({ statusCode: 409, statusMessage: error.message })
+      throw apiError(409, error.message)
     }
 
     throw error

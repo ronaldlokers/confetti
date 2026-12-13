@@ -115,7 +115,7 @@ describe('card timeline API', async () => {
 
     for (const key of ['AUDT-1', 'AUDT-999', 'AUDT-2147483648']) {
       const response = await requestTimeline(otherPage, key)
-      expect(response).toMatchObject({ status: 404, body: { statusMessage: 'Card not found' } })
+      expect(response).toMatchObject({ status: 404, body: { error: { code: 'not_found', message: 'Card not found' } } })
       expect(JSON.stringify(response.body)).not.toContain('Private history')
     }
   })
