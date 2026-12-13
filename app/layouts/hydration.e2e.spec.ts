@@ -24,7 +24,7 @@ describe('hydration on direct page loads', { timeout: 60000 }, async () => {
       if (message.text().includes('Hydration')) warnings.push(message.text())
     })
 
-    for (const path of [`/projects/${projectId}`, `/projects/${projectId}/backlog`, `/projects/${projectId}/board`, `/projects/${projectId}/epics`, '/cards/CF-1']) {
+    for (const path of [`/projects/${projectId}`, `/projects/${projectId}/backlog`, `/projects/${projectId}/board`, `/projects/${projectId}/epics`, `/projects/${projectId}/settings`, '/cards/CF-1']) {
       await page.goto(url(path))
       await waitForHydration(page, path, 'hydration')
       // The sidebar's accordion for the current project is open in the server HTML already.
