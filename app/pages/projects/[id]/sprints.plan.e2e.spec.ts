@@ -353,6 +353,57 @@ describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, 
     expect((await stored(projectId)).find(item => item.key === 'ready')?.state).toBe('completed')
   })
 
+  test('only sprint projects link to an empty history', async () => {
+    const { page, projectId } = await seed()
+    const path = `/projects/${projectId}/backlog`
+    await open(page, path)
+    await expect.poll(() => headings(page)).toEqual(['Ready', 'Refined', 'Inbox'])
+    const link = page.locator('[data-past-sprints-link]')
+    expect(await link.count()).toBe(0)
+    await database.update(project).set({ mode: 'sprints' }).where(eq(project.id, projectId))
+    await open(page, path)
+    await link.click()
+    await page.locator('[data-history-empty]').waitFor()
+    await page.getByRole('link', { name: 'Back to backlog' }).click()
+    await page.waitForURL(`**${path}`)
+  })
+
+  test('Kanban keeps completed sprints, newest first, with their actual dates and links to done cards', async () => {
+    const { page, projectId } = await seed()
+    await database.insert(section).values([
+      { projectId, key: 'older', name: 'Sprint 11', position: 0, type: 'sprint', sprintState: 'completed', startDate: '2026-11-28', completedAt: new Date('2026-12-12T12:00Z') },
+      { projectId, key: 'newer', name: 'Sprint 12', position: 1, type: 'sprint', sprintState: 'completed', startDate: '2026-12-12', endDate: '2026-12-24', completedAt: new Date('2026-12-26T12:00Z') }
+    ])
+    const [finished] = await database.insert(card).values([
+      { projectId, number: 2, rank: 2, title: 'Reorder backlog sections', status: 'done', backlogSection: 'newer' },
+      { projectId, number: 3, rank: 3, title: 'Outside the sprint', status: 'done', backlogSection: 'inbox' }
+    ]).returning()
+    await database.insert(domainEvent).values({
+      type: 'card.updated', version: 1, actorId: rows.userId!, projectId, aggregateType: 'card', aggregateId: finished!.id,
+      payload: { key: 'CF-2', changes: { status: 'done' } }, occurredAt: new Date('2026-12-19T12:00Z')
+    })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await open(page, `/projects/${projectId}/backlog`)
+    await page.locator('[data-past-sprints-link]').click()
+    const sprints = page.locator('[data-past-sprint]')
+    await expect.poll(() => sprints.count()).toBe(2)
+    const newest = sprints.first()
+    expect(await newest.innerText()).toContain('Sprint 12')
+    expect(await newest.innerText()).toContain('1 done card')
+    expect(await newest.locator('time').evaluateAll(nodes => nodes.map(node => node.getAttribute('datetime')))).toEqual([
+      '2026-12-12', '2026-12-26T12:00:00.000Z', '2026-12-19T12:00:00.000Z'
+    ])
+    expect(await newest.getByRole('link').count()).toBe(1)
+    await page.setViewportSize({ width: 390, height: 844 })
+    const older = sprints.last().getByRole('button')
+    expect(await older.getAttribute('aria-expanded')).toBe('false')
+    await older.click()
+    await page.getByText('No done cards remain in this sprint.').waitFor()
+    await newest.getByRole('link').click()
+    await page.waitForURL('**/cards/CF-2')
+  })
+
   test('the API: sprints need sprint mode, Inbox is no sprint, and other owners get 404', async () => {
     const { page, projectId } = await seed()
     let other: CreatedRows = {}
@@ -365,6 +416,8 @@ describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, 
     }, [path, method, body] as const)
 
     try {
+      expect(await send(`${otherPage.projectId}/past-sprints`, 'GET', undefined)).toBe(404)
+      expect(await send('invalid/past-sprints', 'GET', undefined)).toBe(404)
       expect(await send(`${otherPage.projectId}/mode`, 'PATCH', { mode: 'sprints' })).toBe(404)
       expect(await send(`${otherPage.projectId}/sections/refined/type`, 'PATCH', { type: 'sprint' })).toBe(404)
       expect(await storedMode(otherPage.projectId)).toBe('kanban')

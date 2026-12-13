@@ -115,10 +115,11 @@ const sectionColumns = { key: section.key, name: section.name, position: section
 
 /** The names of deleted sections and past sprints, so history can still say where cards used to be. */
 export async function listDeletedSections(database: Pick<Database, 'select'>, projectId: string) {
-  return database
-    .select({ key: section.key, name: section.name })
+  const rows = await database
+    .select({ key: section.key, name: section.name, state: section.sprintState })
     .from(section)
     .where(and(eq(section.projectId, projectId), or(isNotNull(section.deletedAt), eq(section.sprintState, 'completed'))))
+  return rows.map(({ key, name, state }) => state === 'completed' ? { key, name, completed: true } : { key, name })
 }
 
 /**
