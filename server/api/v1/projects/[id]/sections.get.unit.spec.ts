@@ -14,9 +14,9 @@ const projectId = '1a8c4cb2-bcaa-45e9-930b-81a46cc86319'
 const database = {}
 const authenticatedUser = { id: 'user-id' }
 const items = [
-  { key: 'ready', name: 'Ready', position: 0, type: 'list' as const, sprintState: null },
-  { key: 'refined', name: 'Refined', position: 1, type: 'list' as const, sprintState: null },
-  { key: 'inbox', name: 'Inbox', position: 2, type: 'list' as const, sprintState: null }
+  { key: 'ready', name: 'Ready', position: 0, type: 'list' as const, sprintState: null, startDate: null, endDate: null },
+  { key: 'refined', name: 'Refined', position: 1, type: 'list' as const, sprintState: null, startDate: null, endDate: null },
+  { key: 'inbox', name: 'Inbox', position: 2, type: 'list' as const, sprintState: null, startDate: null, endDate: null }
 ]
 
 function createEvent(id = projectId) {

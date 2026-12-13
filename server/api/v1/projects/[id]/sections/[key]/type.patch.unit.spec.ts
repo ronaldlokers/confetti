@@ -33,7 +33,7 @@ beforeEach(() => {
 })
 
 test('changes the type and answers the section', async () => {
-  const changed = { key: 'refined', name: 'Refined', position: 1, type: 'sprint' as const, sprintState: 'planned' as const }
+  const changed = { key: 'refined', name: 'Refined', position: 1, type: 'sprint' as const, sprintState: 'planned' as const, startDate: null, endDate: null }
   vi.mocked(setSectionType).mockResolvedValue(changed)
 
   await expect(handler(createEvent({ type: 'sprint' }))).resolves.toEqual(changed)

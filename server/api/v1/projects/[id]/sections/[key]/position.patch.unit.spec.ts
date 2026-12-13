@@ -16,7 +16,7 @@ vi.mock('#server/utils/require-user', () => ({ requireUser: vi.fn() }))
 const projectId = '1a8c4cb2-bcaa-45e9-930b-81a46cc86319'
 const database = {}
 const authenticatedUser = { id: 'user-id' }
-const items = [{ key: 'inbox', name: 'Inbox', position: 0, type: 'list' as const, sprintState: null }, { key: 'ready', name: 'Ready', position: 1, type: 'list' as const, sprintState: null }]
+const items = [{ key: 'inbox', name: 'Inbox', position: 0, type: 'list' as const, sprintState: null, startDate: null, endDate: null }, { key: 'ready', name: 'Ready', position: 1, type: 'list' as const, sprintState: null, startDate: null, endDate: null }]
 
 function createEvent(body: unknown, id = projectId, key = 'inbox') {
   const req = new Request(`http://localhost/api/v1/projects/${id}/sections/${key}/position`, {

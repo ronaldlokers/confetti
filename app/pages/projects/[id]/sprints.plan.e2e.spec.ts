@@ -1,6 +1,6 @@
 import { waitForHydration } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, inArray } from 'drizzle-orm'
 import type { Page } from 'playwright-core'
 import { describe, expect, test } from 'vitest'
 
@@ -202,6 +202,64 @@ describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, 
 
     await page.locator('[data-board-backlog-link]').click()
     await page.waitForURL(`**/projects/${projectId}/backlog`)
+  })
+
+  test('starting pins the sprint, includes old done cards and updates the board across a boundary move', async () => {
+    const { page, projectId } = await seed('sprints')
+    await database.update(section).set({ type: 'sprint', sprintState: 'planned' })
+      .where(and(eq(section.projectId, projectId), eq(section.name, 'Refined')))
+    await database.insert(card).values({ projectId, number: 2, rank: 2, title: 'Finished', status: 'done', backlogSection: 'refined' })
+    await open(page, `/projects/${projectId}/backlog`)
+    await page.locator('[data-start-sprint="refined"]').click()
+    const dialog = page.getByRole('dialog')
+    const date = dialog.locator('input[type=date]')
+    const suggested = new Date((await date.getAttribute('min'))!)
+    suggested.setUTCDate(suggested.getUTCDate() + 14)
+    expect(await date.inputValue()).toBe(suggested.toISOString().slice(0, 10))
+    await dialog.getByLabel('Name').fill('Sprint 13')
+    await date.fill('2099-12-26')
+    await dialog.getByRole('button', { name: 'Start sprint' }).click()
+    await expect.poll(() => headings(page)).toEqual(['Sprint 13', 'Ready', 'Inbox'])
+    expect(await page.locator('[data-section-header]').first().innerText()).toContain('Ends Dec 26')
+    const board = page.getByRole('link', { name: 'Open board' })
+    await board.click()
+    const keys = () => page.locator('[data-board-card]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-board-card')))
+    await expect.poll(keys).toEqual(['CF-2'])
+    expect(await page.locator('[data-done-toggle]').count()).toBe(0)
+    expect(await page.locator('[data-board-source]').innerText()).toContain('Dec 26')
+    for (const direction of ['ArrowDown', 'ArrowUp']) {
+      await page.locator('[data-board-source] a').click()
+      await page.locator('[data-backlog-boundary="refined-ready"]').focus()
+      await page.keyboard.press('Space')
+      await page.keyboard.press(direction)
+      await page.keyboard.press('Space')
+      await expect.poll(async () => (await database.select().from(card).where(and(eq(card.projectId, projectId), eq(card.number, 1))))[0]?.backlogSection)
+        .toBe(direction === 'ArrowDown' ? 'refined' : 'ready')
+      await board.click()
+      await expect.poll(keys).toEqual(direction === 'ArrowDown' ? ['CF-1', 'CF-2'] : ['CF-2'])
+    }
+    await open(page, `/projects/${projectId}`)
+    await expect.poll(() => page.locator('[data-project-timeline]').innerText()).toContain('started the sprint Sprint 13')
+  })
+
+  test('only one concurrent start succeeds and the other sprint explains why it cannot start', async () => {
+    const { page, projectId } = await seed('sprints')
+    await database.update(section).set({ type: 'sprint', sprintState: 'planned' })
+      .where(and(eq(section.projectId, projectId), inArray(section.key, ['ready', 'refined'])))
+    await open(page, `/projects/${projectId}/backlog`)
+    const statuses = await page.evaluate(id => Promise.all(['ready', 'refined'].map(async (key) => {
+      const response = await fetch(`/api/v1/projects/${id}/sections/${key}/start`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endDate: '2099-12-26' })
+      })
+      return response.status
+    })), projectId)
+    expect(statuses.sort()).toEqual([200, 422])
+    expect(await eventTypes(projectId, 'section.sprint_started')).toHaveLength(1)
+    const items = await stored(projectId)
+    expect(items.map(item => item.state)).toEqual(['active', 'planned', null])
+    await open(page, `/projects/${projectId}/backlog`)
+    expect(await page.locator('[data-start-sprint]').isDisabled()).toBe(true)
+    expect(await page.locator('[data-backlog-list]').innerText()).toContain(`Complete ${items[0]!.name} first`)
   })
 
   test('the API: sprints need sprint mode, Inbox is no sprint, and other owners get 404', async () => {

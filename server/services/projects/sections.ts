@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { and, asc, eq, gte, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 
+import { dayKey } from '../../../app/utils/format-date'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
@@ -10,10 +11,10 @@ import { section } from '#server/database/schema/section'
 import type { ProjectMode } from '#shared/constants/project'
 import type { BoardSectionInput, ProjectModeInput } from '#shared/contracts/project'
 import { boardSectionInputSchema, projectModeInputSchema } from '#shared/contracts/project'
-import { deleteSectionInputSchema, moveSectionInputSchema, sectionCreateInputSchema, sectionNameInputSchema, sectionTypeInputSchema, type DeleteSectionInput, type MoveSectionInput, type SectionCreateInput, type SectionNameInput, type SectionTypeInput } from '#shared/contracts/section'
+import { startSprintInputSchema, type StartSprintInput, deleteSectionInputSchema, moveSectionInputSchema, sectionCreateInputSchema, sectionNameInputSchema, sectionTypeInputSchema, type DeleteSectionInput, type MoveSectionInput, type SectionCreateInput, type SectionNameInput, type SectionTypeInput } from '#shared/contracts/section'
 import { cardMovedEventSchema } from '#shared/events/card'
 import { projectBoardSectionChangedEventSchema, projectModeChangedEventSchema } from '#shared/events/project'
-import { sectionCreatedEventSchema, sectionDeletedEventSchema, sectionMovedEventSchema, sectionRenamedEventSchema, sectionTypeChangedEventSchema } from '#shared/events/section'
+import { sprintStartedEventSchema, sectionCreatedEventSchema, sectionDeletedEventSchema, sectionMovedEventSchema, sectionRenamedEventSchema, sectionTypeChangedEventSchema } from '#shared/events/section'
 
 // Names and stored order of the sections every project starts with: the display order, top to bottom.
 const DEFAULT_SECTIONS = [
@@ -108,7 +109,7 @@ export async function boardSettingsOf(database: Pick<Database, 'select'>, projec
   return row
 }
 
-const sectionColumns = { key: section.key, name: section.name, position: section.position, type: section.type, sprintState: section.sprintState }
+const sectionColumns = { key: section.key, name: section.name, position: section.position, type: section.type, sprintState: section.sprintState, startDate: section.startDate, endDate: section.endDate }
 
 /** The names of the sections the owner deleted, so history can still say where cards used to be. */
 export async function listDeletedSections(database: Pick<Database, 'select'>, projectId: string) {
@@ -175,7 +176,7 @@ export async function addSection(database: Pick<Database, 'transaction'>, actorI
       occurredAt: new Date()
     }))
 
-    return { key, name, position, type, sprintState }
+    return { key, name, position, type, sprintState, startDate: null, endDate: null }
   })
 }
 
@@ -521,5 +522,41 @@ export async function setSectionType(database: Pick<Database, 'transaction'>, ac
     }))
 
     return { ...existing, type, sprintState }
+  })
+}
+
+export async function startSprint(database: Pick<Database, 'transaction'>, actorId: string, projectId: string, key: string, input: StartSprintInput) {
+  const { name, endDate, tz } = startSprintInputSchema.parse(input)
+  return database.transaction(async (transaction) => {
+    const owned = await lockOwnedProject(transaction, projectId, actorId)
+    if (!owned) return
+    if (owned.mode !== 'sprints' || owned.feedKey) throw new SprintRuleError('Starting a sprint requires sprint mode and no active sprint')
+
+    const occurredAt = new Date()
+    const startDate = dayKey(occurredAt.toISOString(), tz)
+    if (endDate < startDate) throw new SprintRuleError('The end date cannot be before today')
+
+    const items = (await listSections(transaction, projectId, actorId))!
+    const planned = items.find(item => item.key === key)
+    if (!planned) return
+    if (planned.sprintState !== 'planned') throw new SprintRuleError('Only a planned sprint can start')
+
+    if (name && name !== planned.name) await renameSection(transaction, actorId, projectId, key, { name })
+    await transaction.update(section).set({ sprintState: 'active', startDate, endDate })
+      .where(and(eq(section.projectId, projectId), eq(section.key, key)))
+    const ordered = await moveLockedSection(transaction, actorId, projectId, key, items.find(item => item.key !== key)?.key ?? null, null)
+    if (!ordered) throw new SectionNotFoundError()
+    await transaction.insert(domainEvent).values(sprintStartedEventSchema.parse({
+      id: randomUUID(),
+      type: 'section.sprint_started',
+      version: 1,
+      actorId,
+      projectId,
+      aggregateType: 'section',
+      aggregateId: key,
+      payload: { key, name: name ?? planned.name, startDate, endDate },
+      occurredAt
+    }))
+    return { items: ordered }
   })
 }

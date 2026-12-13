@@ -11,7 +11,7 @@ import type {
   UpdateCardInput
 } from '#shared/contracts/card'
 import type { ProjectMode, SectionType } from '#shared/constants/project'
-import type { SectionListResponse, SectionResponse } from '#shared/contracts/section'
+import type { SectionListResponse, SectionResponse, StartSprintInput } from '#shared/contracts/section'
 
 export type ProjectStoreError = {
   message: string
@@ -55,7 +55,8 @@ export const useProjectStore = defineStore('project', () => {
   /** Kanban until the sections are loaded; in sprint mode the active sprint feeds the board, not boardSectionKey. */
   const mode = ref<ProjectMode>('kanban')
   /** The section that feeds the board right now (pinned on top): the chosen one in kanban, the active sprint in sprint mode, none without one. */
-  const pinnedSectionKey = computed(() => mode.value === 'kanban' ? boardSectionKey.value : sections.value.find(item => item.sprintState === 'active')?.key)
+  const activeSprint = computed(() => mode.value === 'sprints' ? sections.value.find(item => item.sprintState === 'active') : undefined)
+  const pinnedSectionKey = computed(() => mode.value === 'kanban' ? boardSectionKey.value : activeSprint.value?.key)
   const cards = ref<CardSummaryResponse[]>([])
   const boardCards = ref<CardSummaryResponse[]>([])
   const details = ref<Record<string, CardDetailResponse>>({})
@@ -307,6 +308,29 @@ export const useProjectStore = defineStore('project', () => {
     activityVersion.value += 1
   }
 
+  function applySectionOrder(ordered: SectionResponse[]) {
+    sections.value = ordered
+    const positionOf = new Map(ordered.map(item => [item.key, item.position]))
+    const slots = cards.value.map(item => item.rank).toSorted((a, b) => a - b)
+    cards.value = cards.value.toSorted((a, b) => a.rank - b.rank)
+      .toSorted((a, b) => (positionOf.get(a.backlogSection) ?? 0) - (positionOf.get(b.backlogSection) ?? 0))
+      .map((item, rankIndex) => ({ ...item, rank: slots[rankIndex]! }))
+  }
+
+  async function startSprint(nextProjectId: string, key: string, input: StartSprintInput) {
+    const { items } = await apiFetch<SectionListResponse>(
+      `/api/v1/projects/${nextProjectId}/sections/${encodeURIComponent(key)}/start`,
+      { method: 'POST', body: input }
+    )
+    if (projectId.value !== nextProjectId) return
+    applySectionOrder(items)
+    cancelBoardRequest()
+    boardCards.value = []
+    boardLoaded.value = false
+    details.value = {}
+    activityVersion.value++
+  }
+
   /** Makes a section a list or a planned sprint. */
   async function changeSectionType(nextProjectId: string, key: string, type: SectionType) {
     reset(nextProjectId)
@@ -388,12 +412,7 @@ export const useProjectStore = defineStore('project', () => {
     const ordered = [...others.slice(0, index), moved, ...others.slice(index)].map((item, position) => ({ ...item, position }))
     if (ordered.every((item, position) => item.key === previousSections[position]!.key)) return
 
-    sections.value = ordered
-    const positionOf = new Map(ordered.map(item => [item.key, item.position]))
-    const slots = previousCards.map(item => item.rank).toSorted((a, b) => a - b)
-    cards.value = previousCards.toSorted((a, b) => a.rank - b.rank)
-      .toSorted((a, b) => (positionOf.get(a.backlogSection) ?? 0) - (positionOf.get(b.backlogSection) ?? 0))
-      .map((item, rankIndex) => ({ ...item, rank: slots[rankIndex]! }))
+    applySectionOrder(ordered)
     try {
       const { items } = await apiFetch<SectionListResponse>(
         `/api/v1/projects/${nextProjectId}/sections/${encodeURIComponent(key)}/position`,
@@ -808,6 +827,8 @@ export const useProjectStore = defineStore('project', () => {
     sections,
     boardSectionKey,
     mode,
+    activeSprint,
+    startSprint,
     pinnedSectionKey,
     changeMode,
     changeSectionType,

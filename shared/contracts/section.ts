@@ -9,6 +9,8 @@ export const sectionResponseSchema = z.object({
   position: z.int().nonnegative(),
   // A list, or a sprint (only in a project in sprint mode); a sprint has a state, a list has none.
   type: z.enum(SECTION_TYPES),
+  startDate: z.iso.date().nullable(),
+  endDate: z.iso.date().nullable(),
   sprintState: z.enum(SPRINT_STATES).nullable()
 })
 
@@ -51,3 +53,6 @@ export type MoveSectionInput = z.output<typeof moveSectionInputSchema>
 export const deleteSectionInputSchema = z.object({ destinationKey: sectionResponseSchema.shape.key.optional() })
 
 export type DeleteSectionInput = z.output<typeof deleteSectionInputSchema>
+
+export const startSprintInputSchema = z.object({ name: sectionNameSchema.optional(), endDate: z.iso.date(), tz: z.string().max(100).optional() })
+export type StartSprintInput = z.output<typeof startSprintInputSchema>

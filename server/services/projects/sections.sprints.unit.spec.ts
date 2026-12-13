@@ -13,7 +13,7 @@ import { project } from '#server/database/schema/project'
 import { section } from '#server/database/schema/section'
 import { listBoardCards } from '../cards/list-board-cards'
 import { createProject } from './create-project'
-import { addSection, deleteSection, listSections, moveSection, SectionPinnedError, SectionProtectedError, setBoardSection, setProjectMode, setSectionType, SprintRuleError } from './sections'
+import { addSection, deleteSection, listSections, moveSection, SectionPinnedError, SectionProtectedError, setBoardSection, setProjectMode, setSectionType, SprintRuleError, startSprint } from './sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -252,5 +252,27 @@ test('the sections of an owned project list their type and sprint state in order
     expect((await listSections(transaction, projectId, ownerId))!.map(item => `${item.name}:${item.type}:${item.sprintState}`)).toEqual([
       'Ready:list:null', 'Refined:list:null', 'Sprint 1:sprint:planned', 'Inbox:list:null'
     ])
+  })
+})
+
+test('starting requires the owner, sprint mode, a planned sprint and a valid end date', async () => {
+  await inRolledBackTransaction(async (transaction, ownerId, projectId) => {
+    const start = (endDate = '2099-12-26', actorId = ownerId) =>
+      startSprint(transaction, actorId, projectId, 'ready', { endDate })
+    await expect(start()).rejects.toBeInstanceOf(SprintRuleError)
+    await sprints(transaction, ownerId, projectId)
+    await expect(start()).rejects.toBeInstanceOf(SprintRuleError)
+    await setSectionType(transaction, ownerId, projectId, 'ready', { type: 'sprint' })
+    await expect(start(undefined, randomUUID())).resolves.toBeUndefined()
+    await expect(start('2099-02-29')).rejects.toThrow()
+    await expect(start('2000-01-01')).rejects.toBeInstanceOf(SprintRuleError)
+    expect(await eventsOf(transaction, projectId, 'section.sprint_started')).toHaveLength(0)
+    const result = await start()
+    expect(result?.items[0]).toMatchObject({ key: 'ready', sprintState: 'active', endDate: '2099-12-26' })
+    expect(await eventsOf(transaction, projectId, 'section.sprint_started')).toHaveLength(1)
+    await expect(transaction.transaction(inner => inner.update(section).set({ type: 'sprint', sprintState: 'active' })
+      .where(and(eq(section.projectId, projectId), eq(section.key, 'refined'))))).rejects.toMatchObject({
+      cause: { constraint: 'section_one_active_sprint' }
+    })
   })
 })

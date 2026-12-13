@@ -47,10 +47,10 @@ test('lists the sections of an owned project by position, and nothing for anyone
       await transaction.insert(section).values({ projectId: created.id, key: extra, name: 'Sprint 1', position: -1 })
 
       await expect(listSections(transaction, created.id, ownerId)).resolves.toEqual([
-        { key: extra, name: 'Sprint 1', position: -1, type: 'list', sprintState: null },
-        { key: 'ready', name: 'Ready', position: 0, type: 'list', sprintState: null },
-        { key: 'refined', name: 'Refined', position: 1, type: 'list', sprintState: null },
-        { key: 'inbox', name: 'Inbox', position: 2, type: 'list', sprintState: null }
+        { key: extra, name: 'Sprint 1', position: -1, type: 'list', sprintState: null, startDate: null, endDate: null },
+        { key: 'ready', name: 'Ready', position: 0, type: 'list', sprintState: null, startDate: null, endDate: null },
+        { key: 'refined', name: 'Refined', position: 1, type: 'list', sprintState: null, startDate: null, endDate: null },
+        { key: 'inbox', name: 'Inbox', position: 2, type: 'list', sprintState: null, startDate: null, endDate: null }
       ])
       await expect(listSections(transaction, created.id, otherId)).resolves.toBeUndefined()
       await expect(listSections(transaction, randomUUID(), ownerId)).resolves.toBeUndefined()
@@ -125,9 +125,9 @@ test('writes nothing when the event cannot be written', async () => {
     await expect(addSection(failingEventInsert(transaction), ownerId, created.id, { name: 'Sprint' })).rejects.toThrow('event insert failed')
     await expect(renameSection(failingEventInsert(transaction), ownerId, created.id, 'inbox', { name: 'Triage' })).rejects.toThrow('event insert failed')
     expect(await listSections(transaction, created.id, ownerId)).toEqual([
-      { key: 'ready', name: 'Ready', position: 0, type: 'list', sprintState: null },
-      { key: 'refined', name: 'Refined', position: 1, type: 'list', sprintState: null },
-      { key: 'inbox', name: 'Inbox', position: 2, type: 'list', sprintState: null }
+      { key: 'ready', name: 'Ready', position: 0, type: 'list', sprintState: null, startDate: null, endDate: null },
+      { key: 'refined', name: 'Refined', position: 1, type: 'list', sprintState: null, startDate: null, endDate: null },
+      { key: 'inbox', name: 'Inbox', position: 2, type: 'list', sprintState: null, startDate: null, endDate: null }
     ])
   })
 })
@@ -157,11 +157,11 @@ test('renames only the name: key, position and cards stay, and the event holds t
 
     const renamed = await renameSection(transaction as never, ownerId, created.id, 'inbox', { name: 'Triage' })
 
-    expect(renamed).toEqual({ key: 'inbox', name: 'Triage', position: 2, type: 'list', sprintState: null })
+    expect(renamed).toEqual({ key: 'inbox', name: 'Triage', position: 2, type: 'list', sprintState: null, startDate: null, endDate: null })
     expect(await listSections(transaction, created.id, ownerId)).toEqual([
-      { key: 'ready', name: 'Ready', position: 0, type: 'list', sprintState: null },
-      { key: 'refined', name: 'Refined', position: 1, type: 'list', sprintState: null },
-      { key: 'inbox', name: 'Triage', position: 2, type: 'list', sprintState: null }
+      { key: 'ready', name: 'Ready', position: 0, type: 'list', sprintState: null, startDate: null, endDate: null },
+      { key: 'refined', name: 'Refined', position: 1, type: 'list', sprintState: null, startDate: null, endDate: null },
+      { key: 'inbox', name: 'Triage', position: 2, type: 'list', sprintState: null, startDate: null, endDate: null }
     ])
     const cards = await transaction.select({ number: card.number, section: card.backlogSection, rank: card.rank }).from(card).where(eq(card.projectId, created.id))
     expect(cards.toSorted((a, b) => a.rank - b.rank)).toEqual([

@@ -92,6 +92,13 @@
       "when": 1797124662362,
       "tag": "0012_sprint_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797162468902,
+      "tag": "0013_start_sprint",
+      "breakpoints": true
     }
   ]
 }

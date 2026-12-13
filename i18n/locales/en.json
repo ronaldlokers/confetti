@@ -1,4 +1,20 @@
 {
+  "sprint": {
+    "start": "Start sprint",
+    "title": "Start {name}",
+    "cards": "One card will move onto the board. | {count} cards will move onto the board.",
+    "starts": "Starts",
+    "ends": "Ends",
+    "today": "Today, {date}",
+    "hint": "The sprint does not stop on this date. You complete it yourself.",
+    "blocked": "Complete {name} first",
+    "activeReason": "An active sprint cannot become a list.",
+    "active": "Active",
+    "endsOn": "Ends {date}",
+    "board": "Open board",
+    "progress": "{done} of {total} done",
+    "error": "Could not start the sprint. Refresh the backlog and try again."
+  },
   "app": {
     "name": "Confetti",
     "tagline": "Bring order to the party."
@@ -160,6 +176,7 @@
       "modeSprints": "switched the project to sprints",
       "sectionTypeSprint": "made the section {name} a sprint",
       "sectionTypeList": "made the section {name} a list",
+      "sprintStarted": "started the sprint {name}",
       "sprintCreated": "added the sprint {name}",
       "sectionDeleted": "deleted the section {name}",
       "sectionDeletedMoved": "deleted the section {name} and moved its cards to {destination}",

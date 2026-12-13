@@ -64,7 +64,7 @@ function toggleSection(section: string) {
   collapsed.value = next
 }
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const toast = useToast()
 const projectStore = useProjectStore()
 // Sprint controls exist only in sprint mode; a kanban project sees none of them, whatever type its sections have.
@@ -85,6 +85,9 @@ const canDeleteSection = (section: string) => section !== 'inbox' && !isPinnedSe
 // A list can become a planned sprint (not Inbox: visible but disabled, with the reason), and a planned sprint a list.
 const typeItems = (section: string): DropdownMenuItem[] => {
   if (!sprintMode.value) return []
+  if (isPinnedSection(section)) {
+    return [{ label: t('cards.backlog.sections.makeList'), disabled: true, description: t('sprint.activeReason') }]
+  }
   if (isPlannedSprint(section)) {
     return [{ label: t('cards.backlog.sections.makeList'), icon: 'i-tabler-list', onSelect: () => changeType(section, 'list') }]
   }
@@ -297,7 +300,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
             <button
               v-else
               type="button"
-              class="group flex h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-1 text-start focus-visible:outline-2 focus-visible:outline-primary md:h-9"
+              class="group flex min-h-11 min-w-0 flex-1 flex-wrap cursor-pointer items-center gap-2 rounded-md px-1 text-start focus-visible:outline-2 focus-visible:outline-primary md:min-h-9"
               :aria-expanded="isOpen(section)"
               @click="toggleSection(section)"
             >
@@ -311,7 +314,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
               </span>
               <span
                 :id="`backlog-${section}`"
-                class="text-[13px] font-semibold text-highlighted"
+                class="text-[13px] font-semibold wrap-anywhere text-highlighted"
                 role="heading"
                 aria-level="3"
               >
@@ -322,7 +325,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 class="h-4 w-5 rounded"
               />
               <span
-                v-else
+                v-else-if="projectStore.activeSprint?.key !== section"
                 class="text-xs font-normal tabular-nums text-dimmed"
               >
                 {{ cardsBySection[section]!.length }}
@@ -335,7 +338,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 {{ $t('cards.backlog.sections.planned') }}
               </span>
               <span
-                v-if="isPinnedSection(section)"
+                v-if="isPinnedSection(section) && !sprintMode"
                 class="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-primary bg-primary/10 px-2 text-xs font-medium text-highlighted"
                 data-board-tag
               >
@@ -346,8 +349,38 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 />
                 {{ $t('projects.detail.feedsBoard') }}
               </span>
+              <template v-if="projectStore.activeSprint?.key === section">
+                <span
+                  class="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
+                  data-active-sprint
+                >{{ $t('sprint.active') }}</span>
+                <span
+                  v-if="projectStore.activeSprint.endDate"
+                  class="whitespace-nowrap text-xs text-muted"
+                >{{ $t('sprint.endsOn', { date: formatDate(projectStore.activeSprint.endDate, locale) }) }}</span>
+                <span class="text-xs text-muted">
+                  {{ $t('sprint.progress', { done: cardsBySection[section]!.filter(card => card.status === 'done').length, total: cardsBySection[section]!.length }) }}
+                </span>
+              </template>
             </button>
-            <!-- CF-470: the Start sprint button of a planned sprint goes here, before the actions menu. -->
+            <ProjectsProjectSprintStart
+              v-if="isPlannedSprint(section)"
+              :project-id="projectId"
+              :section-key="section"
+              :name="sectionLabel(section)"
+              :count="cardsBySection[section]!.length"
+            />
+            <UButton
+              v-if="projectStore.activeSprint?.key === section"
+              :to="`/projects/${projectId}/board`"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              icon="i-tabler-layout-columns"
+              :aria-label="$t('sprint.board')"
+            >
+              <span class="hidden md:inline">{{ $t('sprint.board') }}</span>
+            </UButton>
             <UDropdownMenu
               :items="sectionMenu(section)"
               :content="{ onCloseAutoFocus: keepFocusWhenRenaming }"

@@ -10,7 +10,7 @@ const store = useProjectStore()
 const { boardCards, boardDone, boardError, boardLoaded, boardLoading, mode, pinnedSectionKey } = storeToRefs(store)
 // Sprint mode without an active sprint: nothing feeds the board.
 const noSprint = computed(() => boardLoaded.value && mode.value === 'sprints' && !pinnedSectionKey.value)
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const toast = useToast()
 const draggingCardKey = ref<string>()
 const dropTarget = ref<{ status: CardStatus, beforeCardKey: string | null }>()
@@ -128,7 +128,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
 
     <p
       v-if="!boardError && boardLoaded && !noSprint"
-      class="mb-3 flex items-center gap-1.5 px-1 text-[13px] text-muted"
+      class="mb-3 flex flex-wrap items-center gap-1.5 px-1 text-[13px] text-muted"
       data-board-source
     >
       <UIcon
@@ -136,7 +136,18 @@ void store.loadBoard(props.projectId).catch(() => undefined)
         class="size-3.5"
         aria-hidden="true"
       />
+      <template v-if="store.activeSprint">
+        <NuxtLink
+          :to="`/projects/${projectId}/backlog`"
+          class="font-semibold text-highlighted hover:underline"
+        >{{ store.activeSprint.name }}</NuxtLink>
+        <span v-if="store.activeSprint.startDate && store.activeSprint.endDate">
+          {{ formatDate(store.activeSprint.startDate, locale) }} – {{ formatDate(store.activeSprint.endDate, locale) }}
+        </span>
+        <span>{{ $t('sprint.progress', { done: cardsByStatus.done.length, total: boardCards.length }) }}</span>
+      </template>
       <i18n-t
+        v-else
         keypath="projects.detail.boardShowing"
         tag="span"
         scope="global"
@@ -198,7 +209,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
             <span class="absolute left-5 top-3 h-0.5 w-1.5 rotate-30 bg-confetti-500" />
           </span>
           <UButton
-            v-if="status === 'done' && !boardLoading"
+            v-if="status === 'done' && mode === 'kanban' && !boardLoading"
             class="ms-auto"
             size="xs"
             color="neutral"

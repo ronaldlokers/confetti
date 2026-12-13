@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { cardResponseSchema } from './card'
 import { cardTimelineEventSchema } from './card-timeline'
+import { sprintStartedEventSchema } from '../events/section'
 import { PROJECT_MODES, SECTION_TYPES } from '../constants/project'
 import { createProjectSchema } from './project'
 import { sectionNameSchema, sectionResponseSchema } from './section'
@@ -84,6 +85,7 @@ export const projectTimelineEventSchema = z.discriminatedUnion('type', [
   projectCreatedEventSchema.extend(entryFields),
   boardSectionChangedEventSchema.extend(entryFields),
   modeChangedEventSchema.extend(entryFields),
+  cardTimelineEventSchema.options[0].extend({ type: sprintStartedEventSchema.shape.type, payload: sprintStartedEventSchema.shape.payload, ...entryFields }),
   sectionTypeChangedEventSchema.extend(entryFields),
   sectionCreatedEventSchema.extend(entryFields),
   sectionRenamedEventSchema.extend(entryFields),

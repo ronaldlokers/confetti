@@ -62,3 +62,14 @@ export const sectionDeletedEventSchema = z.strictObject({
     movedCards: z.int().nonnegative()
   })
 })
+
+export const sprintStartedEventSchema = z.strictObject({
+  ...eventFields,
+  type: z.literal('section.sprint_started'),
+  payload: z.strictObject({
+    key: z.string().min(1).max(36),
+    name: z.string().min(1).max(100),
+    startDate: z.iso.date(),
+    endDate: z.iso.date()
+  })
+})

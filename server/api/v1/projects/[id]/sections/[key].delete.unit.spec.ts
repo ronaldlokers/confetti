@@ -29,7 +29,7 @@ beforeEach(() => {
 })
 
 test('deletes the section with the destination from the query and answers the remaining sections', async () => {
-  const items = [{ key: 'inbox', name: 'Inbox', position: 0, type: 'list' as const, sprintState: null }]
+  const items = [{ key: 'inbox', name: 'Inbox', position: 0, type: 'list' as const, sprintState: null, startDate: null, endDate: null }]
   vi.mocked(deleteSection).mockResolvedValue({ items, movedCards: 2 } as never)
 
   await expect(handler(createEvent('?destinationKey=inbox'))).resolves.toEqual({ items, movedCards: 2 })

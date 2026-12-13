@@ -10,6 +10,7 @@ const store = useProjectStore()
 const { data: list, refresh } = await useFetch<SectionListResponse>(`/api/v1/projects/${props.projectId}/sections`)
 const selected = ref(list.value?.boardSectionKey ?? '')
 const mode = ref<ProjectMode>(list.value?.mode ?? 'kanban')
+const active = computed(() => list.value?.items.find(item => item.sprintState === 'active'))
 const pending = ref(false)
 
 async function save() {
@@ -47,7 +48,7 @@ async function save() {
       <label
         v-for="option in PROJECT_MODES"
         :key="option"
-        class="flex cursor-pointer items-start gap-2.5 rounded-[10px] border p-3 text-[13px]"
+        class="flex cursor-pointer items-start has-disabled:cursor-not-allowed has-disabled:opacity-60 gap-2.5 rounded-[10px] border p-3 text-[13px]"
         :class="mode === option ? 'border-primary bg-primary/10' : 'border-default'"
         :data-settings-mode-option="option"
       >
@@ -55,12 +56,13 @@ async function save() {
           v-model="mode"
           type="radio"
           name="mode"
+          :disabled="option === 'kanban' && !!active"
           :value="option"
           class="mt-0.75 shrink-0 accent-confetti-600"
         >
         <span>
           <b class="block font-semibold">{{ $t(`projects.settings.modes.${option}.title`) }}</b>
-          <span class="text-muted">{{ $t(`projects.settings.modes.${option}.description`) }}</span>
+          <span class="text-muted">{{ option === 'kanban' && active ? $t('sprint.blocked', { name: active.name }) : $t(`projects.settings.modes.${option}.description`) }}</span>
         </span>
       </label>
     </fieldset>
