@@ -50,33 +50,40 @@ const focusedIs = (page: Page, selector: string) => page.evaluate(selector => do
 const cardsIn = (page: Page, key: string) => page.locator(`[data-backlog-section="${key}"] [data-card-row]`)
   .evaluateAll(items => items.map(item => item.getAttribute('data-card-row')))
 
-// Drags the grip of one section onto the upper or lower half of another section.
-async function dragSection(page: Page, from: string, onto: string, half: 'upper' | 'lower') {
+// Drags the grip of one section onto another section (anywhere on it), which puts it right under that one.
+// Returns what the drop showed: the highlighted section and the label on the line under it.
+async function dragSection(page: Page, from: string, onto: string, at = 0.5) {
   const handle = (await page.locator(`[data-backlog-section="${from}"] [data-section-handle]`).boundingBox())!
   const target = (await page.locator(`[data-backlog-section="${onto}"]`).boundingBox())!
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
   await page.mouse.down()
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2 + 4, { steps: 3 })
-  await page.mouse.move(target.x + 120, target.y + target.height * (half === 'upper' ? 0.1 : 0.9), { steps: 12 })
+  await page.mouse.move(target.x + 120, target.y + target.height * at, { steps: 12 })
   await expect.poll(() => page.locator('[data-section-drop-line]').count()).toBe(1)
+  const shown = {
+    target: await page.locator('[data-section-drop-target]').getAttribute('data-backlog-section'),
+    label: (await page.locator('[data-section-drop-line]').innerText()).trim()
+  }
   await page.mouse.up()
+  return shown
 }
 
 describe('reordering backlog sections', async () => {
   await setupE2e()
 
-  test('drags a section above another; the order and the cards stay after a reload', { timeout: 60_000 }, async () => {
+  test('drops a section under the one it is dropped on; the order and the cards stay after a reload', { timeout: 60_000 }, async () => {
     const { page, projectId } = await seed()
     const cardsBefore = await storedCards(projectId)
 
-    await dragSection(page, 'inbox', 'refined', 'upper')
+    // Anywhere on a section, top or bottom, the drop goes under it, and the drag says so.
+    expect(await dragSection(page, 'inbox', 'ready', 0.1)).toEqual({ target: 'ready', label: 'Move Inbox under Ready' })
     await expect.poll(() => headings(page)).toEqual(['Ready', 'Inbox', 'Refined'])
     await expect.poll(() => storedKeys(projectId)).toEqual(['ready', 'inbox', 'refined'])
 
-    // The lower half of the last section puts a section at the bottom.
-    await dragSection(page, 'inbox', 'refined', 'lower')
+    // Dropped on the last section, it goes to the bottom.
+    expect(await dragSection(page, 'inbox', 'refined', 0.1)).toEqual({ target: 'refined', label: 'Move Inbox under Refined' })
     await expect.poll(() => headings(page)).toEqual(['Ready', 'Refined', 'Inbox'])
-    await dragSection(page, 'refined', 'inbox', 'lower')
+    await dragSection(page, 'refined', 'inbox', 0.9)
     await expect.poll(() => headings(page)).toEqual(['Ready', 'Inbox', 'Refined'])
 
     await open(page, `/projects/${projectId}/backlog`)
@@ -105,14 +112,15 @@ describe('reordering backlog sections', async () => {
       await expect.poll(() => page.getByRole('menuitem', { name: 'Move up' }).count()).toBe(0)
     }
 
-    // Hovering over Ready offers no drop above it.
-    const handle = (await page.locator('[data-backlog-section="inbox"] [data-section-handle]').boundingBox())!
+    // Over Ready, a section can only go under it; Refined already sits there, so nothing is offered.
+    const handle = (await page.locator('[data-backlog-section="refined"] [data-section-handle]').boundingBox())!
     const ready = (await page.locator('[data-backlog-section="ready"]').boundingBox())!
     await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
     await page.mouse.down()
     await page.mouse.move(handle.x + 5, handle.y + 8, { steps: 3 })
     await page.mouse.move(ready.x + 120, ready.y + ready.height * 0.1, { steps: 12 })
     expect(await page.locator('[data-section-drop-line]').count()).toBe(0)
+    expect(await page.locator('[data-section-drop-target]').count()).toBe(0)
     await page.mouse.up()
     expect(await headings(page)).toEqual(order)
 
@@ -168,7 +176,7 @@ describe('reordering backlog sections', async () => {
 
     // The same for a drag, once the closing menu no longer blocks the pointer.
     await expect.poll(() => page.evaluate(() => document.body.style.pointerEvents)).not.toBe('none')
-    await dragSection(page, 'inbox', 'refined', 'upper')
+    await dragSection(page, 'inbox', 'ready')
     await expect.poll(() => page.getByText('Section not moved').count()).toBeGreaterThan(0)
     await expect.poll(() => headings(page)).toEqual(order)
     expect(await storedKeys(projectId)).toEqual(['ready', 'refined', 'inbox'])

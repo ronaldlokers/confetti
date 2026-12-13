@@ -232,6 +232,7 @@
         "moveUp": "Move up",
         "moveDown": "Move down",
         "reorder": "Reorder {section}",
+        "dropUnder": "Move {section} under {target}",
         "moved": "Moved {section} to position {position} of {total}.",
         "moveError": {
           "title": "Section not moved",

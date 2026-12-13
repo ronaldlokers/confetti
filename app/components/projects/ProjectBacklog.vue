@@ -28,7 +28,7 @@ const {
   finishSectionDrag,
   movingSection,
   overSection,
-  sectionDropBefore,
+  sectionDropTarget,
   startSectionDrag,
   stepSection,
   handleBoundaryKeydown,
@@ -185,18 +185,15 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
         :key="section"
       >
         <section
-          class="flex flex-col"
+          class="flex flex-col rounded-lg transition-colors"
+          :class="{ 'bg-primary/5 ring-2 ring-primary/50 ring-inset': draggedSectionKey && sectionDropTarget === section }"
+          :data-section-drop-target="draggedSectionKey && sectionDropTarget === section ? '' : undefined"
           :data-backlog-section="section"
           :aria-labelledby="`backlog-${section}`"
           @dragenter="overSection($event, section)"
           @dragover="overSection($event, section)"
           @drop="dropSection"
         >
-          <div
-            v-if="draggedSectionKey && sectionDropBefore === section"
-            class="h-0.5 rounded bg-primary"
-            data-section-drop-line
-          />
           <div
             class="flex items-center gap-1"
             :class="{ 'opacity-50': draggedSectionKey === section }"
@@ -507,11 +504,16 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
               />
             </template>
           </UCollapsible>
+          <!-- Where the dragged section lands: right under the section it is over. -->
           <div
-            v-if="draggedSectionKey && sectionDropBefore === null && sectionIndex === sectionOrder.length - 1"
-            class="h-0.5 rounded bg-primary"
+            v-if="draggedSectionKey && sectionDropTarget === section"
+            class="relative h-0.5 rounded bg-primary"
             data-section-drop-line
-          />
+          >
+            <span class="absolute end-1.5 top-0 inline-flex h-5 -translate-y-1/2 items-center rounded-full bg-(--cf-button) px-2 text-[11px] font-semibold whitespace-nowrap text-white">
+              {{ $t('cards.backlog.sections.dropUnder', { section: sectionLabel(draggedSectionKey), target: sectionLabel(section) }) }}
+            </span>
+          </div>
         </section>
 
         <div

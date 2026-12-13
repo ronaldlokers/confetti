@@ -368,6 +368,8 @@ export function useProjectBacklog(projectId: string) {
   // Section reorder: by dragging the header grip, or by Move up / Move down in the section menu.
   const draggedSectionKey = ref<string>()
   const sectionDropBefore = ref<string | null>()
+  /** The section a dragged section is over: dropping puts the dragged section right under it. */
+  const sectionDropTarget = ref<string>()
   const movingSection = ref(false)
 
   // The section that feeds the board stays on top: it cannot move and nothing goes above it.
@@ -418,21 +420,23 @@ export function useProjectBacklog(projectId: string) {
     }
   }
 
-  // The upper half of a section's header (or body) drops above it, the lower half above the next one.
+  // Dropping a section on another one puts it right under that section.
   function overSection(event: DragEvent, key: string) {
     const dragged = draggedSectionKey.value
     if (!dragged) return
     event.preventDefault()
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
     const order = sectionOrder.value
-    const before = event.clientY < rect.top + rect.height / 2 ? key : order[order.indexOf(key) + 1] ?? null
-    // Dropping a section on itself or right where it already is changes nothing.
-    sectionDropBefore.value = before === dragged || (before !== null && isPinnedSection(before)) || before === (order[order.indexOf(dragged) + 1] ?? null) ? undefined : before
+    const before = order[order.indexOf(key) + 1] ?? null
+    // Dropping a section on itself, or on the one it already sits under, changes nothing.
+    const changes = key !== dragged && before !== dragged && (before === null || !isPinnedSection(before))
+    sectionDropTarget.value = changes ? key : undefined
+    sectionDropBefore.value = changes ? before : undefined
   }
 
   function finishSectionDrag() {
     draggedSectionKey.value = undefined
     sectionDropBefore.value = undefined
+    sectionDropTarget.value = undefined
   }
 
   function dropSection(event: DragEvent) {
@@ -694,6 +698,7 @@ export function useProjectBacklog(projectId: string) {
     movingSection,
     overSection,
     sectionDropBefore,
+    sectionDropTarget,
     startSectionDrag,
     stepSection,
     highlightedCardId,
