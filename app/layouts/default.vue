@@ -45,7 +45,7 @@ const initials = computed(() => userName.value
 
 async function logout() {
   await authClient.signOut()
-  clearNuxtData('sidebar-projects')
+  clearNuxtData(['sidebar-projects', 'account-tokens'])
   await navigateTo('/login')
 }
 
@@ -96,14 +96,7 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
 ])
 
 const userMenu = computed<DropdownMenuItem[]>(() => [
-  {
-    label: t('navigation.characterShortcuts'),
-    type: 'checkbox',
-    checked: shortcuts.value,
-    onUpdateChecked: (checked) => {
-      shortcuts.value = checked
-    }
-  },
+  { label: t('account.title'), icon: 'i-tabler-user', to: '/account' },
   { label: t('auth.logout.submit'), icon: 'i-tabler-logout', onSelect: logout }
 ])
 </script>
@@ -164,30 +157,35 @@ const userMenu = computed<DropdownMenuItem[]>(() => [
       </template>
 
       <template #footer="{ collapsed }">
-        <div
-          class="flex w-full items-center gap-1"
-          :class="{ 'flex-col': collapsed }"
-        >
+        <div class="w-full border-t border-default pt-3">
           <UDropdownMenu
             :items="userMenu"
             :content="{ align: 'start' }"
-            class="min-w-0 flex-1"
           >
             <UButton
               color="neutral"
               variant="ghost"
               block
               :square="collapsed"
-              :avatar="{ text: initials, alt: '' }"
-              :label="collapsed ? undefined : userName"
-              :aria-label="userName"
-              class="justify-start"
-            />
+              :aria-label="collapsed ? userName : undefined"
+              :class="collapsed ? 'justify-center px-0' : 'justify-start gap-2.5'"
+            >
+              <span
+                aria-hidden="true"
+                class="grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold text-on-solid [background:var(--avatar-2)]"
+              >{{ initials }}</span>
+              <template v-if="!collapsed">
+                <span class="min-w-0 flex-1 text-left">
+                  <span class="block truncate text-sm font-semibold text-highlighted">{{ userName }}</span>
+                  <span class="block text-xs font-normal text-muted">{{ t('account.title') }}</span>
+                </span>
+                <UIcon
+                  name="i-tabler-chevron-down"
+                  class="size-4 shrink-0 text-muted"
+                />
+              </template>
+            </UButton>
           </UDropdownMenu>
-          <UColorModeButton
-            color="neutral"
-            variant="ghost"
-          />
         </div>
       </template>
     </UDashboardSidebar>

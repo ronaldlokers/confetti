@@ -90,14 +90,17 @@ async function expectClosed(page: TestPage) {
 describe('new issue button and shortcut', async () => {
   await setupE2e()
 
-  test('single-key shortcuts can be disabled and enabled across reloads', async () => {
+  test('single-key shortcuts can be disabled and enabled across reloads', { timeout: 60_000 }, async () => {
     const page = await openProject('backlog')
     const user = page.getByRole('button', { name: 'Confetti Tester' })
-    const toggle = page.getByRole('menuitemcheckbox', { name: 'Single-key shortcuts' })
+    const toggle = page.getByRole('switch', { name: 'Single-key shortcuts' })
     const hint = page.locator('[data-new-issue] kbd')
     await user.click()
+    await page.getByRole('menuitem', { name: 'Account' }).click()
     expect(await toggle.getAttribute('aria-checked')).toBe('true')
     await toggle.click()
+    await page.goBack()
+    await page.locator('[data-new-issue]').first().waitFor()
     await expect.poll(() => hint.count()).toBe(0)
     await page.reload()
     await waitForHydration(page, page.url(), 'hydration')
@@ -107,8 +110,11 @@ describe('new issue button and shortcut', async () => {
     await page.keyboard.press('/')
     expect(await page.locator('[role="dialog"], input:focus').count()).toBe(0)
     await user.click()
+    await page.getByRole('menuitem', { name: 'Account' }).click()
     expect(await toggle.getAttribute('aria-checked')).toBe('false')
     await toggle.click()
+    await page.goBack()
+    await page.locator('[data-new-issue]').first().waitFor()
     await expect.poll(() => hint.count()).toBe(1)
     await page.keyboard.press('c')
     await page.getByRole('dialog', { name: 'Create a card' }).waitFor()

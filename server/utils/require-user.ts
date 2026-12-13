@@ -1,15 +1,63 @@
-import { createError, type RequestEvent } from 'nuxt/server'
+import { and, eq } from 'drizzle-orm'
+import { getRouterParam, type RequestEvent } from 'nuxt/server'
+
+import { useDatabase } from '#server/database'
+import { project } from '#server/database/schema/project'
+import { apiError } from '#server/utils/api-error'
+import type { lookupToken } from '#server/services/tokens/personal-access-tokens'
+import { cardKeySchema } from '#shared/contracts/card'
+import { projectResponseSchema } from '#shared/contracts/project'
 import { auth } from '~~/lib/auth'
 
-export async function requireUser(event: RequestEvent) {
-  const session = await auth.api.getSession({ headers: event.req.headers })
+declare module 'nuxt/schema' {
+  interface RequestEventContext {
+    apiToken?: Token
+  }
+}
 
-  if (!session?.user) {
-    throw createError({
-      statusCode: 401,
-      statusMessage: 'Unauthorized'
-    })
+type Token = NonNullable<Awaited<ReturnType<typeof lookupToken>>>
+
+async function requireProjectAccess(event: RequestEvent, token: Token) {
+  // Nested section routes also have a key. The project id always takes precedence.
+  const id = getRouterParam(event, 'id')?.toLowerCase()
+  const rawKey = getRouterParam(event, 'key')
+  const key = cardKeySchema.safeParse(rawKey)
+  const prefix = key.success ? key.data.split('-')[0] : undefined
+  const scope = token.projects.find(project => id !== undefined
+    ? project.projectId === id
+    : project.prefix === prefix)
+
+  // Hide foreign projects just as the session services do. Only an owned project can be out of scope.
+  if (!scope) {
+    if (id !== undefined && !projectResponseSchema.shape.id.safeParse(id).success) throw apiError(404, 'Project not found')
+    const target = id !== undefined ? eq(project.id, id) : prefix && eq(project.prefix, prefix)
+    if (!target) {
+      if (rawKey !== undefined) throw apiError(404, 'Card not found')
+      throw apiError(403, 'Forbidden')
+    }
+    const [owned] = await useDatabase().select({ id: project.id }).from(project)
+      .where(and(eq(project.ownerId, token.ownerId), target))
+    if (!owned) throw apiError(404, id !== undefined ? 'Project not found' : 'Card not found')
+  }
+  const capability = ['GET', 'HEAD'].includes(event.req.method) ? 'read' : 'write'
+  if (!scope?.[capability]) {
+    throw apiError(403, 'Forbidden')
+  }
+}
+
+export async function requireUser(event: RequestEvent, resource?: 'project-list' | 'session'): Promise<{ id: string, readableProjectIds?: string[] }> {
+  const token = event.context.apiToken
+  if (token) {
+    if (resource === 'session') throw apiError(403, 'Forbidden')
+    if (resource === 'project-list') {
+      const readableProjectIds = token.projects.filter(scope => scope.read).map(scope => scope.projectId)
+      return { id: token.ownerId, readableProjectIds }
+    }
+    await requireProjectAccess(event, token)
+    return { id: token.ownerId }
   }
 
+  const session = await auth.api.getSession({ headers: event.req.headers })
+  if (!session?.user) throw apiError(401, 'Unauthorized')
   return session.user
 }

@@ -1,11 +1,11 @@
 import {
-  createError,
   defineEventHandler,
   getRouterParam
 } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
 import { getProject } from '#server/services/projects/get-project'
+import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
 import { projectDetailResponseSchema, projectResponseSchema } from '#shared/contracts/project'
 
@@ -14,13 +14,13 @@ export default defineEventHandler(async (event) => {
   const projectId = projectResponseSchema.shape.id.safeParse(getRouterParam(event, 'id'))
 
   if (!projectId.success) {
-    throw createError({ statusCode: 404, statusMessage: 'Project not found' })
+    throw apiError(404, 'Project not found')
   }
 
   const project = await getProject(useDatabase(), projectId.data, user.id)
 
   if (!project) {
-    throw createError({ statusCode: 404, statusMessage: 'Project not found' })
+    throw apiError(404, 'Project not found')
   }
 
   return projectDetailResponseSchema.parse({

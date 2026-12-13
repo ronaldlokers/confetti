@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, getRouterParam, readValidatedBody } from 'nuxt/server'
+import { defineEventHandler, getRouterParam, readValidatedBody } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
 import {
@@ -6,13 +6,14 @@ import {
   TaskNotFoundError,
   TaskPositionTargetNotFoundError
 } from '#server/services/cards/move-task'
+import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
 import { cardKeySchema, cardResponseSchema, moveTaskSchema } from '#shared/contracts/card'
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
   const key = cardKeySchema.safeParse(getRouterParam(event, 'key'))
-  if (!key.success) throw createError({ statusCode: 404, statusMessage: 'Task not found' })
+  if (!key.success) throw apiError(404, 'Task not found')
 
   try {
     const task = await moveTask(useDatabase(), user.id, key.data, await readValidatedBody(event, moveTaskSchema))
@@ -31,10 +32,10 @@ export default defineEventHandler(async (event) => {
     })
   } catch (error) {
     if (error instanceof TaskNotFoundError) {
-      throw createError({ statusCode: 404, statusMessage: error.message })
+      throw apiError(404, error.message)
     }
     if (error instanceof TaskPositionTargetNotFoundError) {
-      throw createError({ statusCode: 422, statusMessage: error.message })
+      throw apiError(422, error.message)
     }
     throw error
   }

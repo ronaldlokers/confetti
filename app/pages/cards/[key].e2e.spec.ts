@@ -75,6 +75,7 @@ describe('card details', async () => {
     })
 
     await page.goto(new URL('/cards/CF-1', page.url()).href)
+    await waitForHydration(page, '/cards/CF-1', 'hydration')
 
     await expect.poll(
       () => page.getByRole('heading', { name: 'Show card details', level: 1 }).isVisible()

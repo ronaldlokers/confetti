@@ -1,7 +1,8 @@
-import { createError, defineEventHandler, getQuery, getRouterParam } from 'nuxt/server'
+import { defineEventHandler, getQuery, getRouterParam } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
 import { getProjectOverview } from '#server/services/projects/get-project-overview'
+import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
 import { projectResponseSchema } from '#shared/contracts/project'
 import { projectOverviewQuerySchema, projectOverviewResponseSchema } from '#shared/contracts/project-overview'
@@ -11,19 +12,19 @@ export default defineEventHandler(async (event) => {
   const projectId = projectResponseSchema.shape.id.safeParse(getRouterParam(event, 'id'))
 
   if (!projectId.success) {
-    throw createError({ statusCode: 404, statusMessage: 'Project not found' })
+    throw apiError(404, 'Project not found')
   }
 
   const query = projectOverviewQuerySchema.safeParse(getQuery(event))
 
   if (!query.success) {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid overview query' })
+    throw apiError(400, 'Invalid overview query')
   }
 
   const overview = await getProjectOverview(useDatabase(), projectId.data, user.id, query.data.tz)
 
   if (!overview) {
-    throw createError({ statusCode: 404, statusMessage: 'Project not found' })
+    throw apiError(404, 'Project not found')
   }
 
   return projectOverviewResponseSchema.parse(overview)

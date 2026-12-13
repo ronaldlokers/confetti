@@ -45,17 +45,23 @@ test('stores only the digest and resolves the exact capabilities for each owned 
   expect(secret).toMatch(/^cft_[A-Za-z0-9_-]{43}$/)
   const [row] = await database.select().from(personalAccessToken).where(eq(personalAccessToken.id, id))
   expect(row).toEqual({
-    id, ownerId, name: 'Backlog export', expiresAt: input.expiresAt,
+    id, ownerId, name: 'Backlog export', prefix: secret.slice(0, 12), expiresAt: input.expiresAt,
     tokenHash: createHash('sha256').update(secret).digest('hex'),
     createdAt: expect.any(Date), lastUsedAt: null, revokedAt: null
   })
   const resolved = await lookupToken(database, secret)
-  expect(resolved).toEqual({ id, ownerId, projects: expect.arrayContaining(projects) })
+  expect(resolved).toEqual({
+    id, ownerId,
+    projects: expect.arrayContaining([
+      { ...projects[0], prefix: 'CF' },
+      { ...projects[1], prefix: 'TS' }
+    ])
+  })
   expect(resolved?.projects).toHaveLength(2)
   expect(await lookupToken(database, row!.tokenHash)).toBeUndefined()
   expect(await lookupToken(database, 'cft_' + 'a'.repeat(43))).toBeUndefined()
   await database.delete(project).where(eq(project.id, secondId))
-  expect((await lookupToken(database, secret))?.projects).toEqual(input.projects)
+  expect((await lookupToken(database, secret))?.projects).toEqual([{ ...input.projects[0], prefix: 'CF' }])
 })
 
 test('only the owner can revoke, and revocation immediately prevents lookup', async () => {

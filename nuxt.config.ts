@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url'
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
 
@@ -27,6 +29,14 @@ export default defineNuxtConfig({
       options: {
         target: 'es2020'
       }
+    }
+  },
+
+  hooks: {
+    'nitro:config'(config) {
+      // Let Nuxt keep rendering errors for pages and non-versioned routes.
+      const handlers = config.errorHandler ?? []
+      config.errorHandler = [fileURLToPath(new URL('./server/api-error-handler.ts', import.meta.url)), ...[handlers].flat()]
     }
   },
 

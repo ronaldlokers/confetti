@@ -1,7 +1,8 @@
-import { createError, defineEventHandler, getQuery, getRouterParam } from 'nuxt/server'
+import { defineEventHandler, getQuery, getRouterParam } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
 import { listBoardCards } from '#server/services/cards/list-board-cards'
+import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
 import { boardCardsQuerySchema, cardListResponseSchema } from '#shared/contracts/card'
 import { projectResponseSchema } from '#shared/contracts/project'
@@ -11,19 +12,19 @@ export default defineEventHandler(async (event) => {
   const projectId = projectResponseSchema.shape.id.safeParse(getRouterParam(event, 'id'))
 
   if (!projectId.success) {
-    throw createError({ statusCode: 404, statusMessage: 'Project not found' })
+    throw apiError(404, 'Project not found')
   }
 
   const query = boardCardsQuerySchema.safeParse(getQuery(event))
 
   if (!query.success) {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid board query' })
+    throw apiError(400, 'Invalid board query')
   }
 
   const cards = await listBoardCards(useDatabase(), projectId.data, user.id, query.data.done)
 
   if (!cards) {
-    throw createError({ statusCode: 404, statusMessage: 'Project not found' })
+    throw apiError(404, 'Project not found')
   }
 
   return cardListResponseSchema.parse(cards.map(card => ({

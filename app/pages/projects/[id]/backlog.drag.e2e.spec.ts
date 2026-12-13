@@ -244,6 +244,7 @@ describe('backlog drag and drop', async () => {
     await page.goto(new URL(`/projects/${projectId}/backlog?card=CF-1`, page.url()).href)
     const list = page.getByRole('region', { name: 'Tasks' }).getByRole('list')
     const order = () => list.getByRole('link').allTextContents()
+    await list.waitFor()
     await expect.poll(order).toEqual(['CF-2', 'CF-3', 'CF-4'])
     expect(await list.getByTitle('Drag to reorder CF-4').getAttribute('draggable', { timeout: 1500 })).toBe('true')
     const drag = async (source: string, target: string, edge: 'top' | 'bottom') => {
@@ -263,6 +264,7 @@ describe('backlog drag and drop', async () => {
     await drag('CF-2', 'CF-3', 'bottom')
     await expect.poll(order).toEqual(['CF-4', 'CF-3', 'CF-2'])
     await page.reload()
+    await list.waitFor()
     await expect.poll(order).toEqual(['CF-4', 'CF-3', 'CF-2'])
   })
 })

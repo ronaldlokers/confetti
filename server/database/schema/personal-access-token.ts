@@ -8,6 +8,7 @@ export const personalAccessToken = pgTable('personal_access_token', {
   id: uuid('id').defaultRandom().primaryKey(),
   ownerId: text('owner_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   name: varchar('name', { length: 100 }).notNull(),
+  prefix: varchar('prefix', { length: 12 }),
   tokenHash: varchar('token_hash', { length: 64 }).notNull().unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
