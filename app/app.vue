@@ -1,10 +1,18 @@
 <script setup>
 const { t } = useI18n()
 
+const mode = useColorMode()
+const themeColor = ref()
+onMounted(() => {
+  watch(() => mode.value, () => {
+    themeColor.value = getComputedStyle(document.documentElement).getPropertyValue('--ui-bg').trim()
+  }, { immediate: true, flush: 'post' })
+})
+
 useHead({
   meta: [
     { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-    { name: 'theme-color', content: '#0b0622' }
+    { name: 'theme-color', content: themeColor }
   ],
   link: [
     { rel: 'icon', href: '/favicon.ico', sizes: 'any' },

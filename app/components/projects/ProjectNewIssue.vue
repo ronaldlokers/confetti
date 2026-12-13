@@ -7,22 +7,21 @@ const emit = defineEmits<{ created: [card: CardResponse] }>()
 const open = ref(false)
 
 // defineShortcuts ignores keys typed into inputs, textareas and contenteditables, and keys with modifiers.
-defineShortcuts({
-  c: () => {
-    open.value = true
-  }
+const shortcuts = useCharacterShortcut('c', () => {
+  open.value = true
 })
 </script>
 
 <template>
   <UButton
     icon="i-tabler-plus"
-    aria-keyshortcuts="C"
+    :aria-keyshortcuts="shortcuts ? 'C' : undefined"
     data-new-issue
     @click="open = true"
   >
     {{ $t('projects.detail.newIssue') }}
     <UKbd
+      v-if="shortcuts"
       value="C"
       variant="onPrimary"
       class="hidden sm:inline-flex"

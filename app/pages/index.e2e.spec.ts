@@ -2,7 +2,7 @@
 import { env } from 'node:process'
 
 import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
-import { setupE2e } from '~~/test/e2e'
+import { themeColor, setupE2e } from '~~/test/e2e'
 import { inArray } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 import type { Locator } from 'playwright-core'
@@ -198,28 +198,6 @@ describe('project list', { timeout: 30000 }, async () => {
     await expect.poll(() => row.getByRole('link', { name: 'Epics' }).isVisible()).toBe(true)
   })
 
-  // Pins the design palette (mockups `.cf` / `.cf.light`) as computed colours.
-  const palette = {
-    dark: {
-      pageBg: 'rgb(11, 6, 34)',
-      sidebarBg: 'rgb(21, 16, 51)',
-      border: 'rgb(43, 36, 86)',
-      text: 'rgb(242, 240, 251)',
-      mutedText: 'rgb(179, 174, 208)',
-      primaryBg: 'rgb(147, 51, 234)',
-      focusRing: 'rgb(216, 180, 254)'
-    },
-    light: {
-      pageBg: 'rgb(247, 246, 251)',
-      sidebarBg: 'rgb(255, 255, 255)',
-      border: 'rgb(227, 224, 238)',
-      text: 'rgb(27, 21, 51)',
-      mutedText: 'rgb(85, 80, 110)',
-      primaryBg: 'rgb(126, 34, 206)',
-      focusRing: 'rgb(147, 51, 234)'
-    }
-  } as const
-
   // One account for both modes: sign-up is rate limited.
   test('uses the design palette in dark and light mode', async () => {
     const page = await createPage('/login')
@@ -237,20 +215,22 @@ describe('project list', { timeout: 30000 }, async () => {
       .evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property)
 
     for (const mode of ['dark', 'light'] as const) {
-      const expected = palette[mode]
       await page.emulateMedia({ colorScheme: mode })
+      await page.locator(`html.${mode}`).waitFor({ state: 'attached' })
 
-      await expect.poll(() => style(page.locator('body'), 'background-color')).toBe(expected.pageBg)
-      await expect.poll(() => style(sidebar, 'background-color')).toBe(expected.sidebarBg)
-      await expect.poll(() => style(sidebar, 'border-inline-end-color')).toBe(expected.border)
-      await expect.poll(() => style(heading, 'color')).toBe(expected.text)
+      await expect.poll(() => style(page.locator('body'), 'background-color')).toBe(await themeColor(page, '--ui-bg'))
+      await expect.poll(() => page.locator('meta[name=theme-color]').getAttribute('content'))
+        .toBe(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ui-bg').trim()))
+      await expect.poll(() => style(sidebar, 'background-color')).toBe(await themeColor(page, '--ui-bg-muted'))
+      await expect.poll(() => style(sidebar, 'border-inline-end-color')).toBe(await themeColor(page, '--ui-border'))
+      await expect.poll(() => style(heading, 'color')).toBe(await themeColor(page, '--ui-text'))
       await expect.poll(
         () => style(navigation.getByRole('link', { name: 'New project' }), 'color')
-      ).toBe(expected.mutedText)
-      await expect.poll(() => style(create, 'background-color')).toBe(expected.primaryBg)
+      ).toBe(await themeColor(page, '--ui-text-muted'))
+      await expect.poll(() => style(create, 'background-color')).toBe(await themeColor(page, '--cf-button'))
 
       await create.focus()
-      await expect.poll(() => style(create, 'outline-color')).toBe(expected.focusRing)
+      await expect.poll(() => style(create, 'outline-color')).toBe(await themeColor(page, '--cf-ring'))
     }
   })
 })

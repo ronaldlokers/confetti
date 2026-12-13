@@ -7,10 +7,8 @@ const { data: projects, error } = await useFetch<ProjectSummaryResponse[]>('/api
 })
 
 // Ignored while typing and with modifiers; each page decides what C does.
-defineShortcuts({
-  c: () => {
-    void navigateTo('/projects/new')
-  }
+const shortcuts = useCharacterShortcut('c', () => {
+  void navigateTo('/projects/new')
 })
 
 const timeZone = useTimeZone()
@@ -35,11 +33,12 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
       <UButton
         to="/projects/new"
         icon="i-tabler-plus"
-        aria-keyshortcuts="C"
+        :aria-keyshortcuts="shortcuts ? 'C' : undefined"
         data-new-project
       >
         {{ $t('projects.list.new') }}
         <UKbd
+          v-if="shortcuts"
           value="C"
           variant="onPrimary"
           class="hidden sm:inline-flex"
@@ -154,12 +153,12 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
             <template v-if="!isEmpty(project)">
               <div class="flex flex-col gap-1.5">
                 <div
-                  class="h-1.5 overflow-hidden rounded-[3px] bg-accented"
+                  class="h-1.5 overflow-hidden rounded-[3px] bg-track"
                   role="img"
                   :aria-label="$t('projects.list.progress', { done: project.doneIssues, total: issueTotal(project) })"
                 >
                   <div
-                    class="h-full bg-(image:--confetti-gradient)"
+                    class="h-full bg-button"
                     :style="{ width: `${donePercent(project)}%` }"
                   />
                 </div>
@@ -230,6 +229,7 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
           </li>
         </ul>
         <i18n-t
+          v-if="shortcuts"
           keypath="projects.list.jumpHint"
           tag="p"
           class="flex items-center gap-1.5 text-[13px] text-dimmed"

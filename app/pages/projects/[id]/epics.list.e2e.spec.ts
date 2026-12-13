@@ -1,5 +1,5 @@
 import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
-import { setupE2e } from '~~/test/e2e'
+import { themeColor, setupE2e } from '~~/test/e2e'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
 
@@ -87,8 +87,8 @@ describe('project epics list', async () => {
 
     expect(await page.getByRole('heading', { name: /2 epics/ }).count()).toBe(1)
     await expect.poll(() => page.locator('[data-epics-summary]').textContent()).toBe('· 4 linked issues')
-    await expect.poll(() => epic.locator('[data-epic-dot]').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(59, 130, 246)')
-    await expect.poll(() => page.locator('[data-epic="CF-2"] [data-epic-dot]').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(236, 72, 153)')
+    await expect.poll(() => epic.locator('[data-epic-dot]').evaluate(el => getComputedStyle(el).backgroundColor)).toBe(await themeColor(page, '--epic-2'))
+    await expect.poll(() => page.locator('[data-epic="CF-2"] [data-epic-dot]').evaluate(el => getComputedStyle(el).backgroundColor)).toBe(await themeColor(page, '--epic-3'))
     expect(await epic.locator('[data-epic-count]').textContent()).toBe('2/4')
     expect(await epic.locator('[data-epic-bar]').evaluate(el => (el as HTMLElement).style.width)).toBe('50%')
     expect(await epic.locator('[data-epic-in-progress]').allTextContents()).toEqual(['1 in progress'])

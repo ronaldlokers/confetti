@@ -135,8 +135,7 @@ const panelId = (epic: EpicSummaryResponse) => `${uid}-${epic.id}-panel`
             data-epic-progress
           >
             <span
-              class="h-1.5 flex-1 overflow-hidden rounded-[3px] bg-accented"
-              :class="{ 'bg-default': expanded[epic.key] }"
+              class="h-1.5 flex-1 overflow-hidden rounded-[3px] bg-track"
               role="img"
               :aria-label="$t('projects.epics.progressLabel', { done: progress(epic).doneCount, total: progress(epic).issueCount })"
             >

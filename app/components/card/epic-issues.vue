@@ -155,12 +155,12 @@ function onKeydown(event: KeyboardEvent) {
           {{ $t('projects.epics.issues.progressCount', { done: completed, total: issues.length }) }}
         </span>
         <span
-          class="h-1 max-w-[200px] flex-1 overflow-hidden rounded-sm bg-accented"
+          class="h-1 max-w-[200px] flex-1 overflow-hidden rounded-sm bg-track"
           role="img"
           :aria-label="$t('projects.epics.issues.progress', { done: completed, total: issues.length })"
         >
           <span
-            class="block h-full rounded-sm bg-(image:--confetti-gradient) transition-[width]"
+            class="block h-full rounded-sm bg-button transition-[width]"
             :style="{ width: `${completion}%` }"
           />
         </span>
@@ -305,7 +305,7 @@ function onKeydown(event: KeyboardEvent) {
 
     <div
       v-if="issues.length"
-      class="flex flex-col rounded-xl border border-default bg-white p-1 dark:bg-elevated"
+      class="flex flex-col rounded-xl border border-default bg-elevated p-1"
     >
       <ol
         v-if="issues.length"
@@ -314,7 +314,7 @@ function onKeydown(event: KeyboardEvent) {
         <li
           v-for="issue in issues"
           :key="issue.id"
-          class="group flex min-h-[38px] items-center gap-2.5 rounded-lg pe-2 hover:bg-elevated dark:hover:bg-accented"
+          class="group flex min-h-[38px] items-center gap-2.5 rounded-lg pe-2 hover:bg-wash"
         >
           <NuxtLink
             :to="issueLink(issue.key)"

@@ -1,0 +1,110 @@
+/* Iris · light */
+:root {
+  --ui-bg: #fcfcfd; /* Canvas */
+  --ui-bg-muted: #f3f3f5; /* Sidebar */
+  --ui-bg-elevated: #f6f6f7; /* Lane */
+  --ui-bg-accented: #ffffff; /* Card */
+  --ui-text: #23242a; /* Text */
+  --ui-text-muted: #565965; /* Muted */
+  --ui-text-dimmed: #676975; /* Key */
+  --ui-primary: #534b84; /* Accent */
+  --cf-button: #6155a0; /* Button */
+  --cf-tint: #e5e2f5; /* Selection */
+  --cf-progress: #27598a; /* Active */
+  --cf-progress-soft: #dcecff; /* Active tint */
+  --cf-done: #30755b; /* Done */
+  --ui-border: #e1e1e6; /* Border */
+  --ui-border-muted: #e5e5ea; /* Card edge */
+  --ui-border-accented: #cbcbd3; /* Control */
+  --cf-keycap: var(--cf-tint); /* Shortcut on a solid button */
+  --cf-keycap-label: var(--ui-primary);
+  --ui-warning: #924100; /* Low capacity and stalled work */
+  --ui-error: #be123c; /* Validation and destructive actions */
+}
+
+/* Iris · dark */
+:root.dark {
+  --ui-bg: #18191c; /* Canvas */
+  --ui-bg-muted: #131417; /* Sidebar */
+  --ui-bg-elevated: #1d1e22; /* Lane */
+  --ui-bg-accented: #25262b; /* Card */
+  --ui-text: #e8e8ed; /* Text */
+  --ui-text-muted: #b3b4c0; /* Muted */
+  --ui-text-dimmed: #a3a5b2; /* Key */
+  --ui-primary: #bbb2f4; /* Accent */
+  --cf-button: #6355a5; /* Button */
+  --cf-tint: #36314f; /* Selection */
+  --cf-progress: #92c4ff; /* Active */
+  --cf-progress-soft: #203957; /* Active tint */
+  --cf-done: #347558; /* Done */
+  --ui-border: #303137; /* Border */
+  --ui-border-muted: #35363e; /* Card edge */
+  --ui-border-accented: #4b4c58; /* Control */
+  /* Dark green is a solid fill. Lighten it for standalone menu text. */
+  --ui-success: color-mix(in srgb, var(--cf-done), var(--ui-text) 40%);
+  --cf-keycap: var(--ui-primary);
+  --cf-keycap-label: var(--cf-tint);
+  --ui-warning: #ffb35c; /* Low capacity and stalled work */
+  --ui-error: #fda4af; /* Validation and destructive actions */
+}
+
+/* Shared roles follow the current mode. */
+:root {
+  --ui-text-highlighted: var(--ui-text);
+  --ui-text-toned: var(--ui-text-muted);
+  --ui-text-inverted: var(--ui-bg-accented);
+  --ui-bg-inverted: var(--ui-text);
+  --ui-border-inverted: var(--ui-text);
+  --ui-secondary: var(--ui-primary);
+  --ui-info: var(--cf-progress);
+  --ui-success: var(--cf-done);
+  --cf-ring: var(--ui-primary); /* Keyboard focus */
+  --cf-wash: color-mix(in srgb, var(--cf-tint), transparent 50%); /* Row hover */
+  --cf-on-solid: #fff; /* Labels on buttons, completed pills and avatars */
+  --cf-button-hover: color-mix(in srgb, var(--cf-button), black 12%);
+  --cf-button-active: color-mix(in srgb, var(--cf-button), black 20%);
+
+  /* Epic markers, indexed by issue number. The first four are the preview dots. */
+  --epic-1: #4985ac;
+  --epic-2: #ce7950;
+  --epic-3: #82835e;
+  --epic-4: #9773a5;
+  --epic-5: #ba6388;
+  --epic-6: #398880;
+  --epic-7: #ab873e;
+  --epic-8: #78849b;
+
+  /* Stable backgrounds for activity initials. */
+  --avatar-1: linear-gradient(120deg, #0e7490, var(--cf-button));
+  --avatar-2: linear-gradient(120deg, #be185d, #b45309);
+  --avatar-3: linear-gradient(120deg, var(--cf-done), #16617c);
+  --avatar-4: linear-gradient(120deg, #4f46e5, #a322b5);
+  --avatar-5: linear-gradient(120deg, var(--cf-button), #a65332);
+  --avatar-6: linear-gradient(120deg, var(--cf-done), #c22326);
+}
+
+/* Issue numbers need stronger contrast on a selected row. */
+.bg-tint {
+  --ui-text-dimmed: var(--ui-text-muted);
+}
+
+/* Tailwind utilities for roles outside Nuxt UI. */
+@theme inline {
+  --color-keycap: var(--cf-keycap);
+  --color-keycap-label: var(--cf-keycap-label);
+  --color-button: var(--cf-button);
+  --color-button-hover: var(--cf-button-hover);
+  --color-button-active: var(--cf-button-active);
+  --color-on-solid: var(--cf-on-solid);
+  --color-tint: var(--cf-tint);
+  --color-wash: var(--cf-wash);
+  --color-progress: var(--cf-progress);
+  --color-progress-soft: var(--cf-progress-soft);
+  --color-done: var(--cf-done);
+  --color-track: var(--ui-border);
+  /* Decorative confetti and timeline marker */
+  --color-spark: var(--epic-2);
+  --color-dot: var(--epic-1);
+  --color-ribbon: var(--epic-4);
+  --background-image-celebration: linear-gradient(120deg, var(--epic-4), var(--epic-2), var(--epic-1));
+}

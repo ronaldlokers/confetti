@@ -58,7 +58,7 @@ async function save() {
           name="mode"
           :disabled="option === 'kanban' && !!active"
           :value="option"
-          class="mt-0.75 shrink-0 accent-confetti-600"
+          class="mt-0.75 shrink-0 accent-primary"
         >
         <span>
           <b class="block font-semibold">{{ $t(`projects.settings.modes.${option}.title`) }}</b>

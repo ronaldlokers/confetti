@@ -208,12 +208,12 @@ async function remove(task: CardSummaryResponse) {
           {{ $t('cards.detail.tasks.progressCount', { done: completedCount, total: tasks.length }) }}
         </span>
         <span
-          class="h-1 max-w-[200px] flex-1 overflow-hidden rounded-sm bg-accented"
+          class="h-1 max-w-[200px] flex-1 overflow-hidden rounded-sm bg-track"
           role="img"
           :aria-label="$t('cards.detail.tasks.progress', { done: completedCount, total: tasks.length })"
         >
           <span
-            class="block h-full rounded-sm bg-(image:--confetti-gradient) transition-[width]"
+            class="block h-full rounded-sm bg-button transition-[width]"
             :style="{ width: `${completion}%` }"
           />
         </span>
@@ -238,7 +238,7 @@ async function remove(task: CardSummaryResponse) {
 
     <ol
       v-if="tasks.length || adding"
-      class="flex flex-col rounded-xl border border-default bg-white p-1 dark:bg-elevated"
+      class="flex flex-col rounded-xl border border-default bg-elevated p-1"
       @dragleave="leaveTaskList"
     >
       <li

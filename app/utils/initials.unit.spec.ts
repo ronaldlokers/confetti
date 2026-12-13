@@ -9,7 +9,7 @@ test('takes the first letters of at most two words', () => {
 })
 
 test('gives each name a stable gradient, and different names different ones', () => {
-  expect(avatarGradient('Ronald Lokers')).toBe('linear-gradient(120deg, #a855ff, #ff8a00)')
+  expect(avatarGradient('Ronald Lokers')).toBe('var(--avatar-5)')
   expect(avatarGradient('Ada Activity')).toBe(avatarGradient('Ada Activity'))
   expect(avatarGradient('Ada Activity')).not.toBe(avatarGradient('Ronald Lokers'))
 })

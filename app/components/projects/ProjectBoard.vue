@@ -104,12 +104,12 @@ void store.loadBoard(props.projectId).catch(() => undefined)
           class="relative h-14 w-45"
           aria-hidden="true"
         >
-          <span class="absolute left-4.5 top-7.5 h-1 w-3.5 -rotate-35 rounded-xs bg-confetti-orange" />
-          <span class="absolute left-13 top-2 size-1.75 rounded-full bg-confetti-cyan" />
-          <span class="absolute left-24 top-5.5 h-1 w-3.5 rotate-28 rounded-xs bg-confetti-500" />
-          <span class="absolute left-32 top-0.5 h-1 w-3 rotate-50 rounded-xs bg-confetti-orange" />
-          <span class="absolute left-37.5 top-8.5 h-1 w-3 -rotate-20 rounded-xs bg-confetti-cyan" />
-          <span class="absolute left-18.5 top-10.5 size-1.5 rounded-full bg-confetti-500" />
+          <span class="absolute left-4.5 top-7.5 h-1 w-3.5 -rotate-35 rounded-xs bg-spark" />
+          <span class="absolute left-13 top-2 size-1.75 rounded-full bg-dot" />
+          <span class="absolute left-24 top-5.5 h-1 w-3.5 rotate-28 rounded-xs bg-ribbon" />
+          <span class="absolute left-32 top-0.5 h-1 w-3 rotate-50 rounded-xs bg-spark" />
+          <span class="absolute left-37.5 top-8.5 h-1 w-3 -rotate-20 rounded-xs bg-dot" />
+          <span class="absolute left-18.5 top-10.5 size-1.5 rounded-full bg-ribbon" />
         </span>
         <h2 class="text-2xl/8 font-semibold text-highlighted">
           {{ $t('projects.detail.noSprintTitle') }}
@@ -219,9 +219,9 @@ void store.loadBoard(props.projectId).catch(() => undefined)
             data-done-confetti
             aria-hidden="true"
           >
-            <span class="absolute left-0 top-2 h-0.5 w-1.5 -rotate-[35deg] bg-confetti-orange" />
-            <span class="absolute left-3 top-1 size-1 rounded-full bg-confetti-cyan" />
-            <span class="absolute left-5 top-3 h-0.5 w-1.5 rotate-30 bg-confetti-500" />
+            <span class="absolute left-0 top-2 h-0.5 w-1.5 -rotate-[35deg] bg-spark" />
+            <span class="absolute left-3 top-1 size-1 rounded-full bg-dot" />
+            <span class="absolute left-5 top-3 h-0.5 w-1.5 rotate-30 bg-ribbon" />
           </span>
           <UButton
             v-if="status === 'done' && mode === 'kanban' && !boardLoading"
@@ -262,7 +262,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
               :to="`/cards/${card.key}`"
               :data-board-card="card.key"
               :draggable="true"
-              class="relative flex cursor-grab flex-col gap-2 rounded-[10px] border border-transparent bg-accented p-3 transition hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:cursor-grabbing"
+              class="relative flex cursor-grab flex-col gap-2 rounded-[10px] border border-muted bg-accented p-3 transition hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:cursor-grabbing"
               :class="{ 'opacity-50': draggingCardKey === card.key }"
               @click.prevent="openCard(card.key)"
               @dragstart="startDragging($event, card.key)"

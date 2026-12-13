@@ -83,7 +83,7 @@ function focusSearch() {
   searchInput.value?.focus()
 }
 defineExpose({ focusSearch })
-defineShortcuts({ '/': focusSearch })
+const shortcuts = useCharacterShortcut('/', focusSearch)
 const sectionOf = (key: string) => projectStore.sections.find(item => item.key === key)
 // The backlog omits done cards. Use the board for the full sprint count and completion dialog.
 watch(() => [projectStore.activeSprint?.key, projectStore.boardLoaded], () => {
@@ -200,7 +200,7 @@ function handleOutsideEdit(event: MouseEvent) {
     return
   }
 
-  cancelTitleEditing()
+  cancelTitleEditing(false)
 }
 
 onMounted(() => document.addEventListener('pointerdown', handleOutsideEdit))
@@ -266,11 +266,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
           type="search"
           :aria-label="$t('sprint.search')"
           :placeholder="$t('sprint.search')"
-          aria-keyshortcuts="/"
+          :aria-keyshortcuts="shortcuts ? '/' : undefined"
           class="min-w-0 flex-1 text-highlighted outline-none placeholder:text-dimmed"
           @keydown.esc="search = ''"
         >
         <UKbd
+          v-if="shortcuts"
           value="/"
           class="hidden md:inline-flex"
           aria-hidden="true"
@@ -317,7 +318,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
           v-show="!query || visibleCards[section]!.length"
           class="flex flex-col transition-colors"
           :class="[
-            sprintMode ? 'border bg-elevated max-md:border-x-0 md:rounded-xl' : 'rounded-lg',
+            sprintMode ? 'border bg-muted max-md:border-x-0 md:rounded-xl' : 'rounded-lg',
             sprintMode && (isPinnedSection(section) ? 'border-primary' : 'border-default'),
             { 'bg-primary/5 ring-2 ring-primary/50 ring-inset': draggedSectionKey && sectionDropTarget === section }
           ]"
@@ -536,7 +537,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                       empty: 'p-0',
                       separator: 'hidden',
                       td: 'h-[45px] max-md:h-auto',
-                      tr: 'group transition-colors hover:bg-elevated focus-within:bg-elevated max-md:grid max-md:grid-cols-[auto_auto_1fr_auto_auto] max-md:items-center max-md:gap-x-2 max-md:px-2 max-md:py-2.5'
+                      tr: 'group transition-colors hover:bg-wash focus-within:bg-wash max-md:grid max-md:grid-cols-[auto_auto_1fr_auto_auto] max-md:items-center max-md:gap-x-2 max-md:px-2 max-md:py-2.5'
                     }"
                   >
                     <template #card-cell="{ row }">
@@ -560,7 +561,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                         >
                           <span
                             data-boundary-count
-                            class="absolute start-0.5 top-0 z-20 inline-flex h-5 -translate-y-1/2 items-center rounded-full bg-(--cf-button) px-2 text-[11px] font-semibold whitespace-nowrap text-white"
+                            class="absolute start-0.5 top-0 z-20 inline-flex h-5 -translate-y-1/2 items-center rounded-full bg-button px-2 text-[11px] font-semibold whitespace-nowrap text-on-solid"
                           >
                             {{ boundaryLabel }}
                           </span>
@@ -601,7 +602,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                                 size="sm"
                                 @click.stop
                                 @keydown.enter.prevent="saveTitle(row.original)"
-                                @keydown.esc.prevent="cancelTitleEditing"
+                                @keydown.esc.prevent="cancelTitleEditing()"
                               />
                               <div class="flex justify-end gap-1 pt-1">
                                 <UButton
@@ -620,7 +621,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                                   variant="outline"
                                   size="xs"
                                   class="size-7 justify-center"
-                                  @click.stop="cancelTitleEditing"
+                                  @click.stop="cancelTitleEditing()"
                                 />
                               </div>
                             </div>
@@ -684,7 +685,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                           type="button"
                           :aria-label="$t('cards.backlog.changeStatus', { key: row.original.key })"
                           class="box-content inline-flex h-[22px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary"
-                          :class="[STATUS_PILL[row.original.status], { 'opacity-60': updatingCardKey === row.original.key, 'max-md:bg-transparent max-md:px-0': sprintMode }]"
+                          :class="[STATUS_PILL[row.original.status], { 'opacity-60': updatingCardKey === row.original.key, 'max-md:px-0': sprintMode }]"
                           :data-status-pill="row.original.status"
                         >
                           <CardStatusIcon
@@ -712,7 +713,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                   <span
                     v-if="isBoundaryPreviewEnd(section)"
                     data-boundary-count
-                    class="pointer-events-none relative z-20 ml-1.5 inline-flex h-5 items-center rounded-full bg-(--cf-button) px-2 text-[11px] font-semibold whitespace-nowrap text-white"
+                    class="pointer-events-none relative z-20 ml-1.5 inline-flex h-5 items-center rounded-full bg-button px-2 text-[11px] font-semibold whitespace-nowrap text-on-solid"
                   >
                     {{ boundaryLabel }}
                   </span>
@@ -745,7 +746,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
             class="relative h-0.5 rounded bg-primary"
             data-section-drop-line
           >
-            <span class="absolute end-1.5 top-0 inline-flex h-5 -translate-y-1/2 items-center rounded-full bg-(--cf-button) px-2 text-[11px] font-semibold whitespace-nowrap text-white">
+            <span class="absolute end-1.5 top-0 inline-flex h-5 -translate-y-1/2 items-center rounded-full bg-button px-2 text-[11px] font-semibold whitespace-nowrap text-on-solid">
               {{ $t('cards.backlog.sections.dropUnder', { section: sectionLabel(draggedSectionKey), target: sectionLabel(section) }) }}
             </span>
           </div>

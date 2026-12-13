@@ -1,6 +1,4 @@
-export const EPIC_COLORS = [
-  '#a855ff', '#3b82f6', '#ec4899', '#eab308', '#ff8a00', '#06b6d4', '#22c55e', '#94a3b8'
-] as const
+export const EPIC_COLORS = Array.from({ length: 8 }, (_, index) => `var(--epic-${index + 1})`)
 
 /** Deterministic colour for an epic key such as "CF-12": the number modulo the palette size. */
 export function epicColor(epicKey: string) {

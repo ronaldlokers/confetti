@@ -19,10 +19,8 @@ const drawerOpen = ref(false)
 onBeforeUnmount(useRouter().afterEach(() => {
   drawerOpen.value = false
 }))
-defineShortcuts({
-  j: () => {
-    searchOpen.value = !searchOpen.value
-  }
+const shortcuts = useCharacterShortcut('j', () => {
+  searchOpen.value = !searchOpen.value
 })
 
 // Card pages have no project id in the route, but the key's prefix names it (/cards/CF-1), which the server knows too.
@@ -98,6 +96,14 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
 ])
 
 const userMenu = computed<DropdownMenuItem[]>(() => [
+  {
+    label: t('navigation.characterShortcuts'),
+    type: 'checkbox',
+    checked: shortcuts.value,
+    onUpdateChecked: (checked) => {
+      shortcuts.value = checked
+    }
+  },
   { label: t('auth.logout.submit'), icon: 'i-tabler-logout', onSelect: logout }
 ])
 </script>
@@ -137,7 +143,7 @@ const userMenu = computed<DropdownMenuItem[]>(() => [
         <UDashboardSearchButton
           :collapsed="collapsed"
           :label="$t('navigation.search')"
-          :kbds="['J']"
+          :kbds="shortcuts ? ['J'] : ['meta', 'K']"
         />
         <UNavigationMenu
           :key="projectId"

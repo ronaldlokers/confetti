@@ -12,12 +12,12 @@ const store = useProjectStore()
     data-sprint-progress
   >
     <span
-      class="h-1.5 flex-1 overflow-hidden rounded-full bg-accented md:flex-none"
+      class="h-1.5 flex-1 overflow-hidden rounded-full bg-track md:flex-none"
       :class="compact ? 'md:w-30' : 'md:w-35'"
       aria-hidden="true"
     >
       <span
-        class="block h-full rounded-full bg-(--cf-button)"
+        class="block h-full rounded-full bg-button"
         :style="{ width: `${100 * store.sprintDone / (store.boardCards.length || 1)}%` }"
       />
     </span>

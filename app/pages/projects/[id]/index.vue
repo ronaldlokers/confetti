@@ -283,7 +283,7 @@ async function addCreatedCard(card: CardResponse) {
                 >{{ epic.doneCount }}/{{ epic.issueCount }}</span>
               </span>
               <span
-                class="h-1 overflow-hidden rounded-[2px] bg-accented"
+                class="h-1 overflow-hidden rounded-[2px] bg-track"
                 role="img"
                 :aria-label="$t('projects.epics.progressLabel', { done: epic.doneCount, total: epic.issueCount })"
               >
@@ -357,7 +357,7 @@ async function addCreatedCard(card: CardResponse) {
             >
               <span
                 class="text-xl leading-7 font-semibold tabular-nums"
-                :class="section === store.pinnedSectionKey && count < LOW_READY ? 'text-amber-700 dark:text-amber-300' : ''"
+                :class="section === store.pinnedSectionKey && count < LOW_READY ? 'text-warning' : ''"
               >{{ count }}</span>
               <span class="text-xs text-muted">
                 {{ name }}<span
@@ -369,7 +369,7 @@ async function addCreatedCard(card: CardResponse) {
           </div>
           <p
             v-if="feedLow"
-            class="flex items-start gap-2 rounded-lg bg-amber-100 px-2.5 py-2 text-[13px] text-highlighted dark:bg-amber-400/10"
+            class="flex items-start gap-2 rounded-lg bg-warning/10 px-2.5 py-2 text-[13px] text-highlighted"
             data-health-low
           >
             <svg
@@ -380,7 +380,7 @@ async function addCreatedCard(card: CardResponse) {
               fill="none"
               stroke-width="2.4"
               stroke-linecap="round"
-              class="mt-[3px] flex-none stroke-amber-700 dark:stroke-amber-300"
+              class="mt-[3px] flex-none stroke-warning"
             ><circle
               cx="12"
               cy="12"
@@ -461,7 +461,7 @@ async function addCreatedCard(card: CardResponse) {
               <span
                 v-if="elapsed !== undefined"
                 class="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap"
-                :class="stuck ? 'h-[22px] rounded-full bg-amber-100 px-2 text-amber-800 dark:bg-amber-400/10 dark:text-amber-300' : 'text-dimmed'"
+                :class="stuck ? 'h-[22px] rounded-full bg-warning/10 px-2 text-warning' : 'text-dimmed'"
                 data-overview-age
               >
                 <svg

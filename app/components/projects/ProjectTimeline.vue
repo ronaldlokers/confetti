@@ -162,8 +162,7 @@ const rail = 'relative flex flex-col gap-3.5 px-4 pb-3 before:absolute before:in
         <ol :class="rail">
           <li class="flex items-center gap-3.5 text-[13px] text-muted">
             <span
-              class="relative size-7 flex-none rounded-lg ring-[3px] ring-(--ui-bg)"
-              style="background: linear-gradient(120deg, #a855ff, #ff8a00, #00f5ff)"
+              class="relative size-7 flex-none rounded-lg ring-[3px] ring-(--ui-bg) bg-celebration"
               aria-hidden="true"
             />
             <span class="min-w-0 flex-1 break-words">

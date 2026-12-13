@@ -21,10 +21,8 @@ function onCloseAutoFocus(event: Event) {
 }
 
 // Ignored while typing and with modifiers; each page decides what C does.
-defineShortcuts({
-  c: () => {
-    open.value = true
-  }
+const shortcuts = useCharacterShortcut('c', () => {
+  open.value = true
 })
 
 watch(open, (isOpen) => {
@@ -82,11 +80,12 @@ function onDescriptionKeydown(event: KeyboardEvent) {
     <UButton
       ref="button"
       icon="i-tabler-plus"
-      aria-keyshortcuts="C"
+      :aria-keyshortcuts="shortcuts ? 'C' : undefined"
       data-epic-new
     >
       {{ $t('projects.epics.new') }}
       <UKbd
+        v-if="shortcuts"
         value="C"
         variant="onPrimary"
         class="hidden sm:inline-flex"

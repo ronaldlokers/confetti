@@ -42,6 +42,7 @@
     "tagline": "Bring order to the party."
   },
   "navigation": {
+    "characterShortcuts": "Single-key shortcuts",
     "main": "Main navigation",
     "open": "Open navigation",
     "close": "Close navigation",

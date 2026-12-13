@@ -109,7 +109,7 @@ describe('card details', async () => {
     await page.getByRole('textbox').fill('Updated card details')
     await page.getByRole('button', { name: 'Confirm title' }).click()
     await expect.poll(
-      () => page.getByRole('heading', { name: 'Updated card details', level: 1 }).isVisible()
+      () => page.getByRole('heading', { name: 'Updated card details', level: 1 }).evaluate(el => el === document.activeElement)
     ).toBe(true)
 
     await page.getByRole('heading', { name: 'Acceptance criteria', level: 2 }).click()
@@ -117,6 +117,7 @@ describe('card details', async () => {
     await page.getByRole('button', { name: 'Save' }).click()
     await expect.poll(() => page.getByText('Updated description', { exact: true }).isVisible()).toBe(true)
 
+    await expect.poll(() => page.locator('[data-description-edit]:focus').count()).toBe(1)
     await details.getByRole('button', { name: 'Change the backlog section of CF-1' }).click()
     await page.getByRole('menuitemcheckbox', { name: 'Inbox' }).click()
     await expect.poll(() => details.getByText('Inbox', { exact: true }).isVisible()).toBe(true)
