@@ -3,7 +3,10 @@ import type { ProjectResponse } from '#shared/contracts/project'
 
 const { t, locale } = useI18n()
 const zone = useTimeZone()
-const { data: tokens, error, refresh } = await useFetch('/api/v1/tokens', { key: 'account-tokens' })
+const { data: tokens, error, refresh } = await useFetch('/api/v1/tokens', {
+  key: 'account-tokens',
+  transform: tokens => tokens.filter(token => !token.revokedAt)
+})
 const { data: projects } = useNuxtData<ProjectResponse[]>('sidebar-projects')
 const creating = ref(false)
 const revoking = ref<{ id: string, name: string }>()
@@ -139,12 +142,7 @@ async function revoke() {
                   :rowspan="token.projects.length || 1"
                   class="text-right"
                 >
-                  <span
-                    v-if="token.revokedAt"
-                    class="text-muted"
-                  >{{ t('account.revoked') }}</span>
                   <UButton
-                    v-else
                     color="neutral"
                     variant="outline"
                     size="sm"

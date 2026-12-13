@@ -64,7 +64,7 @@
     "capabilities": "Capabilities",
     "created": "Created",
     "revocationHint": "Revoking takes effect immediately. Requests with a revoked or expired token get a 401.",
-    "empty": "No API tokens yet",
+    "empty": "No API tokens",
     "noProjects": "Create a project before issuing a token.",
     "loadError": "Could not load your tokens or projects.",
     "retry": "Retry",
@@ -91,7 +91,6 @@
     "lastUsed": "Last used",
     "never": "Never",
     "expired": "Expired",
-    "revoked": "Revoked",
     "revoke": "Revoke",
     "confirm": "Revoke {name}?",
     "warning": "Integrations using this token will lose access immediately. This cannot be undone."

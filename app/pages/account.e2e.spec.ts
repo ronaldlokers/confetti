@@ -117,7 +117,11 @@ test('creates a scoped token, shows the secret once and confirms revocation', { 
   await dialog.waitFor({ state: 'detached' })
   await page.getByRole('button', { name: 'Revoke' }).click()
   await dialog.getByRole('button', { name: 'Revoke' }).click()
-  await page.getByText('Revoked', { exact: true }).waitFor()
+  const empty = page.getByText('No API tokens', { exact: true })
+  await empty.waitFor()
+  await page.reload()
+  await empty.waitFor()
+  expect(await table.count()).toBe(0)
   expect((await page.request.get(base + 'projects', { headers })).status()).toBe(401)
 })
 
