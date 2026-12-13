@@ -37,6 +37,8 @@ export default defineConfig(() => {
         {
           test: {
             name: 'e2e',
+            // Parallel browser workers can take more than a second to render on CI.
+            expect: { poll: { timeout: 5000 } },
             globalSetup: ['./test/e2e-global-setup.ts'],
             include: ['**/*.e2e.spec.ts'],
             environment: 'node',
