@@ -68,6 +68,44 @@ confetti.example.com {
 
 Set `CONFETTI_URL=https://confetti.example.com`. To reach Confetti from other machines without a proxy, set `CONFETTI_PORT=3000`.
 
+### Sign in with OpenID Connect
+
+People can register and log in through your own identity provider, such as [Authentik](https://goauthentik.io/), Keycloak or Authelia, next to email and password. Set the issuer URL, client ID and client secret and restart; the login and register pages then show a "Continue with …" button. Without these variables nothing changes.
+
+The first sign-in creates a Confetti account. Later sign-ins open the same account, also after the email address changes at the provider, because Confetti recognises people by the provider's subject identifier. If the email address already belongs to a Confetti account, sign-in stops and asks the person to log in with their password and connect the provider from the Account page: an identity provider never takes over an existing account.
+
+#### Authentik example
+
+These steps assume Confetti runs at `https://confetti.example.com` and Authentik at `https://authentik.example.com`.
+
+1. In the Authentik admin interface, open **Applications → Applications** and choose **Create with provider**.
+2. Name the application `Confetti` with the slug `confetti`, and choose **OAuth2/OpenID Provider** as the provider type.
+3. Choose an authorization flow, for example `default-provider-authorization-implicit-consent`.
+4. Set **Client type** to **Confidential**.
+5. Add a redirect URI with matching mode **Strict** and exactly this URL:
+
+   ```
+   https://confetti.example.com/api/auth/callback/oidc
+   ```
+
+6. Under **Signing key**, select a certificate, for example `authentik Self-signed Certificate`. Confetti verifies ID tokens against the provider's published keys and refuses unsigned ones.
+7. Copy the **Client ID** and **Client Secret**, and finish the wizard.
+8. Open the provider and copy the **OpenID Configuration Issuer**, `https://authentik.example.com/application/o/confetti/`.
+9. In `.env`, set:
+
+   ```sh
+   CONFETTI_OIDC_ISSUER=https://authentik.example.com/application/o/confetti/
+   CONFETTI_OIDC_CLIENT_ID=<client ID>
+   CONFETTI_OIDC_CLIENT_SECRET=<client secret>
+   CONFETTI_OIDC_NAME=Authentik
+   ```
+
+10. Run `docker compose up -d`. The login page now offers **Continue with Authentik**.
+
+Since version 2025.10, Authentik reports every email address as unverified (`email_verified` false) unless you change its email scope mapping. Confetti does not need a verified address to create an account, and never uses one to join an existing account, so nothing needs to change for Confetti.
+
+If Confetti cannot reach the provider at startup, it logs the error and tries again when someone clicks the button; until the provider answers, the login page says it cannot be reached.
+
 ### Use an existing PostgreSQL server
 
 The bundled database is optional. In `.env`, remove the `COMPOSE_PROFILES`, `POSTGRES_PASSWORD` and `CONFETTI_DATABASE_URL` lines, set `CONFETTI_DATABASE_URL` to your server and run `docker compose up -d`. Only the app starts. A PostgreSQL server on the Docker host is reachable as `host.docker.internal`; it must listen on an address containers can reach, not only `localhost`.
@@ -102,6 +140,10 @@ All settings are environment variables; the image holds no secrets.
 | `CONFETTI_AUTH_SECRET` | Required. At least 32 random characters. |
 | `CONFETTI_URL` | Required in production. The public `http(s)://` URL people open. |
 | `CONFETTI_MIGRATE_ON_START` | `true` (default) or `false`. |
+| `CONFETTI_OIDC_ISSUER` | Optional. The `http(s)://` issuer URL of an OpenID Connect provider. Set together with the next two. |
+| `CONFETTI_OIDC_CLIENT_ID` | The client ID Confetti has at the provider. |
+| `CONFETTI_OIDC_CLIENT_SECRET` | The client secret. It stays on the server. |
+| `CONFETTI_OIDC_NAME` | Optional. The provider's name on the login button; default `single sign-on`. |
 
 Confetti checks these at startup and exits with a message naming each missing or invalid variable.
 

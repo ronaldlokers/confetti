@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { loadConfig } from './config'
+import { loadConfig, oidcConfig } from './config'
 
 const valid = {
   CONFETTI_DATABASE_URL: 'postgres://confetti:secret@db:5432/confetti',
@@ -47,4 +47,44 @@ test('needs the public URL only in production', () => {
 
   expect(loadConfig({ ...withoutUrl, NODE_ENV: 'test' }).databaseUrl).toBe(valid.CONFETTI_DATABASE_URL)
   expect(() => loadConfig({ ...withoutUrl, NODE_ENV: 'production' })).toThrow('  CONFETTI_URL is required')
+})
+
+test('turns on OpenID Connect when issuer, client ID and client secret are set', () => {
+  const oidc = {
+    CONFETTI_OIDC_ISSUER: 'https://auth.example.com/application/o/confetti/',
+    CONFETTI_OIDC_CLIENT_ID: 'confetti',
+    CONFETTI_OIDC_CLIENT_SECRET: 'secret'
+  }
+
+  expect(() => loadConfig({ ...valid, ...oidc })).not.toThrow()
+  expect(oidcConfig(oidc)).toEqual({
+    issuer: oidc.CONFETTI_OIDC_ISSUER,
+    clientId: 'confetti',
+    clientSecret: 'secret',
+    name: 'single sign-on'
+  })
+  expect(oidcConfig({ ...oidc, CONFETTI_OIDC_NAME: 'Authentik' })?.name).toBe('Authentik')
+})
+
+test('leaves OpenID Connect off when none of its variables are set, also as empty text', () => {
+  expect(() => loadConfig({ ...valid, CONFETTI_OIDC_ISSUER: '', CONFETTI_OIDC_CLIENT_ID: '' })).not.toThrow()
+  expect(oidcConfig({ ...valid, CONFETTI_OIDC_ISSUER: '' })).toBeNull()
+})
+
+test('names the missing OpenID Connect variables of a partial setup', () => {
+  expect(() => loadConfig({ ...valid, CONFETTI_OIDC_CLIENT_ID: 'confetti' })).toThrow(
+    'Confetti cannot start, check its environment variables:\n'
+    + '  CONFETTI_OIDC_ISSUER is required for OpenID Connect sign-in\n'
+    + '  CONFETTI_OIDC_CLIENT_SECRET is required for OpenID Connect sign-in'
+  )
+  expect(oidcConfig({ CONFETTI_OIDC_CLIENT_ID: 'confetti', CONFETTI_OIDC_CLIENT_SECRET: 'secret' })).toBeNull()
+})
+
+test('needs an http(s) issuer URL', () => {
+  expect(() => loadConfig({
+    ...valid,
+    CONFETTI_OIDC_ISSUER: 'auth.example.com',
+    CONFETTI_OIDC_CLIENT_ID: 'confetti',
+    CONFETTI_OIDC_CLIENT_SECRET: 'secret'
+  })).toThrow('  CONFETTI_OIDC_ISSUER must be an http:// or https:// URL')
 })
