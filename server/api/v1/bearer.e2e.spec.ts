@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { createPage } from '@nuxt/test-utils/e2e'
 import { eq } from 'drizzle-orm'
 import { describe, expect, inject, test } from 'vitest'
 
@@ -12,6 +11,7 @@ import { apiErrorSchema } from '#shared/contracts/api-error'
 import { setupE2e } from '~~/test/e2e'
 import { database, registerCleanup, type CreatedRows } from '~~/test/e2e-cleanup'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+import { openPage } from '~~/test/helpers/page'
 
 let rows: CreatedRows = {}
 registerCleanup(() => {
@@ -53,7 +53,7 @@ describe('project-scoped bearer credentials', () => {
   test('rejects invalid, expired, revoked and query credentials even with a session', async () => {
     const { account, ownerId, projectId, issue } = await seed()
     const token = await issue(true, false)
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     await loginTestAccount(page, account)
     const api = page.request
     const url = new URL('/api/v1/projects', page.url()).href
@@ -106,7 +106,7 @@ describe('v1 session and bearer parity', () => {
   test('applies the same validation, business rules and visibility to every route', { timeout: 30_000 }, async () => {
     const { account, projectId, issue } = await seed()
     const { secret } = await issue(true, true)
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     await loginTestAccount(page, account)
     const cookie = (await page.context().cookies()).map(item => `${item.name}=${item.value}`).join('; ')
 

@@ -1,4 +1,3 @@
-import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { eq } from 'drizzle-orm'
 
 import { user } from '~~/server/database/schema/auth'
@@ -7,11 +6,12 @@ import { project } from '~~/server/database/schema/project'
 import { createDefaultSections } from '~~/server/services/projects/sections'
 import { type CreatedRows, database } from '~~/test/e2e-cleanup'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+import { openPage } from '~~/test/helpers/page'
 
 // Logs in a fresh owner, seeds a "CF" project with one card per given section and opens its backlog.
 // `track` gets the created ids as soon as they exist, so the spec's cleanup can remove them.
 export async function openBacklogPage(sections: Array<[string]>, track: (rows: CreatedRows) => void) {
-  const page = await createPage('/login')
+  const page = await openPage('/login')
   const account = await createTestAccount()
   track({ email: account.email })
   await loginTestAccount(page, account)
@@ -31,7 +31,6 @@ export async function openBacklogPage(sections: Array<[string]>, track: (rows: C
     backlogSection
   })))
   await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto(new URL(`/projects/${createdProject.id}/backlog`, page.url()).href)
-  await waitForHydration(page, page.url(), 'hydration')
+  await page.goto(new URL(`/projects/${createdProject.id}/backlog`, page.url()).href, { waitUntil: 'hydration' })
   return page
 }

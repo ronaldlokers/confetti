@@ -38,3 +38,9 @@ pnpm lint
 pnpm typecheck
 pnpm build
 ```
+
+## Browser tests
+
+`pnpm test:e2e` drives a real browser. Open every page with `openPage()` and reload with `reloadPage()`, both from `test/helpers/page.ts` (ESLint rejects `createPage`, `page.reload()` and `page.keyboard.type()` in specs). `openPage` waits for hydration and for the app's API requests to finish, so a test never acts before its data has arrived. A navigation or `reloadPage` first waits for pending saves, so a reload never cuts off an optimistic save.
+
+Every API response is delayed by `E2E_API_DELAY` ms (default 300 for the e2e project, `0` turns it off), so a fast machine behaves like a loaded CI runner and timing races fail locally instead of once in a while on CI. Fix a failing test at its cause: wait for the save or the data through the helper. Do not add retries or longer timeouts.

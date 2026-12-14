@@ -1,4 +1,3 @@
-import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { themeColor, setupE2e } from '~~/test/e2e'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
@@ -11,6 +10,7 @@ import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { openBacklogPage } from '~~/test/helpers/backlog-page'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { openPage, reloadPage } from '~~/test/helpers/page'
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -36,7 +36,7 @@ describe('backlog sections and layout', async () => {
   const openBacklog = (sections: Array<[string]>) => openBacklogPage(sections, track)
 
   test('shows its workflow and creates a card', { timeout: 60_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount({ name: 'Project Owner' })
     email = account.email
     await loginTestAccount(page, account)
@@ -94,8 +94,7 @@ describe('backlog sections and layout', async () => {
         status: 'done'
       }
     ])
-    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
-    await waitForHydration(page, page.url(), 'hydration')
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
 
     await expect.poll(
       () => page.getByRole('heading', { name: 'Confetti', level: 1 }).isVisible()
@@ -374,8 +373,8 @@ describe('backlog sections and layout', async () => {
     await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe('CF-5')
     const cardDetail = page.locator('[data-card-detail]')
     await expect.poll(() => cardDetail.getByText('Inline card', { exact: true }).isVisible()).toBe(true)
-    const openPage = page.getByRole('dialog').getByRole('link', { name: 'Open page' })
-    await expect.poll(() => openPage.getAttribute('href')).toBe('/cards/CF-5')
+    const openCardPage = page.getByRole('dialog').getByRole('link', { name: 'Open page' })
+    await expect.poll(() => openCardPage.getAttribute('href')).toBe('/cards/CF-5')
     await cardDetail.getByRole('heading', { name: 'Inline card', level: 1 }).click()
     await cardDetail.getByRole('textbox').fill('Updated from detail panel')
     await cardDetail.getByRole('button', { name: 'Confirm title' }).click()
@@ -388,7 +387,7 @@ describe('backlog sections and layout', async () => {
       () => inbox.getByRole('link', { name: 'CF-5: Updated from detail panel, In progress' }).isVisible()
     ).toBe(true)
     await page.getByRole('link', { name: 'CF-5: Updated from detail panel, In progress' }).click()
-    await openPage.click()
+    await openCardPage.click()
     await expect.poll(() => new URL(page.url()).pathname).toBe('/cards/CF-5')
 
     // A card dropped in the gap above another card lands right there (cards 201-206 are this scenario's own).
@@ -439,8 +438,7 @@ describe('backlog sections and layout', async () => {
     await move('CF-201', 'CF-203')
     await expect.poll(() => ownCards('todo')).toEqual(['CF-205', 'CF-202', 'CF-201', 'CF-203', 'CF-204'])
 
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
     await expect.poll(() => ownCards('todo')).toEqual(['CF-205', 'CF-202', 'CF-201', 'CF-203', 'CF-204'])
   })
 
@@ -451,8 +449,7 @@ describe('backlog sections and layout', async () => {
       status: 'in_progress'
     }).where(and(eq(card.projectId, projectId!), eq(card.number, 1)))
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
 
     const ready = page.locator('[data-backlog-section="ready"]')
     const row = ready.locator('tr:has([data-card-row="CF-1"])')

@@ -1,4 +1,4 @@
-import { url, waitForHydration } from '@nuxt/test-utils/e2e'
+import { url } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { describe, expect, test } from 'vitest'
 
@@ -25,8 +25,7 @@ describe('hydration on direct page loads', { timeout: 60000 }, async () => {
     })
 
     for (const path of [`/projects/${projectId}`, `/projects/${projectId}/backlog`, `/projects/${projectId}/board`, `/projects/${projectId}/epics`, `/projects/${projectId}/settings`, '/cards/CF-1']) {
-      await page.goto(url(path))
-      await waitForHydration(page, path, 'hydration')
+      await page.goto(url(path), { waitUntil: 'hydration' })
       // The sidebar's accordion for the current project is open in the server HTML already.
       await expect.poll(() => page.getByRole('link', { name: 'Backlog' }).count()).toBeGreaterThan(0)
       expect(warnings, path).toEqual([])

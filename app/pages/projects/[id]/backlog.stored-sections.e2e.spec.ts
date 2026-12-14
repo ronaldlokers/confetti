@@ -1,7 +1,6 @@
-import { waitForHydration } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { and, eq } from 'drizzle-orm'
-import type { Page } from 'playwright-core'
+import type { E2ePage as Page } from '~~/test/helpers/page'
 import { describe, expect, test } from 'vitest'
 
 import { card } from '~~/server/database/schema/card'
@@ -34,8 +33,7 @@ async function seedFourSections() {
 
 async function open(page: Page, path: string) {
   await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto(new URL(path, page.url()).href)
-  await waitForHydration(page, page.url(), 'hydration')
+  await page.goto(new URL(path, page.url()).href, { waitUntil: 'hydration' })
 }
 
 const sectionOf = async (projectId: string, number: number) =>

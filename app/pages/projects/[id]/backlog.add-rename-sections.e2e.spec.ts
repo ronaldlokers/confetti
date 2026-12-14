@@ -1,7 +1,6 @@
-import { waitForHydration } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
-import type { Page } from 'playwright-core'
+import type { E2ePage as Page } from '~~/test/helpers/page'
 import { describe, expect, test } from 'vitest'
 
 import { card } from '~~/server/database/schema/card'
@@ -31,8 +30,7 @@ async function seed() {
 }
 
 async function open(page: Page, path: string) {
-  await page.goto(new URL(path, page.url()).href)
-  await waitForHydration(page, page.url(), 'hydration')
+  await page.goto(new URL(path, page.url()).href, { waitUntil: 'hydration' })
 }
 
 const headings = (page: Page) => page.locator('[data-backlog-list] [data-backlog-section] [role="heading"]').allTextContents()
@@ -130,7 +128,7 @@ describe('adding and renaming backlog sections', async () => {
     await page.getByRole('menuitem', { name: 'Rename section' }).waitFor()
     await page.keyboard.press('Enter')
     await expect.poll(() => focusedIs(page, '[data-section-rename] input')).toBe(true)
-    await page.keyboard.type('Triage')
+    await page.locator('[data-section-rename] input').pressSequentially('Triage')
     await page.keyboard.press('Enter')
 
     await expect.poll(() => headings(page)).toEqual(['Ready', 'Refined', 'Triage'])

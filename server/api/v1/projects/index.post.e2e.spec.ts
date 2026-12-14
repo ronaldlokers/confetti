@@ -1,7 +1,6 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
@@ -11,6 +10,7 @@ import { user } from '#server/database/schema/auth'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+import { openPage } from '~~/test/helpers/page'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -53,7 +53,7 @@ describe('create project API', async () => {
   await setupE2e()
 
   test('enforces authentication and validation before creating a project', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
 
     const anonymousStatus = await page.evaluate(async () => {
       const response = await fetch('/api/v1/projects', {

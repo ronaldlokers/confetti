@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
 import type { Locator } from 'playwright-core'
-import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { themeColor, setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 import { createDatabase } from '~~/server/database'
 import { user } from '~~/server/database/schema/auth'
 import { createTestAccount } from '~~/test/fixtures/auth'
+import { openPage } from '~~/test/helpers/page'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -39,7 +39,7 @@ describe('login page', async () => {
   await setupE2e()
 
   test('validates the login form', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
 
     await page.getByRole('button', {
       name: 'Log in'
@@ -55,7 +55,7 @@ describe('login page', async () => {
   })
 
   test('shows a generic error for invalid credentials', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
 
     await page.getByLabel('Email address').fill(`${randomUUID()}@example.com`)
     await page.getByLabel('Password').fill('incorrect-password')
@@ -69,7 +69,7 @@ describe('login page', async () => {
   })
 
   test('logs in and starts a session', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount({ name: 'Confetti User' })
     registeredEmail = account.email
 
@@ -116,8 +116,7 @@ describe('login page', async () => {
   })
 
   test('switches between log in and register from the card', async () => {
-    const page = await createPage('/login')
-    await waitForHydration(page, '/login', 'hydration')
+    const page = await openPage('/login')
     const switcher = page.getByRole('navigation', { name: 'Account' })
     const logIn = switcher.getByRole('link', { name: 'Log in' })
     const register = switcher.getByRole('link', { name: 'Register' })
@@ -128,7 +127,6 @@ describe('login page', async () => {
     await register.focus()
     await page.keyboard.press('Enter')
     await expect.poll(() => new URL(page.url()).pathname).toBe('/register')
-    await waitForHydration(page, '/register', 'hydration')
     await expect.poll(() => register.getAttribute('aria-current')).toBe('page')
     expect(await logIn.getAttribute('aria-current')).toBeNull()
 
@@ -137,15 +135,14 @@ describe('login page', async () => {
   })
 
   test('links to registration from "New here?"', async () => {
-    const page = await createPage('/login')
-    await waitForHydration(page, '/login', 'hydration')
+    const page = await openPage('/login')
     await expect.poll(() => page.getByText('New here?').isVisible()).toBe(true)
     await page.getByRole('link', { name: 'Create an account' }).click()
     await expect.poll(() => new URL(page.url()).pathname).toBe('/register')
   })
 
   test('shows a centred, branded card without a forgot password link', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     await page.setViewportSize({ width: 1280, height: 800 })
     const card = page.getByRole('navigation', { name: 'Account' }).locator('xpath=..')
     await expect.poll(() => card.isVisible()).toBe(true)
@@ -166,7 +163,7 @@ describe('login page', async () => {
   })
 
   test('styles the card, fields and button in dark and light mode', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const card = page.getByRole('navigation', { name: 'Account' }).locator('xpath=..')
     const style = (locator: Locator, property: string) => locator
       .evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property)
@@ -184,7 +181,7 @@ describe('login page', async () => {
   })
 
   test('fits a narrow screen without sideways scrolling', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     await page.setViewportSize({ width: 390, height: 844 })
     await expect.poll(
       () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)

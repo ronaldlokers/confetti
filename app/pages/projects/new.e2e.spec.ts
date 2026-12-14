@@ -1,7 +1,6 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage } from '@nuxt/test-utils/e2e'
 import { themeColor, setupE2e, settle } from '~~/test/e2e'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
@@ -11,6 +10,7 @@ import { user } from '~~/server/database/schema/auth'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+import { openPage } from '~~/test/helpers/page'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -62,7 +62,7 @@ describe('create project page', { timeout: 30000 }, async () => {
   await setupE2e()
 
   test('creates a project from the navigation', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount({ name: 'Project Owner' })
     registeredEmail = account.email
     await loginTestAccount(page, account)
@@ -132,7 +132,7 @@ describe('create project page', { timeout: 30000 }, async () => {
     ).toBe('true')
   })
   test('suggests the prefix from the name until it is edited and previews the first keys', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount()
     registeredEmail = account.email
     await loginTestAccount(page, account)
@@ -172,7 +172,7 @@ describe('create project page', { timeout: 30000 }, async () => {
   })
 
   test('avoids prefixes already in use and lists them', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount()
     registeredEmail = account.email
     await loginTestAccount(page, account)
@@ -186,7 +186,7 @@ describe('create project page', { timeout: 30000 }, async () => {
   })
 
   test('fits a narrow screen without sideways scrolling', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount()
     registeredEmail = account.email
     await loginTestAccount(page, account)
@@ -204,7 +204,7 @@ describe('create project page', { timeout: 30000 }, async () => {
   })
 
   test('focuses form inputs with the design ring in dark and light mode', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount()
     registeredEmail = account.email
     await loginTestAccount(page, account)

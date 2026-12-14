@@ -1,0 +1,80 @@
+import { createPage, url, waitForHydration } from '@nuxt/test-utils/e2e'
+import type { BrowserContextOptions, Page, Request } from 'playwright-core'
+
+/** The page type of openPage: Playwright's page, whose goto also accepts waitUntil: 'hydration'. */
+export type E2ePage = Awaited<ReturnType<typeof createPage>>
+
+// The only place that may call createPage (see eslint.config.mjs). Every e2e page comes from here, so
+// every navigation waits for hydration AND for the app's API requests, and a reload never cuts off a save.
+
+// Milliseconds added to every API response, so a fast machine behaves like a loaded CI runner. Set in vitest.config.ts.
+const apiDelay = Number(process.env.E2E_API_DELAY ?? 0)
+
+const inFlight = new WeakMap<Page, Set<Request>>()
+const opened = new Set<E2ePage>()
+
+const isApi = (request: Request) => new URL(request.url()).pathname.startsWith('/api/')
+const isWrite = (request: Request) => !['GET', 'HEAD'].includes(request.method())
+
+// Two animation frames, so requests started by handlers that just ran have been issued.
+const settleFrames = (page: Page) =>
+  page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+
+// Resolves once no API request (or only no write) is in flight, and stays so across a frame.
+async function waitForApi(page: E2ePage, only?: (request: Request) => boolean) {
+  const pending = () => [...inFlight.get(page)!].filter(request => !only || only(request))
+  do {
+    await settleFrames(page)
+    while (pending().length) await new Promise(resolve => setTimeout(resolve, 20))
+  } while (pending().length)
+}
+
+/** Waits until the app has no API request in flight: its data is loaded and its saves are done. */
+export const waitForIdle = (page: E2ePage) => waitForApi(page)
+
+/** Waits until every page opened so far has finished its saves. Cleanup calls it, so a late save cannot write rows after the test's rows were deleted. */
+export async function settleOpenPages() {
+  const pages = [...opened]
+  opened.clear()
+  await Promise.all(pages.filter(page => !page.isClosed()).map(page => waitForApi(page, isWrite).catch(() => {})))
+}
+
+/** Reloads once every save is done, then waits for hydration and for the data to arrive. */
+export async function reloadPage(page: E2ePage) {
+  await waitForApi(page, isWrite)
+  await page.reload()
+  await waitForHydration(page, page.url(), 'hydration')
+  await waitForIdle(page)
+}
+
+/** A page whose navigations resolve when the app is hydrated and its data is loaded. */
+export async function openPage(path?: string, options?: BrowserContextOptions) {
+  const page = await createPage(undefined, options)
+  const requests = new Set<Request>()
+  inFlight.set(page, requests)
+  opened.add(page)
+  const track = (request: Request) => isApi(request) && requests.add(request)
+  const done = (request: Request) => requests.delete(request)
+  page.on('request', track)
+  page.on('requestfinished', done)
+  page.on('requestfailed', done)
+
+  if (apiDelay > 0) {
+    await page.route('**/api/**', async (route) => {
+      await new Promise(resolve => setTimeout(resolve, apiDelay))
+      await route.continue()
+    })
+  }
+
+  const goto = page.goto.bind(page)
+  page.goto = async (target, gotoOptions) => {
+    // Navigating away would cut off a save that is still on its way.
+    await waitForApi(page, isWrite)
+    const response = await goto(target, gotoOptions)
+    await waitForIdle(page)
+    return response
+  }
+
+  if (path) await page.goto(url(path), options?.javaScriptEnabled === false ? {} : { waitUntil: 'hydration' })
+  return page
+}

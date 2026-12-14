@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { eq } from 'drizzle-orm'
 import { expect, test } from 'vitest'
 
@@ -9,6 +8,7 @@ import { createDefaultSections } from '#server/services/projects/sections'
 import { setupE2e } from '~~/test/e2e'
 import { database, registerCleanup, type CreatedRows } from '~~/test/e2e-cleanup'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+import { openPage, reloadPage } from '~~/test/helpers/page'
 
 let rows: CreatedRows = {}
 registerCleanup(() => {
@@ -20,7 +20,7 @@ registerCleanup(() => {
 await setupE2e()
 
 async function open(path: string) {
-  const page = await createPage('/login')
+  const page = await openPage('/login')
   const account = await createTestAccount()
   rows.email = account.email
   await loginTestAccount(page, account)
@@ -30,8 +30,7 @@ async function open(path: string) {
   await database.insert(project).values({ id: rows.projectId, ownerId: owner!.id, name: 'Field Guide', prefix: 'FG' })
   await createDefaultSections(database, rows.projectId)
   const url = new URL(path, page.url()).href
-  await page.goto(url)
-  await waitForHydration(page, url, 'hydration')
+  await page.goto(url, { waitUntil: 'hydration' })
   page.setDefaultTimeout(5000)
   return { page, account, base: new URL('/api/v1/', url).href }
 }
@@ -109,8 +108,7 @@ test('creates a scoped token, shows the secret once and confirms revocation', { 
   expect(Date.parse(created.expiresAt)).toBeGreaterThan(Date.now() + 365 * 86400000)
   const headers = { authorization: `Bearer ${secret}` }
   expect((await page.request.get(base + 'projects', { headers })).status()).toBe(200)
-  await page.reload()
-  await waitForHydration(page, page.url(), 'hydration')
+  await reloadPage(page)
   await page.getByRole('table').getByText('Reports', { exact: true }).waitFor()
   expect((await page.content()).includes(secret)).toBe(false)
   await page.getByRole('button', { name: 'Revoke' }).click()
@@ -120,8 +118,7 @@ test('creates a scoped token, shows the secret once and confirms revocation', { 
   await dialog.getByRole('button', { name: 'Revoke' }).click()
   const empty = page.getByText('No API tokens', { exact: true })
   await empty.waitFor()
-  await page.reload()
-  await waitForHydration(page, page.url(), 'hydration')
+  await reloadPage(page)
   await empty.waitFor()
   expect(await table.count()).toBe(0)
   expect((await page.request.get(base + 'projects', { headers })).status()).toBe(401)

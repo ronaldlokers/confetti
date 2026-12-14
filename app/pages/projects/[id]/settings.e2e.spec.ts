@@ -1,4 +1,4 @@
-import { url, waitForHydration } from '@nuxt/test-utils/e2e'
+import { url } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
@@ -7,6 +7,7 @@ import { user } from '~~/server/database/schema/auth'
 import { project } from '~~/server/database/schema/project'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
+import { reloadPage } from '~~/test/helpers/page'
 
 let rows: CreatedRows = {}
 registerCleanup(() => {
@@ -20,8 +21,7 @@ describe('project settings', { timeout: 60000 }, async () => {
 
   test('the owner opens Settings from the sidebar and the command palette', async () => {
     const { page, projectId } = await seedCardPage(created => (rows = created), { prefix: 'ST' })
-    await page.goto(url(`/projects/${projectId}/backlog`))
-    await waitForHydration(page, `/projects/${projectId}/backlog`, 'hydration')
+    await page.goto(url(`/projects/${projectId}/backlog`), { waitUntil: 'hydration' })
 
     const link = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Settings' })
     await expect.poll(() => link.getAttribute('href')).toBe(`/projects/${projectId}/settings`)
@@ -36,8 +36,7 @@ describe('project settings', { timeout: 60000 }, async () => {
     expect(await page.getByRole('link', { name: 'Labels' }).count()).toBe(0)
     expect(await page.locator('[data-breadcrumb-prefix]').textContent()).toBe('ST')
 
-    await page.goto(url(`/projects/${projectId}/backlog`))
-    await waitForHydration(page, `/projects/${projectId}/backlog`, 'hydration')
+    await page.goto(url(`/projects/${projectId}/backlog`), { waitUntil: 'hydration' })
     await page.keyboard.press('j')
     await page.getByRole('option', { name: 'Settings' }).click()
     await page.waitForURL(`**/projects/${projectId}/settings**`)
@@ -46,13 +45,11 @@ describe('project settings', { timeout: 60000 }, async () => {
   test('the tab is kept in the URL and survives a reload', async () => {
     const { page, projectId } = await seedCardPage(created => (rows = created))
     const path = `/projects/${projectId}/settings`
-    await page.goto(url(path))
-    await waitForHydration(page, path, 'hydration')
+    await page.goto(url(path), { waitUntil: 'hydration' })
     const general = page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'General' })
     await general.click()
     await page.waitForURL(u => u.searchParams.get('tab') === 'general')
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
     await expect.poll(() => general.getAttribute('aria-current')).toBe('page')
     expect(new URL(page.url()).searchParams.get('tab')).toBe('general')
   })

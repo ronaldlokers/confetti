@@ -1,9 +1,8 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
-import type { Page } from 'playwright-core'
+import type { E2ePage as Page } from '~~/test/helpers/page'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
@@ -12,6 +11,7 @@ import { user } from '~~/server/database/schema/auth'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { openPage, reloadPage } from '~~/test/helpers/page'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -57,13 +57,12 @@ describe('application shell', async () => {
 
   async function signIn(path = '/') {
     if (!shared) {
-      shared = await createPage('/login')
+      shared = await openPage('/login')
       await shared.setViewportSize({ width: 1280, height: 800 })
       await loginTestAccount(shared, account)
     }
-    await shared.goto(new URL(path.replace(':id', projectId), shared.url()).href)
+    await shared.goto(new URL(path.replace(':id', projectId), shared.url()).href, { waitUntil: 'hydration' })
     // The server-rendered page is visible before its shortcuts work; wait until the app is interactive.
-    await waitForHydration(shared, path, 'hydration')
     return { page: shared, projectId }
   }
 
@@ -85,7 +84,7 @@ describe('application shell', async () => {
     // The palette focuses its input a moment after it opens; keys typed before that go to the page.
     await expect.poll(() => input.evaluate(element => element === document.activeElement)).toBe(true)
 
-    await page.keyboard.type('shell')
+    await input.pressSequentially('shell')
     // The list re-filters while typing; click only once the other project is gone.
     await expect.poll(() => page.getByRole('option', { name: 'Sibling' }).count()).toBe(0)
     await page.getByRole('option', { name: 'Shell project' }).first().click()
@@ -109,7 +108,7 @@ describe('application shell', async () => {
     const wasDark = await isDark(page)
 
     await page.getByRole('button', { name: 'Search or jump to…' }).click()
-    await page.keyboard.type(wasDark ? 'Light' : 'Dark')
+    await page.getByPlaceholder('Type a project or action…').pressSequentially(wasDark ? 'Light' : 'Dark')
     const option = page.getByRole('option', { name: wasDark ? 'Light' : 'Dark', exact: true })
     await expect.poll(() => option.isVisible()).toBe(true)
     await option.click()
@@ -204,8 +203,7 @@ describe('application shell', async () => {
     await page.getByRole('button', { name: 'Collapse sidebar' }).click()
     await expect.poll(width).toBe(56)
 
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
     await expect.poll(width).toBe(56)
     await expect.poll(
       () => page.getByRole('button', { name: 'Expand sidebar' }).isVisible()
@@ -213,7 +211,7 @@ describe('application shell', async () => {
   })
 
   test('auth pages render without the sidebar', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     await page.setViewportSize({ width: 1280, height: 800 })
 
     await expect.poll(

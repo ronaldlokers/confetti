@@ -43,7 +43,19 @@ type BoardMoveInput = {
 }
 
 export const useProjectStore = defineStore('project', () => {
-  const apiFetch = useRequestFetch()
+  const requestFetch = useRequestFetch()
+  // Reloading or closing the tab while a save is in flight would lose it, so the browser asks first.
+  let savesInFlight = 0
+  const warnUnsaved = (event: BeforeUnloadEvent) => event.preventDefault()
+  const apiFetch = (async (url: string, options?: { method?: string }) => {
+    const save = import.meta.client && !!options?.method && options.method !== 'GET'
+    if (save && savesInFlight++ === 0) window.addEventListener('beforeunload', warnUnsaved)
+    try {
+      return await requestFetch(url, options as never)
+    } finally {
+      if (save && --savesInFlight === 0) window.removeEventListener('beforeunload', warnUnsaved)
+    }
+  }) as typeof requestFetch
   const projectId = ref<string>()
   /** The project's backlog sections in stored order (top to bottom). */
   const sections = ref<SectionResponse[]>([])

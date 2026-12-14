@@ -1,7 +1,6 @@
-import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
-import type { Page } from 'playwright-core'
+import type { E2ePage as Page } from '~~/test/helpers/page'
 import { describe, expect, test } from 'vitest'
 
 import { user } from '~~/server/database/schema/auth'
@@ -12,6 +11,7 @@ import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { box, seedCardPage } from '~~/test/helpers/card-page'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { openPage, reloadPage } from '~~/test/helpers/page'
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -37,7 +37,7 @@ describe('card details', async () => {
   const seed = (options: { prefix?: string } = {}) => seedCardPage(track, options)
 
   test('shows and edits an owned card with safe Markdown', { timeout: 60_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount({ name: 'Project Owner' })
     email = account.email
     await loginTestAccount(page, account)
@@ -74,8 +74,7 @@ describe('card details', async () => {
       status: 'in_progress'
     })
 
-    await page.goto(new URL('/cards/CF-1', page.url()).href)
-    await waitForHydration(page, '/cards/CF-1', 'hydration')
+    await page.goto(new URL('/cards/CF-1', page.url()).href, { waitUntil: 'hydration' })
 
     await expect.poll(
       () => page.getByRole('heading', { name: 'Show card details', level: 1 }).isVisible()
@@ -174,8 +173,7 @@ describe('card details', async () => {
     ])
     const labels = () => page.locator('[data-card-fields] dt').allInnerTexts()
 
-    await page.goto(new URL('/cards/CF-1', page.url()).href)
-    await waitForHydration(page, '/cards/CF-1', 'hydration')
+    await page.goto(new URL('/cards/CF-1', page.url()).href, { waitUntil: 'hydration' })
     await page.locator('[data-card-fields]').waitFor()
     expect((await labels()).map(label => label.trim())).toEqual(['Status', 'Backlog section', 'Epic', 'Created', 'Updated'])
     await expect.poll(() => page.locator('[data-card-type]').textContent()).toBe('Issue')
@@ -248,8 +246,7 @@ describe('card details', async () => {
       { projectId: id, number: 4, rank: 4, title: 'Open card', status: 'in_progress' }
     ])
 
-    await page.goto(new URL('/cards/CF-1', page.url()).href)
-    await waitForHydration(page, '/cards/CF-1', 'hydration')
+    await page.goto(new URL('/cards/CF-1', page.url()).href, { waitUntil: 'hydration' })
     const banner = page.locator('[data-card-completed]')
     await expect.poll(() => banner.textContent().then(text => text?.replace(/\s+/g, ' ').trim()))
       .toBe('Completed · all 2 tasks done. Nice one.')
@@ -291,8 +288,7 @@ describe('card details', async () => {
           payload: { key: 'CF-1', changes: { status: 'done' } }, occurredAt: new Date(doneAt)
         })
       }
-      await page.goto(new URL('/cards/CF-1', page.url()).href)
-      await waitForHydration(page, '/cards/CF-1', 'hydration')
+      await page.goto(new URL('/cards/CF-1', page.url()).href, { waitUntil: 'hydration' })
       return page
     }
 
@@ -306,8 +302,7 @@ describe('card details', async () => {
       await expect.poll(() => page.getByRole('heading', { name: 'Shipped it', level: 1 }).isVisible()).toBe(true)
       expect(await bannerText(page)).toBe('Completed Dec 9 · Nice one.')
       // The title change is now the latest event: a reload must still derive the move to done.
-      await page.reload()
-      await waitForHydration(page, '/cards/CF-1', 'hydration')
+      await reloadPage(page)
       await expect.poll(() => page.getByRole('heading', { name: 'Shipped it', level: 1 }).isVisible()).toBe(true)
       await expect.poll(() => bannerText(page)).toBe('Completed Dec 9 · Nice one.')
     })
