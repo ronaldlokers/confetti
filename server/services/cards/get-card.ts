@@ -1,7 +1,9 @@
 import { and, asc, eq, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
+import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
+import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { statusEvents } from '../projects/status-events'
 
@@ -77,12 +79,26 @@ export async function getCard(
     : []
   const completedAt = latest?.status === 'done' ? new Date(latest.occurred_at).toISOString() : null
 
+  // Every card has a card.created event, so older cards need no stored creator.
+  const [creator] = await database
+    .select({ name: user.name })
+    .from(domainEvent)
+    .innerJoin(user, eq(domainEvent.actorId, user.id))
+    .where(and(
+      eq(domainEvent.projectId, result.projectId),
+      eq(domainEvent.aggregateType, 'card'),
+      eq(domainEvent.aggregateId, result.id),
+      eq(domainEvent.type, 'card.created')
+    ))
+    .limit(1)
+
   const keyFor = (number: number) => `${result.keyPrefix}-${number}`
 
   return {
     ...result,
     key: keyFor(result.number),
     completedAt,
+    createdBy: creator ? { name: creator.name } : null,
     parentCardKey: parent ? keyFor(parent.number) : null,
     tasks: tasks.map(task => ({ ...task, key: keyFor(task.number) })),
     epic: epic ? { key: keyFor(epic.number), title: epic.title } : null,

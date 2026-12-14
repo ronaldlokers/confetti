@@ -10,6 +10,7 @@ import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { getCard } from './get-card'
+import { serializeCardDetail } from '#server/utils/serialize-card-detail'
 import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.NUXT_DATABASE_URL
@@ -112,6 +113,43 @@ test('completedAt is the latest move to done and nothing else', async () => {
       await expect(completedAt('CF-2')).resolves.toBeNull()
       await expect(completedAt('CF-3')).resolves.toBe('2026-12-04T10:00:00.000Z')
       await expect(completedAt('CF-4')).resolves.toBeNull()
+      transaction.rollback()
+    })
+  } catch (error) {
+    if (error instanceof TransactionRollbackError) return
+    throw error
+  }
+
+  throw new Error('Test transaction was not rolled back')
+})
+
+test('createdBy is the card.created actor, by name only', async () => {
+  try {
+    await database.transaction(async (transaction: DatabaseTransaction) => {
+      const ownerId = randomUUID()
+      const email = `${ownerId}@example.com`
+      const editorId = randomUUID()
+      await transaction.insert(user).values([
+        { id: ownerId, name: 'Ronald', email },
+        { id: editorId, name: 'Editor', email: `${editorId}@example.com` }
+      ])
+      const [created] = await transaction.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' }).returning()
+      await createDefaultSections(transaction, created!.id)
+      const projectId = created!.id
+      const [first] = await transaction.insert(card).values([
+        { projectId, number: 1, rank: 1, title: 'Older card' },
+        { projectId, number: 2, rank: 2, title: 'No event' }
+      ]).returning({ id: card.id })
+      // The other user's event comes first, so only the card.created filter picks the creator.
+      await transaction.insert(domainEvent).values([
+        { type: 'card.updated', version: 1, actorId: editorId, projectId, aggregateType: 'card', aggregateId: first!.id, payload: { key: 'CF-1', changes: { title: 'Older card' } }, occurredAt: new Date('2026-12-01T10:00:00Z') },
+        { type: 'card.created', version: 1, actorId: ownerId, projectId, aggregateType: 'card', aggregateId: first!.id, payload: { key: 'CF-1', title: 'Older card' }, occurredAt: new Date('2026-12-02T10:00:00Z') }
+      ])
+
+      const detail = (await getCard(transaction, 'CF-1', ownerId))!
+      expect(JSON.stringify(serializeCardDetail(detail))).not.toContain(email)
+      expect(detail.createdBy).toEqual({ name: 'Ronald' })
+      await expect(getCard(transaction, 'CF-2', ownerId)).resolves.toMatchObject({ createdBy: null })
       transaction.rollback()
     })
   } catch (error) {
