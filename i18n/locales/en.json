@@ -666,6 +666,8 @@
       "passwordTooLong": "Use no more than 128 characters.",
       "error": "We couldn't create your account. Check your details and try again.",
       "tab": "Register",
+      "closedTitle": "Registration is closed",
+      "closed": "This Confetti isn't open for new accounts. Ask the person who runs it for access.",
       "switchPrompt": "Already have an account?",
       "switchLink": "Log in"
     },
@@ -691,6 +693,7 @@
       "continue": "Continue with {provider}",
       "accountExists": "An account with this email address already exists. Log in with your password, then connect {provider} on the Account page.",
       "cancelled": "Sign-in with {provider} was cancelled.",
+      "registrationClosed": "This Confetti isn't open for new accounts, so you can't sign in with {provider} yet. Ask the person who runs it for access.",
       "failed": "We couldn't sign you in with {provider}. Try again.",
       "unreachable": "We couldn't reach {provider}. Try again later, or log in with your password."
     }

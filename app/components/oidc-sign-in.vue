@@ -14,6 +14,7 @@ const error = computed(() => {
   const code = route.query.error
   if (startError.value || !provider.value || typeof code !== 'string') return startError.value
   if (code === 'account_not_linked') return t('auth.oidc.accountExists', { provider: provider.value.name })
+  if (code === 'registration_closed') return t('auth.oidc.registrationClosed', { provider: provider.value.name })
   if (code === 'access_denied') return t('auth.oidc.cancelled', { provider: provider.value.name })
   return t('auth.oidc.failed', { provider: provider.value.name })
 })

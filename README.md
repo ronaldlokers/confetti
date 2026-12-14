@@ -36,6 +36,10 @@ Docker Compose is the supported way to run Confetti on your own server. `compose
 
 The database starts first; Confetti waits until it is healthy, applies its migrations and reports healthy itself (`docker compose ps`). Open the address and register the first account.
 
+### Close registration
+
+By default anyone who can open Confetti can create an account. Once your own account exists, set `CONFETTI_ALLOW_REGISTRATION=false` and restart: the server then refuses new accounts through every sign-in method, including a first OpenID Connect sign-in, while existing people still log in. The register page says registration is closed, and the login page no longer links to it. On an empty installation the first account can still be created, so you can set it before the first start. To add someone later, turn registration on for as long as they need to register.
+
 ### Upgrade
 
 Change `CONFETTI_VERSION` in `.env` and run `docker compose up -d`. The new version migrates the database on start. Read the release notes first; back up before a major version.
@@ -72,7 +76,7 @@ Set `CONFETTI_URL=https://confetti.example.com`. To reach Confetti from other ma
 
 People can register and log in through your own identity provider, such as [Authentik](https://goauthentik.io/), Keycloak or Authelia, next to email and password. Set the issuer URL, client ID and client secret and restart; the login and register pages then show a "Continue with …" button. Without these variables nothing changes.
 
-The first sign-in creates a Confetti account. Later sign-ins open the same account, also after the email address changes at the provider, because Confetti recognises people by the provider's subject identifier. If the email address already belongs to a Confetti account, sign-in stops and asks the person to log in with their password and connect the provider from the Account page: an identity provider never takes over an existing account.
+The first sign-in creates a Confetti account, unless registration is closed (see "Close registration"). Later sign-ins open the same account, also after the email address changes at the provider, because Confetti recognises people by the provider's subject identifier. If the email address already belongs to a Confetti account, sign-in stops and asks the person to log in with their password and connect the provider from the Account page: an identity provider never takes over an existing account.
 
 #### Authentik example
 
@@ -140,6 +144,7 @@ All settings are environment variables; the image holds no secrets.
 | `CONFETTI_AUTH_SECRET` | Required. At least 32 random characters. |
 | `CONFETTI_URL` | Required in production. The public `http(s)://` URL people open. |
 | `CONFETTI_MIGRATE_ON_START` | `true` (default) or `false`. |
+| `CONFETTI_ALLOW_REGISTRATION` | `true` (default) or `false`: whether new people can create an account. See "Close registration". |
 | `CONFETTI_OIDC_ISSUER` | Optional. The `http(s)://` issuer URL of an OpenID Connect provider. Set together with the next two. |
 | `CONFETTI_OIDC_CLIENT_ID` | The client ID Confetti has at the provider. |
 | `CONFETTI_OIDC_CLIENT_SECRET` | The client secret. It stays on the server. |
