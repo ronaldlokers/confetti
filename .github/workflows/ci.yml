@@ -135,8 +135,26 @@ jobs:
         with:
           context: .
           push: false
+          load: true
+          tags: ghcr.io/ronaldlokers/confetti:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Start with Docker Compose
+        run: |
+          sed -e 's/^CONFETTI_VERSION=.*/CONFETTI_VERSION=ci/' \
+              -e 's#^BETTER_AUTH_URL=.*#BETTER_AUTH_URL=http://localhost:3000#' \
+              -e "s#^BETTER_AUTH_SECRET=.*#BETTER_AUTH_SECRET=$(openssl rand -base64 32)#" \
+              -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" \
+              .env.example > .env
+          docker compose up --detach --wait --wait-timeout 120
+
+      - name: Serve the login page
+        run: curl --fail --silent --show-error --output /dev/null http://127.0.0.1:3000/login
+
+      - name: Compose logs
+        if: failure()
+        run: docker compose logs
 
   ci:
     if: always()

@@ -15,17 +15,72 @@ mise install
 pnpm install
 ```
 
-Start the development server:
+Start the development database and the development server. `compose.dev.yaml` runs only PostgreSQL on `127.0.0.1:5432`; `compose.yaml` is the production setup below.
 
 ```sh
+docker compose -f compose.dev.yaml up -d
 pnpm dev
+```
+
+## Install with Docker Compose
+
+Docker Compose is the supported way to run Confetti on your own server. `compose.yaml` runs the published image and PostgreSQL 18; nothing is built locally.
+
+1. Download `compose.yaml` and `.env.example` from this repository into an empty directory and copy `.env.example` to `.env`.
+2. In `.env`, set `BETTER_AUTH_URL` to the address people open, `BETTER_AUTH_SECRET` to the output of `openssl rand -base64 32`, `POSTGRES_PASSWORD` to a long random password, and `CONFETTI_VERSION` to the release to run. Every variable has a comment. Keep `.env` private.
+3. Start it:
+
+   ```sh
+   docker compose up -d
+   ```
+
+The database starts first; Confetti waits until it is healthy, applies its migrations and reports healthy itself (`docker compose ps`). Open the address and register the first account.
+
+### Upgrade
+
+Change `CONFETTI_VERSION` in `.env` and run `docker compose up -d`. The new version migrates the database on start. Read the release notes first; back up before a major version.
+
+### Back up and restore
+
+The database lives in the `db-data` volume. Back it up while Confetti runs:
+
+```sh
+docker compose exec -T db pg_dump -U confetti -Fc confetti > confetti.dump
+```
+
+Restore a backup into the running database, with Confetti stopped:
+
+```sh
+docker compose stop app
+docker compose exec -T db pg_restore -U confetti -d confetti --clean --if-exists < confetti.dump
+docker compose start app
+```
+
+### Behind a reverse proxy with HTTPS
+
+By default Confetti listens on `127.0.0.1:3000` only, for a reverse proxy on the same server that terminates HTTPS. With [Caddy](https://caddyserver.com/), which gets certificates by itself:
+
+```
+confetti.example.com {
+	reverse_proxy 127.0.0.1:3000
+}
+```
+
+Set `BETTER_AUTH_URL=https://confetti.example.com`. To reach Confetti from other machines without a proxy, set `CONFETTI_PORT=3000`.
+
+### Use an existing PostgreSQL server
+
+The bundled database is optional. In `.env`, remove the `COMPOSE_PROFILES`, `POSTGRES_PASSWORD` and `NUXT_DATABASE_URL` lines, set `NUXT_DATABASE_URL` to your server and run `docker compose up -d`. Only the app starts. A PostgreSQL server on the Docker host is reachable as `host.docker.internal`; it must listen on an address containers can reach, not only `localhost`.
+
+```sh
+NUXT_DATABASE_URL=postgres://confetti:secret@db.example.com:5432/confetti?sslmode=require
 ```
 
 ## Container image
 
 Each release is published to `ghcr.io/ronaldlokers/confetti` for linux/amd64 and linux/arm64. Releases follow [semantic versioning](https://semver.org/): a tag `v1.2.3` publishes the image tags `1.2.3`, `1.2` and `latest`. Pin `1.2` to receive fixes without new features, or `1.2.3` to upgrade only by hand. Release notes on GitHub list the changes and any upgrade steps. The running version appears at the bottom of the account menu.
 
-The image contains no database. Point it at any PostgreSQL server it can reach:
+The image contains no database. Without Compose, point it at any PostgreSQL server it can reach:
 
 ```sh
 docker run -p 3000:3000 \
