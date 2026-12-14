@@ -162,7 +162,13 @@
       "doneShowRecent": "Show recent",
       "boardColumns": "Board columns",
       "settings": "Settings",
-      "dropHere": "Drop {key} here"
+      "dropHere": "Drop {key} here",
+      "wasHere": "{key} was here",
+      "keyboard": {
+        "pickUpHint": "Press Space to pick up the card, arrow keys to move it, Space or Enter to drop it and Escape to cancel.",
+        "movingCard": "Moving {key} — {status}, position {position} of {total}.",
+        "movedCard": "{key} moved to {status}, position {position} of {total}."
+      }
     },
     "settings": {
       "tabs": "Settings",

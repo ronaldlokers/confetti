@@ -15,12 +15,128 @@ const toast = useToast()
 const draggingCardKey = ref<string>()
 const dropTarget = ref<{ status: CardStatus, beforeCardKey: string | null }>()
 
-const cardsByStatus = computed(() => Object.fromEntries(
-  CARD_STATUSES.map(status => [
-    status,
-    boardCards.value.filter(card => card.status === status)
-  ])
-) as Record<CardStatus, typeof boardCards.value>)
+// Keyboard move: Space picks a card up, arrows move it (previewed locally), Space or Enter drops it with
+// one request, Escape or leaving the card puts it back. `index` counts among the column's other cards.
+type KeyboardMove = { key: string, from: CardStatus, fromIndex: number, status: CardStatus, index: number }
+const keyboardMove = ref<KeyboardMove>()
+const keyboardResult = ref<string>()
+let resultTimer: ReturnType<typeof setTimeout> | undefined
+
+const othersIn = (status: CardStatus, key: string) => boardCards.value.filter(card => card.status === status && card.key !== key)
+
+const cardsByStatus = computed(() => {
+  const move = keyboardMove.value
+  const columns = Object.fromEntries(
+    CARD_STATUSES.map(status => [
+      status,
+      boardCards.value.filter(card => card.status === status && card.key !== move?.key)
+    ])
+  ) as Record<CardStatus, typeof boardCards.value>
+  const held = move && boardCards.value.find(card => card.key === move.key)
+  if (move && held) columns[move.status].splice(move.index, 0, held)
+  return columns
+})
+
+// The held card's original slot, shown while it is somewhere else.
+const keyboardOrigin = computed(() => {
+  const move = keyboardMove.value
+  if (!move || (move.status === move.from && move.index === move.fromIndex)) return undefined
+  return { status: move.from, beforeCardKey: othersIn(move.from, move.key)[move.fromIndex]?.key ?? null }
+})
+
+function keyboardPosition(move: KeyboardMove) {
+  return {
+    key: move.key,
+    status: t(`cards.detail.status.${move.status}`),
+    position: move.index + 1,
+    total: othersIn(move.status, move.key).length + 1
+  }
+}
+
+const keyboardHint = computed(() => keyboardMove.value
+  ? t('projects.detail.keyboard.movingCard', keyboardPosition(keyboardMove.value))
+  : keyboardResult.value)
+
+function announceResult(text: string) {
+  clearTimeout(resultTimer)
+  keyboardResult.value = text
+  resultTimer = setTimeout(() => (keyboardResult.value = undefined), 2500)
+}
+
+// A card moved to another column is a new element, so focus follows it once the DOM has settled.
+const focusCard = (key: string) => nextTick(() => document.querySelector<HTMLElement>(`[data-board-card="${key}"]`)?.focus())
+
+function cancelKeyboardMove(announce = true) {
+  const move = keyboardMove.value
+  if (!move) return
+  keyboardMove.value = undefined
+  if (announce) announceResult(t('cards.backlog.keyboard.cancelled'))
+  void focusCard(move.key)
+}
+
+function cancelKeyboardMoveOnBlur() {
+  setTimeout(() => {
+    const move = keyboardMove.value
+    if (move && !document.activeElement?.matches(`[data-board-card="${move.key}"]`)) cancelKeyboardMove(false)
+  }, 0)
+}
+
+async function dropKeyboardMove(move: KeyboardMove) {
+  const target = keyboardPosition(move)
+  const beforeCardKey = othersIn(move.status, move.key)[move.index]?.key ?? null
+  keyboardMove.value = undefined
+  // The store moves the card optimistically before its request goes out, so focus can follow it right away.
+  const moving = move.status !== move.from || move.index !== move.fromIndex
+    ? store.moveBoardCard(move.key, { status: move.status, beforeCardKey })
+    : undefined
+  void focusCard(move.key)
+  try {
+    await moving
+  } catch {
+    toast.add({ title: t('cards.backlog.moveError.title'), description: t('cards.backlog.moveError.description'), color: 'error' })
+    void focusCard(move.key)
+    return
+  }
+  announceResult(t('projects.detail.keyboard.movedCard', target))
+}
+
+function stepKeyboardMove(move: KeyboardMove, key: string) {
+  const column = CARD_STATUSES.indexOf(move.status)
+  const status = key === 'ArrowLeft' ? CARD_STATUSES[column - 1] : key === 'ArrowRight' ? CARD_STATUSES[column + 1] : move.status
+  if (!status) return
+  const total = othersIn(status, move.key).length
+  // Done is ordered by completion: a card moved there is the most recent, and one already there stays put.
+  let index = status === 'done' ? (move.from === 'done' ? move.fromIndex : 0) : Math.min(move.index, total)
+  if (status === move.status && status !== 'done') index += key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0
+  if (index < 0 || index > total || (status === move.status && index === move.index)) return
+  keyboardMove.value = { ...move, status, index }
+  void focusCard(move.key)
+}
+
+function handleCardKeydown(event: KeyboardEvent, cardKey: string, status: CardStatus) {
+  const move = keyboardMove.value
+  if (!move) {
+    if (event.key !== ' ' || draggingCardKey.value) return
+    event.preventDefault()
+    const fromIndex = cardsByStatus.value[status].findIndex(card => card.key === cardKey)
+    clearTimeout(resultTimer)
+    keyboardResult.value = undefined
+    keyboardMove.value = { key: cardKey, from: status, fromIndex, status, index: fromIndex }
+    return
+  }
+  if (move.key !== cardKey) return
+  if (event.key === ' ' || event.key === 'Enter') {
+    event.preventDefault()
+    void dropKeyboardMove(move)
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    cancelKeyboardMove()
+  } else if (event.key.startsWith('Arrow')) {
+    event.preventDefault()
+    stepKeyboardMove(move, event.key)
+  }
+}
 
 function openCard(cardKey: string) {
   emit('select', cardKey)
@@ -177,6 +293,41 @@ void store.loadBoard(props.projectId).catch(() => undefined)
       </template>
     </div>
 
+    <p
+      id="board-move-hint"
+      class="sr-only"
+    >
+      {{ $t('projects.detail.keyboard.pickUpHint') }}
+    </p>
+    <div
+      role="status"
+      aria-live="assertive"
+      aria-atomic="true"
+      :class="keyboardHint ? 'mb-3' : 'sr-only'"
+    >
+      <p
+        v-if="keyboardHint"
+        class="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[10px] border border-primary bg-tint px-3.5 py-2.5 text-[13px]"
+        data-keyboard-hint
+      >
+        <strong class="font-semibold text-highlighted">{{ keyboardHint }}</strong>
+        <span
+          v-if="keyboardMove"
+          class="flex flex-wrap items-center gap-1.5 text-muted"
+        >
+          <UKbd value="←" />
+          <UKbd value="→" />
+          <UKbd value="↑" />
+          <UKbd value="↓" />
+          {{ $t('cards.backlog.keyboard.toMove') }} ·
+          <UKbd value="Space" />
+          {{ $t('cards.backlog.keyboard.toDrop') }} ·
+          <UKbd value="Esc" />
+          {{ $t('cards.backlog.keyboard.toCancel') }}
+        </span>
+      </p>
+    </div>
+
     <div
       v-if="!boardError && !noSprint"
       class="grid grid-cols-1 items-start gap-4 overflow-x-auto p-1 focus-visible:outline-2 focus-visible:outline-primary md:min-h-0 md:flex-1 md:grid-cols-[repeat(3,minmax(280px,1fr))] md:grid-rows-[minmax(0,1fr)]"
@@ -258,13 +409,25 @@ void store.loadBoard(props.projectId).catch(() => undefined)
             >
               {{ $t('projects.detail.dropHere', { key: draggingCardKey }) }}
             </div>
+            <div
+              v-if="keyboardOrigin?.status === status && keyboardOrigin.beforeCardKey === card.key"
+              class="flex h-16 shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-muted text-xs text-dimmed"
+              data-board-origin-slot
+              aria-hidden="true"
+            >
+              {{ $t('projects.detail.wasHere', { key: keyboardMove?.key }) }}
+            </div>
             <NuxtLink
               :to="`/cards/${card.key}`"
               :data-board-card="card.key"
               :draggable="true"
               class="relative flex cursor-grab flex-col gap-2 rounded-[10px] border border-muted bg-accented p-3 transition hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:cursor-grabbing"
-              :class="{ 'opacity-50': draggingCardKey === card.key }"
+              :class="{ 'opacity-50': draggingCardKey === card.key, 'border-primary shadow-lg ring-2 ring-primary': keyboardMove?.key === card.key }"
+              :aria-describedby="keyboardMove ? undefined : 'board-move-hint'"
+              :data-board-held="keyboardMove?.key === card.key || undefined"
               @click.prevent="openCard(card.key)"
+              @keydown="handleCardKeydown($event, card.key, status)"
+              @blur="cancelKeyboardMoveOnBlur"
               @dragstart="startDragging($event, card.key)"
               @dragend="stopDragging"
             >
@@ -290,8 +453,16 @@ void store.loadBoard(props.projectId).catch(() => undefined)
           >
             {{ $t('projects.detail.dropHere', { key: draggingCardKey }) }}
           </div>
+          <div
+            v-if="keyboardOrigin?.status === status && keyboardOrigin.beforeCardKey === null"
+            class="flex h-16 shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-muted text-xs text-dimmed"
+            data-board-origin-slot
+            aria-hidden="true"
+          >
+            {{ $t('projects.detail.wasHere', { key: keyboardMove?.key }) }}
+          </div>
           <p
-            v-if="!boardLoading && cardsByStatus[status].length === 0 && dropTarget?.status !== status"
+            v-if="!boardLoading && cardsByStatus[status].length === 0 && dropTarget?.status !== status && keyboardOrigin?.status !== status"
             class="px-2 py-4 text-sm text-muted"
           >
             {{ $t('projects.detail.boardEmpty') }}
