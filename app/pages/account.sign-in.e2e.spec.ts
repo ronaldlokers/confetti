@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
 import { and, eq, inArray } from 'drizzle-orm'
-import { afterAll, afterEach, describe, expect, inject, test } from 'vitest'
+import { afterAll, afterEach, describe, expect, test } from 'vitest'
 import { createDatabase } from '~~/server/database'
 import { account, user } from '~~/server/database/schema/auth'
 import { setupE2e } from '~~/test/e2e'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+import { nextSignIn } from '~~/test/helpers/oidc'
 import { openPage, type E2ePage } from '~~/test/helpers/page'
-import type { NextSignIn } from '~~/test/oidc-provider'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -25,10 +25,6 @@ afterEach(async () => {
 afterAll(async () => {
   await database.$client.end()
 })
-
-async function nextSignIn(next: NextSignIn) {
-  await fetch(`${inject('oidcIssuer')}/test/next`, { method: 'POST', body: JSON.stringify(next) })
-}
 
 // Authentik reports email_verified false by default, and the provider email may differ from the Confetti one.
 const profile = () => {
@@ -63,7 +59,7 @@ describe('Sign-in methods on the Account page', async () => {
     expect(await row(page, 'Test ID').textContent()).toContain('Not connected')
 
     const provider = profile()
-    await nextSignIn(provider)
+    await nextSignIn(page, provider)
     await page.getByRole('button', { name: 'Connect Test ID', exact: true }).click()
 
     await expect.poll(() => page.getByRole('button', { name: 'Disconnect Test ID' }).isVisible()).toBe(true)
@@ -72,8 +68,8 @@ describe('Sign-in methods on the Account page', async () => {
     const owner = (await session(page)).user.id
 
     // A new page has no session cookie.
-    await nextSignIn(provider)
     const again = await openPage('/login')
+    await nextSignIn(again, provider)
     await again.getByRole('button', { name: 'Continue with Test ID' }).click()
     await expect.poll(() => new URL(again.url()).pathname).toBe('/')
     expect((await session(again)).user.id).toBe(owner)
@@ -85,13 +81,13 @@ describe('Sign-in methods on the Account page', async () => {
 
   test('refuses a provider account that is already connected to someone else', { timeout: 30000 }, async () => {
     const taken = profile()
-    await nextSignIn(taken)
     const other = await openPage('/login')
+    await nextSignIn(other, taken)
     await other.getByRole('button', { name: 'Continue with Test ID' }).click()
     await expect.poll(() => new URL(other.url()).pathname).toBe('/')
 
     const { page, person } = await openAccountWithPassword()
-    await nextSignIn(taken)
+    await nextSignIn(page, taken)
     await page.getByRole('button', { name: 'Connect Test ID', exact: true }).click()
 
     await expect.poll(() => page.getByRole('alert').textContent()).toContain(
@@ -104,8 +100,8 @@ describe('Sign-in methods on the Account page', async () => {
 
   test('keeps the last sign-in method and says why', { timeout: 30000 }, async () => {
     const only = profile()
-    await nextSignIn(only)
     const page = await openPage('/login')
+    await nextSignIn(page, only)
     await page.getByRole('button', { name: 'Continue with Test ID' }).click()
     await expect.poll(() => new URL(page.url()).pathname).toBe('/')
     await page.goto(new URL('/account', page.url()).href, { waitUntil: 'hydration' })

@@ -3,7 +3,8 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
 // A minimal OpenID Connect provider for the e2e server: discovery, authorize (approves at once), token
-// with PKCE, JWKS and userinfo. A test sets what the next sign-in returns with POST /test/next.
+// with PKCE, JWKS and userinfo. A test sets what the next sign-in returns with POST /test/next?id=<id> and
+// a matching e2e-next cookie on the issuer, so spec files running at the same time never swap profiles.
 type Profile = { sub: string, email: string, email_verified: boolean, name: string, tokenFails?: boolean }
 export type NextSignIn = Profile | { error: string }
 
@@ -15,7 +16,7 @@ export async function startOidcProvider() {
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'e2e', alg: 'RS256', use: 'sig' }
   const codes = new Map<string, { next: Profile, nonce?: string, challenge?: string }>()
-  let next: NextSignIn | undefined
+  const nexts = new Map<string, NextSignIn>()
   let issuer = ''
 
   const idToken = (claims: Record<string, unknown>) => {
@@ -49,15 +50,16 @@ export async function startOidcProvider() {
     if (url.pathname === '/jwks') return json(200, { keys: [jwk] })
 
     if (url.pathname === '/test/next') {
-      next = JSON.parse(body)
+      nexts.set(url.searchParams.get('id') ?? '', JSON.parse(body))
       return json(200, {})
     }
 
     if (url.pathname === '/authorize') {
       const redirect = new URL(url.searchParams.get('redirect_uri')!)
       redirect.searchParams.set('state', url.searchParams.get('state') ?? '')
-      const current = next
-      next = undefined
+      const id = /(?:^|; )e2e-next=([^;]*)/.exec(request.headers.cookie ?? '')?.[1] ?? ''
+      const current = nexts.get(id)
+      nexts.delete(id)
 
       if (!current || 'error' in current) {
         redirect.searchParams.set('error', current?.error ?? 'server_error')
