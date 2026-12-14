@@ -1,6 +1,11 @@
 # syntax=docker/dockerfile:1
 
-FROM node:26.13.0-alpine AS build
+# $BUILDPLATFORM pins this stage to the runner's native arch regardless of
+# which platform buildx is assembling right now. The build output is plain
+# JavaScript with no native deps, so it only needs to happen once per release,
+# not once per --platform — building it under QEMU for arm64 was the slowest
+# part of the release workflow.
+FROM --platform=$BUILDPLATFORM node:26.13.0-alpine AS build
 WORKDIR /app
 RUN npm install --global pnpm@12.18.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
