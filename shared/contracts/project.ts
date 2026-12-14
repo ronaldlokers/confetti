@@ -10,6 +10,9 @@ export const createProjectSchema = z.strictObject({
   prefix: z.string().trim().toUpperCase().pipe(projectPrefixSchema)
 })
 
+/** Body of PATCH /projects/:id. The prefix is not accepted: it is part of every card key. */
+export const updateProjectSchema = z.strictObject({ name: projectNameSchema })
+
 export const projectResponseSchema = z.object({
   id: z.uuid(),
   name: projectNameSchema,
@@ -46,6 +49,7 @@ export const projectListResponseSchema = z.array(projectSummaryResponseSchema)
 
 export type ProjectModeInput = z.output<typeof projectModeInputSchema>
 export type BoardSectionInput = z.output<typeof boardSectionInputSchema>
+export type UpdateProjectInput = z.output<typeof updateProjectSchema>
 export type CreateProjectInput = z.output<typeof createProjectSchema>
 export type ProjectResponse = z.output<typeof projectResponseSchema>
 export type ProjectDetailResponse = z.output<typeof projectDetailResponseSchema>

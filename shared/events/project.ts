@@ -44,4 +44,16 @@ export const projectModeChangedEventSchema = z.strictObject({
   occurredAt: z.date()
 })
 
+export const projectRenamedEventSchema = z.strictObject({
+  id: z.uuid(),
+  type: z.literal('project.renamed'),
+  version: z.literal(1),
+  actorId: z.string().min(1),
+  projectId: z.uuid(),
+  aggregateType: z.literal('project'),
+  aggregateId: z.uuid(),
+  payload: z.strictObject({ name: z.string().min(1).max(100), previousName: z.string().min(1).max(100) }),
+  occurredAt: z.date()
+})
+
 export type ProjectCreatedEvent = z.output<typeof projectCreatedEventSchema>

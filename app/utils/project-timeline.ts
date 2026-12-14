@@ -69,6 +69,10 @@ function sectionDraft(event: TimelineInput) {
     const payload = sectionEventPayload.safeParse(event.payload)
     return payload.success ? { key: 'boardSectionChanged', icon: 'i-tabler-layout-columns', params: { name: payload.data.name } } : undefined
   }
+  if (event.type === 'project.renamed') {
+    const payload = z.object({ name: z.string(), previousName: z.string() }).safeParse(event.payload)
+    return payload.success ? { key: 'renamed', icon: 'i-tabler-pencil', params: payload.data } : undefined
+  }
   if (event.type === 'project.mode_changed') {
     const payload = z.object({ mode: z.enum(PROJECT_MODES) }).safeParse(event.payload)
     return payload.success

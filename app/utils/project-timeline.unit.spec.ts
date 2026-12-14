@@ -71,6 +71,17 @@ describe('buildProjectTimeline', () => {
     ])
   })
 
+  test('renaming the project names both names and is never merged', () => {
+    const entries = entriesOf([
+      event('project.renamed', { previousName: 'Confetti', name: 'Sprinkles' }, '2026-12-09T10:00:00Z'),
+      event('project.renamed', { previousName: 'Sprinkles', name: 'Party' }, '2026-12-09T10:01:00Z')
+    ])
+    expect(entries.map(entry => [entry.keypath, entry.params])).toEqual([
+      ['projects.timeline.renamed', { previousName: 'Sprinkles', name: 'Party' }],
+      ['projects.timeline.renamed', { previousName: 'Confetti', name: 'Sprinkles' }]
+    ])
+  })
+
   test('a deleted section names where its cards went, or just the section when it was empty', () => {
     const entries = entriesOf([
       event('section.deleted', { key: 'a', name: 'Sprint 13', destinationKey: 'inbox', destinationName: 'Inbox', movedCards: 4 }, '2026-12-09T10:00:00Z'),

@@ -4,7 +4,7 @@ import { cardResponseSchema } from './card'
 import { cardTimelineEventSchema } from './card-timeline'
 import { sprintStartedEventSchema } from '../events/section'
 import { PROJECT_MODES, SECTION_TYPES } from '../constants/project'
-import { createProjectSchema } from './project'
+import { createProjectSchema, projectResponseSchema } from './project'
 import { sectionNameSchema, sectionResponseSchema } from './section'
 
 export const PROJECT_TIMELINE_DEFAULT_LIMIT = 20
@@ -30,6 +30,11 @@ const boardSectionChangedEventSchema = cardTimelineEventSchema.options[0].extend
     key: sectionKey,
     name: sectionResponseSchema.shape.name
   })
+})
+
+const projectRenamedEventSchema = cardTimelineEventSchema.options[0].extend({
+  type: z.literal('project.renamed'),
+  payload: z.object({ name: projectResponseSchema.shape.name, previousName: projectResponseSchema.shape.name })
 })
 
 const modeChangedEventSchema = cardTimelineEventSchema.options[0].extend({
@@ -84,6 +89,7 @@ export const projectTimelineEventSchema = z.discriminatedUnion('type', [
   subtask.extend(entryFields),
   projectCreatedEventSchema.extend(entryFields),
   boardSectionChangedEventSchema.extend(entryFields),
+  projectRenamedEventSchema.extend(entryFields),
   modeChangedEventSchema.extend(entryFields),
   cardTimelineEventSchema.options[0].extend({ type: sprintStartedEventSchema.shape.type, payload: sprintStartedEventSchema.shape.payload, ...entryFields }),
   sectionTypeChangedEventSchema.extend(entryFields),
