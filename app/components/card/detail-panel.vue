@@ -64,6 +64,15 @@ watch(() => props.cardKey, loadCard, { immediate: true })
           aria-hidden="true"
         />
       </NuxtLink>
+      <CardDelete
+        v-if="card && card.type !== 'task'"
+        :card-key="card.key"
+        :title="card.title"
+        :type="card.type"
+        :count="card.type === 'epic' ? card.issues.length : card.tasks.length"
+        panel
+        @deleted="emit('close')"
+      />
       <UButton
         :aria-label="$t('cards.detail.close')"
         icon="i-tabler-x"

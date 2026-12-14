@@ -475,6 +475,21 @@
       "updatedLabel": "Updated",
       "close": "Close card details",
       "openPage": "Open page",
+      "delete": {
+        "button": "Delete",
+        "buttonLabel": "Delete {key}",
+        "title": "Delete {key} {title}?",
+        "issue": "This issue has no tasks. | Its task is deleted with it. | Its {count} tasks are deleted with it.",
+        "epic": "No issues are linked to this epic. | Its linked issue stays, without an epic. | Its {count} linked issues stay, without an epic.",
+        "permanent": "This can't be undone.",
+        "cancel": "Cancel",
+        "confirm": "Delete {key}",
+        "done": "Deleted {key} {title}",
+        "error": {
+          "title": "Card not deleted",
+          "description": "Something went wrong. Try again."
+        }
+      },
       "type": {
         "issue": "Issue",
         "epic": "Epic",

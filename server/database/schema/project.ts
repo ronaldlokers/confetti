@@ -1,5 +1,5 @@
 import { relations, sql } from 'drizzle-orm'
-import { check, index, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
+import { check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
 
 import { DEFAULT_BOARD_SECTION_KEY } from '../../../shared/constants/card'
 import { DEFAULT_PROJECT_MODE, PROJECT_MODES, PROJECT_PREFIX_REGEX } from '../../../shared/constants/project'
@@ -18,6 +18,8 @@ export const project = pgTable(
     boardSectionKey: varchar('board_section_key', { length: 36 }).notNull().default(DEFAULT_BOARD_SECTION_KEY),
     // kanban (the default) or sprints; see PROJECT_MODES.
     mode: varchar('mode', { length: 10 }).notNull().default(DEFAULT_PROJECT_MODE),
+    // Highest card number ever handed out; keeps numbers unique across deletes so an old key never points at another card.
+    lastCardNumber: integer('last_card_number').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

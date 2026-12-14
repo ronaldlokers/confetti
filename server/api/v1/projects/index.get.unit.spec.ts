@@ -47,6 +47,7 @@ test('lists projects for the authenticated user', async () => {
     prefix: 'CF',
     boardSectionKey: 'ready',
     mode: 'kanban',
+    lastCardNumber: 0,
     createdAt,
     updatedAt,
     openIssues: 4,

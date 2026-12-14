@@ -51,6 +51,7 @@ test('returns an owned project', async () => {
     prefix: 'CF',
     boardSectionKey: 'ready',
     mode: 'kanban',
+    lastCardNumber: 0,
     createdAt,
     updatedAt,
     openIssues: 5,
