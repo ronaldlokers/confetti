@@ -79,8 +79,9 @@ const visibleCards = computed(() => filterBacklogSections(cardsBySection.value, 
 const matchCount = computed(() => Object.values(visibleCards.value).reduce((sum, items) => sum + items.length, 0))
 const allKeys = computed(() => Object.values(cardsBySection.value).flat().map(card => card.key))
 // A card created while filtering that the search would hide clears the search, so it does not vanish.
+// The first load is not a creation: a search typed before the cards arrive must survive it.
 watch(allKeys, (keys, before) => {
-  if (!query.value) return
+  if (!query.value || !before.length || backlogLoading.value) return
   const known = new Set(before)
   const created = Object.values(cardsBySection.value).flat().find(card => !known.has(card.key) && keys.includes(card.key))
   if (created && !matchesBacklogSearch(created, query.value)) search.value = ''
