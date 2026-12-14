@@ -70,7 +70,8 @@ export const cardUpdatedEventSchema = z.strictObject({
   occurredAt: z.date()
 })
 
-export const cardDeletedEventSchema = cardUpdatedEventSchema.extend({
+// Version 1: a deleted task (its parent is the aggregate's context).
+export const cardDeletedTaskEventSchema = cardUpdatedEventSchema.extend({
   type: z.literal('card.deleted'),
   payload: z.strictObject({
     key: cardResponseSchema.shape.key,
@@ -78,6 +79,20 @@ export const cardDeletedEventSchema = cardUpdatedEventSchema.extend({
     parentCardId: z.uuid()
   })
 })
+
+// Version 2: a deleted issue or epic, with the cards the deletion took along or released.
+export const cardDeletedCardEventSchema = cardDeletedTaskEventSchema.extend({
+  version: z.literal(2),
+  payload: z.strictObject({
+    key: cardResponseSchema.shape.key,
+    title: cardResponseSchema.shape.title,
+    type: z.enum(['issue', 'epic']),
+    taskKeys: z.array(cardResponseSchema.shape.key).optional(),
+    unlinkedIssueKeys: z.array(cardResponseSchema.shape.key).optional()
+  })
+})
+
+export const cardDeletedEventSchema = z.union([cardDeletedTaskEventSchema, cardDeletedCardEventSchema])
 
 export type CardCreatedEvent = z.output<typeof cardCreatedEventSchema>
 export type CardMovedEvent = z.output<typeof cardMovedEventSchema>

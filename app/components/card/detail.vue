@@ -209,6 +209,14 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           {{ $t(`cards.detail.type.${currentCard.type}`) }}
         </span>
         <span class="flex-1" />
+        <CardDelete
+          v-if="currentCard.type !== 'task'"
+          :card-key="currentCard.key"
+          :title="currentCard.title"
+          :type="currentCard.type"
+          :count="currentCard.type === 'epic' ? currentCard.issues.length : currentCard.tasks.length"
+          @deleted="navigateTo(`/projects/${currentCard.project.id}/backlog`)"
+        />
         <button
           v-if="currentCard.status === 'done'"
           type="button"

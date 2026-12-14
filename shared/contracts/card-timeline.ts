@@ -42,6 +42,8 @@ export const cardTimelineEventSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     ...eventFields,
+    // 1: a task, 2: an issue or epic; both carry the key and title it had.
+    version: z.union([z.literal(1), z.literal(2)]),
     type: z.literal('card.deleted'),
     payload: cardResponseSchema.pick({ key: true, title: true })
   }),

@@ -61,6 +61,7 @@ test('creates a private project for the authenticated user', async () => {
     prefix: 'CF',
     boardSectionKey: 'ready',
     mode: 'kanban',
+    lastCardNumber: 0,
     createdAt,
     updatedAt
   })

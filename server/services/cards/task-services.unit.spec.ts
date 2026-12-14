@@ -110,7 +110,7 @@ test('retains the deleted subtask identity and title in parent history', () => w
   await deleteTask(tx, ownerId, task.key)
   await expect(deleteTask(tx, ownerId, task.key)).rejects.toThrow('Task not found')
   const replacement = await createTask(tx, ownerId, parent.key, { title: 'Task' })
-  expect(replacement.key).toBe(task.key)
+  expect(replacement.key).not.toBe(task.key)
 
   expect(await eventsFor(tx, parent.id)).toEqual([])
   const parentEvents = (await listCardEvents(tx, parent.key, ownerId))!

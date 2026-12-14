@@ -782,6 +782,24 @@ export const useProjectStore = defineStore('project', () => {
     activityVersion.value++
   }
 
+  /** Deletes an issue (with its tasks) or an epic (its issues stay, without the epic) and drops it from every loaded list. */
+  async function deleteCard(key: string) {
+    await apiFetch(`/api/v1/cards/${encodeURIComponent(key)}`, { method: 'DELETE' })
+    const unlinkEpic = (card: CardSummaryResponse) => card.epic?.key === key ? { ...card, epic: null } : card
+    cards.value = cards.value.filter(card => card.key !== key).map(unlinkEpic)
+    boardCards.value = boardCards.value.filter(card => card.key !== key).map(unlinkEpic)
+    // The card's own detail stays until a reload: the panel or page showing it closes right after, and
+    // dropping it here would flash an error state (and unmount the delete dialog) before that happens.
+    details.value = Object.fromEntries(Object.entries(details.value).map(([detailKey, detail]) => [detailKey, detailKey === key
+      ? detail
+      : {
+          ...detail,
+          epic: detail.epic?.key === key ? null : detail.epic,
+          issues: detail.issues.filter(issue => issue.key !== key)
+        }]))
+    activityVersion.value++
+  }
+
   async function moveBoundary(nextProjectId: string, input: {
     fromSection: string
     toSection: string
@@ -886,6 +904,7 @@ export const useProjectStore = defineStore('project', () => {
     createTask,
     moveTask,
     deleteTask,
+    deleteCard,
     moveBoundary,
     cardByKey,
     cardDetailByKey,

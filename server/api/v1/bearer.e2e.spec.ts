@@ -169,7 +169,7 @@ describe('v1 session and bearer parity', () => {
     await both('PATCH', `${card}/position`, 422, { backlogSection: 'missing', beforeCardKey: null })
     await both('POST', 'cards/CF-99/tasks', 404, { title: 'Task' })
     await both('PATCH', `${card}/tasks/position`, 404, { beforeTaskKey: null })
-    await both('DELETE', card, 404)
+    await both('DELETE', 'cards/CF-99', 404)
 
     const other = randomUUID()
     await database.insert(user).values({ id: other, name: 'Other', email: `${other}@example.com` })

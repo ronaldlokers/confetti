@@ -118,6 +118,24 @@ describe('buildProjectTimeline', () => {
     expect(entriesOf([moved])[0]?.subjects).toEqual([{ key: 'CF-9', label: 'CF-9', href: undefined }])
   })
 
+  test('a deleted issue or epic (event version 2) reads as a deletion of a plain-text card', () => {
+    const gone = { ...event('card.deleted', { key: 'CF-9', title: 'Old', type: 'epic', unlinkedIssueKeys: ['CF-2'] }, '2026-12-09T10:00:00Z', null), version: 2 }
+    expect(entriesOf([gone])[0]).toMatchObject({
+      keypath: 'cards.activity.deleted',
+      subjects: [{ key: 'CF-9', label: 'CF-9 Old' }]
+    })
+  })
+
+  test('an event about a card that is gone and says nothing about it has an empty subject, shown as "a card that no longer exists"', () => {
+    const [entry] = entriesOf([event('card.moved', { oops: true }, '2026-12-09T10:00:00Z', null)])
+    expect(entry?.subjects).toEqual([{ key: undefined, label: undefined }])
+  })
+
+  test('an issue whose epic was deleted keeps its epic lines as plain text', () => {
+    const [entry] = entriesOf([update('CF-4', { epicKey: null }, '2026-12-09T10:00:00Z', { epicKey: 'CF-9' })])
+    expect(entry).toMatchObject({ keypath: 'cards.activity.epicUnlinked', params: { epic: 'CF-9' } })
+  })
+
   test('an unknown event gets the generic line and never shows its payload', () => {
     const unknown = event('card.exploded', { key: 'CF-1', secret: 'SECRET-PAYLOAD' }, '2026-12-09T10:00:00Z', null)
     const [entry] = entriesOf([unknown])
