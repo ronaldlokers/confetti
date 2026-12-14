@@ -35,18 +35,25 @@ async function signIn() {
 
 <template>
   <template v-if="provider">
-    <USeparator :label="$t('auth.oidc.or')" />
+    <USeparator
+      :label="$t('auth.oidc.or')"
+      :ui="{ label: 'text-xs text-dimmed' }"
+    />
     <UAlert
       v-if="error"
       color="error"
+      variant="outline"
+      icon="i-tabler-alert-circle"
       :description="error"
+      :ui="{ root: 'ring-error p-3 gap-2.5', icon: 'size-4 mt-0.5', description: 'text-[13px]' }"
       role="alert"
     />
     <UButton
       color="neutral"
       variant="outline"
+      icon="i-tabler-login-2"
       block
-      class="h-11 rounded-[10px] text-sm font-semibold"
+      class="h-11 rounded-[10px] bg-muted text-sm font-semibold ring-default"
       :loading="pending"
       @click="signIn"
     >
