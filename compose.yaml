@@ -24,9 +24,9 @@ services:
     image: ghcr.io/ronaldlokers/confetti:${CONFETTI_VERSION:-latest}
     restart: unless-stopped
     environment:
-      NUXT_DATABASE_URL: ${NUXT_DATABASE_URL:?Set NUXT_DATABASE_URL in .env}
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env}
-      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?Set BETTER_AUTH_URL in .env}
+      CONFETTI_DATABASE_URL: ${CONFETTI_DATABASE_URL:?Set CONFETTI_DATABASE_URL in .env}
+      CONFETTI_AUTH_SECRET: ${CONFETTI_AUTH_SECRET:?Set CONFETTI_AUTH_SECRET in .env}
+      CONFETTI_URL: ${CONFETTI_URL:?Set CONFETTI_URL in .env}
       CONFETTI_MIGRATE_ON_START: ${CONFETTI_MIGRATE_ON_START:-true}
     extra_hosts:
       # Reaches a PostgreSQL server on the Docker host as host.docker.internal, also on Linux.

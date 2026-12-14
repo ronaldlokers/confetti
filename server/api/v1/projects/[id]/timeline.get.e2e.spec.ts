@@ -16,7 +16,7 @@ import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage } from '~~/test/helpers/page'
 
-const databaseUrl = env.NUXT_DATABASE_URL
+const databaseUrl = env.CONFETTI_DATABASE_URL
 if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') {
   throw new Error('E2E tests require the confetti_test database')
 }

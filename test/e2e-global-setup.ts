@@ -18,7 +18,7 @@ import type { TestProject } from 'vitest/node'
 export default async function setup(project: TestProject) {
   const env = parseEnv(readFileSync('.env.test', 'utf8'))
 
-  if (new URL(env.NUXT_DATABASE_URL ?? '').pathname !== '/confetti_test') {
+  if (new URL(env.CONFETTI_DATABASE_URL ?? '').pathname !== '/confetti_test') {
     throw new Error('E2E tests require the confetti_test database')
   }
 

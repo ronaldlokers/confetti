@@ -27,7 +27,7 @@ pnpm dev
 Docker Compose is the supported way to run Confetti on your own server. `compose.yaml` runs the published image and PostgreSQL 18; nothing is built locally.
 
 1. Download `compose.yaml` and `.env.example` from this repository into an empty directory and copy `.env.example` to `.env`.
-2. In `.env`, set `BETTER_AUTH_URL` to the address people open, `BETTER_AUTH_SECRET` to the output of `openssl rand -base64 32`, `POSTGRES_PASSWORD` to a long random password, and `CONFETTI_VERSION` to the release to run. Every variable has a comment. Keep `.env` private.
+2. In `.env`, set `CONFETTI_URL` to the address people open, `CONFETTI_AUTH_SECRET` to the output of `openssl rand -base64 32`, `POSTGRES_PASSWORD` to a long random password, and `CONFETTI_VERSION` to the release to run. Every variable has a comment. Keep `.env` private.
 3. Start it:
 
    ```sh
@@ -66,14 +66,14 @@ confetti.example.com {
 }
 ```
 
-Set `BETTER_AUTH_URL=https://confetti.example.com`. To reach Confetti from other machines without a proxy, set `CONFETTI_PORT=3000`.
+Set `CONFETTI_URL=https://confetti.example.com`. To reach Confetti from other machines without a proxy, set `CONFETTI_PORT=3000`.
 
 ### Use an existing PostgreSQL server
 
-The bundled database is optional. In `.env`, remove the `COMPOSE_PROFILES`, `POSTGRES_PASSWORD` and `NUXT_DATABASE_URL` lines, set `NUXT_DATABASE_URL` to your server and run `docker compose up -d`. Only the app starts. A PostgreSQL server on the Docker host is reachable as `host.docker.internal`; it must listen on an address containers can reach, not only `localhost`.
+The bundled database is optional. In `.env`, remove the `COMPOSE_PROFILES`, `POSTGRES_PASSWORD` and `CONFETTI_DATABASE_URL` lines, set `CONFETTI_DATABASE_URL` to your server and run `docker compose up -d`. Only the app starts. A PostgreSQL server on the Docker host is reachable as `host.docker.internal`; it must listen on an address containers can reach, not only `localhost`.
 
 ```sh
-NUXT_DATABASE_URL=postgres://confetti:secret@db.example.com:5432/confetti?sslmode=require
+CONFETTI_DATABASE_URL=postgres://confetti:secret@db.example.com:5432/confetti?sslmode=require
 ```
 
 ## Container image
@@ -84,9 +84,9 @@ The image contains no database. Without Compose, point it at any PostgreSQL serv
 
 ```sh
 docker run -p 3000:3000 \
-  -e NUXT_DATABASE_URL=postgres://confetti:secret@db.example.com:5432/confetti \
-  -e BETTER_AUTH_SECRET=replace-with-at-least-32-random-characters \
-  -e BETTER_AUTH_URL=https://confetti.example.com \
+  -e CONFETTI_DATABASE_URL=postgres://confetti:secret@db.example.com:5432/confetti \
+  -e CONFETTI_AUTH_SECRET=replace-with-at-least-32-random-characters \
+  -e CONFETTI_URL=https://confetti.example.com \
   ghcr.io/ronaldlokers/confetti:1.2
 ```
 
@@ -98,9 +98,9 @@ All settings are environment variables; the image holds no secrets.
 
 | Variable | |
 | --- | --- |
-| `NUXT_DATABASE_URL` | Required. A `postgres://` URL. |
-| `BETTER_AUTH_SECRET` | Required. At least 32 random characters. |
-| `BETTER_AUTH_URL` | Required in production. The public `http(s)://` URL people open. |
+| `CONFETTI_DATABASE_URL` | Required. A `postgres://` URL. |
+| `CONFETTI_AUTH_SECRET` | Required. At least 32 random characters. |
+| `CONFETTI_URL` | Required in production. The public `http(s)://` URL people open. |
 | `CONFETTI_MIGRATE_ON_START` | `true` (default) or `false`. |
 
 Confetti checks these at startup and exits with a message naming each missing or invalid variable.

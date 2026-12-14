@@ -6,10 +6,10 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig(() => {
   const testEnv = parseEnv(readFileSync('.env.test', 'utf8'))
-  const databaseUrl = testEnv.NUXT_DATABASE_URL
+  const databaseUrl = testEnv.CONFETTI_DATABASE_URL
 
   if (!databaseUrl) {
-    throw new Error('NUXT_DATABASE_URL is required for tests')
+    throw new Error('CONFETTI_DATABASE_URL is required for tests')
   }
 
   if (new URL(databaseUrl).pathname !== '/confetti_test') {

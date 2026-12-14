@@ -26,8 +26,8 @@ jobs:
           --health-retries 5
 
     env:
-      NUXT_DATABASE_URL: postgresql://confetti:confetti@localhost:5432/confetti_test
-      BETTER_AUTH_SECRET: confetti-test-secret-that-is-at-least-32-characters
+      CONFETTI_DATABASE_URL: postgresql://confetti:confetti@localhost:5432/confetti_test
+      CONFETTI_AUTH_SECRET: confetti-test-secret-that-is-at-least-32-characters
 
     steps:
       - name: Checkout
@@ -67,8 +67,8 @@ jobs:
           --health-retries 5
 
     env:
-      NUXT_DATABASE_URL: postgresql://confetti:confetti@localhost:5432/confetti_test
-      BETTER_AUTH_SECRET: confetti-test-secret-that-is-at-least-32-characters
+      CONFETTI_DATABASE_URL: postgresql://confetti:confetti@localhost:5432/confetti_test
+      CONFETTI_AUTH_SECRET: confetti-test-secret-that-is-at-least-32-characters
 
     steps:
       - name: Checkout
@@ -107,8 +107,8 @@ jobs:
 
     # Same environment the build had in the single job (install runs nuxt prepare).
     env:
-      NUXT_DATABASE_URL: postgresql://confetti:confetti@localhost:5432/confetti_test
-      BETTER_AUTH_SECRET: confetti-test-secret-that-is-at-least-32-characters
+      CONFETTI_DATABASE_URL: postgresql://confetti:confetti@localhost:5432/confetti_test
+      CONFETTI_AUTH_SECRET: confetti-test-secret-that-is-at-least-32-characters
 
     steps:
       - name: Checkout
@@ -143,8 +143,8 @@ jobs:
       - name: Start with Docker Compose
         run: |
           sed -e 's/^CONFETTI_VERSION=.*/CONFETTI_VERSION=ci/' \
-              -e 's#^BETTER_AUTH_URL=.*#BETTER_AUTH_URL=http://localhost:3000#' \
-              -e "s#^BETTER_AUTH_SECRET=.*#BETTER_AUTH_SECRET=$(openssl rand -base64 32)#" \
+              -e 's#^CONFETTI_URL=.*#CONFETTI_URL=http://localhost:3000#' \
+              -e "s#^CONFETTI_AUTH_SECRET=.*#CONFETTI_AUTH_SECRET=$(openssl rand -base64 32)#" \
               -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" \
               .env.example > .env
           docker compose up --detach --wait --wait-timeout 120

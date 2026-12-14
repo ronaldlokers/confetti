@@ -25,8 +25,8 @@ import { listProjectTimeline } from '#server/services/projects/list-project-time
 import { updateCard, CardNotFoundError } from './update-card'
 import { updateCardEpic } from './update-card-epic'
 
-const databaseUrl = env.NUXT_DATABASE_URL
-if (!databaseUrl) throw new Error('NUXT_DATABASE_URL is required to run database tests')
+const databaseUrl = env.CONFETTI_DATABASE_URL
+if (!databaseUrl) throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
 const database = createDatabase(databaseUrl)
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0]
 
