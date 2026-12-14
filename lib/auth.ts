@@ -2,14 +2,21 @@ import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import { env } from 'node:process'
 import { betterAuth } from 'better-auth'
 import { APIError } from 'better-auth/api'
+import { genericOAuth } from 'better-auth/plugins/generic-oauth'
+import { oidcConfig } from '../server/config.ts'
 import { displayNameSchema } from '../shared/contracts/profile.ts'
 import { useDatabase } from '../server/database/index.ts'
 import * as schema from '../server/database/schema/auth.ts'
 
+const oidc = oidcConfig(env)
+
+// The callback is <CONFETTI_URL>/api/auth/callback/oidc.
+export const oidcProviderId = 'oidc'
+
 export const auth = betterAuth({
   // Confetti's own names; without a URL, Better Auth derives it from the request (development and tests).
   secret: env.CONFETTI_AUTH_SECRET,
-  baseURL: env.CONFETTI_URL,
+  baseURL: env.CONFETTI_URL || undefined,
   database: drizzleAdapter(useDatabase(), {
     provider: 'pg',
     schema
@@ -29,5 +36,26 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     autoSignIn: false
-  }
+  },
+  account: {
+    accountLinking: {
+      // A provider never takes over an existing account by email, even with email_verified true;
+      // people connect it from the Account page while signed in.
+      disableImplicitLinking: true
+    }
+  },
+  plugins: oidc
+    ? [genericOAuth({
+        config: [{
+          providerId: oidcProviderId,
+          name: oidc.name,
+          discoveryUrl: new URL('.well-known/openid-configuration', oidc.issuer.endsWith('/') ? oidc.issuer : `${oidc.issuer}/`).href,
+          requireIdTokenVerification: true,
+          pkce: true,
+          clientId: oidc.clientId,
+          clientSecret: oidc.clientSecret,
+          scopes: ['openid', 'email', 'profile']
+        }]
+      })]
+    : []
 })

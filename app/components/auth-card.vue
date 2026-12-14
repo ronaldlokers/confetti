@@ -62,6 +62,7 @@ const tabs = [
         {{ $t(`auth.${mode}.title`) }}
       </h1>
       <slot />
+      <OidcSignIn />
     </div>
 
     <p class="text-[13px] text-muted">

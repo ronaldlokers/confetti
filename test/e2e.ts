@@ -9,6 +9,7 @@ export const setupE2e = () => setup({ browser: true, host: inject('e2eHost') })
 declare module 'vitest' {
   export interface ProvidedContext {
     e2eHost: string
+    oidcIssuer: string
   }
 }
 

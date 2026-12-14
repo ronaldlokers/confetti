@@ -28,6 +28,10 @@ services:
       CONFETTI_AUTH_SECRET: ${CONFETTI_AUTH_SECRET:?Set CONFETTI_AUTH_SECRET in .env}
       CONFETTI_URL: ${CONFETTI_URL:?Set CONFETTI_URL in .env}
       CONFETTI_MIGRATE_ON_START: ${CONFETTI_MIGRATE_ON_START:-true}
+      CONFETTI_OIDC_ISSUER: ${CONFETTI_OIDC_ISSUER:-}
+      CONFETTI_OIDC_CLIENT_ID: ${CONFETTI_OIDC_CLIENT_ID:-}
+      CONFETTI_OIDC_CLIENT_SECRET: ${CONFETTI_OIDC_CLIENT_SECRET:-}
+      CONFETTI_OIDC_NAME: ${CONFETTI_OIDC_NAME:-}
     extra_hosts:
       # Reaches a PostgreSQL server on the Docker host as host.docker.internal, also on Linux.
       - host.docker.internal:host-gateway
