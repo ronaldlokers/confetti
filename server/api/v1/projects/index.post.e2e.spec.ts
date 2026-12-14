@@ -11,6 +11,9 @@ import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { openPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -55,15 +58,15 @@ describe('create project API', async () => {
   test('enforces authentication and validation before creating a project', async () => {
     const page = await openPage('/login')
 
-    const anonymousStatus = await page.evaluate(async () => {
+    const anonymousStatus = await page.evaluate(async (prefix) => {
       const response = await fetch('/api/v1/projects', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name: 'Confetti', prefix: 'CF' })
+        body: JSON.stringify({ name: 'Confetti', prefix })
       })
 
       return response.status
-    })
+    }, prefix)
 
     expect(anonymousStatus).toBe(401)
 
@@ -83,18 +86,18 @@ describe('create project API', async () => {
 
     expect(invalidStatus).toBe(400)
 
-    const created = await page.evaluate(async () => {
+    const created = await page.evaluate(async (prefix) => {
       const response = await fetch('/api/v1/projects', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name: ' Confetti ', prefix: ' cf ' })
+        body: JSON.stringify({ name: ' Confetti ', prefix: ` ${prefix.toLowerCase()} ` })
       })
 
       return {
         status: response.status,
         body: await response.json()
       }
-    })
+    }, prefix)
 
     const projectId = created.body.id as string
     createdProjectId = projectId
@@ -103,7 +106,7 @@ describe('create project API', async () => {
       body: {
         id: expect.any(String),
         name: 'Confetti',
-        prefix: 'CF',
+        prefix,
         createdAt: expect.any(String),
         updatedAt: expect.any(String)
       }
@@ -120,15 +123,15 @@ describe('create project API', async () => {
 
     expect(storedProject?.ownerId).toBe(owner?.id)
 
-    const duplicateStatus = await page.evaluate(async () => {
+    const duplicateStatus = await page.evaluate(async (prefix) => {
       const response = await fetch('/api/v1/projects', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name: 'Another project', prefix: 'CF' })
+        body: JSON.stringify({ name: 'Another project', prefix })
       })
 
       return response.status
-    })
+    }, prefix)
 
     expect(duplicateStatus).toBe(409)
   })

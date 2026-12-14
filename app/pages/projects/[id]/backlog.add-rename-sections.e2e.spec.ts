@@ -7,6 +7,9 @@ import { card } from '~~/server/database/schema/card'
 import { section } from '~~/server/database/schema/section'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let rows: CreatedRows = {}
 
@@ -17,7 +20,7 @@ registerCleanup(() => {
 })
 
 async function seed() {
-  const { page, projectId } = await seedCardPage(tracked => (rows = tracked))
+  const { page, projectId } = await seedCardPage(tracked => (rows = tracked), { prefix })
   await database.insert(card).values([
     { projectId, number: 1, rank: 1, title: 'In ready', backlogSection: 'ready' },
     { projectId, number: 2, rank: 2, title: 'First in inbox', backlogSection: 'inbox' },
@@ -102,7 +105,7 @@ describe('adding and renaming backlog sections', async () => {
     const { page, projectId } = await seed()
     const inboxCards = () => page.locator('[data-backlog-section="inbox"] [data-card-row]')
       .evaluateAll(items => items.map(item => item.getAttribute('data-card-row')))
-    await expect.poll(inboxCards).toEqual(['CF-2', 'CF-3'])
+    await expect.poll(inboxCards).toEqual([`${prefix}-2`, `${prefix}-3`])
 
     await page.locator('[data-section-actions="inbox"]').focus()
     await page.keyboard.press('Enter')
@@ -133,7 +136,7 @@ describe('adding and renaming backlog sections', async () => {
 
     await expect.poll(() => headings(page)).toEqual(['Ready', 'Refined', 'Triage'])
     await expect.poll(() => focusedIs(page, '[data-section-actions="inbox"]')).toBe(true)
-    await expect.poll(inboxCards).toEqual(['CF-2', 'CF-3'])
+    await expect.poll(inboxCards).toEqual([`${prefix}-2`, `${prefix}-3`])
     expect(await storedSections(projectId)).toEqual([
       { key: 'ready', name: 'Ready', position: 0 },
       { key: 'refined', name: 'Refined', position: 1 },
@@ -144,8 +147,8 @@ describe('adding and renaming backlog sections', async () => {
       { number: 1, section: 'ready' }, { number: 2, section: 'inbox' }, { number: 3, section: 'inbox' }
     ])
 
-    await open(page, '/cards/CF-2')
-    await page.locator('[data-card-fields]').getByRole('button', { name: 'Change the backlog section of CF-2' }).click()
+    await open(page, `/cards/${prefix}-2`)
+    await page.locator('[data-card-fields]').getByRole('button', { name: `Change the backlog section of ${prefix}-2` }).click()
     await expect.poll(() => page.getByRole('menuitemcheckbox').allTextContents()).toEqual(['Ready', 'Refined', 'Triage'])
   })
 

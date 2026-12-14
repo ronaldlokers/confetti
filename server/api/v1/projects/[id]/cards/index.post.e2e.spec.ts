@@ -13,6 +13,9 @@ import { project } from '#server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -80,7 +83,7 @@ describe('create card API', async () => {
 
     const [createdProject] = await database
       .insert(project)
-      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .values({ ownerId: owner.id, name: 'Confetti', prefix })
       .returning({ id: project.id })
 
     if (!createdProject) {
@@ -106,7 +109,7 @@ describe('create card API', async () => {
       status: 201,
       body: {
         id: expect.any(String),
-        key: 'CF-1',
+        key: `${prefix}-1`,
         title: 'Create the card API',
         description: null,
         backlogSection: 'inbox',
@@ -126,7 +129,7 @@ describe('create card API', async () => {
       type: 'card.created',
       actorId: owner.id,
       projectId,
-      payload: { key: 'CF-1', title: 'Create the card API' }
+      payload: { key: `${prefix}-1`, title: 'Create the card API' }
     })
   })
 })

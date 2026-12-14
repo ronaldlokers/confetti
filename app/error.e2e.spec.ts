@@ -15,6 +15,9 @@ import {
   type TestAccount
 } from '~~/test/fixtures/auth'
 import { openPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -90,7 +93,7 @@ describe('error page', async () => {
 
     const [created] = await database
       .insert(project)
-      .values({ ownerId: owner.id, name: 'Private project', prefix: 'PRIV' })
+      .values({ ownerId: owner.id, name: 'Private project', prefix })
       .returning({ id: project.id })
 
     if (!created) {

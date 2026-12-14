@@ -11,6 +11,9 @@ import { domainEvent } from '~~/server/database/schema/domain-event'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { openPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -98,7 +101,7 @@ describe('create project page', { timeout: 30000 }, async () => {
     ).toBe(true)
 
     await page.getByLabel('Project name').fill(' Confetti ')
-    await page.getByLabel('Key prefix').fill('cf')
+    await page.getByLabel('Key prefix').fill(prefix.toLowerCase())
     await expect.poll(
       () => page.getByLabel('Key prefix').getAttribute('aria-invalid')
     ).toBe('false')
@@ -115,11 +118,11 @@ describe('create project page', { timeout: 30000 }, async () => {
       .from(project)
       .where(eq(project.id, projectId))
 
-    expect(created).toEqual({ name: 'Confetti', prefix: 'CF' })
+    expect(created).toEqual({ name: 'Confetti', prefix })
 
     await page.goto(new URL('/projects/new', page.url()).href, { waitUntil: 'hydration' })
     await page.getByLabel('Project name').fill('Another project')
-    await page.getByLabel('Key prefix').fill('CF')
+    await page.getByLabel('Key prefix').fill(prefix)
     await page.getByRole('button', { name: 'Create project' }).click()
 
     await expect.poll(

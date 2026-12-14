@@ -10,6 +10,9 @@ import { project } from '~~/server/database/schema/project'
 import { createToken } from '~~/server/services/tokens/personal-access-tokens'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let rows: CreatedRows = {}
 registerCleanup(() => {
@@ -32,7 +35,7 @@ describe('renaming a project', { timeout: 90_000 }, async () => {
   await setupE2e()
 
   test('the owner renames it by keyboard and every surface shows the new name without a reload', async () => {
-    const { page, projectId } = await seedCardPage(created => (rows = created), { prefix: 'RN' })
+    const { page, projectId } = await seedCardPage(created => (rows = created), { prefix })
     await page.setViewportSize({ width: 1280, height: 900 })
     await open(page, `/projects/${projectId}/settings`)
 
@@ -50,7 +53,7 @@ describe('renaming a project', { timeout: 90_000 }, async () => {
     await page.keyboard.press('Enter')
     await expect.poll(() => page.getByText('The project name is saved.', { exact: true }).isVisible()).toBe(true)
 
-    expect(await stored(projectId)).toMatchObject({ name: 'Sprinkles', prefix: 'RN' })
+    expect(await stored(projectId)).toMatchObject({ name: 'Sprinkles', prefix })
     expect(await renamedEvents(projectId)).toEqual([{ type: 'project.renamed', payload: { name: 'Sprinkles', previousName: 'Confetti' } }])
     expect(await save.isDisabled()).toBe(true)
 
@@ -70,7 +73,7 @@ describe('renaming a project', { timeout: 90_000 }, async () => {
     // Projects home, reached client-side.
     await page.locator('a[href="/"]').first().click()
     await page.waitForURL(u => u.pathname === '/')
-    await expect.poll(() => page.locator('[data-project="RN"]').innerText()).toContain('Sprinkles')
+    await expect.poll(() => page.locator(`[data-project="${prefix}"]`).innerText()).toContain('Sprinkles')
     expect(await page.evaluate(() => (window as unknown as { __kept?: boolean }).__kept)).toBe(true)
 
     // The overview timeline says who renamed it.
@@ -79,7 +82,7 @@ describe('renaming a project', { timeout: 90_000 }, async () => {
   })
 
   test('an invalid name shows its message and saves nothing', async () => {
-    const { page, projectId } = await seedCardPage(created => (rows = created), { prefix: 'RV' })
+    const { page, projectId } = await seedCardPage(created => (rows = created), { prefix })
     await open(page, `/projects/${projectId}/settings`)
     const name = page.locator('[data-settings-name]')
 
@@ -98,9 +101,9 @@ describe('renaming a project', { timeout: 90_000 }, async () => {
   })
 
   test('the API renames for the owner only, never changes the prefix, and honours token scope', async () => {
-    const { page, projectId } = await seedCardPage(created => (rows = created), { prefix: 'RA' })
+    const { page, projectId } = await seedCardPage(created => (rows = created), { prefix })
     let other: CreatedRows = {}
-    const otherPage = await seedCardPage(next => (other = next), { prefix: 'RB' })
+    const otherPage = await seedCardPage(next => (other = next))
     await open(page, `/projects/${projectId}/settings`)
     const endpoint = new URL(`/api/v1/projects/${projectId}`, page.url()).href
     const patch = (client: Page, body: object, headers?: Record<string, string>) =>
@@ -109,14 +112,14 @@ describe('renaming a project', { timeout: 90_000 }, async () => {
     try {
       const response = await patch(page, { name: ' Party ' })
       expect(response.status()).toBe(200)
-      expect(await response.json()).toMatchObject({ id: projectId, name: 'Party', prefix: 'RA', mode: 'kanban' })
+      expect(await response.json()).toMatchObject({ id: projectId, name: 'Party', prefix, mode: 'kanban' })
 
       // Invalid names are 400 with the shared error shape; a prefix in the body is refused and changes nothing.
       for (const body of [{}, { name: '' }, { name: '   ' }, { name: 'C'.repeat(101) }, { name: 'Party', prefix: 'ZZ' }]) {
         const invalid = await patch(page, body)
         expect([invalid.status(), (await invalid.json()).error.code]).toEqual([400, 'validation'])
       }
-      expect(await stored(projectId)).toMatchObject({ name: 'Party', prefix: 'RA' })
+      expect(await stored(projectId)).toMatchObject({ name: 'Party', prefix })
 
       // Someone else gets 404 and nothing changes; so does an id that is not a uuid.
       expect((await patch(otherPage.page, { name: 'Stolen' })).status()).toBe(404)
@@ -132,7 +135,7 @@ describe('renaming a project', { timeout: 90_000 }, async () => {
       expect((await patch(page, { name: 'Denied' }, { authorization: `Bearer ${await issue(true, false)}` })).status()).toBe(403)
       expect((await stored(projectId)).name).toBe('Party')
       expect((await patch(page, { name: 'Token' }, { authorization: `Bearer ${await issue(false, true)}` })).status()).toBe(200)
-      expect(await stored(projectId)).toMatchObject({ name: 'Token', prefix: 'RA' })
+      expect(await stored(projectId)).toMatchObject({ name: 'Token', prefix })
     } finally {
       await otherPage.page.close()
       await database.delete(project).where(eq(project.id, otherPage.projectId))

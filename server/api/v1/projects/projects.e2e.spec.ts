@@ -11,6 +11,10 @@ import { project } from '#server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const privatePrefix = uniquePrefix()
+const prefix = uniquePrefix()
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -64,7 +68,7 @@ describe('project privacy', async () => {
       .values({
         ownerId: privateProjectOwner.id,
         name: 'Private project',
-        prefix: 'PRIV'
+        prefix: privatePrefix
       })
       .returning({ id: project.id })
 
@@ -89,7 +93,8 @@ describe('project privacy', async () => {
 
     const otherUserResponse = await page.evaluate(async ({
       projectId,
-      privateProjectOwnerId
+      privateProjectOwnerId,
+      prefix
     }) => {
       const [detailResponse, sectionsResponse, listResponse, forgedCreateResponse] = await Promise.all([
         fetch(`/api/v1/projects/${projectId}`),
@@ -100,7 +105,7 @@ describe('project privacy', async () => {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             name: 'Forged project',
-            prefix: 'FRGD',
+            prefix,
             ownerId: privateProjectOwnerId
           })
         })
@@ -118,7 +123,7 @@ describe('project privacy', async () => {
         },
         forgedOwnershipStatus: forgedCreateResponse.status
       }
-    }, { projectId, privateProjectOwnerId: privateProjectOwner.id })
+    }, { projectId, privateProjectOwnerId: privateProjectOwner.id, prefix })
 
     expect(otherUserResponse.detail.status).toBe(404)
     expect(otherUserResponse.detail.body).not.toContain('Private project')

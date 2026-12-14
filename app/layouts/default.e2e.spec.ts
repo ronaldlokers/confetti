@@ -11,6 +11,9 @@ import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -47,7 +50,7 @@ describe('navigation drawer', async () => {
     await loginTestAccount(page, account)
     const [owner] = await database.select().from(user).where(eq(user.email, account.email))
     const [created] = await database.insert(project)
-      .values({ ownerId: owner!.id, name: 'Confetti app', prefix: 'CF' })
+      .values({ ownerId: owner!.id, name: 'Confetti app', prefix })
       .returning()
     await createDefaultSections(database, created!.id)
     projectId = created!.id

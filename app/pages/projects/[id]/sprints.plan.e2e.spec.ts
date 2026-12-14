@@ -10,6 +10,9 @@ import { project } from '~~/server/database/schema/project'
 import { section } from '~~/server/database/schema/section'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let rows: CreatedRows = {}
 
@@ -20,7 +23,7 @@ registerCleanup(() => {
 })
 
 async function seed(mode: 'kanban' | 'sprints' = 'kanban') {
-  const { page, projectId } = await seedCardPage(tracked => (rows = tracked))
+  const { page, projectId } = await seedCardPage(tracked => (rows = tracked), { prefix })
   if (mode === 'sprints') await database.update(project).set({ mode }).where(eq(project.id, projectId))
   await database.insert(card).values({ projectId, number: 1, rank: 1, title: 'Ready one', backlogSection: 'ready' })
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -233,7 +236,7 @@ describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, 
     const board = page.getByRole('link', { name: 'Open board' })
     await board.click()
     const keys = () => page.locator('[data-board-card]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-board-card')))
-    await expect.poll(keys).toEqual(['CF-2'])
+    await expect.poll(keys).toEqual([`${prefix}-2`])
     expect(await page.locator('[data-done-toggle]').count()).toBe(0)
     expect(await page.locator('[data-board-source]').innerText()).toContain('Dec 26')
     for (const direction of ['ArrowDown', 'ArrowUp']) {
@@ -245,7 +248,7 @@ describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, 
       await expect.poll(async () => (await database.select().from(card).where(and(eq(card.projectId, projectId), eq(card.number, 1))))[0]?.backlogSection)
         .toBe(direction === 'ArrowDown' ? 'refined' : 'ready')
       await board.click()
-      await expect.poll(keys).toEqual(direction === 'ArrowDown' ? ['CF-1', 'CF-2'] : ['CF-2'])
+      await expect.poll(keys).toEqual(direction === 'ArrowDown' ? [`${prefix}-1`, `${prefix}-2`] : [`${prefix}-2`])
     }
     await open(page, `/projects/${projectId}`)
     await expect.poll(() => page.locator('[data-project-timeline]').innerText()).toContain('started the sprint Sprint 13')
@@ -296,7 +299,7 @@ describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, 
     const search = page.getByRole('searchbox')
     await page.getByRole('button', { name: 'Search key or title' }).click()
     expect(await search.evaluate(input => input === document.activeElement)).toBe(true)
-    await search.fill('CF-3')
+    await search.fill(`${prefix}-3`)
     await expect.poll(() => page.locator('[data-card-row]:visible').count()).toBe(1)
     expect(await page.locator('[data-card-row]:visible').innerText()).toContain('Switch a project')
     await search.fill('ready ONE')
@@ -378,7 +381,7 @@ describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, 
     ]).returning()
     await database.insert(domainEvent).values({
       type: 'card.updated', version: 1, actorId: rows.userId!, projectId, aggregateType: 'card', aggregateId: finished!.id,
-      payload: { key: 'CF-2', changes: { status: 'done' } }, occurredAt: new Date('2026-12-19T12:00Z')
+      payload: { key: `${prefix}-2`, changes: { status: 'done' } }, occurredAt: new Date('2026-12-19T12:00Z')
     })
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -399,7 +402,7 @@ describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, 
     await older.click()
     await page.getByText('No done cards remain in this sprint.').waitFor()
     await newest.getByRole('link').click()
-    await page.waitForURL('**/cards/CF-2')
+    await page.waitForURL(`**/cards/${prefix}-2`)
   })
 
   test('the API: sprints need sprint mode, Inbox is no sprint, and other owners get 404', async () => {

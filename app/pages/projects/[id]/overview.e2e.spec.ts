@@ -12,6 +12,9 @@ import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup
 import { seedCardPage } from '~~/test/helpers/card-page'
 import { insertSectionAt } from '~~/test/helpers/sections'
 import { section } from '~~/server/database/schema/section'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let rows: CreatedRows = {}
 registerCleanup(() => {
@@ -24,7 +27,7 @@ type Seed = Omit<typeof card.$inferInsert, 'projectId' | 'number' | 'rank'>
 
 // Epics come first (CF-1, CF-2); issues join the epic named by `epic` (1-based index into the epics).
 async function seed(epics: Array<string | { title: string, status: 'done' }>, issues: Array<Seed & { epic?: number }>, size = { width: 1280, height: 900 }, timezoneId?: string) {
-  const { page, projectId } = await seedCardPage(next => (rows = next), { context: { timezoneId } })
+  const { page, projectId } = await seedCardPage(next => (rows = next), { prefix, context: { timezoneId } })
   const created = epics.length
     ? await database.insert(card).values(epics.map((epic, index) => ({ projectId, number: index + 1, rank: index + 1, type: 'epic' as const, ...(typeof epic === 'string' ? { title: epic } : epic) })))
         .returning({ id: card.id, number: card.number })
@@ -64,7 +67,7 @@ async function addMoves(projectId: string, actorId: string, moves: Move[]) {
     projectId,
     aggregateType: 'card',
     aggregateId: cards.find(row => row.number === move.number)!.id,
-    payload: { key: `CF-${move.number}`, changes: { status: move.status } },
+    payload: { key: `${prefix}-${move.number}`, changes: { status: move.status } },
     occurredAt: new Date(Date.now() - move.ago)
   })))
 }
@@ -94,8 +97,8 @@ describe('project overview', { timeout: 90000 }, async () => {
     await expect.poll(() => text(page.locator('[data-overview-counts]:visible'))).toBe('5 open · 3 in progress · 2 done')
     expect(await text(page.locator('h1'))).toBe('Confetti')
     const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' })
-    expect(await text(crumbs.locator('[data-breadcrumb-prefix]'))).toBe('CF')
-    expect(await crumbs.getByRole('listitem').allTextContents()).toEqual(['CFConfetti', 'Overview'])
+    expect(await text(crumbs.locator('[data-breadcrumb-prefix]'))).toBe(prefix)
+    expect(await crumbs.getByRole('listitem').allTextContents()).toEqual([`${prefix}Confetti`, 'Overview'])
 
     const epics = page.locator('[data-overview-epic]')
     await expect.poll(() => epics.count()).toBe(2)
@@ -107,9 +110,9 @@ describe('project overview', { timeout: 90000 }, async () => {
     const cards = page.locator('[data-overview-card]')
     await expect.poll(() => cards.count()).toBe(3)
     // No status events were seeded, so the age falls back to the card's update time: just now.
-    await expect.poll(() => text(cards.nth(0))).toBe('CF-4 today Move with keyboard Board workflow')
-    expect(await text(cards.nth(2))).toBe('CF-7 today Loose in progress')
-    expect(await cards.nth(0).getAttribute('href')).toBe('/cards/CF-4')
+    await expect.poll(() => text(cards.nth(0))).toBe(`${prefix}-4 today Move with keyboard Board workflow`)
+    expect(await text(cards.nth(2))).toBe(`${prefix}-7 today Loose in progress`)
+    expect(await cards.nth(0).getAttribute('href')).toBe(`/cards/${prefix}-4`)
     expect(await page.locator('[data-overview-one-card]').count()).toBe(0)
     expect(await page.locator('[data-overview-nothing]').count()).toBe(0)
 
@@ -151,8 +154,8 @@ describe('project overview', { timeout: 90000 }, async () => {
 
     const note = page.locator('[data-overview-one-card]')
     await expect.poll(() => note.count()).toBe(1)
-    expect(await text(note)).toBe('Only one card in flight. Next up in Ready: CF-3 Ready next')
-    expect(await note.locator('[data-overview-next]').getAttribute('href')).toBe('/cards/CF-3')
+    expect(await text(note)).toBe(`Only one card in flight. Next up in Ready: ${prefix}-3 Ready next`)
+    expect(await note.locator('[data-overview-next]').getAttribute('href')).toBe(`/cards/${prefix}-3`)
   })
 
   test('with nothing in progress it shows an empty state', async () => {
@@ -296,12 +299,12 @@ describe('project overview', { timeout: 90000 }, async () => {
       expect(await text(page.locator('[data-overview-stuck-summary]'))).toBe('6 cards · 3 over 5 days')
       const cards = page.locator('[data-overview-card]')
       expect(await cards.evaluateAll(items => items.map(item => (item as HTMLElement).innerText.replace(/\s+/g, ' ').trim()))).toEqual([
-        'CF-12 in progress 9 days Old no event', // no event: since the last update
-        'CF-8 in progress 8 days Eight days',
-        'CF-9 in progress 6 days Six days', // reopened once: the latest move counts
-        'CF-7 today Fresh', // the rest by rank, not by age
-        'CF-10 3 days Three days',
-        'CF-11 today No event'
+        `${prefix}-12 in progress 9 days Old no event`, // no event: since the last update
+        `${prefix}-8 in progress 8 days Eight days`,
+        `${prefix}-9 in progress 6 days Six days`, // reopened once: the latest move counts
+        `${prefix}-7 today Fresh`, // the rest by rank, not by age
+        `${prefix}-10 3 days Three days`,
+        `${prefix}-11 today No event`
       ])
       expect(await cards.evaluateAll(items => items.map(item => item.hasAttribute('data-stuck')))).toEqual([true, true, true, false, false, false])
     })
@@ -335,13 +338,13 @@ describe('project overview', { timeout: 90000 }, async () => {
       const rows = page.locator('[data-overview-done-card]')
       await expect.poll(() => rows.count()).toBe(5)
       expect(await rows.evaluateAll(items => items.map(item => (item as HTMLElement).innerText.replace(/\s+/g, ' ').trim()))).toEqual([
-        'Board workflow: CF-2 Done A today',
-        'CF-3 Done H today',
-        'CF-4 Done B yesterday',
-        `CF-5 Done C ${label(10)}`,
-        `CF-6 Done D ${label(11)}`
+        `Board workflow: ${prefix}-2 Done A today`,
+        `${prefix}-3 Done H today`,
+        `${prefix}-4 Done B yesterday`,
+        `${prefix}-5 Done C ${label(10)}`,
+        `${prefix}-6 Done D ${label(11)}`
       ])
-      expect(await rows.nth(0).getByRole('link').getAttribute('href')).toBe('/cards/CF-2')
+      expect(await rows.nth(0).getByRole('link').getAttribute('href')).toBe(`/cards/${prefix}-2`)
       expect(await rows.nth(0).locator('span.rounded-full').evaluate(dot => getComputedStyle(dot).backgroundColor)).toBe(await themeColor(page, '--epic-2'))
     })
 

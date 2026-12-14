@@ -13,6 +13,9 @@ import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage, reloadPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -68,7 +71,7 @@ async function openProject(path: 'backlog' | 'board' | 'epics') {
   if (!owner) throw new Error('Project owner was not found')
   userId = owner.id
   const [createdProject] = await database.insert(project)
-    .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' }).returning()
+    .values({ ownerId: owner.id, name: 'Confetti', prefix }).returning()
   await createDefaultSections(database, createdProject!.id)
   if (!createdProject) throw new Error('Project was not returned')
   projectId = createdProject.id
@@ -121,7 +124,7 @@ describe('new issue button and shortcut', async () => {
   test('closing a docked issue returns focus to the board card', async () => {
     const page = await openProject('board')
     await page.setViewportSize({ width: 1700, height: 900 })
-    const link = page.locator('[data-board-card="CF-1"]')
+    const link = page.locator(`[data-board-card="${prefix}-1"]`)
     await link.press('Enter')
     await page.locator('[data-card-panel-docked]').waitFor()
     await page.locator('[data-card-panel-docked] h1').press('Escape')
@@ -177,7 +180,7 @@ describe('new issue button and shortcut', async () => {
     await page.getByRole('button', { name: 'Create card' }).click()
     const link = page.getByRole('link', { name: 'View card' })
     await link.waitFor()
-    expect(await link.getAttribute('href')).toBe('/cards/CF-2')
+    expect(await link.getAttribute('href')).toBe(`/cards/${prefix}-2`)
     const [created] = await database.select().from(card)
       .where(and(eq(card.projectId, projectId!), eq(card.title, 'From the board')))
     expect(created?.backlogSection).toBe('inbox')

@@ -8,6 +8,9 @@ import { card } from '~~/server/database/schema/card'
 import { project } from '~~/server/database/schema/project'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let rows: CreatedRows = {}
 registerCleanup(() => {
@@ -21,7 +24,7 @@ const lateEvening = new Date('2026-12-11T07:30:00Z')
 const zone = 'America/Los_Angeles'
 
 async function seed() {
-  const { page, projectId } = await seedCardPage(created => (rows = created), { context: { timezoneId: zone } })
+  const { page, projectId } = await seedCardPage(created => (rows = created), { prefix, context: { timezoneId: zone } })
   await database.update(project).set({ updatedAt: lateEvening }).where(eq(project.id, projectId))
   await database.insert(card).values({
     projectId, number: 1, rank: 1, title: 'Late card', backlogSection: 'ready', createdAt: lateEvening, updatedAt: lateEvening
@@ -49,26 +52,26 @@ describe('dates in the browser time zone', { timeout: 60000 }, async () => {
     await expect.poll(async () => decodeURIComponent((await page.context().cookies()).find(cookie => cookie.name === 'tz')?.value ?? '')).toBe(zone)
 
     await clearZoneCookie(page)
-    await page.goto(url('/cards/CF-1'), { waitUntil: 'hydration' })
+    await page.goto(url(`/cards/${prefix}-1`), { waitUntil: 'hydration' })
     await expect.poll(() => createdDate(page)).toBe('Dec 10')
     expect(hydrationWarnings).toEqual([])
   })
 
   test('with the cookie the server renders the local day directly', async () => {
     const { page } = await seed()
-    await page.goto(url('/cards/CF-1'), { waitUntil: 'hydration' })
+    await page.goto(url(`/cards/${prefix}-1`), { waitUntil: 'hydration' })
     await expect.poll(() => createdDate(page)).toBe('Dec 10')
 
     // The HTML as the server sent it, before any script runs.
-    const card = await (await page.request.get(url('/cards/CF-1'))).text()
+    const card = await (await page.request.get(url(`/cards/${prefix}-1`))).text()
     expect(card).toMatch(/<time[^>]*>Dec 10<\/time>/)
     const home = await (await page.request.get(url('/'))).text()
     expect(home).toContain('updated Dec 10')
 
     // Without the cookie, or with a junk one, the server falls back to UTC.
-    const without = await page.request.get(url('/cards/CF-1'), { headers: { cookie: (await page.context().cookies()).filter(c => c.name !== 'tz').map(c => `${c.name}=${c.value}`).join('; ') } })
+    const without = await page.request.get(url(`/cards/${prefix}-1`), { headers: { cookie: (await page.context().cookies()).filter(c => c.name !== 'tz').map(c => `${c.name}=${c.value}`).join('; ') } })
     expect(await without.text()).toMatch(/<time[^>]*>Dec 11<\/time>/)
-    const junk = await page.request.get(url('/cards/CF-1'), { headers: { cookie: `${(await page.context().cookies()).filter(c => c.name !== 'tz').map(c => `${c.name}=${c.value}`).join('; ')}; tz=%3Cscript%3E` } })
+    const junk = await page.request.get(url(`/cards/${prefix}-1`), { headers: { cookie: `${(await page.context().cookies()).filter(c => c.name !== 'tz').map(c => `${c.name}=${c.value}`).join('; ')}; tz=%3Cscript%3E` } })
     expect(junk.status()).toBe(200)
     expect(await junk.text()).toMatch(/<time[^>]*>Dec 11<\/time>/)
   })

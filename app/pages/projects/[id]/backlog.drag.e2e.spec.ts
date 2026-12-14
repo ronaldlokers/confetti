@@ -9,6 +9,9 @@ import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { database, registerCleanup } from '~~/test/e2e-cleanup'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage, reloadPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -34,7 +37,7 @@ describe('backlog drag and drop', async () => {
     if (!owner) throw new Error('Project owner was not found')
     userId = owner.id
     const [createdProject] = await database.insert(project)
-      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .values({ ownerId: owner.id, name: 'Confetti', prefix })
       .returning()
     await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
@@ -70,11 +73,11 @@ describe('backlog drag and drop', async () => {
       })))
     ).toEqual(Array.from({ length: 5 }, () => ({ handles: 1, before: true })))
 
-    const withEpic = backlog.locator('[data-card-row="CF-1"]').locator('xpath=ancestor::tr')
-    const withoutEpic = backlog.locator('[data-card-row="CF-2"]').locator('xpath=ancestor::tr')
-    await expect.poll(() => withEpic.locator('[data-key-prefix]').textContent()).toBe('CF')
+    const withEpic = backlog.locator(`[data-card-row="${prefix}-1"]`).locator('xpath=ancestor::tr')
+    const withoutEpic = backlog.locator(`[data-card-row="${prefix}-2"]`).locator('xpath=ancestor::tr')
+    await expect.poll(() => withEpic.locator('[data-key-prefix]').textContent()).toBe(prefix)
     await expect.poll(
-      () => withEpic.locator('[data-card-row]').getByText('CF-1', { exact: true }).count()
+      () => withEpic.locator('[data-card-row]').getByText(`${prefix}-1`, { exact: true }).count()
     ).toBe(1)
     await expect.poll(() => withEpic.locator('[data-card-epic]').textContent()).toBe('Launch plan')
     await expect.poll(
@@ -102,7 +105,7 @@ describe('backlog drag and drop', async () => {
     // Drag the Ready/Refined divider straight down across the first refined row, like a user would.
     const handle = backlog.locator('[data-backlog-boundary="ready-refined"] [data-boundary-handle]')
     const handleBox = await handle.boundingBox()
-    const target = await backlog.locator('[data-card-row="CF-3"]').boundingBox()
+    const target = await backlog.locator(`[data-card-row="${prefix}-3"]`).boundingBox()
     if (!handleBox || !target) throw new Error('Drag points are not visible')
     await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2)
     await page.mouse.down()
@@ -114,8 +117,8 @@ describe('backlog drag and drop', async () => {
     await expect.poll(() => backlog.locator('[data-boundary-count]').allTextContents()).toEqual(['Move 1 card to Ready'])
     // Mid-drag, exactly the rows that will cross the boundary are tinted.
     const rowStyle = (key: string) => backlog.locator(`[data-card-row="${key}"]`).locator('xpath=ancestor::tr').getAttribute('style')
-    await expect.poll(() => rowStyle('CF-3')).toContain('--cf-wash')
-    for (const key of ['CF-1', 'CF-2', 'CF-4', 'CF-5']) {
+    await expect.poll(() => rowStyle(`${prefix}-3`)).toContain('--cf-wash')
+    for (const key of [`${prefix}-1`, `${prefix}-2`, `${prefix}-4`, `${prefix}-5`]) {
       expect(await rowStyle(key) ?? '').not.toContain('background-color')
     }
     await page.mouse.up()
@@ -123,20 +126,20 @@ describe('backlog drag and drop', async () => {
       () => backlog.locator('[data-backlog-section="ready"] [data-card-key]').evaluateAll(
         links => links.map(link => link.getAttribute('data-card-key'))
       )
-    ).toEqual(['CF-1', 'CF-2', 'CF-3'])
+    ).toEqual([`${prefix}-1`, `${prefix}-2`, `${prefix}-3`])
     await expect.poll(
       () => backlog.locator('[data-backlog-section="refined"] [data-card-key]').evaluateAll(
         links => links.map(link => link.getAttribute('data-card-key'))
       )
-    ).toEqual(['CF-4'])
+    ).toEqual([`${prefix}-4`])
 
-    await backlog.getByRole('link', { name: /CF-1: With epic/ }).click()
-    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe('CF-1')
+    await backlog.getByRole('link', { name: new RegExp(`${prefix}-1: With epic`) }).click()
+    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe(`${prefix}-1`)
     const panel = page.getByRole('dialog')
-    await expect.poll(() => panel.getByRole('link', { name: 'Open page' }).getAttribute('href')).toBe('/cards/CF-1')
+    await expect.poll(() => panel.getByRole('link', { name: 'Open page' }).getAttribute('href')).toBe(`/cards/${prefix}-1`)
     await expect.poll(
       () => panel.locator('header [data-key-prefix]').locator('xpath=..').textContent()
-    ).toBe('CF-1')
+    ).toBe(`${prefix}-1`)
     await expect.poll(
       () => panel.locator('[data-card-detail] [data-status-pill]').getAttribute('data-status-pill')
     ).toBe('todo')
@@ -151,7 +154,7 @@ describe('backlog drag and drop', async () => {
     if (!owner) throw new Error('Project owner was not found')
     userId = owner.id
     const [createdProject] = await database.insert(project)
-      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .values({ ownerId: owner.id, name: 'Confetti', prefix })
       .returning()
     await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
@@ -197,7 +200,7 @@ describe('backlog drag and drop', async () => {
     await field.locator('input').blur()
     await expect.poll(() => field.count()).toBe(0)
 
-    const from = await backlog.locator('[data-card-row="CF-2"]').boundingBox()
+    const from = await backlog.locator(`[data-card-row="${prefix}-2"]`).boundingBox()
     const zone = await refined.locator('[data-section-empty]').boundingBox()
     if (!from || !zone) throw new Error('Drag points are not visible')
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
@@ -209,11 +212,11 @@ describe('backlog drag and drop', async () => {
 
     const keys = (section: string) => backlog.locator(`[data-backlog-section="${section}"] [data-card-key]`)
       .evaluateAll(links => links.map(link => link.getAttribute('data-card-key')))
-    await expect.poll(() => keys('refined')).toEqual(['CF-2'])
-    await expect.poll(() => keys('ready')).toEqual(['CF-1', 'CF-3'])
+    await expect.poll(() => keys('refined')).toEqual([`${prefix}-2`])
+    await expect.poll(() => keys('ready')).toEqual([`${prefix}-1`, `${prefix}-3`])
     expect(await refined.locator('[data-section-empty]').count()).toBe(0)
     await reloadPage(page)
-    await expect.poll(() => keys('refined')).toEqual(['CF-2'])
+    await expect.poll(() => keys('refined')).toEqual([`${prefix}-2`])
     await expect.poll(() => backlog.locator('[data-section-empty]').count()).toBe(1)
   })
 
@@ -226,7 +229,7 @@ describe('backlog drag and drop', async () => {
     if (!owner) throw new Error('Project owner was not found')
     userId = owner.id
     const [createdProject] = await database.insert(project)
-      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .values({ ownerId: owner.id, name: 'Confetti', prefix })
       .returning()
     await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
@@ -241,12 +244,12 @@ describe('backlog drag and drop', async () => {
       { projectId, number: 4, rank: 4, title: 'Third task', type: 'task', parentCardId: issue.id }
     ])
 
-    await page.goto(new URL(`/projects/${projectId}/backlog?card=CF-1`, page.url()).href, { waitUntil: 'hydration' })
+    await page.goto(new URL(`/projects/${projectId}/backlog?card=${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
     const list = page.getByRole('region', { name: 'Tasks' }).getByRole('list')
     const order = () => list.getByRole('link').allTextContents()
     await list.waitFor()
-    await expect.poll(order).toEqual(['CF-2', 'CF-3', 'CF-4'])
-    expect(await list.getByTitle('Drag to reorder CF-4').getAttribute('draggable', { timeout: 1500 })).toBe('true')
+    await expect.poll(order).toEqual([`${prefix}-2`, `${prefix}-3`, `${prefix}-4`])
+    expect(await list.getByTitle(`Drag to reorder ${prefix}-4`).getAttribute('draggable', { timeout: 1500 })).toBe('true')
     const drag = async (source: string, target: string, edge: 'top' | 'bottom') => {
       const row = list.getByRole('listitem').filter({ has: page.getByRole('link', { name: target, exact: true }) })
       const box = await row.boundingBox()
@@ -259,12 +262,12 @@ describe('backlog drag and drop', async () => {
       ])
       expect(response.ok()).toBe(true)
     }
-    await drag('CF-4', 'CF-2', 'top')
-    await expect.poll(order).toEqual(['CF-4', 'CF-2', 'CF-3'])
-    await drag('CF-2', 'CF-3', 'bottom')
-    await expect.poll(order).toEqual(['CF-4', 'CF-3', 'CF-2'])
+    await drag(`${prefix}-4`, `${prefix}-2`, 'top')
+    await expect.poll(order).toEqual([`${prefix}-4`, `${prefix}-2`, `${prefix}-3`])
+    await drag(`${prefix}-2`, `${prefix}-3`, 'bottom')
+    await expect.poll(order).toEqual([`${prefix}-4`, `${prefix}-3`, `${prefix}-2`])
     await reloadPage(page)
     await list.waitFor()
-    await expect.poll(order).toEqual(['CF-4', 'CF-3', 'CF-2'])
+    await expect.poll(order).toEqual([`${prefix}-4`, `${prefix}-3`, `${prefix}-2`])
   })
 })

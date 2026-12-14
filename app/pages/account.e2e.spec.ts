@@ -9,6 +9,9 @@ import { setupE2e } from '~~/test/e2e'
 import { database, registerCleanup, type CreatedRows } from '~~/test/e2e-cleanup'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { openPage, reloadPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let rows: CreatedRows = {}
 registerCleanup(() => {
@@ -27,7 +30,7 @@ async function open(path: string) {
   const [owner] = await database.select().from(user).where(eq(user.email, account.email))
   rows.userId = owner!.id
   rows.projectId = randomUUID()
-  await database.insert(project).values({ id: rows.projectId, ownerId: owner!.id, name: 'Field Guide', prefix: 'FG' })
+  await database.insert(project).values({ id: rows.projectId, ownerId: owner!.id, name: 'Field Guide', prefix })
   await createDefaultSections(database, rows.projectId)
   const url = new URL(path, page.url()).href
   await page.goto(url, { waitUntil: 'hydration' })
@@ -66,7 +69,7 @@ test('updates the display name in the sidebar and activity and navigates account
   await page.getByRole('button', { name: 'Save changes' }).click()
   const menu = page.getByRole('button', { name: 'New Name' })
   await menu.waitFor()
-  const events = await page.request.get(base + 'cards/FG-1/events')
+  const events = await page.request.get(base + `cards/${prefix}-1/events`)
   expect(await events.json()).toMatchObject([{ actor: { name: 'New Name' } }])
   await nav.getByRole('link', { name: 'API tokens' }).press('Enter')
   await expect.poll(() => nav.locator('[aria-current=page]').innerText()).toBe('API tokens')
@@ -159,7 +162,7 @@ test('only sessions can manage their own tokens and metadata never includes cred
   expect(await list.json()).toEqual([{
     id, name: data.name, expiresAt: data.expiresAt, prefix: secret.slice(0, 12),
     createdAt: expect.any(String), lastUsedAt: expect.any(String), revokedAt: null,
-    projects: [{ ...data.projects[0], prefix: 'FG', name: 'Field Guide' }]
+    projects: [{ ...data.projects[0], prefix, name: 'Field Guide' }]
   }])
   const other = await createTestAccount()
   try {
