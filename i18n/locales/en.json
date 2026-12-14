@@ -43,6 +43,20 @@
     "version": "Confetti {version}"
   },
   "account": {
+    "signIn": {
+      "title": "Sign-in methods",
+      "password": "Password",
+      "connected": "Connected",
+      "notConnected": "Not connected",
+      "connect": "Connect",
+      "disconnect": "Disconnect",
+      "lastMethod": "This is your only sign-in method, so it can't be disconnected.",
+      "takenByOther": "This {provider} account is already connected to another Confetti account.",
+      "cancelled": "Connecting {provider} was cancelled.",
+      "connectFailed": "We couldn't connect {provider}. Try again.",
+      "disconnectFailed": "We couldn't disconnect {provider}. Try again.",
+      "loadError": "Could not load your sign-in methods."
+    },
     "preferences": "Preferences",
     "appearance": "Appearance",
     "characterShortcuts": "Single-key shortcuts",
