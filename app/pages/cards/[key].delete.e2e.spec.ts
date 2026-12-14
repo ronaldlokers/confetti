@@ -68,7 +68,7 @@ describe('deleting issues and epics', async () => {
     await page.keyboard.press('Enter')
 
     await page.waitForURL(url => url.pathname === `/projects/${id}/backlog`)
-    await expect.poll(() => page.getByText('Deleted CF-1 Doomed issue').isVisible()).toBe(true)
+    await expect.poll(() => page.getByText('Deleted CF-1 Doomed issue', { exact: true }).isVisible()).toBe(true)
     expect((await rowsOf(id)).map(row => row.title)).toEqual(['Survivor'])
 
     // The old key answers 404 everywhere, including after a reload.
