@@ -9,6 +9,7 @@ import { user } from '#server/database/schema/auth'
 import { personalAccessToken, tokenProject } from '#server/database/schema/personal-access-token'
 import { project } from '#server/database/schema/project'
 import { createToken, lookupToken, revokeToken } from './personal-access-tokens'
+import { uniquePrefix } from '~~/test/helpers/prefix'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') throw new Error('Expected confetti_test')
@@ -18,6 +19,7 @@ const otherId = randomUUID()
 const projectId = randomUUID()
 const secondId = randomUUID()
 const foreignId = randomUUID()
+const [firstPrefix, secondPrefix, foreignPrefix] = [uniquePrefix(), uniquePrefix(), uniquePrefix()]
 const input = {
   name: ' Backlog export ',
   expiresAt: new Date(Date.now() + 86_400_000),
@@ -27,9 +29,9 @@ const input = {
 beforeEach(async () => {
   await database.insert(user).values([ownerId, otherId].map(id => ({ id, name: 'Owner', email: `${id}@example.com` })))
   await database.insert(project).values([
-    { id: projectId, name: 'First', prefix: 'CF', ownerId },
-    { id: secondId, name: 'Second', prefix: 'TS', ownerId },
-    { id: foreignId, name: 'Other', prefix: 'CF', ownerId: otherId }
+    { id: projectId, name: 'First', prefix: firstPrefix, ownerId },
+    { id: secondId, name: 'Second', prefix: secondPrefix, ownerId },
+    { id: foreignId, name: 'Other', prefix: foreignPrefix, ownerId: otherId }
   ])
   return async () => {
     await database.delete(project).where(inArray(project.ownerId, [ownerId, otherId]))
@@ -53,15 +55,15 @@ test('stores only the digest and resolves the exact capabilities for each owned 
   expect(resolved).toEqual({
     id, ownerId,
     projects: expect.arrayContaining([
-      { ...projects[0], prefix: 'CF' },
-      { ...projects[1], prefix: 'TS' }
+      { ...projects[0], prefix: firstPrefix },
+      { ...projects[1], prefix: secondPrefix }
     ])
   })
   expect(resolved?.projects).toHaveLength(2)
   expect(await lookupToken(database, row!.tokenHash)).toBeUndefined()
   expect(await lookupToken(database, 'cft_' + 'a'.repeat(43))).toBeUndefined()
   await database.delete(project).where(eq(project.id, secondId))
-  expect((await lookupToken(database, secret))?.projects).toEqual([{ ...input.projects[0], prefix: 'CF' }])
+  expect((await lookupToken(database, secret))?.projects).toEqual([{ ...input.projects[0], prefix: firstPrefix }])
 })
 
 test('only the owner can revoke, and revocation immediately prevents lookup', async () => {

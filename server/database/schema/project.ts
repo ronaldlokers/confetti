@@ -28,7 +28,8 @@ export const project = pgTable(
   },
   table => [
     index('project_owner_id_idx').on(table.ownerId),
-    uniqueIndex('project_owner_id_prefix_unique').on(table.ownerId, table.prefix),
+    // One project per prefix in the whole installation, so a card key such as CF-42 names one card.
+    uniqueIndex('project_prefix_unique').on(table.prefix),
     check('project_mode_valid', sql`${table.mode} in (${sql.raw(PROJECT_MODES.map(mode => `'${mode}'`).join(', '))})`),
     check('project_name_not_blank', sql`length(trim(${table.name})) > 0`),
     check(

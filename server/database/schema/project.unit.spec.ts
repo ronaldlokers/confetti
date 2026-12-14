@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
 
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { afterAll, afterEach, expect, test } from 'vitest'
 
 import { createDatabase } from '..'
 import { user } from './auth'
 import { project } from './project'
+import { uniquePrefix } from '~~/test/helpers/prefix'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -17,10 +18,12 @@ if (!databaseUrl) {
 const database = createDatabase(databaseUrl)
 const email = `project-${randomUUID()}@example.com`
 const ownerId = randomUUID()
+const otherOwnerId = randomUUID()
+const prefix = uniquePrefix()
 
 afterEach(async () => {
-  await database.delete(project).where(eq(project.ownerId, ownerId))
-  await database.delete(user).where(eq(user.email, email))
+  await database.delete(project).where(inArray(project.ownerId, [ownerId, otherOwnerId]))
+  await database.delete(user).where(inArray(user.id, [ownerId, otherOwnerId]))
 })
 
 afterAll(async () => {
@@ -40,29 +43,32 @@ test('stores a private project owned by a user', async () => {
 
   const [created] = await database
     .insert(project)
-    .values({ ownerId, name: 'Confetti', prefix: 'CF' })
+    .values({ ownerId, name: 'Confetti', prefix })
     .returning()
 
   if (!created) {
     throw new Error('Project was not returned after creation')
   }
 
-  expect(created).toMatchObject({ ownerId, name: 'Confetti', prefix: 'CF' })
+  expect(created).toMatchObject({ ownerId, name: 'Confetti', prefix })
   expect(created.id).toBeTypeOf('string')
 })
 
-test('keeps prefixes unique within an owner', async () => {
+test('keeps prefixes unique across owners', async () => {
   await createOwner()
-  await database.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' })
+  await database.insert(user).values({ id: otherOwnerId, name: 'Other Owner', email: `other-${email}` })
+  await database.insert(project).values({ ownerId, name: 'Confetti', prefix })
 
-  await expect(
-    database.insert(project).values({ ownerId, name: 'Another project', prefix: 'CF' })
-  ).rejects.toThrow()
+  for (const owner of [ownerId, otherOwnerId]) {
+    await expect(
+      database.insert(project).values({ ownerId: owner, name: 'Another project', prefix })
+    ).rejects.toMatchObject({ cause: { constraint: 'project_prefix_unique' } })
+  }
 })
 
 test('keeps an owner referenced by a project', async () => {
   await createOwner()
-  await database.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' })
+  await database.insert(project).values({ ownerId, name: 'Confetti', prefix })
 
   await expect(database.delete(user).where(eq(user.id, ownerId))).rejects.toThrow()
 })

@@ -10,6 +10,7 @@ import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { allocateCardNumberAndRank } from './allocate-card-number-and-rank'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { uniquePrefix } from '~~/test/helpers/prefix'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -30,7 +31,7 @@ beforeEach(async () => {
 
   const [createdProject] = await database
     .insert(project)
-    .values({ ownerId, name: 'Confetti', prefix: 'CF' })
+    .values({ ownerId, name: 'Confetti', prefix: uniquePrefix() })
     .returning({ id: project.id })
 
   if (!createdProject) {
