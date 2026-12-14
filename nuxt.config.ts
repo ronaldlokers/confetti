@@ -22,6 +22,13 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css'],
 
+  // The image sets NUXT_PUBLIC_VERSION from its release tag.
+  runtimeConfig: {
+    public: {
+      version: 'dev'
+    }
+  },
+
   compatibilityDate: '2026-06-30',
 
   nitro: {

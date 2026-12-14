@@ -21,6 +21,22 @@ Start the development server:
 pnpm dev
 ```
 
+## Container image
+
+Each release is published to `ghcr.io/ronaldlokers/confetti` for linux/amd64 and linux/arm64. Releases follow [semantic versioning](https://semver.org/): a tag `v1.2.3` publishes the image tags `1.2.3`, `1.2` and `latest`. Pin `1.2` to receive fixes without new features, or `1.2.3` to upgrade only by hand. Release notes on GitHub list the changes and any upgrade steps. The running version appears at the bottom of the account menu.
+
+The image contains no database. Point it at any PostgreSQL server it can reach:
+
+```sh
+docker run -p 3000:3000 \
+  -e NUXT_DATABASE_URL=postgres://confetti:secret@db.example.com:5432/confetti \
+  -e BETTER_AUTH_SECRET=replace-with-at-least-32-random-characters \
+  -e BETTER_AUTH_URL=https://confetti.example.com \
+  ghcr.io/ronaldlokers/confetti:1.2
+```
+
+Inside a container, `localhost` is the container itself. To reach PostgreSQL on the Docker host, use `host.docker.internal` (add `--add-host=host.docker.internal:host-gateway` on Linux). For TLS, add `?sslmode=require` to the URL.
+
 ## API authentication
 
 Routes under `/api/v1/` accept a browser session or an `Authorization: Bearer <personal-access-token>` header. The header takes precedence over cookies. Invalid, expired, revoked or query-string credentials return `401`.

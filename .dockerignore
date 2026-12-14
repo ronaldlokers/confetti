@@ -1,0 +1,13 @@
+.git
+.github
+.claude
+.data
+.nuxt
+.output
+node_modules
+docs
+test
+*.log
+.env
+.env.*
+Dockerfile
