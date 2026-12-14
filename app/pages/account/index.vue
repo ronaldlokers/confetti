@@ -71,6 +71,7 @@ async function save() {
         {{ t('account.save') }}
       </UButton>
     </form>
+    <SignInMethods />
     <section class="mt-6 space-y-4 rounded-xl border border-default bg-elevated p-5">
       <h2 class="font-semibold text-highlighted">
         {{ t('account.preferences') }}

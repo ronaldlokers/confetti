@@ -41,7 +41,11 @@ export const auth = betterAuth({
     accountLinking: {
       // A provider never takes over an existing account by email, even with email_verified true;
       // people connect it from the Account page while signed in.
-      disableImplicitLinking: true
+      disableImplicitLinking: true,
+      // Connecting from the Account page proves control of the provider account, so its email need not be
+      // verified (Authentik reports false by default) or match the Confetti email.
+      trustedProviders: [oidcProviderId],
+      allowDifferentEmails: true
     }
   },
   plugins: oidc
