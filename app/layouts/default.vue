@@ -95,10 +95,13 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
   }
 ])
 
-const userMenu = computed<DropdownMenuItem[]>(() => [
+const version = useRuntimeConfig().public.version
+const userMenu = computed<DropdownMenuItem[][]>(() => [[
   { label: t('account.title'), icon: 'i-tabler-user', to: '/account' },
   { label: t('auth.logout.submit'), icon: 'i-tabler-logout', onSelect: logout }
-])
+], [
+  { type: 'label', label: t('app.version', { version }) }
+]])
 </script>
 
 <template>

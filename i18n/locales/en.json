@@ -39,7 +39,8 @@
   },
   "app": {
     "name": "Confetti",
-    "tagline": "Bring order to the party."
+    "tagline": "Bring order to the party.",
+    "version": "Confetti {version}"
   },
   "account": {
     "preferences": "Preferences",
