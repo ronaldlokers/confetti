@@ -358,6 +358,14 @@
       "cardLabel": "Card",
       "hasSubtasks": "Has subtasks",
       "sectionEmpty": "{section} is empty. Drag issues here.",
+      "search": {
+        "label": "Search the backlog",
+        "clear": "Clear search",
+        "clearAction": "Clear search",
+        "sectionEmpty": "No matches in {section}",
+        "count": "No matching issues | 1 matching issue | {count} matching issues",
+        "reorderReason": "Clear the search to reorder"
+      },
       "sections": {
         "add": "Add section",
         "addTitle": "Add a section",
