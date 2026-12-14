@@ -8,6 +8,9 @@ import { domainEvent } from '~~/server/database/schema/domain-event'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { box, seedCardPage } from '~~/test/helpers/card-page'
 import { reloadPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -30,7 +33,7 @@ registerCleanup(() => {
 describe('card details epic', async () => {
   await setupE2e()
 
-  const seed = () => seedCardPage(track)
+  const seed = () => seedCardPage(track, { prefix })
 
   async function seedEpic() {
     const { page, projectId: id } = await seed()
@@ -44,7 +47,7 @@ describe('card details epic', async () => {
       { projectId: id, number: 5, rank: 5, title: 'Loose issue' },
       { projectId: id, number: 6, rank: 6, title: 'Needle in another epic', epicId: other!.id }
     ])
-    await page.goto(new URL('/cards/CF-1', page.url()).href, { waitUntil: 'hydration' })
+    await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
     const issues = page.locator('[data-card-epic-issues]')
     await issues.waitFor()
     return { page, id, issues, menu: page.locator('[data-epic-issue-menu]'), epicId: epic!.id, otherId: other!.id }
@@ -65,12 +68,12 @@ describe('card details epic', async () => {
     expect((await box(rows.first())).height).toBe(38)
     expect(await issues.locator('ol').evaluate(el => getComputedStyle(el.parentElement!).borderTopLeftRadius)).toBe('12px')
 
-    const done = issues.getByRole('link', { name: 'CF-3 Query the board, Done' })
-    const open = issues.getByRole('link', { name: 'CF-4 Render the columns, To do' })
+    const done = issues.getByRole('link', { name: `${prefix}-3 Query the board, Done` })
+    const open = issues.getByRole('link', { name: `${prefix}-4 Render the columns, To do` })
     // Link name is the key, the title and the status as hidden text.
     expect(await done.count()).toBe(1)
     expect(await open.count()).toBe(1)
-    expect(await done.getAttribute('href')).toBe('/cards/CF-3')
+    expect(await done.getAttribute('href')).toBe(`/cards/${prefix}-3`)
     expect(await done.locator('svg[data-status-icon="done"]').getAttribute('aria-hidden')).toBe('true')
     const colour = (locator: Locator) => locator.evaluate(el => getComputedStyle(el).color)
     const primary = await colour(open.locator('[data-key-prefix]'))
@@ -78,22 +81,22 @@ describe('card details epic', async () => {
     expect(await colour(done.locator('span.flex-1'))).not.toBe(await colour(open.locator('span.flex-1')))
 
     await open.click()
-    await expect.poll(() => new URL(page.url()).pathname).toBe('/cards/CF-4')
+    await expect.poll(() => new URL(page.url()).pathname).toBe(`/cards/${prefix}-4`)
   })
 
   test('explains an empty epic and offers the add control', { timeout: 60_000 }, async () => {
     const { page, projectId: id } = await seed()
     await database.insert(card).values({ projectId: id, number: 1, rank: 1, title: 'Empty epic', type: 'epic' })
-    await page.goto(new URL('/cards/CF-1', page.url()).href, { waitUntil: 'hydration' })
+    await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
     const issues = page.locator('[data-card-epic-issues]')
     await expect.poll(() => issues.getByText('No issues are linked to this epic yet. Use + to add one or create a new one.').isVisible()).toBe(true)
     expect(await issues.locator('ol').count()).toBe(0)
-    expect(await issues.getByRole('button', { name: 'Add issue to CF-1' }).isVisible()).toBe(true)
+    expect(await issues.getByRole('button', { name: `Add issue to ${prefix}-1` }).isVisible()).toBe(true)
   })
 
   test('links an existing issue from another epic through the add field', { timeout: 60_000 }, async () => {
     const { page, id, issues, menu, epicId } = await seedEpic()
-    await issues.getByRole('button', { name: 'Add issue to CF-1' }).click()
+    await issues.getByRole('button', { name: `Add issue to ${prefix}-1` }).click()
     const field = menu.getByRole('combobox')
     await expect.poll(() => field.evaluate(el => el === document.activeElement)).toBe(true)
     await expect.poll(() => menu.getByRole('option', { name: /Loose issue/ }).isVisible()).toBe(true)
@@ -104,7 +107,7 @@ describe('card details epic', async () => {
     await expect.poll(() => option.textContent()).toContain('Other epic')
     expect(await menu.getByRole('option', { name: /Loose issue/ }).count()).toBe(0)
     await option.click()
-    await expect.poll(() => issues.getByRole('link', { name: 'CF-6 Needle in another epic, To do' }).isVisible()).toBe(true)
+    await expect.poll(() => issues.getByRole('link', { name: `${prefix}-6 Needle in another epic, To do` }).isVisible()).toBe(true)
     await expect.poll(() => issues.getByText('1 of 3', { exact: true }).isVisible()).toBe(true)
     // The field clears and stays open for the next one.
     expect(await field.inputValue()).toBe('')
@@ -112,18 +115,18 @@ describe('card details epic', async () => {
     expect((await epicOf(id, 6)).epicId).toBe(epicId)
 
     await reloadPage(page)
-    await expect.poll(() => issues.getByRole('link', { name: 'CF-6 Needle in another epic, To do' }).isVisible()).toBe(true)
+    await expect.poll(() => issues.getByRole('link', { name: `${prefix}-6 Needle in another epic, To do` }).isVisible()).toBe(true)
   })
 
   test('creates a new issue in the inbox, linked to the epic, from the same field', { timeout: 60_000 }, async () => {
     const { page, id, issues, menu, epicId } = await seedEpic()
-    await issues.getByRole('button', { name: 'Add issue to CF-1' }).click()
+    await issues.getByRole('button', { name: `Add issue to ${prefix}-1` }).click()
     const field = menu.getByRole('combobox')
     expect(await menu.getByRole('option', { name: /^Create issue/ }).count()).toBe(0)
     await field.fill('Brand new issue')
     await expect.poll(() => menu.getByRole('option', { name: 'Create issue “Brand new issue”' }).isVisible()).toBe(true)
     await menu.getByRole('option', { name: 'Create issue “Brand new issue”' }).click()
-    await expect.poll(() => issues.getByRole('link', { name: 'CF-7 Brand new issue, To do' }).isVisible()).toBe(true)
+    await expect.poll(() => issues.getByRole('link', { name: `${prefix}-7 Brand new issue, To do` }).isVisible()).toBe(true)
     await expect.poll(() => issues.getByText('1 of 3', { exact: true }).isVisible()).toBe(true)
     expect(await field.inputValue()).toBe('')
     const created = await database.select({ epicId: card.epicId, backlogSection: card.backlogSection, type: card.type })
@@ -131,7 +134,7 @@ describe('card details epic', async () => {
     expect(created).toEqual([{ epicId, backlogSection: 'inbox', type: 'issue' }])
 
     await reloadPage(page)
-    await expect.poll(() => issues.getByRole('link', { name: 'CF-7 Brand new issue, To do' }).isVisible()).toBe(true)
+    await expect.poll(() => issues.getByRole('link', { name: `${prefix}-7 Brand new issue, To do` }).isVisible()).toBe(true)
   })
 
   test('removes an issue from the epic with the keyboard, keeping its status, section and rank', { timeout: 60_000 }, async () => {
@@ -143,12 +146,12 @@ describe('card details epic', async () => {
     const [before] = await database.select({ status: card.status, backlogSection: card.backlogSection, rank: card.rank })
       .from(card).where(and(eq(card.projectId, id), eq(card.number, 4)))
     expect(before).toMatchObject({ status: 'in_progress', backlogSection: 'ready' })
-    const remove = issues.getByRole('button', { name: 'Remove CF-4 from the epic' })
+    const remove = issues.getByRole('button', { name: `Remove ${prefix}-4 from the epic` })
     await expect.poll(() => remove.count()).toBe(1)
     await remove.focus()
     await page.keyboard.press('Enter')
 
-    await expect.poll(() => issues.getByRole('link', { name: /CF-4/ }).count()).toBe(0)
+    await expect.poll(() => issues.getByRole('link', { name: new RegExp(`${prefix}-4`) }).count()).toBe(0)
     await expect.poll(() => issues.getByText('1 of 1', { exact: true }).isVisible()).toBe(true)
     await expect.poll(() => issues.getByRole('img', { name: '1 of 1 issues done' }).isVisible()).toBe(true)
     // The list updates optimistically; the PATCH lands after it.
@@ -160,14 +163,14 @@ describe('card details epic', async () => {
       const events = await database.select({ payload: domainEvent.payload }).from(domainEvent)
         .where(and(eq(domainEvent.projectId, id), eq(domainEvent.type, 'card.updated')))
       return events.map(event => event.payload)
-    }).toContainEqual({ key: 'CF-4', previous: { epicKey: 'CF-1' }, changes: { epicKey: null } })
+    }).toContainEqual({ key: `${prefix}-4`, previous: { epicKey: `${prefix}-1` }, changes: { epicKey: null } })
     // The other row stays linked.
     expect((await epicOf(id, 3)).epicId).toBe(epicId)
   })
 
   test('picks with the keyboard and closes with Escape back on the add button', { timeout: 60_000 }, async () => {
     const { page, id, issues, menu, epicId } = await seedEpic()
-    const add = issues.getByRole('button', { name: 'Add issue to CF-1' })
+    const add = issues.getByRole('button', { name: `Add issue to ${prefix}-1` })
     await add.click()
     const field = menu.getByRole('combobox')
     await expect.poll(() => menu.getByRole('option').count()).toBe(2)
@@ -175,11 +178,11 @@ describe('card details epic', async () => {
     expect(await field.getAttribute('aria-activedescendant')).toBeNull()
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowDown')
-    await expect.poll(() => menu.getByRole('option', { selected: true }).allTextContents()).toEqual([expect.stringContaining('CF-6')])
+    await expect.poll(() => menu.getByRole('option', { selected: true }).allTextContents()).toEqual([expect.stringContaining(`${prefix}-6`)])
     await page.keyboard.press('ArrowUp')
-    await expect.poll(() => menu.getByRole('option', { selected: true }).allTextContents()).toEqual([expect.stringContaining('CF-5')])
+    await expect.poll(() => menu.getByRole('option', { selected: true }).allTextContents()).toEqual([expect.stringContaining(`${prefix}-5`)])
     await page.keyboard.press('Enter')
-    await expect.poll(() => issues.getByRole('link', { name: 'CF-5 Loose issue, To do' }).isVisible()).toBe(true)
+    await expect.poll(() => issues.getByRole('link', { name: `${prefix}-5 Loose issue, To do` }).isVisible()).toBe(true)
     // The link shows optimistically; the PATCH lands after it.
     await expect.poll(async () => (await epicOf(id, 5)).epicId).toBe(epicId)
 
@@ -197,7 +200,7 @@ describe('card details epic', async () => {
 
   test('opens the add field as a dropdown anchored to the add button', { timeout: 60_000 }, async () => {
     const { page, issues, menu } = await seedEpic()
-    const add = issues.getByRole('button', { name: 'Add issue to CF-1' })
+    const add = issues.getByRole('button', { name: `Add issue to ${prefix}-1` })
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 })
       await add.click()
@@ -224,7 +227,7 @@ describe('card details epic', async () => {
     const tint = await themeColor(page, '--cf-tint')
     expect(ring).not.toBe(border)
 
-    await issues.getByRole('button', { name: 'Add issue to CF-1' }).click()
+    await issues.getByRole('button', { name: `Add issue to ${prefix}-1` }).click()
     const field = menu.getByRole('combobox')
     await expect.poll(() => field.evaluate(el => el === document.activeElement)).toBe(true)
     // The borderless search row draws no focus outline of its own.

@@ -9,6 +9,9 @@ import { card } from '~~/server/database/schema/card'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let rows: CreatedRows = {}
 registerCleanup(() => {
@@ -29,7 +32,7 @@ const created = { description: null, backlogSection: 'inbox', status: 'todo', ra
 type Base = { actorId: string, projectId: string, aggregateType: 'card', version: 1 }
 
 async function seed(events: (base: Base, ids: Record<number, string>) => (typeof domainEvent.$inferInsert)[]) {
-  const { page, projectId } = await seedCardPage(next => (rows = next), { context: { timezoneId: zone } })
+  const { page, projectId } = await seedCardPage(next => (rows = next), { prefix, context: { timezoneId: zone } })
   const [owner] = await database.select({ id: user.id }).from(user).where(eq(user.email, rows.email!))
   const inserted = await database.insert(card).values([
     { projectId, number: 1, rank: 1, title: 'Board workflow', type: 'epic' },
@@ -56,21 +59,21 @@ const goneId = '5f2c1a9e-0000-4000-8000-00000000dead'
 const cardEvent = (base: Base, n: number, type: string, payload: Record<string, unknown>, occurredAt: Date, aggregateId: string) =>
   ({ ...base, id: `a0000000-0000-4000-8000-${String(n).padStart(12, '0')}`, aggregateId, type, payload, occurredAt })
 const projectCreated = (base: Base, occurredAt: Date) =>
-  ({ ...base, id: 'a0000000-0000-4000-8000-0000000fffff', aggregateType: 'project', aggregateId: base.projectId, type: 'project.created', payload: { name: 'Confetti', prefix: 'CF' }, occurredAt })
+  ({ ...base, id: 'a0000000-0000-4000-8000-0000000fffff', aggregateType: 'project', aggregateId: base.projectId, type: 'project.created', payload: { name: 'Confetti', prefix }, occurredAt })
 const filler = (base: Base, ids: Record<number, string>, n: number, occurredAt: Date) =>
-  cardEvent(base, 100 + n, 'card.updated', { key: 'CF-4', changes: { title: `Filler ${n}` } }, occurredAt, ids[4]!)
+  cardEvent(base, 100 + n, 'card.updated', { key: `${prefix}-4`, changes: { title: `Filler ${n}` } }, occurredAt, ids[4]!)
 
 describe('project overview timeline', { timeout: 90000 }, async () => {
   await setupE2e()
 
   test('shows grouped, linked and merged activity, pages back to the start of the project', async () => {
     const { page, projectId } = await seed((base, ids) => [
-      cardEvent(base, 1, 'card.updated', { key: 'CF-5', changes: { status: 'in_progress' }, previous: { status: 'todo' } }, at(1, 14, 0), ids[5]!),
-      cardEvent(base, 2, 'card.updated', { key: 'CF-4', changes: { status: 'done' }, previous: { status: 'in_progress' } }, at(1, 13, 40), ids[4]!),
-      ...[1, 2, 3].map(number => cardEvent(base, 2 + number, 'card.created', { ...created, key: `CF-${number}`, title: `T${number}`, type: 'epic' }, at(1, 10, number * 4), ids[number]!)),
-      cardEvent(base, 6, 'card.moved', { key: 'CF-9', previousBacklogSection: 'inbox', backlogSection: 'ready', previousRank: 1, rank: 2 }, at(2, 9, 0), goneId),
+      cardEvent(base, 1, 'card.updated', { key: `${prefix}-5`, changes: { status: 'in_progress' }, previous: { status: 'todo' } }, at(1, 14, 0), ids[5]!),
+      cardEvent(base, 2, 'card.updated', { key: `${prefix}-4`, changes: { status: 'done' }, previous: { status: 'in_progress' } }, at(1, 13, 40), ids[4]!),
+      ...[1, 2, 3].map(number => cardEvent(base, 2 + number, 'card.created', { ...created, key: `${prefix}-${number}`, title: `T${number}`, type: 'epic' }, at(1, 10, number * 4), ids[number]!)),
+      cardEvent(base, 6, 'card.moved', { key: `${prefix}-9`, previousBacklogSection: 'inbox', backlogSection: 'ready', previousRank: 1, rank: 2 }, at(2, 9, 0), goneId),
       // 16:30 UTC is already the next day in Tokyo (a zone without daylight saving), so it shares the heading above.
-      cardEvent(base, 7, 'card.created', { ...created, key: 'CF-5', title: 'Support images' }, at(3, 16, 30), ids[5]!),
+      cardEvent(base, 7, 'card.created', { ...created, key: `${prefix}-5`, title: 'Support images' }, at(3, 16, 30), ids[5]!),
       ...Array.from({ length: 15 }, (_, index) => filler(base, ids, index + 1, at(10, index))),
       projectCreated(base, at(20, 10, 0))
     ])
@@ -83,22 +86,22 @@ describe('project overview timeline', { timeout: 90000 }, async () => {
       dayHeading(at(1, 12)), dayHeading(at(2, 9)), dayHeading(at(10, 12))
     ])
     const text = async (index: number) => (await lines(page).nth(index).innerText()).replace(/\s+/g, ' ').trim()
-    expect(await text(0)).toBe('PO Project Owner moved CF-5 Support images from To do to In progress 11:00 PM')
-    expect(await text(1)).toBe('PO Project Owner completed CF-4 Query card events 10:40 PM')
-    expect(await text(2)).toBe('PO Project Owner created 3 epics: CF-1, CF-2, CF-3 7:12 PM')
-    expect(await text(3)).toBe('PO Project Owner moved CF-9 to Ready 6:00 PM')
-    expect(await text(4)).toBe('PO Project Owner created CF-5 Support images in Inbox 1:30 AM')
+    expect(await text(0)).toBe(`PO Project Owner moved ${prefix}-5 Support images from To do to In progress 11:00 PM`)
+    expect(await text(1)).toBe(`PO Project Owner completed ${prefix}-4 Query card events 10:40 PM`)
+    expect(await text(2)).toBe(`PO Project Owner created 3 epics: ${prefix}-1, ${prefix}-2, ${prefix}-3 7:12 PM`)
+    expect(await text(3)).toBe(`PO Project Owner moved ${prefix}-9 to Ready 6:00 PM`)
+    expect(await text(4)).toBe(`PO Project Owner created ${prefix}-5 Support images in Inbox 1:30 AM`)
 
     // Links go to the card page, the deleted card is plain text, the merged line links every card by key.
     const link = (index: number, name: string) => lines(page).nth(index).getByRole('link', { name, exact: true })
-    expect(await link(0, 'CF-5 Support images').getAttribute('href')).toBe('/cards/CF-5')
+    expect(await link(0, `${prefix}-5 Support images`).getAttribute('href')).toBe(`/cards/${prefix}-5`)
     expect(await lines(page).nth(2).getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href'))))
-      .toEqual(['/cards/CF-1', '/cards/CF-2', '/cards/CF-3'])
-    expect(await link(2, 'CF-1').getAttribute('title')).toBe('CF-1 Board workflow')
+      .toEqual([`/cards/${prefix}-1`, `/cards/${prefix}-2`, `/cards/${prefix}-3`])
+    expect(await link(2, `${prefix}-1`).getAttribute('title')).toBe(`${prefix}-1 Board workflow`)
     expect(await lines(page).nth(3).getByRole('link').count()).toBe(0)
     expect(await lines(page).nth(0).locator('[data-activity-status-pill]').allTextContents()).toEqual(['To do', 'In progress'])
-    await link(0, 'CF-5 Support images').click()
-    await page.waitForURL(`**/cards/CF-5`)
+    await link(0, `${prefix}-5 Support images`).click()
+    await page.waitForURL(`**/cards/${prefix}-5`)
     await page.goBack()
 
     // The start of the project closes the timeline only once the earlier page is loaded.
@@ -110,7 +113,7 @@ describe('project overview timeline', { timeout: 90000 }, async () => {
     expect(await lines(page).last().innerText()).toContain('renamed')
     const start = page.locator('[data-timeline-start]')
     await expect.poll(() => start.count()).toBe(1)
-    expect((await start.innerText()).replace(/\s+/g, ' ')).toContain('Project Owner created the project Confetti with prefix CF')
+    expect((await start.innerText()).replace(/\s+/g, ' ')).toContain(`Project Owner created the project Confetti with prefix ${prefix}`)
     expect(await start.getByRole('link', { name: 'Confetti' }).getAttribute('href')).toBe(`/projects/${projectId}`)
     expect(await page.getByRole('button', { name: 'Show earlier activity' }).count()).toBe(0)
   })

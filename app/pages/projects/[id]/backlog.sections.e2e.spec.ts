@@ -11,6 +11,9 @@ import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup
 import { openBacklogPage } from '~~/test/helpers/backlog-page'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage, reloadPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -33,7 +36,7 @@ registerCleanup(() => {
 describe('backlog sections and layout', async () => {
   await setupE2e()
 
-  const openBacklog = (sections: Array<[string]>) => openBacklogPage(sections, track)
+  const openBacklog = (sections: Array<[string]>) => openBacklogPage(sections, track, prefix)
 
   test('shows its workflow and creates a card', { timeout: 60_000 }, async () => {
     const page = await openPage('/login')
@@ -53,7 +56,7 @@ describe('backlog sections and layout', async () => {
 
     const [created] = await database
       .insert(project)
-      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .values({ ownerId: owner.id, name: 'Confetti', prefix })
       .returning({ id: project.id })
 
     if (!created) {
@@ -102,7 +105,7 @@ describe('backlog sections and layout', async () => {
     const sidebar = page.getByRole('navigation', { name: 'Main navigation' })
     await expect.poll(
       () => page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('listitem').allTextContents()
-    ).toEqual(['CFConfetti', 'Backlog'])
+    ).toEqual([`${prefix}Confetti`, 'Backlog'])
     await expect.poll(
       () => sidebar.getByRole('link', { name: 'Backlog' }).getAttribute('aria-current')
     ).toBe('page')
@@ -119,7 +122,7 @@ describe('backlog sections and layout', async () => {
       () => ready.getByRole('link').evaluateAll(
         links => links.map(link => link.getAttribute('aria-label'))
       )
-    ).toEqual(['CF-2: Ready first, To do', 'CF-1: Ready later, To do'])
+    ).toEqual([`${prefix}-2: Ready first, To do`, `${prefix}-1: Ready later, To do`])
     await expect.poll(
       () => ready.getByText('2', { exact: true }).isVisible()
     ).toBe(true)
@@ -144,7 +147,7 @@ describe('backlog sections and layout', async () => {
       () => board.locator('[data-board-column="todo"] [data-board-card][draggable="true"]').evaluateAll(
         cards => cards.map(card => card.getAttribute('data-board-card'))
       )
-    ).toEqual(['CF-2', 'CF-1'])
+    ).toEqual([`${prefix}-2`, `${prefix}-1`])
     await expect.poll(
       () => board.locator('[data-board-column="in_progress"] [data-board-card]').count()
     ).toBe(0)
@@ -173,17 +176,17 @@ describe('backlog sections and layout', async () => {
         hidden: el.getAttribute('aria-hidden')
       }))
     )
-    await fire('[data-board-card="CF-1"]', 'dragstart')
-    await fire('[data-board-card="CF-2"]', 'dragover')
+    await fire(`[data-board-card="${prefix}-1"]`, 'dragstart')
+    await fire(`[data-board-card="${prefix}-2"]`, 'dragover')
     await expect.poll(() => slots('[data-board-drop-slot]')).toEqual([
-      { text: 'Drop CF-1 here', next: 'CF-2', hidden: 'true' }
+      { text: `Drop ${prefix}-1 here`, next: `${prefix}-2`, hidden: 'true' }
     ])
     await fire('[data-board-column="in_progress"]', 'dragover')
     await expect.poll(() => slots('[data-board-column="in_progress"] [data-board-drop-slot]')).toEqual([
-      { text: 'Drop CF-1 here', next: null, hidden: 'true' }
+      { text: `Drop ${prefix}-1 here`, next: null, hidden: 'true' }
     ])
     await expect.poll(() => board.locator('[data-board-drop-slot]').count()).toBe(1)
-    await fire('[data-board-card="CF-1"]', 'dragend')
+    await fire(`[data-board-card="${prefix}-1"]`, 'dragend')
     await expect.poll(() => board.locator('[data-board-drop-slot]').count()).toBe(0)
     const columnTops = () => board.locator('[data-board-column]').evaluateAll(
       columns => columns.map(column => Math.round(column.getBoundingClientRect().top))
@@ -205,7 +208,7 @@ describe('backlog sections and layout', async () => {
       projectId: ownerProjectId,
       aggregateType: 'card',
       aggregateId: row.id,
-      payload: { key: `CF-${row.number}`, changes: { status: 'done' } },
+      payload: { key: `${prefix}-${row.number}`, changes: { status: 'done' } },
       occurredAt: new Date()
     })))
     await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href, { waitUntil: 'hydration' })
@@ -253,10 +256,10 @@ describe('backlog sections and layout', async () => {
       () => board.locator('[data-board-column="todo"] h2').locator('xpath=..').locator('[data-status-icon]').getAttribute('data-status-icon')
     ).toBe('todo')
     await expect.poll(
-      () => board.locator('[data-board-card="CF-2"] [data-card-key]').textContent()
-    ).toBe('CF-2')
+      () => board.locator(`[data-board-card="${prefix}-2"] [data-card-key]`).textContent()
+    ).toBe(`${prefix}-2`)
     await expect.poll(
-      () => board.locator('[data-board-card="CF-2"] [data-card-epic]').count()
+      () => board.locator(`[data-board-card="${prefix}-2"] [data-card-epic]`).count()
     ).toBe(0)
     await sidebar.getByRole('link', { name: 'Backlog' }).click()
     await expect.poll(() => backlog.isVisible()).toBe(true)
@@ -292,9 +295,9 @@ describe('backlog sections and layout', async () => {
         links => links.map(link => link.getAttribute('aria-label'))
       )
     ).toEqual([
-      'CF-2: Ready first, To do',
-      'CF-1: Ready later, To do',
-      'CF-3: Refined work, In progress'
+      `${prefix}-2: Ready first, To do`,
+      `${prefix}-1: Ready later, To do`,
+      `${prefix}-3: Refined work, In progress`
     ])
 
     await readyRefinedBoundary.focus()
@@ -303,7 +306,7 @@ describe('backlog sections and layout', async () => {
       () => refined.getByRole('link').evaluateAll(
         links => links.map(link => link.getAttribute('aria-label'))
       )
-    ).toEqual(['CF-3: Refined work, In progress'])
+    ).toEqual([`${prefix}-3: Refined work, In progress`])
 
     await readyRefinedBoundary.focus()
     await pressAndSettle('ArrowDown')
@@ -312,9 +315,9 @@ describe('backlog sections and layout', async () => {
         links => links.map(link => link.getAttribute('aria-label'))
       )
     ).toEqual([
-      'CF-2: Ready first, To do',
-      'CF-1: Ready later, To do',
-      'CF-3: Refined work, In progress'
+      `${prefix}-2: Ready first, To do`,
+      `${prefix}-1: Ready later, To do`,
+      `${prefix}-3: Refined work, In progress`
     ])
 
     await readyRefinedBoundary.focus()
@@ -323,25 +326,25 @@ describe('backlog sections and layout', async () => {
       () => refined.getByRole('link').evaluateAll(
         links => links.map(link => link.getAttribute('aria-label'))
       )
-    ).toEqual(['CF-3: Refined work, In progress'])
+    ).toEqual([`${prefix}-3: Refined work, In progress`])
 
     await inbox.getByRole('button', { name: 'Create issue in Inbox' }).click()
     await page.getByLabel('Title').fill('Inline card')
     await page.getByLabel('Title').press('Enter')
 
     await expect.poll(
-      () => inbox.getByRole('link', { name: 'CF-5: Inline card, To do' }).isVisible()
+      () => inbox.getByRole('link', { name: `${prefix}-5: Inline card, To do` }).isVisible()
     ).toBe(true)
-    const createdCardLink = inbox.getByRole('link', { name: 'CF-5: Inline card, To do' })
-    await expect.poll(() => createdCardLink.getAttribute('href')).toBe('/cards/CF-5')
-    const createdCardRow = inbox.locator('[data-card-row="CF-5"]').locator('xpath=ancestor::tr')
+    const createdCardLink = inbox.getByRole('link', { name: `${prefix}-5: Inline card, To do` })
+    await expect.poll(() => createdCardLink.getAttribute('href')).toBe(`/cards/${prefix}-5`)
+    const createdCardRow = inbox.locator(`[data-card-row="${prefix}-5"]`).locator('xpath=ancestor::tr')
     await expect.poll(() => createdCardRow.getAttribute('style')).toContain('background-color')
     await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}/backlog`)
 
-    await createdCardRow.getByRole('button', { name: 'Change the status of CF-5' }).click()
+    await createdCardRow.getByRole('button', { name: `Change the status of ${prefix}-5` }).click()
     await page.getByRole('menuitemcheckbox', { name: 'In progress' }).click()
     await expect.poll(
-      () => inbox.getByRole('link', { name: 'CF-5: Inline card, In progress' }).isVisible()
+      () => inbox.getByRole('link', { name: `${prefix}-5: Inline card, In progress` }).isVisible()
     ).toBe(true)
     const [createdCard] = await database
       .select({
@@ -359,22 +362,22 @@ describe('backlog sections and layout', async () => {
       backlogSection: 'inbox'
     })
 
-    await refined.locator('[data-card-row="CF-3"]').dragTo(
-      ready.locator('[data-card-row="CF-2"]').first()
+    await refined.locator(`[data-card-row="${prefix}-3"]`).dragTo(
+      ready.locator(`[data-card-row="${prefix}-2"]`).first()
     )
     await expect.poll(
       () => ready.getByRole('link').first().getAttribute('aria-label')
-    ).toBe('CF-3: Refined work, In progress')
+    ).toBe(`${prefix}-3: Refined work, In progress`)
     await expect.poll(
       () => refined.getByRole('link').count()
     ).toBe(0)
 
-    await page.getByRole('link', { name: 'CF-5: Inline card, In progress' }).click()
-    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe('CF-5')
+    await page.getByRole('link', { name: `${prefix}-5: Inline card, In progress` }).click()
+    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe(`${prefix}-5`)
     const cardDetail = page.locator('[data-card-detail]')
     await expect.poll(() => cardDetail.getByText('Inline card', { exact: true }).isVisible()).toBe(true)
     const openCardPage = page.getByRole('dialog').getByRole('link', { name: 'Open page' })
-    await expect.poll(() => openCardPage.getAttribute('href')).toBe('/cards/CF-5')
+    await expect.poll(() => openCardPage.getAttribute('href')).toBe(`/cards/${prefix}-5`)
     await cardDetail.getByRole('heading', { name: 'Inline card', level: 1 }).click()
     await cardDetail.getByRole('textbox').fill('Updated from detail panel')
     await cardDetail.getByRole('button', { name: 'Confirm title' }).click()
@@ -384,11 +387,11 @@ describe('backlog sections and layout', async () => {
     await page.getByRole('button', { name: 'Close card details' }).click()
     await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBeNull()
     await expect.poll(
-      () => inbox.getByRole('link', { name: 'CF-5: Updated from detail panel, In progress' }).isVisible()
+      () => inbox.getByRole('link', { name: `${prefix}-5: Updated from detail panel, In progress` }).isVisible()
     ).toBe(true)
-    await page.getByRole('link', { name: 'CF-5: Updated from detail panel, In progress' }).click()
+    await page.getByRole('link', { name: `${prefix}-5: Updated from detail panel, In progress` }).click()
     await openCardPage.click()
-    await expect.poll(() => new URL(page.url()).pathname).toBe('/cards/CF-5')
+    await expect.poll(() => new URL(page.url()).pathname).toBe(`/cards/${prefix}-5`)
 
     // A card dropped in the gap above another card lands right there (cards 201-206 are this scenario's own).
     await database.insert(card).values([1, 2, 3, 4, 5, 6].map(index => ({
@@ -401,7 +404,7 @@ describe('backlog sections and layout', async () => {
     })))
     await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href, { waitUntil: 'hydration' })
     const ownCards = (status: string) => page.locator(`[data-board-column="${status}"] [data-board-card]`)
-      .evaluateAll(cards => cards.map(item => item.getAttribute('data-board-card')).filter(key => /^CF-2\d\d$/.test(key ?? '')))
+      .evaluateAll(cards => cards.map(item => item.getAttribute('data-board-card')).filter(key => /^[A-Z0-9]+-2\d\d$/.test(key ?? '')))
     const move = async (source: string, target: string) => {
       const [response] = await Promise.all([
         page.waitForResponse(response => response.url().endsWith(`/cards/${source}/position`) && response.request().method() === 'PATCH'),
@@ -428,18 +431,18 @@ describe('backlog sections and layout', async () => {
       ])
       expect(response.ok()).toBe(true)
     }
-    await expect.poll(() => ownCards('todo')).toEqual(['CF-201', 'CF-202', 'CF-203', 'CF-204'])
+    await expect.poll(() => ownCards('todo')).toEqual([`${prefix}-201`, `${prefix}-202`, `${prefix}-203`, `${prefix}-204`])
     await page.waitForLoadState('networkidle')
 
-    await move('CF-205', 'CF-202')
-    await expect.poll(() => ownCards('todo')).toEqual(['CF-201', 'CF-205', 'CF-202', 'CF-203', 'CF-204'])
-    await expect.poll(() => ownCards('in_progress')).toEqual(['CF-206'])
+    await move(`${prefix}-205`, `${prefix}-202`)
+    await expect.poll(() => ownCards('todo')).toEqual([`${prefix}-201`, `${prefix}-205`, `${prefix}-202`, `${prefix}-203`, `${prefix}-204`])
+    await expect.poll(() => ownCards('in_progress')).toEqual([`${prefix}-206`])
 
-    await move('CF-201', 'CF-203')
-    await expect.poll(() => ownCards('todo')).toEqual(['CF-205', 'CF-202', 'CF-201', 'CF-203', 'CF-204'])
+    await move(`${prefix}-201`, `${prefix}-203`)
+    await expect.poll(() => ownCards('todo')).toEqual([`${prefix}-205`, `${prefix}-202`, `${prefix}-201`, `${prefix}-203`, `${prefix}-204`])
 
     await reloadPage(page)
-    await expect.poll(() => ownCards('todo')).toEqual(['CF-205', 'CF-202', 'CF-201', 'CF-203', 'CF-204'])
+    await expect.poll(() => ownCards('todo')).toEqual([`${prefix}-205`, `${prefix}-202`, `${prefix}-201`, `${prefix}-203`, `${prefix}-204`])
   })
 
   test('lays the backlog out as two-line rows on a phone and keeps opening and reordering working', { timeout: 60_000 }, async () => {
@@ -452,12 +455,12 @@ describe('backlog sections and layout', async () => {
     await reloadPage(page)
 
     const ready = page.locator('[data-backlog-section="ready"]')
-    const row = ready.locator('tr:has([data-card-row="CF-1"])')
+    const row = ready.locator(`tr:has([data-card-row="${prefix}-1"])`)
     await expect.poll(() => row.isVisible()).toBe(true)
     const boxOf = async (selector: string) => (await row.locator(selector).first().boundingBox())!
     const key = await boxOf('[data-key-prefix]')
     const pill = await boxOf('[data-status-pill]')
-    const title = await boxOf('[data-card-key="CF-1"]')
+    const title = await boxOf(`[data-card-key="${prefix}-1"]`)
     // Key and status share the first line, the title sits below them.
     expect(Math.abs(key.y - pill.y)).toBeLessThan(16)
     expect(title.y).toBeGreaterThanOrEqual(key.y + key.height)
@@ -477,21 +480,21 @@ describe('backlog sections and layout', async () => {
 
     // Keyboard reordering still works from the handle.
     const order = () => ready.locator('[data-card-row]').evaluateAll(rows => rows.map(r => r.getAttribute('data-card-row')))
-    await expect.poll(order).toEqual(['CF-1', 'CF-2', 'CF-3'])
-    const handle = ready.getByRole('button', { name: 'Reorder CF-1' })
+    await expect.poll(order).toEqual([`${prefix}-1`, `${prefix}-2`, `${prefix}-3`])
+    const handle = ready.getByRole('button', { name: `Reorder ${prefix}-1` })
     expect(await handle.isVisible()).toBe(true)
     await handle.focus()
     await page.keyboard.press('Space')
     await page.keyboard.press('ArrowDown')
-    await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3'])
+    await expect.poll(order).toEqual([`${prefix}-2`, `${prefix}-1`, `${prefix}-3`])
     const saved = page.waitForResponse(response => response.request().method() === 'PATCH' && response.url().includes('/position'))
     await page.keyboard.press('Enter')
     await saved
-    await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3'])
+    await expect.poll(order).toEqual([`${prefix}-2`, `${prefix}-1`, `${prefix}-3`])
 
     // Tapping a title opens the card.
-    await page.locator('[data-card-key="CF-3"]').click()
-    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe('CF-3')
+    await page.locator(`[data-card-key="${prefix}-3"]`).click()
+    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe(`${prefix}-3`)
     await expect.poll(() => page.getByRole('dialog').isVisible()).toBe(true)
   })
 })

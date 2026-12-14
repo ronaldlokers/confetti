@@ -15,6 +15,9 @@ import { project } from '#server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') {
@@ -45,9 +48,9 @@ afterAll(async () => {
   }
 })
 
-// Seeds CF-style history for ACT-1 and returns the project id and actor id.
+// Seeds history for the first card and returns the project id and actor id.
 async function seedHistory(ownerId: string) {
-  const [created] = await database.insert(project).values({ ownerId, prefix: 'ACT', name: 'Activity' }).returning()
+  const [created] = await database.insert(project).values({ ownerId, prefix, name: 'Activity' }).returning()
   await createDefaultSections(database, created!.id)
   if (!created) throw new Error('Project not created')
   projectIds.push(created.id)
@@ -63,24 +66,24 @@ async function seedHistory(ownerId: string) {
   const taskCreated = (number: number) => ({
     ...base, aggregateId: randomUUID(), type: 'card.created', occurredAt: at(),
     payload: {
-      key: `ACT-${number}`, parentCardId: issue.id, title: `Task ${number}`, description: null,
+      key: `${prefix}-${number}`, parentCardId: issue.id, title: `Task ${number}`, description: null,
       backlogSection: 'inbox', status: 'todo', rank: number
     }
   })
   const taskDone = (number: number) => ({
     ...base, aggregateId: randomUUID(), type: 'card.updated', occurredAt: at(),
-    payload: { key: `ACT-${number}`, parentCardId: issue.id, title: `Task ${number}`, changes: { status: 'done' }, previous: { status: 'todo' } }
+    payload: { key: `${prefix}-${number}`, parentCardId: issue.id, title: `Task ${number}`, changes: { status: 'done' }, previous: { status: 'todo' } }
   })
   const own = (type: string, payload: Record<string, unknown>) => ({ ...base, aggregateId: issue.id, type, occurredAt: at(), payload })
 
   await database.insert(domainEvent).values([
-    own('card.created', { key: 'ACT-1', title: 'Show activity', description: null, backlogSection: 'inbox', status: 'todo', rank: 1 }),
+    own('card.created', { key: `${prefix}-1`, title: 'Show activity', description: null, backlogSection: 'inbox', status: 'todo', rank: 1 }),
     taskCreated(2), taskCreated(3), taskCreated(4),
-    own('card.moved', { key: 'ACT-1', previousBacklogSection: 'inbox', backlogSection: 'refined', previousRank: 1, rank: 1 }),
-    own('card.updated', { key: 'ACT-1', changes: { status: 'in_progress' }, previous: { status: 'todo' } }),
+    own('card.moved', { key: `${prefix}-1`, previousBacklogSection: 'inbox', backlogSection: 'refined', previousRank: 1, rank: 1 }),
+    own('card.updated', { key: `${prefix}-1`, changes: { status: 'in_progress' }, previous: { status: 'todo' } }),
     taskDone(3),
-    own('card.updated', { key: 'ACT-1', changes: { description: 'SECRET-DESCRIPTION-BODY' } }),
-    own('card.updated', { key: 'ACT-1', changes: { epicKey: 'ACT-9' }, previous: { epicKey: null } }),
+    own('card.updated', { key: `${prefix}-1`, changes: { description: 'SECRET-DESCRIPTION-BODY' } }),
+    own('card.updated', { key: `${prefix}-1`, changes: { epicKey: `${prefix}-9` }, previous: { epicKey: null } }),
     // Not part of the contract: must never surface, not even as raw text.
     own('card.exploded', { leak: 'SECRET-PAYLOAD' })
   ])
@@ -92,9 +95,9 @@ const expected = [
   'Ada Activity added 3 tasks',
   'Ada Activity moved this issue to Refined',
   'Ada Activity moved this issue from To do to In progress',
-  'Ada Activity completed task ACT-3 Task 3',
+  `Ada Activity completed task ${prefix}-3 Task 3`,
   'Ada Activity changed the description of this issue',
-  'Ada Activity added this issue to epic ACT-9'
+  `Ada Activity added this issue to epic ${prefix}-9`
 ]
 
 describe('card activity', async () => {
@@ -119,7 +122,7 @@ describe('card activity', async () => {
 
   test('shows the history in order as readable sentences, never raw payloads', { timeout: 60_000 }, async () => {
     await seedHistory(ownerId)
-    await page.goto(new URL('/cards/ACT-1', page.url()).href, { waitUntil: 'hydration' })
+    await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
 
     await expect.poll(texts(page)).toEqual(expected)
     const section = page.locator('[data-card-activity]')
@@ -134,7 +137,7 @@ describe('card activity', async () => {
 
   test('adds an entry without a reload after the status changes', { timeout: 60_000 }, async () => {
     await seedHistory(ownerId)
-    await page.goto(new URL('/cards/ACT-1', page.url()).href, { waitUntil: 'hydration' })
+    await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
     await expect.poll(texts(page)).toEqual(expected)
 
     await page.evaluate(() => Object.assign(window, { keep: true }))
@@ -147,7 +150,7 @@ describe('card activity', async () => {
 
   test('shows the activity in the backlog side panel', { timeout: 60_000 }, async () => {
     const projectId = await seedHistory(ownerId)
-    await page.goto(new URL(`/projects/${projectId}/backlog?card=ACT-1`, page.url()).href, { waitUntil: 'hydration' })
+    await page.goto(new URL(`/projects/${projectId}/backlog?card=${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
 
     await expect.poll(texts(page.getByRole('dialog'))).toEqual(expected)
   })

@@ -7,6 +7,9 @@ import { card } from '~~/server/database/schema/card'
 import { section } from '~~/server/database/schema/section'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let rows: CreatedRows = {}
 
@@ -19,7 +22,7 @@ registerCleanup(() => {
 const order = ['Ready', 'Refined', 'Inbox']
 
 async function seed() {
-  const { page, projectId } = await seedCardPage(tracked => (rows = tracked))
+  const { page, projectId } = await seedCardPage(tracked => (rows = tracked), { prefix })
   await database.insert(card).values([
     { projectId, number: 1, rank: 1, title: 'Ready one', backlogSection: 'ready' },
     { projectId, number: 2, rank: 2, title: 'Ready two', backlogSection: 'ready' },
@@ -89,8 +92,8 @@ describe('reordering backlog sections', async () => {
     await open(page, `/projects/${projectId}/backlog`)
     await expect.poll(() => headings(page)).toEqual(['Ready', 'Inbox', 'Refined'])
     expect(await storedKeys(projectId)).toEqual(['ready', 'inbox', 'refined'])
-    expect(await cardsIn(page, 'ready')).toEqual(['CF-1', 'CF-2'])
-    expect(await cardsIn(page, 'inbox')).toEqual(['CF-4', 'CF-5'])
+    expect(await cardsIn(page, 'ready')).toEqual([`${prefix}-1`, `${prefix}-2`])
+    expect(await cardsIn(page, 'inbox')).toEqual([`${prefix}-4`, `${prefix}-5`])
     expect((await storedCards(projectId)).toSorted()).toEqual(cardsBefore.toSorted())
 
     await open(page, `/projects/${projectId}`)
@@ -171,7 +174,7 @@ describe('reordering backlog sections', async () => {
     await page.getByRole('menuitem', { name: 'Move up' }).click()
     await expect.poll(() => page.getByText('Section not moved').count()).toBeGreaterThan(0)
     await expect.poll(() => headings(page)).toEqual(order)
-    expect(await cardsIn(page, 'inbox')).toEqual(['CF-4', 'CF-5'])
+    expect(await cardsIn(page, 'inbox')).toEqual([`${prefix}-4`, `${prefix}-5`])
     expect(await storedKeys(projectId)).toEqual(['ready', 'refined', 'inbox'])
 
     // The same for a drag, once the closing menu no longer blocks the pointer.
@@ -195,7 +198,7 @@ describe('reordering backlog sections', async () => {
     expect(await storedCards(projectId)).toEqual(['1@ready', '2@ready', '4@inbox', '5@inbox', '3@refined'])
 
     // Keyboard: the first Ready card steps down twice, into the start of Inbox.
-    await page.locator('[data-card-row="CF-1"] [data-row-handle]').focus()
+    await page.locator(`[data-card-row="${prefix}-1"] [data-row-handle]`).focus()
     await page.keyboard.press('Space')
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowDown')
@@ -210,6 +213,6 @@ describe('reordering backlog sections', async () => {
     await page.keyboard.press('Space')
     await expect.poll(async () => (await storedCards(projectId)).includes('3@inbox')).toBe(true)
     expect(await storedCards(projectId)).toEqual(['2@ready', '1@inbox', '4@inbox', '5@inbox', '3@inbox'])
-    expect(await cardsIn(page, 'inbox')).toEqual(['CF-1', 'CF-4', 'CF-5', 'CF-3'])
+    expect(await cardsIn(page, 'inbox')).toEqual([`${prefix}-1`, `${prefix}-4`, `${prefix}-5`, `${prefix}-3`])
   })
 })

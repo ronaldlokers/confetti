@@ -10,6 +10,9 @@ import { database, registerCleanup } from '~~/test/e2e-cleanup'
 import { createEpic } from '~~/test/helpers/epics-page'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { type E2ePage, openPage, reloadPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -36,7 +39,7 @@ describe('project epics list', async () => {
     if (!owner) throw new Error('Project owner was not found')
     userId = owner.id
     const [createdProject] = await database.insert(project)
-      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' }).returning()
+      .values({ ownerId: owner.id, name: 'Confetti', prefix }).returning()
     await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
     projectId = createdProject.id
@@ -59,14 +62,14 @@ describe('project epics list', async () => {
   test('removes an issue from an expanded epic and updates its counts without a reload', { timeout: 60_000 }, async () => {
     const page = await openPage('/login')
     await seedProject(page, true)
-    const epic = page.locator('[data-epic="CF-1"]')
-    await epic.getByRole('button', { name: /CF-1 Board workflow/ }).click()
+    const epic = page.locator(`[data-epic="${prefix}-1"]`)
+    await epic.getByRole('button', { name: new RegExp(`${prefix}-1 Board workflow`) }).click()
     const panel = epic.locator('[data-epic-panel]')
-    await panel.getByRole('link', { name: /CF-5/ }).waitFor()
+    await panel.getByRole('link', { name: new RegExp(`${prefix}-5`) }).waitFor()
     expect(await epic.locator('[data-epic-count]').textContent()).toBe('2/4')
 
-    await panel.getByRole('button', { name: 'Remove CF-5 from the epic' }).click()
-    await expect.poll(() => panel.getByRole('link', { name: /CF-5/ }).count()).toBe(0)
+    await panel.getByRole('button', { name: `Remove ${prefix}-5 from the epic` }).click()
+    await expect.poll(() => panel.getByRole('link', { name: new RegExp(`${prefix}-5`) }).count()).toBe(0)
     await expect.poll(() => epic.locator('[data-epic-count]').textContent()).toBe('2/3')
     await expect.poll(() => epic.locator('[data-epic-bar]').evaluate(el => (el as HTMLElement).style.width)).toMatch(/^66\.6/)
     await expect.poll(() => page.locator('[data-epics-summary]').textContent()).toBe('· 3 linked issues')
@@ -80,20 +83,20 @@ describe('project epics list', async () => {
   test('shows epic colour, progress from child issues and an expandable linked-issue list', { timeout: 60_000 }, async () => {
     const page = await openPage('/login')
     await seedProject(page, true)
-    const epic = page.locator('[data-epic="CF-1"]')
-    const toggle = epic.getByRole('button', { name: /CF-1 Board workflow/ })
+    const epic = page.locator(`[data-epic="${prefix}-1"]`)
+    const toggle = epic.getByRole('button', { name: new RegExp(`${prefix}-1 Board workflow`) })
     await toggle.waitFor()
 
     expect(await page.getByRole('heading', { name: /2 epics/ }).count()).toBe(1)
     await expect.poll(() => page.locator('[data-epics-summary]').textContent()).toBe('· 4 linked issues')
     await expect.poll(() => epic.locator('[data-epic-dot]').evaluate(el => getComputedStyle(el).backgroundColor)).toBe(await themeColor(page, '--epic-2'))
-    await expect.poll(() => page.locator('[data-epic="CF-2"] [data-epic-dot]').evaluate(el => getComputedStyle(el).backgroundColor)).toBe(await themeColor(page, '--epic-3'))
+    await expect.poll(() => page.locator(`[data-epic="${prefix}-2"] [data-epic-dot]`).evaluate(el => getComputedStyle(el).backgroundColor)).toBe(await themeColor(page, '--epic-3'))
     expect(await epic.locator('[data-epic-count]').textContent()).toBe('2/4')
     expect(await epic.locator('[data-epic-bar]').evaluate(el => (el as HTMLElement).style.width)).toBe('50%')
     expect(await epic.locator('[data-epic-in-progress]').allTextContents()).toEqual(['1 in progress'])
     expect(await epic.getByRole('img', { name: '2 of 4 issues done' }).count()).toBe(1)
-    expect(await page.locator('[data-epic="CF-2"] [data-epic-count]').textContent()).toBe('0/0')
-    expect(await page.locator('[data-epic="CF-2"] [data-epic-bar]').evaluate(el => (el as HTMLElement).style.width)).toBe('0%')
+    expect(await page.locator(`[data-epic="${prefix}-2"] [data-epic-count]`).textContent()).toBe('0/0')
+    expect(await page.locator(`[data-epic="${prefix}-2"] [data-epic-bar]`).evaluate(el => (el as HTMLElement).style.width)).toBe('0%')
 
     // Collapsed by default; a click expands, Enter and Space toggle from the keyboard.
     expect(await toggle.getAttribute('aria-expanded')).toBe('false')
@@ -101,7 +104,7 @@ describe('project epics list', async () => {
     await toggle.click()
     await expect.poll(() => toggle.getAttribute('aria-expanded')).toBe('true')
     const panel = epic.locator('[data-epic-panel]')
-    await expect.poll(() => panel.getByRole('link', { name: /CF-3/ }).count()).toBe(1)
+    await expect.poll(() => panel.getByRole('link', { name: new RegExp(`${prefix}-3`) }).count()).toBe(1)
     expect(await toggle.getAttribute('aria-controls')).toBe(await panel.getAttribute('id'))
     await toggle.press('Enter')
     await expect.poll(() => toggle.getAttribute('aria-expanded')).toBe('false')
@@ -112,17 +115,17 @@ describe('project epics list', async () => {
     await expect.poll(() => panel.getByText('Make the board useful.').count()).toBe(1)
     const rows = panel.getByRole('listitem').filter({ has: page.getByRole('link') })
     expect(await rows.count()).toBe(4)
-    expect(await panel.getByRole('link', { name: /CF-4/ }).getAttribute('href')).toBe(`/projects/${projectId}/epics?card=CF-4`)
-    expect(await panel.getByRole('link', { name: 'Open epic' }).getAttribute('href')).toBe(`/projects/${projectId}/epics?card=CF-1`)
+    expect(await panel.getByRole('link', { name: new RegExp(`${prefix}-4`) }).getAttribute('href')).toBe(`/projects/${projectId}/epics?card=${prefix}-4`)
+    expect(await panel.getByRole('link', { name: 'Open epic' }).getAttribute('href')).toBe(`/projects/${projectId}/epics?card=${prefix}-1`)
 
     // The embedded list has no card-page heading or progress and a labelled link button.
     expect(await panel.getByRole('heading').count()).toBe(0)
-    expect(await panel.getByRole('button', { name: 'Add issue to CF-1' }).textContent()).toContain('Link an issue')
+    expect(await panel.getByRole('button', { name: `Add issue to ${prefix}-1` }).textContent()).toContain('Link an issue')
 
     // Link an existing issue from the expanded epic; the row, count and bar follow.
-    await panel.getByRole('button', { name: 'Add issue to CF-1' }).click()
+    await panel.getByRole('button', { name: `Add issue to ${prefix}-1` }).click()
     await page.locator('[data-epic-issue-option]', { hasText: 'Unlinked issue' }).click()
-    await expect.poll(() => panel.getByRole('link', { name: /CF-7/ }).count()).toBe(1)
+    await expect.poll(() => panel.getByRole('link', { name: new RegExp(`${prefix}-7`) }).count()).toBe(1)
     await expect.poll(() => epic.locator('[data-epic-count]').textContent()).toBe('2/5')
     await expect.poll(() => epic.locator('[data-epic-bar]').evaluate(el => (el as HTMLElement).style.width)).toBe('40%')
     await page.keyboard.press('Escape')
@@ -131,7 +134,7 @@ describe('project epics list', async () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
     await expect.poll(() => panel.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(390)
-    for (const key of ['CF-1', 'CF-2']) {
+    for (const key of [`${prefix}-1`, `${prefix}-2`]) {
       expect(await page.locator(`[data-epic="${key}"] [data-epic-progress]`).evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(390)
     }
   })
@@ -191,12 +194,12 @@ describe('project epics list', async () => {
     // Enter creates; the epic persists, is announced, and focus is back on the button.
     await title.press('Enter')
     await expect.poll(() => menu.count()).toBe(0)
-    const created = page.locator('[data-epic="CF-8"]')
-    await expect.poll(() => created.getByRole('button', { name: /CF-8 Notifications/ }).count()).toBe(1)
-    await expect.poll(() => page.getByRole('status').textContent()).toBe('Created CF-8 Notifications')
+    const created = page.locator(`[data-epic="${prefix}-8"]`)
+    await expect.poll(() => created.getByRole('button', { name: new RegExp(`${prefix}-8 Notifications`) }).count()).toBe(1)
+    await expect.poll(() => page.getByRole('status').textContent()).toBe(`Created ${prefix}-8 Notifications`)
     await expect.poll(() => focusedIs('[data-epic-new]')).toBe(true)
     await reloadPage(page)
-    await expect.poll(() => page.locator('[data-epic="CF-8"]').count()).toBe(1)
+    await expect.poll(() => page.locator(`[data-epic="${prefix}-8"]`).count()).toBe(1)
 
     // The description path creates with Ctrl+Enter and the text shows when the epic is expanded.
     await trigger.click()
@@ -206,8 +209,8 @@ describe('project epics list', async () => {
     await page.locator('[data-epic-description]').fill('Weekly summary emails.')
     await page.keyboard.press('Control+Enter')
     await expect.poll(() => menu.count()).toBe(0)
-    const reporting = page.locator('[data-epic="CF-9"]')
-    await reporting.getByRole('button', { name: /CF-9 Reporting/ }).click()
+    const reporting = page.locator(`[data-epic="${prefix}-9"]`)
+    await reporting.getByRole('button', { name: new RegExp(`${prefix}-9 Reporting`) }).click()
     await expect.poll(() => reporting.getByText('Weekly summary emails.').count()).toBe(1)
   })
 

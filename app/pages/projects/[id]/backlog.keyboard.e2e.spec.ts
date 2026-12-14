@@ -10,6 +10,9 @@ import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup
 import { openBacklogPage } from '~~/test/helpers/backlog-page'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage, reloadPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -32,7 +35,7 @@ registerCleanup(() => {
 describe('backlog keyboard', async () => {
   await setupE2e()
 
-  const openBacklog = (sections: Array<[string]>) => openBacklogPage(sections, track)
+  const openBacklog = (sections: Array<[string]>) => openBacklogPage(sections, track, prefix)
 
   test('reorders a card from its row handle with the arrow keys and has no row menu', { timeout: 60_000 }, async () => {
     const page = await openPage('/login')
@@ -43,7 +46,7 @@ describe('backlog keyboard', async () => {
     if (!owner) throw new Error('Project owner was not found')
     userId = owner.id
     const [createdProject] = await database.insert(project)
-      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .values({ ownerId: owner.id, name: 'Confetti', prefix })
       .returning()
     await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
@@ -57,10 +60,10 @@ describe('backlog keyboard', async () => {
     await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
     const ready = page.locator('[data-backlog-section="ready"]')
     const order = () => ready.locator('[data-card-row]').evaluateAll(rows => rows.map(row => row.getAttribute('data-card-row')))
-    await expect.poll(order).toEqual(['CF-1', 'CF-2', 'CF-3'])
+    await expect.poll(order).toEqual([`${prefix}-1`, `${prefix}-2`, `${prefix}-3`])
     expect(await page.getByRole('button', { name: /^(Move|More actions)/ }).count()).toBe(0)
 
-    const handle = ready.getByRole('button', { name: 'Reorder CF-2' })
+    const handle = ready.getByRole('button', { name: `Reorder ${prefix}-2` })
     expect(await handle.evaluate(el => el.tagName)).toBe('BUTTON')
     expect(await handle.getAttribute('aria-describedby')).toBe('backlog-reorder-hint')
     expect(await page.locator('#backlog-reorder-hint').textContent()).toContain('Space or Enter to pick up')
@@ -80,41 +83,41 @@ describe('backlog keyboard', async () => {
     await handle.focus()
     await page.keyboard.press('ArrowDown')
     await settle(page)
-    expect(await order()).toEqual(['CF-1', 'CF-2', 'CF-3'])
+    expect(await order()).toEqual([`${prefix}-1`, `${prefix}-2`, `${prefix}-3`])
     expect(await hint.count()).toBe(0)
 
     await page.keyboard.press('Space')
-    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving CF-2 in Ready, position 2 of 3.')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe(`Moving ${prefix}-2 in Ready, position 2 of 3.`)
     const live = page.locator('[role="status"]:has([data-keyboard-hint])')
     expect(await live.getAttribute('aria-live')).toBe('assertive')
     expect(await hint.textContent()).toMatch(/to move\s*·\s*Enter\s*to drop\s*·\s*Esc\s*to cancel/)
-    expect(await ready.locator('tr:has([data-card-row="CF-2"])').getAttribute('style')).toContain('--cf-tint')
+    expect(await ready.locator(`tr:has([data-card-row="${prefix}-2"])`).getAttribute('style')).toContain('--cf-tint')
 
     await page.keyboard.press('ArrowDown')
-    await expect.poll(order).toEqual(['CF-1', 'CF-3', 'CF-2'])
-    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving CF-2 in Ready, position 3 of 3.')
+    await expect.poll(order).toEqual([`${prefix}-1`, `${prefix}-3`, `${prefix}-2`])
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe(`Moving ${prefix}-2 in Ready, position 3 of 3.`)
     await page.keyboard.press('ArrowUp')
     await page.keyboard.press('ArrowUp')
-    await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3'])
-    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving CF-2 in Ready, position 1 of 3.')
-    await expect.poll(focusedLabel).toBe('Reorder CF-2')
+    await expect.poll(order).toEqual([`${prefix}-2`, `${prefix}-1`, `${prefix}-3`])
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe(`Moving ${prefix}-2 in Ready, position 1 of 3.`)
+    await expect.poll(focusedLabel).toBe(`Reorder ${prefix}-2`)
     await settle(page)
     expect(writes).toEqual([])
 
     const saved = page.waitForResponse(response => response.request().method() === 'PATCH' && response.url().includes('/position'))
     await page.keyboard.press('Enter')
     await expect.poll(() => writes.filter(write => write.startsWith('PATCH ') && write.includes('/position')).length).toBe(1)
-    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('CF-2 moved to Ready, position 1 of 3.')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe(`${prefix}-2 moved to Ready, position 1 of 3.`)
     expect(await hint.locator('kbd').count()).toBe(0)
-    await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3'])
-    await expect.poll(focusedLabel).toBe('Reorder CF-2')
+    await expect.poll(order).toEqual([`${prefix}-2`, `${prefix}-1`, `${prefix}-3`])
+    await expect.poll(focusedLabel).toBe(`Reorder ${prefix}-2`)
     await saved
     await settle(page)
     expect(writes.filter(write => write.startsWith('PATCH ') && write.includes('/position'))).toHaveLength(1)
     await expect.poll(() => hint.count(), { timeout: 8000 }).toBe(0)
 
     await reloadPage(page)
-    await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3'])
+    await expect.poll(order).toEqual([`${prefix}-2`, `${prefix}-1`, `${prefix}-3`])
   })
 
   test('cancels a keyboard row move with Escape or by leaving the handle without any request', { timeout: 60_000 }, async () => {
@@ -126,28 +129,28 @@ describe('backlog keyboard', async () => {
     page.on('request', (request) => {
       if (request.method() !== 'GET' && request.url().includes('/api/')) writes.push(request.url())
     })
-    await expect.poll(order).toEqual(['CF-1', 'CF-2', 'CF-3'])
+    await expect.poll(order).toEqual([`${prefix}-1`, `${prefix}-2`, `${prefix}-3`])
 
-    await ready.getByRole('button', { name: 'Reorder CF-1' }).focus()
+    await ready.getByRole('button', { name: `Reorder ${prefix}-1` }).focus()
     await page.keyboard.press('Enter')
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowDown')
-    await expect.poll(order).toEqual(['CF-2', 'CF-3', 'CF-1'])
+    await expect.poll(order).toEqual([`${prefix}-2`, `${prefix}-3`, `${prefix}-1`])
     await page.keyboard.press('Escape')
-    await expect.poll(order).toEqual(['CF-1', 'CF-2', 'CF-3'])
+    await expect.poll(order).toEqual([`${prefix}-1`, `${prefix}-2`, `${prefix}-3`])
     await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Move cancelled.')
     expect(await hint.locator('kbd').count()).toBe(0)
-    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Reorder CF-1')
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe(`Reorder ${prefix}-1`)
     // A second Escape must not move anything: the move is over.
     await page.keyboard.press('ArrowDown')
     await settle(page)
-    expect(await order()).toEqual(['CF-1', 'CF-2', 'CF-3'])
+    expect(await order()).toEqual([`${prefix}-1`, `${prefix}-2`, `${prefix}-3`])
 
     await page.keyboard.press('Space')
     await page.keyboard.press('ArrowDown')
-    await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3'])
-    await ready.getByRole('button', { name: 'Reorder CF-3' }).focus()
-    await expect.poll(order).toEqual(['CF-1', 'CF-2', 'CF-3'])
+    await expect.poll(order).toEqual([`${prefix}-2`, `${prefix}-1`, `${prefix}-3`])
+    await ready.getByRole('button', { name: `Reorder ${prefix}-3` }).focus()
+    await expect.poll(order).toEqual([`${prefix}-1`, `${prefix}-2`, `${prefix}-3`])
     await expect.poll(() => hint.count()).toBe(0)
     expect(writes).toEqual([])
   })
@@ -161,38 +164,38 @@ describe('backlog keyboard', async () => {
     page.on('request', (request) => {
       if (request.method() === 'PATCH' && request.url().includes('/api/')) writes.push(request.url())
     })
-    await expect.poll(() => section('refined')).toEqual(['CF-3'])
+    await expect.poll(() => section('refined')).toEqual([`${prefix}-3`])
 
-    await page.getByRole('button', { name: 'Reorder CF-2' }).focus()
+    await page.getByRole('button', { name: `Reorder ${prefix}-2` }).focus()
     await page.keyboard.press('Space')
     await page.keyboard.press('ArrowDown')
-    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving CF-2 in Refined, position 1 of 2.')
-    await expect.poll(() => section('refined')).toEqual(['CF-2', 'CF-3'])
-    await expect.poll(() => section('ready')).toEqual(['CF-1'])
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe(`Moving ${prefix}-2 in Refined, position 1 of 2.`)
+    await expect.poll(() => section('refined')).toEqual([`${prefix}-2`, `${prefix}-3`])
+    await expect.poll(() => section('ready')).toEqual([`${prefix}-1`])
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowDown')
-    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving CF-2 in Inbox, position 1 of 2.')
-    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Reorder CF-2')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe(`Moving ${prefix}-2 in Inbox, position 1 of 2.`)
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe(`Reorder ${prefix}-2`)
     await page.keyboard.press('ArrowUp')
-    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving CF-2 in Refined, position 2 of 2.')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe(`Moving ${prefix}-2 in Refined, position 2 of 2.`)
     await page.keyboard.press('ArrowUp')
-    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Moving CF-2 in Refined, position 1 of 2.')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe(`Moving ${prefix}-2 in Refined, position 1 of 2.`)
     await settle(page)
     expect(writes).toEqual([])
 
     const saved = page.waitForResponse(response => response.request().method() === 'PATCH' && response.url().includes('/api/'))
     await page.keyboard.press('Enter')
-    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('CF-2 moved to Refined, position 1 of 2.')
-    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Reorder CF-2')
+    await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe(`${prefix}-2 moved to Refined, position 1 of 2.`)
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe(`Reorder ${prefix}-2`)
     await expect.poll(() => writes.length).toBe(1)
     await saved
     await settle(page)
     expect(writes).toHaveLength(1)
 
     await reloadPage(page)
-    await expect.poll(() => section('ready')).toEqual(['CF-1'])
-    await expect.poll(() => section('refined')).toEqual(['CF-2', 'CF-3'])
-    await expect.poll(() => section('inbox')).toEqual(['CF-4'])
+    await expect.poll(() => section('ready')).toEqual([`${prefix}-1`])
+    await expect.poll(() => section('refined')).toEqual([`${prefix}-2`, `${prefix}-3`])
+    await expect.poll(() => section('inbox')).toEqual([`${prefix}-4`])
   })
 
   test('picks up a section boundary with the keyboard, previews the cards and drops or cancels', { timeout: 60_000 }, async () => {
@@ -206,7 +209,7 @@ describe('backlog keyboard', async () => {
     page.on('request', (request) => {
       if (request.method() === 'PATCH' && request.url().includes('/api/')) writes.push(request.url())
     })
-    await expect.poll(() => section('refined')).toEqual(['CF-2', 'CF-3'])
+    await expect.poll(() => section('refined')).toEqual([`${prefix}-2`, `${prefix}-3`])
     expect(await boundary.getAttribute('aria-describedby')).toBe('backlog-boundary-hint')
 
     await boundary.focus()
@@ -228,7 +231,7 @@ describe('backlog keyboard', async () => {
     await expect.poll(() => counts.allTextContents()).toEqual(['Move 1 card to Refined'])
     await settle(page)
     expect(writes).toEqual([])
-    expect(await section('ready')).toEqual(['CF-1'])
+    expect(await section('ready')).toEqual([`${prefix}-1`])
 
     await page.keyboard.press('Escape')
     await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Move cancelled.')
@@ -250,7 +253,7 @@ describe('backlog keyboard', async () => {
     const saved = page.waitForResponse(response => response.request().method() === 'PATCH' && response.url().includes('/api/'))
     await page.keyboard.press('Enter')
     await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null)).toBe('Boundary moved — 2 cards from Refined to Ready.')
-    await expect.poll(() => section('ready')).toEqual(['CF-1', 'CF-2', 'CF-3'])
+    await expect.poll(() => section('ready')).toEqual([`${prefix}-1`, `${prefix}-2`, `${prefix}-3`])
     await expect.poll(() => writes.length).toBe(1)
     await saved
     await settle(page)
@@ -258,7 +261,7 @@ describe('backlog keyboard', async () => {
     expect(await boundary.evaluate(el => document.activeElement === el)).toBe(true)
 
     await reloadPage(page)
-    await expect.poll(() => section('ready')).toEqual(['CF-1', 'CF-2', 'CF-3'])
+    await expect.poll(() => section('ready')).toEqual([`${prefix}-1`, `${prefix}-2`, `${prefix}-3`])
     await expect.poll(() => section('refined')).toEqual([])
   })
 
@@ -271,7 +274,7 @@ describe('backlog keyboard', async () => {
     if (!owner) throw new Error('Project owner was not found')
     userId = owner.id
     const [createdProject] = await database.insert(project)
-      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .values({ ownerId: owner.id, name: 'Confetti', prefix })
       .returning()
     await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
@@ -283,36 +286,36 @@ describe('backlog keyboard', async () => {
     ])
     await database.insert(card).values({ projectId, number: 4, rank: 4, title: 'Fourth ready', backlogSection: 'ready' })
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto(new URL(`/projects/${projectId}/backlog?card=CF-2`, page.url()).href, { waitUntil: 'hydration' })
+    await page.goto(new URL(`/projects/${projectId}/backlog?card=${prefix}-2`, page.url()).href, { waitUntil: 'hydration' })
     const dialog = page.getByRole('dialog')
     const ready = page.locator('[data-backlog-section="ready"]')
     const order = () => ready.locator('[data-card-row]').evaluateAll(rows => rows.map(row => row.getAttribute('data-card-row')))
-    await expect.poll(order).toEqual(['CF-1', 'CF-2', 'CF-3', 'CF-4'])
-    const move = dialog.getByRole('button', { name: 'Move CF-2' })
+    await expect.poll(order).toEqual([`${prefix}-1`, `${prefix}-2`, `${prefix}-3`, `${prefix}-4`])
+    const move = dialog.getByRole('button', { name: `Move ${prefix}-2` })
     await move.click()
     await page.getByRole('menuitem', { name: 'Move to top' }).click()
-    await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3', 'CF-4'])
+    await expect.poll(order).toEqual([`${prefix}-2`, `${prefix}-1`, `${prefix}-3`, `${prefix}-4`])
 
     await move.click()
     expect(await page.getByRole('menuitem', { name: 'Move to top' }).getAttribute('aria-disabled')).toBe('true')
     expect(await page.getByRole('menuitem', { name: 'Move up' }).getAttribute('aria-disabled')).toBe('true')
     await page.getByRole('menuitem', { name: 'Move down' }).click()
-    await expect.poll(order).toEqual(['CF-1', 'CF-2', 'CF-3', 'CF-4'])
+    await expect.poll(order).toEqual([`${prefix}-1`, `${prefix}-2`, `${prefix}-3`, `${prefix}-4`])
 
     await move.click()
     await page.getByRole('menuitem', { name: 'Move to bottom' }).click()
-    await expect.poll(order).toEqual(['CF-1', 'CF-3', 'CF-4', 'CF-2'])
+    await expect.poll(order).toEqual([`${prefix}-1`, `${prefix}-3`, `${prefix}-4`, `${prefix}-2`])
 
     await move.click()
     expect(await page.getByRole('menuitem', { name: 'Move to bottom' }).getAttribute('aria-disabled')).toBe('true')
     expect(await page.getByRole('menuitem', { name: 'Move down' }).getAttribute('aria-disabled')).toBe('true')
     await page.getByRole('menuitem', { name: 'Move up' }).click()
-    await expect.poll(order).toEqual(['CF-1', 'CF-3', 'CF-2', 'CF-4'])
+    await expect.poll(order).toEqual([`${prefix}-1`, `${prefix}-3`, `${prefix}-2`, `${prefix}-4`])
     await move.click()
     await page.getByRole('menuitem', { name: 'Move to top' }).click()
-    await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3', 'CF-4'])
+    await expect.poll(order).toEqual([`${prefix}-2`, `${prefix}-1`, `${prefix}-3`, `${prefix}-4`])
 
     await reloadPage(page)
-    await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3', 'CF-4'])
+    await expect.poll(order).toEqual([`${prefix}-2`, `${prefix}-1`, `${prefix}-3`, `${prefix}-4`])
   })
 })

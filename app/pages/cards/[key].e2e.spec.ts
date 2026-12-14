@@ -12,6 +12,9 @@ import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup
 import { box, seedCardPage } from '~~/test/helpers/card-page'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage, reloadPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -34,7 +37,7 @@ registerCleanup(() => {
 describe('card details', async () => {
   await setupE2e()
 
-  const seed = (options: { prefix?: string } = {}) => seedCardPage(track, options)
+  const seed = (options: { prefix?: string } = {}) => seedCardPage(track, { prefix, ...options })
 
   test('shows and edits an owned card with safe Markdown', { timeout: 60_000 }, async () => {
     const page = await openPage('/login')
@@ -54,7 +57,7 @@ describe('card details', async () => {
 
     const [createdProject] = await database
       .insert(project)
-      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .values({ ownerId: owner.id, name: 'Confetti', prefix })
       .returning({ id: project.id })
 
     if (!createdProject) {
@@ -80,10 +83,10 @@ describe('card details', async () => {
       projectId,
       aggregateType: 'card',
       aggregateId: createdCard!.id,
-      payload: { key: 'CF-1', title: 'Show card details' }
+      payload: { key: `${prefix}-1`, title: 'Show card details' }
     })
 
-    await page.goto(new URL('/cards/CF-1', page.url()).href, { waitUntil: 'hydration' })
+    await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
     await expect.poll(() => page.getByText('by Project Owner').isVisible()).toBe(true)
 
     await expect.poll(
@@ -102,7 +105,7 @@ describe('card details', async () => {
     await expect.poll(() => details.isVisible()).toBe(true)
     await expect.poll(() => page.getByText('In progress', { exact: true }).isVisible()).toBe(true)
     await expect.poll(
-      () => details.getByRole('button', { name: 'Change the backlog section of CF-1' }).isVisible()
+      () => details.getByRole('button', { name: `Change the backlog section of ${prefix}-1` }).isVisible()
     ).toBe(true)
     await expect.poll(
       () => page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Confetti' }).getAttribute('href')
@@ -128,13 +131,13 @@ describe('card details', async () => {
     await expect.poll(() => page.getByText('Updated description', { exact: true }).isVisible()).toBe(true)
 
     await expect.poll(() => page.locator('[data-description-edit]:focus').count()).toBe(1)
-    await details.getByRole('button', { name: 'Change the backlog section of CF-1' }).click()
+    await details.getByRole('button', { name: `Change the backlog section of ${prefix}-1` }).click()
     await page.getByRole('menuitemcheckbox', { name: 'Inbox' }).click()
     await expect.poll(() => details.getByText('Inbox', { exact: true }).isVisible()).toBe(true)
-    await page.getByRole('button', { name: 'Change the status of CF-1' }).click()
+    await page.getByRole('button', { name: `Change the status of ${prefix}-1` }).click()
     await page.getByText('Done', { exact: true }).last().click()
     await expect.poll(() => page.getByText('Done', { exact: true }).isVisible()).toBe(true)
-    expect(await details.getByRole('button', { name: 'Change the backlog section of CF-1' }).count()).toBe(0)
+    expect(await details.getByRole('button', { name: `Change the backlog section of ${prefix}-1` }).count()).toBe(0)
 
     const malformedStatus = await page.evaluate(async () => {
       return (await fetch('/api/v1/cards/not-a-card-key')).status
@@ -149,7 +152,7 @@ describe('card details', async () => {
     await database.insert(card).values({ projectId: id, number: 2, rank: 2, title: 'First task', type: 'task', parentCardId: issue!.id })
 
     await page.setViewportSize({ width: 1440, height: 1000 })
-    await page.goto(new URL('/cards/CF-1', page.url()).href, { waitUntil: 'hydration' })
+    await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
     const fields = page.locator('[data-card-fields]')
     const title = page.getByRole('heading', { name: 'Lay out the card page', level: 1 })
     const description = page.locator('[data-card-description]')
@@ -183,7 +186,7 @@ describe('card details', async () => {
     ])
     const labels = () => page.locator('[data-card-fields] dt').allInnerTexts()
 
-    await page.goto(new URL('/cards/CF-1', page.url()).href, { waitUntil: 'hydration' })
+    await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
     await page.locator('[data-card-fields]').waitFor()
     expect((await labels()).map(label => label.trim())).toEqual(['Status', 'Backlog section', 'Epic', 'Created', 'Updated'])
     await expect.poll(() => page.locator('[data-card-type]').textContent()).toBe('Issue')
@@ -193,7 +196,7 @@ describe('card details', async () => {
     await expect.poll(() => page.getByRole('menuitemcheckbox', { name: 'No epic' }).isVisible()).toBe(true)
     await page.keyboard.press('Escape')
 
-    await page.goto(new URL('/cards/CF-2', page.url()).href, { waitUntil: 'hydration' })
+    await page.goto(new URL(`/cards/${prefix}-2`, page.url()).href, { waitUntil: 'hydration' })
     await expect.poll(() => page.locator('[data-card-type]').textContent()).toBe('Epic')
     expect((await labels()).map(label => label.trim())).toEqual(['Status', 'Created', 'Updated'])
   })
@@ -208,7 +211,7 @@ describe('card details', async () => {
       { projectId: id, number: 3, rank: 3, title: 'Open task', type: 'task', parentCardId: issue!.id }
     ])
 
-    await page.goto(new URL('/cards/CF-1', page.url()).href, { waitUntil: 'hydration' })
+    await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
     const tasks = page.locator('[data-card-tasks]')
     await tasks.waitFor()
     await expect.poll(() => tasks.getByRole('heading', { name: 'Tasks', level: 2 }).isVisible()).toBe(true)
@@ -256,7 +259,7 @@ describe('card details', async () => {
       { projectId: id, number: 4, rank: 4, title: 'Open card', status: 'in_progress' }
     ])
 
-    await page.goto(new URL('/cards/CF-1', page.url()).href, { waitUntil: 'hydration' })
+    await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
     const banner = page.locator('[data-card-completed]')
     await expect.poll(() => banner.textContent().then(text => text?.replace(/\s+/g, ' ').trim()))
       .toBe('Completed · all 2 tasks done. Nice one.')
@@ -276,7 +279,7 @@ describe('card details', async () => {
     }).toBe('todo')
 
     // A card that was never done shows neither the banner nor Reopen.
-    await page.goto(new URL('/cards/CF-4', page.url()).href, { waitUntil: 'hydration' })
+    await page.goto(new URL(`/cards/${prefix}-4`, page.url()).href, { waitUntil: 'hydration' })
     await page.locator('[data-card-fields]').waitFor()
     expect(await page.locator('[data-card-completed]').count()).toBe(0)
     expect(await page.getByRole('button', { name: 'Reopen' }).count()).toBe(0)
@@ -295,10 +298,10 @@ describe('card details', async () => {
       if (doneAt) {
         await database.insert(domainEvent).values({
           type: 'card.updated', version: 1, actorId: owner!.id, projectId, aggregateType: 'card', aggregateId: issue!.id,
-          payload: { key: 'CF-1', changes: { status: 'done' } }, occurredAt: new Date(doneAt)
+          payload: { key: `${prefix}-1`, changes: { status: 'done' } }, occurredAt: new Date(doneAt)
         })
       }
-      await page.goto(new URL('/cards/CF-1', page.url()).href, { waitUntil: 'hydration' })
+      await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
       return page
     }
 

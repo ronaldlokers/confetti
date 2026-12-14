@@ -15,6 +15,10 @@ import { project } from '#server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
+const otherPrefix = uniquePrefix()
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') {
@@ -35,8 +39,8 @@ async function createOwner() {
   return { account, owner }
 }
 
-async function createProject(ownerId: string, prefix = 'PTLN') {
-  const [result] = await database.insert(project).values({ ownerId, prefix, name: prefix }).returning()
+async function createProject(ownerId: string, projectPrefix = prefix) {
+  const [result] = await database.insert(project).values({ ownerId, prefix: projectPrefix, name: projectPrefix }).returning()
   await createDefaultSections(database, result!.id)
   if (!result) throw new Error('Test project not created')
   projectIds.push(result.id)
@@ -50,7 +54,7 @@ const eventId = (n: number) => `${idPrefix}-0000-4000-8000-${String(n).padStart(
 function cardEvent(ownerId: string, projectId: string, n: number, occurredAt: Date, aggregateId = eventId(900 + n)) {
   return {
     id: eventId(n), actorId: ownerId, projectId, aggregateType: 'card', aggregateId, version: 1, occurredAt,
-    type: 'card.updated', payload: { key: 'PTLN-1', changes: { title: `Change ${n}` } }
+    type: 'card.updated', payload: { key: `${prefix}-1`, changes: { title: `Change ${n}` } }
   }
 }
 
@@ -122,7 +126,7 @@ describe('project timeline API', async () => {
 
   test('returns newest first with a descending ID tie-break, scoped to the project', async () => {
     const { id } = await createProject(owner.id)
-    const { id: otherId } = await createProject(owner.id, 'OTHR')
+    const { id: otherId } = await createProject(owner.id, otherPrefix)
     const earlier = new Date('2026-01-01T10:00:00Z')
     const later = new Date('2026-01-01T11:00:00Z')
     await database.insert(domainEvent).values([
@@ -152,8 +156,8 @@ describe('project timeline API', async () => {
       id: eventId(1), type: 'card.updated', version: 1, occurredAt: occurredAt.toISOString(),
       actor: { id: owner.id, name: owner.name },
       aggregate: { type: 'card', id: live?.id },
-      card: { key: 'PTLN-1', title: 'Current title', type: 'epic' },
-      payload: { key: 'PTLN-1', changes: { title: 'Change 1' } }
+      card: { key: `${prefix}-1`, title: 'Current title', type: 'epic' },
+      payload: { key: `${prefix}-1`, changes: { title: 'Change 1' } }
     })
     expect(events[1]).toMatchObject({ id: eventId(2), aggregate: { type: 'card', id: eventId(902) }, card: null })
   })
@@ -163,7 +167,7 @@ describe('project timeline API', async () => {
     await database.insert(domainEvent).values([
       {
         id: eventId(1), actorId: owner.id, projectId: id, aggregateType: 'project', aggregateId: id, version: 1,
-        type: 'project.created', occurredAt: new Date('2026-01-01T09:00:00Z'), payload: { name: 'PTLN', prefix: 'PTLN' }
+        type: 'project.created', occurredAt: new Date('2026-01-01T09:00:00Z'), payload: { name: prefix, prefix }
       },
       cardEvent(owner.id, id, 2, new Date('2026-01-01T10:00:00Z'))
     ])
@@ -172,7 +176,7 @@ describe('project timeline API', async () => {
     expect(events.map(entry => entry.id)).toEqual([eventId(2), eventId(1)])
     expect(events[1]).toMatchObject({
       type: 'project.created', aggregate: { type: 'project', id }, card: null,
-      actor: { id: owner.id, name: owner.name }, payload: { name: 'PTLN', prefix: 'PTLN' }
+      actor: { id: owner.id, name: owner.name }, payload: { name: prefix, prefix }
     })
   })
 
@@ -212,7 +216,7 @@ describe('project timeline API', async () => {
       await database.execute(sql`
         insert into domain_event (id, actor_id, project_id, aggregate_type, aggregate_id, version, type, payload, occurred_at)
         values (${eventId(n)}::uuid, ${owner.id}, ${id}::uuid, 'card', ${eventId(900 + n)}, 1, 'card.updated',
-          '{"key":"PTLN-1","changes":{"title":"x"}}'::jsonb, ${`2026-01-01 10:00:00.000${n}00+00`}::timestamptz)
+          ${JSON.stringify({ key: `${prefix}-1`, changes: { title: 'x' } })}::jsonb, ${`2026-01-01 10:00:00.000${n}00+00`}::timestamptz)
       `)
     }
 

@@ -12,6 +12,10 @@ import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage, reloadPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
+const siblingPrefix = uniquePrefix()
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -41,12 +45,12 @@ describe('application shell', async () => {
     account = await createTestAccount({ name: 'Shell Tester' })
     const [owner] = await database.select().from(user).where(eq(user.email, account.email))
     const [created] = await database.insert(project)
-      .values({ ownerId: owner!.id, name: 'Shell project', prefix: 'SP' })
+      .values({ ownerId: owner!.id, name: 'Shell project', prefix })
       .returning()
     await createDefaultSections(database, created!.id)
     projectId = created!.id
     const [other] = await database.insert(project)
-      .values({ ownerId: owner!.id, name: 'Sibling', prefix: 'SB' })
+      .values({ ownerId: owner!.id, name: 'Sibling', prefix: siblingPrefix })
       .returning()
     await createDefaultSections(database, other!.id)
     otherProjectId = other!.id
@@ -178,7 +182,7 @@ describe('application shell', async () => {
   test('projects show their key prefix tile in the sidebar and the command palette', async () => {
     const { page } = await signIn('/projects/:id/board')
     const nav = page.getByRole('navigation', { name: 'Main navigation' })
-    const tile = nav.locator('[data-project-tile]').filter({ hasText: /^SP$/ })
+    const tile = nav.locator('[data-project-tile]').filter({ hasText: new RegExp(`^${prefix}$`) })
     await expect.poll(() => tile.count()).toBe(1)
     // The open project's tile is tinted; no folder icon is left in the project list.
     expect(await tile.getAttribute('class')).toContain('bg-tint')
@@ -190,7 +194,7 @@ describe('application shell', async () => {
     await page.keyboard.press('j')
     const option = page.getByRole('option', { name: 'Shell project' }).first()
     await expect.poll(() => option.isVisible()).toBe(true)
-    expect(await option.locator('[data-project-tile]').allTextContents()).toEqual(['SP'])
+    expect(await option.locator('[data-project-tile]').allTextContents()).toEqual([prefix])
     await page.keyboard.press('Escape')
   })
 

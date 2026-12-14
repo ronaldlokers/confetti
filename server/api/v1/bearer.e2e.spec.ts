@@ -12,6 +12,11 @@ import { setupE2e } from '~~/test/e2e'
 import { database, registerCleanup, type CreatedRows } from '~~/test/e2e-cleanup'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { openPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const excludedPrefix = uniquePrefix()
+const privatePrefix = uniquePrefix()
+const prefix = uniquePrefix()
 
 let rows: CreatedRows = {}
 registerCleanup(() => {
@@ -28,7 +33,7 @@ async function seed() {
   const projectId = randomUUID()
   rows.userId = ownerId
   rows.projectId = projectId
-  await database.insert(project).values({ id: projectId, name: 'Allowed', prefix: 'CF', ownerId })
+  await database.insert(project).values({ id: projectId, name: 'Allowed', prefix, ownerId })
   await createDefaultSections(database, projectId)
   const issue = async (read: boolean, write: boolean) => (await createToken(database, ownerId, {
     name: 'Test',
@@ -76,7 +81,7 @@ describe('project-scoped bearer credentials', () => {
   test('filters lists and enforces independent capabilities on projects, cards and nested routes', async () => {
     const { projectId, ownerId, issue } = await seed()
     const other = randomUUID()
-    await database.insert(project).values({ id: other, name: 'Excluded', prefix: 'EX', ownerId })
+    await database.insert(project).values({ id: other, name: 'Excluded', prefix: excludedPrefix, ownerId })
     try {
       const reader = (await issue(true, false)).secret
       const writer = (await issue(false, true)).secret
@@ -90,12 +95,12 @@ describe('project-scoped bearer credentials', () => {
       expect((await request(writer, `projects/${other}/sections/inbox`, 'PATCH')).status).toBe(403)
       expect((await request(reader, cards, 'POST', { title: 'Denied' })).status).toBe(403)
       expect((await request(writer, cards, 'POST', { title: 'Allowed' })).status).toBe(201)
-      expect((await request(reader, 'cards/CF-1')).status).toBe(200)
-      expect((await request(reader, 'cards/EX-1/events')).status).toBe(403)
-      expect((await request(writer, 'cards/EX-1', 'PATCH')).status).toBe(403)
-      expect((await request(reader, 'cards/CF-1/tasks', 'POST')).status).toBe(403)
-      expect((await request(writer, 'cards/CF-1', 'PATCH', { title: 'Updated' })).status).toBe(200)
-      expect((await request(reader, 'cards/CF-1', 'DELETE')).status).toBe(403)
+      expect((await request(reader, `cards/${prefix}-1`)).status).toBe(200)
+      expect((await request(reader, `cards/${excludedPrefix}-1/events`)).status).toBe(403)
+      expect((await request(writer, `cards/${excludedPrefix}-1`, 'PATCH')).status).toBe(403)
+      expect((await request(reader, `cards/${prefix}-1/tasks`, 'POST')).status).toBe(403)
+      expect((await request(writer, `cards/${prefix}-1`, 'PATCH', { title: 'Updated' })).status).toBe(200)
+      expect((await request(reader, `cards/${prefix}-1`, 'DELETE')).status).toBe(403)
     } finally {
       await database.delete(project).where(eq(project.id, other))
     }
@@ -128,8 +133,8 @@ describe('v1 session and bearer parity', () => {
 
     const base = `projects/${projectId}`
     const sections = `${base}/sections`
-    const card = 'cards/CF-1'
-    const duplicate = { name: 'Duplicate', prefix: 'CF' }
+    const card = `cards/${prefix}-1`
+    const duplicate = { name: 'Duplicate', prefix }
     expect(await client({})('GET', 'projects')).toEqual({
       status: 401, data: { error: { code: 'unauthenticated', message: 'Unauthorized' } }
     })
@@ -152,7 +157,7 @@ describe('v1 session and bearer parity', () => {
     await both('PATCH', `${base}/mode`, 400, { mode: 'unknown' })
     await both('PATCH', `${base}/board`, 422, { sectionKey: 'missing' })
     expect(await both('PATCH', `${base}/backlog/cards`, 409, {
-      fromSection: 'inbox', toSection: 'inbox', cardKeys: ['CF-1']
+      fromSection: 'inbox', toSection: 'inbox', cardKeys: [`${prefix}-1`]
     })).toMatchObject({ error: { code: 'conflict' } })
 
     await both('POST', sections, 422, { name: 'Sprint', type: 'sprint' })
@@ -165,20 +170,20 @@ describe('v1 session and bearer parity', () => {
 
     await both('GET', 'cards/invalid', 404)
     await both('PATCH', card, 400, {})
-    await both('PATCH', `${card}/epic`, 422, { epicKey: 'CF-99' })
+    await both('PATCH', `${card}/epic`, 422, { epicKey: `${prefix}-99` })
     await both('PATCH', `${card}/position`, 422, { backlogSection: 'missing', beforeCardKey: null })
-    await both('POST', 'cards/CF-99/tasks', 404, { title: 'Task' })
+    await both('POST', `cards/${prefix}-99/tasks`, 404, { title: 'Task' })
     await both('PATCH', `${card}/tasks/position`, 404, { beforeTaskKey: null })
-    await both('DELETE', 'cards/CF-99', 404)
+    await both('DELETE', `cards/${prefix}-99`, 404)
 
     const other = randomUUID()
     await database.insert(user).values({ id: other, name: 'Other', email: `${other}@example.com` })
     try {
       const id = randomUUID()
-      await database.insert(project).values({ id, ownerId: other, name: 'Private', prefix: 'PRIV' })
+      await database.insert(project).values({ id, ownerId: other, name: 'Private', prefix: privatePrefix })
       expect(await both('GET', `projects/${id}`, 404)).toMatchObject({ error: { code: 'not_found' } })
       await both('POST', `projects/${id}/cards`, 404, { title: 'Denied' })
-      await both('GET', 'cards/PRIV-1', 404)
+      await both('GET', `cards/${privatePrefix}-1`, 404)
     } finally {
       await database.delete(project).where(eq(project.ownerId, other))
       await database.delete(user).where(eq(user.id, other))

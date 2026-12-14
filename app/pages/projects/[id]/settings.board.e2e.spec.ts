@@ -10,6 +10,9 @@ import { section } from '~~/server/database/schema/section'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
 import { insertSectionAt } from '~~/test/helpers/sections'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let rows: CreatedRows = {}
 
@@ -21,7 +24,7 @@ registerCleanup(() => {
 
 // Ready 1, Refined 2, Sprint 3 (todo) + 4 (in progress), Inbox 5; Sprint sits above Inbox.
 async function seed() {
-  const { page, projectId } = await seedCardPage(tracked => (rows = tracked))
+  const { page, projectId } = await seedCardPage(tracked => (rows = tracked), { prefix })
   const sprint = await insertSectionAt(database, projectId, 'Sprint', 2)
   await database.insert(card).values([
     { projectId, number: 1, rank: 1, title: 'Ready one', backlogSection: 'ready' },
@@ -96,15 +99,15 @@ describe('choosing the section that feeds the board', { timeout: 120_000 }, asyn
 
     // Board: the Sprint cards, named in the header line; a card moved there stays in Sprint.
     await open(page, `/projects/${projectId}/board`)
-    await expect.poll(() => boardKeys(page, 'todo')).toEqual(['CF-3'])
-    expect(await boardKeys(page, 'in_progress')).toEqual(['CF-4'])
+    await expect.poll(() => boardKeys(page, 'todo')).toEqual([`${prefix}-3`])
+    expect(await boardKeys(page, 'in_progress')).toEqual([`${prefix}-4`])
     expect(await page.locator('[data-board-source]').innerText()).toBe('Showing cards from Sprint')
     const [response] = await Promise.all([
-      page.waitForResponse(res => res.url().endsWith('/cards/CF-3/position') && res.request().method() === 'PATCH'),
-      page.locator('[data-board-card="CF-3"]').dragTo(column(page, 'in_progress').locator('[data-board-card="CF-4"]'), { targetPosition: { x: 20, y: 5 } })
+      page.waitForResponse(res => res.url().endsWith(`/cards/${prefix}-3/position`) && res.request().method() === 'PATCH'),
+      page.locator(`[data-board-card="${prefix}-3"]`).dragTo(column(page, 'in_progress').locator(`[data-board-card="${prefix}-4"]`), { targetPosition: { x: 20, y: 5 } })
     ])
     expect(response.ok()).toBe(true)
-    await expect.poll(() => boardKeys(page, 'in_progress')).toEqual(['CF-3', 'CF-4'])
+    await expect.poll(() => boardKeys(page, 'in_progress')).toEqual([`${prefix}-3`, `${prefix}-4`])
     expect((await storedCards(projectId)).find(item => item.number === 3)).toMatchObject({ section: sprint, status: 'in_progress' })
 
     // The overview timeline names the change.

@@ -9,6 +9,9 @@ import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { database, registerCleanup } from '~~/test/e2e-cleanup'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage, reloadPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -34,7 +37,7 @@ describe('backlog panel', async () => {
     if (!owner) throw new Error('Project owner was not found')
     userId = owner.id
     const [createdProject] = await database.insert(project)
-      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .values({ ownerId: owner.id, name: 'Confetti', prefix })
       .returning()
     await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
@@ -45,7 +48,7 @@ describe('backlog panel', async () => {
     ])
 
     await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
-    const title = page.locator('[data-card-key="CF-1"]')
+    const title = page.locator(`[data-card-key="${prefix}-1"]`)
     const subtaskCell = title.locator('xpath=ancestor::td/following-sibling::td[1]')
     const icon = subtaskCell.locator('[class*="subtask"]')
     await title.waitFor()
@@ -62,12 +65,12 @@ describe('backlog panel', async () => {
     await page.waitForURL(url => !url.searchParams.has('card'))
     await reloadPage(page)
     await expect.poll(() => icon.isVisible()).toBe(true)
-    const emptySubtaskCell = page.locator('[data-card-key="CF-2"]')
+    const emptySubtaskCell = page.locator(`[data-card-key="${prefix}-2"]`)
       .locator('xpath=ancestor::td/following-sibling::td[1]')
     expect((await emptySubtaskCell.innerText()).trim()).toBe('')
     await title.click()
-    await page.getByRole('button', { name: 'More actions for CF-3' }).click()
-    await page.getByRole('menuitem', { name: 'Delete CF-3' }).click()
+    await page.getByRole('button', { name: `More actions for ${prefix}-3` }).click()
+    await page.getByRole('menuitem', { name: `Delete ${prefix}-3` }).click()
     await expect.poll(() => icon.count()).toBe(0)
   })
 
@@ -80,7 +83,7 @@ describe('backlog panel', async () => {
     if (!owner) throw new Error('Project owner was not found')
     userId = owner.id
     const [createdProject] = await database.insert(project)
-      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .values({ ownerId: owner.id, name: 'Confetti', prefix })
       .returning()
     await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
@@ -100,7 +103,7 @@ describe('backlog panel', async () => {
     await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
     const list = page.locator('[data-backlog-list]')
     const listWidth = async () => Math.round((await list.boundingBox())?.width ?? 0)
-    const link = list.locator('a[data-card-key="CF-1"]')
+    const link = list.locator(`a[data-card-key="${prefix}-1"]`)
     await link.waitFor()
     const closedWidth = await listWidth()
     expect(closedWidth).toBeGreaterThan(600)
@@ -120,7 +123,7 @@ describe('backlog panel', async () => {
     await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBeNull()
     await expect.poll(
       () => page.evaluate(() => document.activeElement?.getAttribute('data-card-key'))
-    ).toBe('CF-1')
+    ).toBe(`${prefix}-1`)
     expect(await listWidth()).toBe(closedWidth)
 
     await link.click()
@@ -141,7 +144,7 @@ describe('backlog panel', async () => {
     if (!owner) throw new Error('Project owner was not found')
     userId = owner.id
     const [createdProject] = await database.insert(project)
-      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .values({ ownerId: owner.id, name: 'Confetti', prefix })
       .returning()
     await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
@@ -153,40 +156,40 @@ describe('backlog panel', async () => {
     await page.setViewportSize({ width: 1600, height: 900 })
     await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
     const list = page.locator('[data-backlog-list]')
-    const editor = list.locator('[data-card-row="CF-1"] textarea')
+    const editor = list.locator(`[data-card-row="${prefix}-1"] textarea`)
 
     // The first click opens the card; there is no separate edit button in the row.
-    await list.locator('a[data-card-key="CF-1"]').click()
-    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe('CF-1')
+    await list.locator(`a[data-card-key="${prefix}-1"]`).click()
+    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe(`${prefix}-1`)
     expect(await editor.count()).toBe(0)
     expect(await list.getByRole('button', { name: /edit/i }).count()).toBe(0)
 
     // Clicking the open card's title starts editing it.
-    await list.locator('a[data-card-key="CF-1"]').click()
+    await list.locator(`a[data-card-key="${prefix}-1"]`).click()
     await expect.poll(() => editor.inputValue()).toBe('First ready')
     await editor.fill('First renamed')
     await Promise.all([
-      page.waitForResponse(response => response.url().endsWith('/cards/CF-1') && response.request().method() === 'PATCH'),
+      page.waitForResponse(response => response.url().endsWith(`/cards/${prefix}-1`) && response.request().method() === 'PATCH'),
       editor.press('Enter')
     ])
-    await expect.poll(() => list.locator('a[data-card-key="CF-1"]').textContent()).toContain('First renamed')
+    await expect.poll(() => list.locator(`a[data-card-key="${prefix}-1"]`).textContent()).toContain('First renamed')
     // Editing never follows the title link to the card page.
     await page.waitForLoadState('networkidle')
     expect(new URL(page.url()).pathname).toBe(`/projects/${projectId}/backlog`)
 
     // Enter on the open card's focused title edits too; on another card it only opens that card.
-    await expect.poll(() => list.locator('a[data-card-key="CF-1"]:focus').count()).toBe(1)
+    await expect.poll(() => list.locator(`a[data-card-key="${prefix}-1"]:focus`).count()).toBe(1)
     await page.keyboard.press('Enter')
     await expect.poll(() => editor.count()).toBe(1)
     await editor.press('Escape')
     await expect.poll(() => editor.count()).toBe(0)
-    await list.locator('a[data-card-key="CF-2"]').focus()
+    await list.locator(`a[data-card-key="${prefix}-2"]`).focus()
     await page.keyboard.press('Enter')
-    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe('CF-2')
-    expect(await list.locator('[data-card-row="CF-2"] textarea').count()).toBe(0)
+    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe(`${prefix}-2`)
+    expect(await list.locator(`[data-card-row="${prefix}-2"] textarea`).count()).toBe(0)
 
     await reloadPage(page)
-    await expect.poll(() => list.locator('a[data-card-key="CF-1"]').textContent()).toContain('First renamed')
+    await expect.poll(() => list.locator(`a[data-card-key="${prefix}-1"]`).textContent()).toContain('First renamed')
   })
 
   test('docks the card panel next to the list when the page body is wide enough', { timeout: 60_000 }, async () => {
@@ -198,7 +201,7 @@ describe('backlog panel', async () => {
     if (!owner) throw new Error('Project owner was not found')
     userId = owner.id
     const [createdProject] = await database.insert(project)
-      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .values({ ownerId: owner.id, name: 'Confetti', prefix })
       .returning()
     await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
@@ -212,7 +215,7 @@ describe('backlog panel', async () => {
     await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
     const list = page.locator('[data-backlog-list]')
     const docked = page.locator('[data-card-panel-docked]')
-    await list.locator('a[data-card-key="CF-1"]').click()
+    await list.locator(`a[data-card-key="${prefix}-1"]`).click()
     await expect.poll(() => docked.count()).toBe(1)
     expect(await page.getByRole('dialog').count()).toBe(0)
     const listBox = (await list.boundingBox())!
@@ -221,8 +224,8 @@ describe('backlog panel', async () => {
     expect(Math.round(panelBox.width)).toBe(440)
 
     // The list stays interactive: another row switches the open card.
-    await list.locator('a[data-card-key="CF-2"]').click()
-    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe('CF-2')
+    await list.locator(`a[data-card-key="${prefix}-2"]`).click()
+    await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe(`${prefix}-2`)
     await expect.poll(() => docked.locator('[data-card-detail] h1').textContent()).toContain('Second ready')
 
     // Narrowing the body turns the same open card into the slideover.
@@ -239,7 +242,7 @@ describe('backlog panel', async () => {
     await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBeNull()
     await expect.poll(
       () => page.evaluate(() => document.activeElement?.getAttribute('data-card-key'))
-    ).toBe('CF-2')
+    ).toBe(`${prefix}-2`)
   })
 
   test('shows the card panel fields, description box and task list as designed', { timeout: 60_000 }, async () => {
@@ -251,7 +254,7 @@ describe('backlog panel', async () => {
     if (!owner) throw new Error('Project owner was not found')
     userId = owner.id
     const [createdProject] = await database.insert(project)
-      .values({ ownerId: owner.id, name: 'Confetti', prefix: 'CF' })
+      .values({ ownerId: owner.id, name: 'Confetti', prefix })
       .returning()
     await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
@@ -265,7 +268,7 @@ describe('backlog panel', async () => {
     })
 
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto(new URL(`/projects/${projectId}/backlog?card=CF-1`, page.url()).href, { waitUntil: 'hydration' })
+    await page.goto(new URL(`/projects/${projectId}/backlog?card=${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
     const dialog = page.getByRole('dialog')
     const tasks = dialog.locator('[data-card-tasks]')
     await tasks.waitFor()
@@ -275,7 +278,7 @@ describe('backlog panel', async () => {
     await expect.poll(() => trigger.textContent()).toContain('Launch plan')
     expect(await dialog.locator('select').count()).toBe(0)
     await trigger.press('Enter')
-    await expect.poll(() => page.getByRole('menuitemcheckbox', { name: 'CF-9 Launch plan' }).getAttribute('aria-checked')).toBe('true')
+    await expect.poll(() => page.getByRole('menuitemcheckbox', { name: `${prefix}-9 Launch plan` }).getAttribute('aria-checked')).toBe('true')
     await page.keyboard.press('Escape')
 
     // Empty description box.
@@ -302,7 +305,7 @@ describe('backlog panel', async () => {
     await tasks.getByPlaceholder('Add a task').press('Enter')
     const row = tasks.locator('ol > li').first()
     await expect.poll(() => tasks.locator('ol > li').count()).toBe(1)
-    await expect.poll(() => row.locator('[data-task-key]').textContent()).toBe('CF-10')
+    await expect.poll(() => row.locator('[data-task-key]').textContent()).toBe(`${prefix}-10`)
     await expect.poll(() => row.locator('[data-task-status]').getAttribute('data-task-status')).toBe('todo')
     await expect.poll(() => tasks.getByText('0 of 1', { exact: true }).count()).toBe(1)
     const rowBox = (await row.boundingBox())!
@@ -311,12 +314,12 @@ describe('backlog panel', async () => {
     // A task uses the same status icon as the backlog and board, in a 24px target.
     const taskIcon = () => row.locator('[data-task-status]').evaluate(el => el.querySelector('[data-status-icon]')?.getAttribute('data-status-icon') ?? null)
     expect(await taskIcon()).toBe('todo')
-    const statusButton = (await row.getByRole('button', { name: 'Change the status of CF-10' }).boundingBox())!
+    const statusButton = (await row.getByRole('button', { name: `Change the status of ${prefix}-10` }).boundingBox())!
     expect([Math.round(statusButton.width), Math.round(statusButton.height)]).toEqual([24, 24])
-    await row.getByRole('button', { name: 'Change the status of CF-10' }).click()
+    await row.getByRole('button', { name: `Change the status of ${prefix}-10` }).click()
     await page.getByRole('menuitemcheckbox', { name: 'In progress' }).click()
     await expect.poll(taskIcon).toBe('in_progress')
-    await row.getByRole('button', { name: 'Change the status of CF-10' }).click()
+    await row.getByRole('button', { name: `Change the status of ${prefix}-10` }).click()
     await page.getByRole('menuitemcheckbox', { name: 'Done' }).click()
     await expect.poll(() => row.locator('[data-task-status]').getAttribute('data-task-status')).toBe('done')
     await expect.poll(taskIcon).toBe('done')

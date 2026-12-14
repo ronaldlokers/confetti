@@ -6,6 +6,9 @@ import { setupE2e } from '~~/test/e2e'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
 import type { E2ePage as Page } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -35,20 +38,20 @@ describe('deleting issues and epics', async () => {
   const status = (page: Page, path: string, method = 'get') => page.context().request.fetch(new URL(path, page.url()).href, { method, data: method === 'get' || method === 'delete' ? undefined : { title: 'x' } }).then(response => response.status())
 
   test('deletes an issue and its tasks from the card page by keyboard, after a confirmation naming it', { timeout: 60_000 }, async () => {
-    const { page, projectId: id } = await seedCardPage(track)
+    const { page, projectId: id } = await seedCardPage(track, { prefix })
     const [issue] = await database.insert(card).values({ projectId: id, number: 1, rank: 1, title: 'Doomed issue' }).returning()
     await database.insert(card).values([
       { projectId: id, number: 2, rank: 2, title: 'Doomed task', type: 'task', parentCardId: issue!.id },
       { projectId: id, number: 3, rank: 3, title: 'Survivor' }
     ])
-    await open(page, '/cards/CF-1')
+    await open(page, `/cards/${prefix}-1`)
 
-    const trigger = page.getByRole('button', { name: 'Delete CF-1', exact: true })
+    const trigger = page.getByRole('button', { name: `Delete ${prefix}-1`, exact: true })
     await trigger.focus()
     await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog')
     await dialog.waitFor()
-    expect(await dialog.getByRole('heading').innerText()).toBe('Delete CF-1 Doomed issue?')
+    expect(await dialog.getByRole('heading').innerText()).toBe(`Delete ${prefix}-1 Doomed issue?`)
     expect(await dialog.innerText()).toContain('Its task is deleted with it.')
 
     // Escape cancels: the card stays and focus returns to the button that opened the dialog.
@@ -64,33 +67,33 @@ describe('deleting issues and epics', async () => {
     await page.keyboard.press('Enter')
 
     await page.waitForURL(url => url.pathname === `/projects/${id}/backlog`)
-    await expect.poll(() => page.getByText('Deleted CF-1 Doomed issue', { exact: true }).isVisible()).toBe(true)
+    await expect.poll(() => page.getByText(`Deleted ${prefix}-1 Doomed issue`, { exact: true }).isVisible()).toBe(true)
     expect((await rowsOf(id)).map(row => row.title)).toEqual(['Survivor'])
 
     // The old key answers 404 everywhere, including after a reload.
-    const response = await page.goto(new URL('/cards/CF-1', page.url()).href)
+    const response = await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href)
     expect(response?.status()).toBe(404)
     for (const [path, method] of [
-      ['/api/v1/cards/CF-1', 'get'], ['/api/v1/cards/CF-1', 'patch'], ['/api/v1/cards/CF-1', 'delete'],
-      ['/api/v1/cards/CF-1/events', 'get'], ['/api/v1/cards/CF-1/tasks', 'post'], ['/api/v1/cards/CF-2', 'get']
+      [`/api/v1/cards/${prefix}-1`, 'get'], [`/api/v1/cards/${prefix}-1`, 'patch'], [`/api/v1/cards/${prefix}-1`, 'delete'],
+      [`/api/v1/cards/${prefix}-1/events`, 'get'], [`/api/v1/cards/${prefix}-1/tasks`, 'post'], [`/api/v1/cards/${prefix}-2`, 'get']
     ] as const) expect(await status(page, path, method), `${method} ${path}`).toBe(404)
   })
 
   test('deletes an epic from its panel, leaving its issues without the epic', { timeout: 60_000 }, async () => {
-    const { page, projectId: id } = await seedCardPage(track)
+    const { page, projectId: id } = await seedCardPage(track, { prefix })
     const [epic] = await database.insert(card).values({ projectId: id, number: 1, rank: 1, title: 'Doomed epic', type: 'epic' }).returning()
     await database.insert(card).values([
       { projectId: id, number: 2, rank: 2, title: 'Linked in progress', status: 'in_progress', backlogSection: 'ready', epicId: epic!.id },
       { projectId: id, number: 3, rank: 3, title: 'Linked todo', epicId: epic!.id }
     ])
     const before = await rowsOf(id)
-    await open(page, `/projects/${id}/epics?card=CF-1`)
-    await expect.poll(() => page.locator('[data-epic="CF-1"]').isVisible()).toBe(true)
+    await open(page, `/projects/${id}/epics?card=${prefix}-1`)
+    await expect.poll(() => page.locator(`[data-epic="${prefix}-1"]`).isVisible()).toBe(true)
 
     // Cancel with the button: nothing is deleted.
-    const trigger = page.getByRole('button', { name: 'Delete CF-1', exact: true })
+    const trigger = page.getByRole('button', { name: `Delete ${prefix}-1`, exact: true })
     await trigger.click()
-    const dialog = page.getByRole('dialog', { name: 'Delete CF-1 Doomed epic?' })
+    const dialog = page.getByRole('dialog', { name: `Delete ${prefix}-1 Doomed epic?` })
     await dialog.waitFor()
     expect(await dialog.innerText()).toContain('Its 2 linked issues stay, without an epic.')
     await dialog.getByRole('button', { name: 'Cancel' }).click()
@@ -113,17 +116,17 @@ describe('deleting issues and epics', async () => {
   })
 
   test('the overview timeline lists the deletion as plain text', { timeout: 60_000 }, async () => {
-    const { page, projectId: id } = await seedCardPage(track)
+    const { page, projectId: id } = await seedCardPage(track, { prefix })
     await database.insert(card).values({ projectId: id, number: 1, rank: 1, title: 'Soon gone' })
-    await open(page, '/cards/CF-1')
-    await page.getByRole('button', { name: 'Delete CF-1', exact: true }).click()
+    await open(page, `/cards/${prefix}-1`)
+    await page.getByRole('button', { name: `Delete ${prefix}-1`, exact: true }).click()
     await page.getByRole('dialog').locator('[data-confirm-delete]').click()
     await page.waitForURL(url => url.pathname === `/projects/${id}/backlog`)
 
     await open(page, `/projects/${id}`)
     const timeline = page.locator('[data-project-timeline]')
-    await expect.poll(() => timeline.innerText().then(text => text.replace(/\s+/g, ' '))).toContain('deleted CF-1 Soon gone')
-    expect(await timeline.locator('a[href="/cards/CF-1"]').count()).toBe(0)
+    await expect.poll(() => timeline.innerText().then(text => text.replace(/\s+/g, ' '))).toContain(`deleted ${prefix}-1 Soon gone`)
+    expect(await timeline.locator(`a[href="/cards/${prefix}-1"]`).count()).toBe(0)
     expect((await database.select().from(card).where(and(eq(card.projectId, id), eq(card.number, 1)))).length).toBe(0)
   })
 })

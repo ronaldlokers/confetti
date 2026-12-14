@@ -8,6 +8,9 @@ import { section } from '~~/server/database/schema/section'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
 import { insertSectionAt } from '~~/test/helpers/sections'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let rows: CreatedRows = {}
 
@@ -19,7 +22,7 @@ registerCleanup(() => {
 
 // A project with a fourth section, "Sprint 13", stored between Ready and Refined.
 async function seedFourSections() {
-  const { page, projectId } = await seedCardPage(tracked => (rows = tracked))
+  const { page, projectId } = await seedCardPage(tracked => (rows = tracked), { prefix })
   const sprint = await insertSectionAt(database, projectId, 'Sprint 13', 1)
   await database.insert(card).values([
     { projectId, number: 1, rank: 1, title: 'In ready', backlogSection: 'ready' },
@@ -51,12 +54,12 @@ describe('stored backlog sections', async () => {
     await expect.poll(() => backlog.locator('[data-backlog-section] [role="heading"]').allTextContents()
       .then(texts => texts.map(text => text.trim()))).toEqual(['Ready', 'Sprint 13', 'Refined', 'Inbox'])
     await expect.poll(() => backlog.locator(`[data-backlog-section="${sprint}"] [data-card-row]`)
-      .evaluateAll(items => items.map(item => item.getAttribute('data-card-row')))).toEqual(['CF-2', 'CF-3'])
+      .evaluateAll(items => items.map(item => item.getAttribute('data-card-row')))).toEqual([`${prefix}-2`, `${prefix}-3`])
 
     // Drag the Sprint 13 / Refined divider down across the refined row: it moves into Sprint 13.
     const handle = backlog.locator(`[data-backlog-boundary="${sprint}-refined"] [data-boundary-handle]`)
     const handleBox = await handle.boundingBox()
-    const target = await backlog.locator('[data-card-row="CF-4"]').boundingBox()
+    const target = await backlog.locator(`[data-card-row="${prefix}-4"]`).boundingBox()
     if (!handleBox || !target) throw new Error('Drag points are not visible')
     await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2)
     await page.mouse.down()
@@ -73,25 +76,25 @@ describe('stored backlog sections', async () => {
     await open(page, `/projects/${projectId}/backlog`)
     const hint = page.locator('[data-keyboard-hint]')
 
-    await page.getByRole('button', { name: 'Reorder CF-4' }).focus()
+    await page.getByRole('button', { name: `Reorder ${prefix}-4` }).focus()
     await page.keyboard.press('Space')
     await page.keyboard.press('ArrowUp')
     await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null))
-      .toBe('Moving CF-4 in Sprint 13, position 3 of 3.')
+      .toBe(`Moving ${prefix}-4 in Sprint 13, position 3 of 3.`)
     const saved = page.waitForResponse(response => response.request().method() === 'PATCH' && response.url().includes('/api/'))
     await page.keyboard.press('Enter')
     await saved
     await expect.poll(() => sectionOf(projectId, 4)).toBe(sprint)
     await expect.poll(() => hint.locator('strong').textContent({ timeout: 500 }).catch(() => null))
-      .toBe('CF-4 moved to Sprint 13, position 3 of 3.')
+      .toBe(`${prefix}-4 moved to Sprint 13, position 3 of 3.`)
   })
 
   test('lists the stored names in the card page picker and shows the current name in the activity', { timeout: 60_000 }, async () => {
     const { page, projectId, sprint } = await seedFourSections()
-    await open(page, '/cards/CF-1')
+    await open(page, `/cards/${prefix}-1`)
     const details = page.locator('[data-card-fields]')
 
-    await details.getByRole('button', { name: 'Change the backlog section of CF-1' }).click()
+    await details.getByRole('button', { name: `Change the backlog section of ${prefix}-1` }).click()
     await expect.poll(() => page.getByRole('menuitemcheckbox').allTextContents()).toEqual(['Ready', 'Sprint 13', 'Refined', 'Inbox'])
     await page.getByRole('menuitemcheckbox', { name: 'Sprint 13' }).click()
     await expect.poll(() => sectionOf(projectId, 1)).toBe(sprint)
@@ -99,7 +102,7 @@ describe('stored backlog sections', async () => {
 
     // Events store the key, so a renamed section shows its current name.
     await database.update(section).set({ name: 'Sprint 14' }).where(and(eq(section.projectId, projectId), eq(section.key, sprint)))
-    await open(page, '/cards/CF-1')
+    await open(page, `/cards/${prefix}-1`)
     await expect.poll(() => page.locator('[data-card-activity] [data-activity-text]').allTextContents()
       .then(texts => texts.some(text => /moved .* to Sprint 14/.test(text.replace(/\s+/g, ' '))))).toBe(true)
   })
@@ -108,15 +111,15 @@ describe('stored backlog sections', async () => {
     const { page, projectId } = await seedFourSections()
     await open(page, `/projects/${projectId}/backlog`)
 
-    const statuses = await page.evaluate(async (id) => {
+    const statuses = await page.evaluate(async ({ id, prefix }) => {
       const send = async (url: string, method: string, body: unknown) =>
         (await fetch(url, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).status
       return [
         await send(`/api/v1/projects/${id}/cards`, 'POST', { title: 'Nowhere', backlogSection: 'not-a-section' }),
-        await send('/api/v1/cards/CF-1/position', 'PATCH', { backlogSection: 'not-a-section', beforeCardKey: null }),
-        await send(`/api/v1/projects/${id}/backlog/cards`, 'PATCH', { fromSection: 'inbox', toSection: 'not-a-section', cardKeys: ['CF-5'] })
+        await send(`/api/v1/cards/${prefix}-1/position`, 'PATCH', { backlogSection: 'not-a-section', beforeCardKey: null }),
+        await send(`/api/v1/projects/${id}/backlog/cards`, 'PATCH', { fromSection: 'inbox', toSection: 'not-a-section', cardKeys: [`${prefix}-5`] })
       ]
-    }, projectId)
+    }, { id: projectId, prefix })
 
     expect(statuses).toEqual([422, 422, 422])
   })

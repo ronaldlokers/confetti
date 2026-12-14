@@ -9,6 +9,9 @@ import { section } from '~~/server/database/schema/section'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
 import { insertSectionAt } from '~~/test/helpers/sections'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
 
 let rows: CreatedRows = {}
 
@@ -20,7 +23,7 @@ registerCleanup(() => {
 
 // Ready 1, Refined 2, Sprint 3 + 4 (done, so not in the backlog list), Inbox 5, 6; Sprint sits above Inbox.
 async function seed() {
-  const { page, projectId } = await seedCardPage(tracked => (rows = tracked))
+  const { page, projectId } = await seedCardPage(tracked => (rows = tracked), { prefix })
   const sprint = await insertSectionAt(database, projectId, 'Sprint', 2)
   const inserted = await database.insert(card).values([
     { projectId, number: 1, rank: 1, title: 'Ready one', backlogSection: 'ready' },
@@ -38,7 +41,7 @@ async function seed() {
     aggregateId: inserted.find(item => item.number === 3)!.id,
     type: 'card.created',
     version: 1,
-    payload: { key: 'CF-3', title: 'Sprint one', description: null, backlogSection: sprint, status: 'todo', rank: 3 },
+    payload: { key: `${prefix}-3`, title: 'Sprint one', description: null, backlogSection: sprint, status: 'todo', rank: 3 },
     occurredAt: new Date(Date.UTC(2026, 0, 1, 10))
   })
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -92,7 +95,7 @@ describe('deleting backlog sections', async () => {
     await expect.poll(() => headings(page)).toEqual(['Ready', 'Refined', 'Inbox'])
     await expect.poll(() => page.getByRole('dialog').count()).toBe(0)
     // Ready's own card first, then the moved ones in their old order (the done card is not listed).
-    await expect.poll(() => cardsIn(page, 'ready')).toEqual(['CF-1', 'CF-3'])
+    await expect.poll(() => cardsIn(page, 'ready')).toEqual([`${prefix}-1`, `${prefix}-3`])
     expect(await storedCards(projectId)).toEqual([
       '1@ready:1', '3@ready:2', '4@ready:3', '2@refined:4', '5@inbox:5', '6@inbox:6'
     ])
@@ -100,7 +103,7 @@ describe('deleting backlog sections', async () => {
     await expect.poll(() => focusedIs(page, '[data-section-actions="inbox"]')).toBe(true)
 
     // The card page still names the deleted section, and records the move.
-    await open(page, '/cards/CF-3')
+    await open(page, `/cards/${prefix}-3`)
     await expect.poll(() => page.getByText('created this issue in Sprint').count()).toBe(1)
     await expect.poll(() => page.getByText('moved this issue to Ready').count()).toBe(1)
     const [stored] = await database.select().from(section).where(eq(section.key, sprint))

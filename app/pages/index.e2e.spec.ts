@@ -13,6 +13,14 @@ import { project } from '~~/server/database/schema/project'
 import { createDefaultSections } from '~~/server/services/projects/sections'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { openPage, reloadPage } from '~~/test/helpers/page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const visiblePrefix = uniquePrefix()
+const hiddenPrefix = uniquePrefix()
+const shortcutPrefix = uniquePrefix()
+const countedPrefix = uniquePrefix()
+const quietPrefix = uniquePrefix()
+const longPrefix = uniquePrefix()
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -69,18 +77,18 @@ describe('project list', { timeout: 30000 }, async () => {
     const ownerId = owners.find(user => user.email === owner.email)!.id
     const otherOwnerId = owners.find(user => user.email === otherOwner.email)!.id
     const created = await database.insert(project).values([
-      { ownerId, name: 'Visible project', prefix: 'VP' },
-      { ownerId: otherOwnerId, name: 'Hidden project', prefix: 'HP' }
+      { ownerId, name: 'Visible project', prefix: visiblePrefix },
+      { ownerId: otherOwnerId, name: 'Hidden project', prefix: hiddenPrefix }
     ]).returning({ id: project.id })
     projectIds.push(...created.map(project => project.id))
 
     await reloadPage(page)
 
-    const projectLink = page.getByRole('link', { name: /Visible project VP/ })
+    const projectLink = page.getByRole('link', { name: new RegExp(`Visible project ${visiblePrefix}`) })
     await expect.poll(() => projectLink.isVisible()).toBe(true)
     await expect.poll(
-      () => page.locator('[data-project="VP"] div[aria-hidden="true"]').first().innerText()
-    ).toBe('VP')
+      () => page.locator(`[data-project="${visiblePrefix}"] div[aria-hidden="true"]`).first().innerText()
+    ).toBe(visiblePrefix)
     await expect.poll(() => projectLink.getAttribute('href')).toBe(
       `/projects/${created[0]!.id}`
     )
@@ -106,7 +114,7 @@ describe('project list', { timeout: 30000 }, async () => {
     await loginTestAccount(page, owner)
     const [{ id: ownerId }] = await database.select({ id: user.id }).from(user)
       .where(inArray(user.email, [owner.email])) as [{ id: string }]
-    const [created] = await database.insert(project).values({ ownerId, name: 'Shortcut', prefix: 'SC' })
+    const [created] = await database.insert(project).values({ ownerId, name: 'Shortcut', prefix: shortcutPrefix })
       .returning({ id: project.id })
     projectIds.push(created!.id)
     const url = new URL('/', page.url()).href
@@ -125,8 +133,8 @@ describe('project list', { timeout: 30000 }, async () => {
       .where(inArray(user.email, [owner.email])) as [{ id: string }]
     const updatedAt = new Date('2026-12-09T10:00:00Z')
     const [counted, quiet] = await database.insert(project).values([
-      { ownerId, name: 'Counted', prefix: 'CT', updatedAt },
-      { ownerId, name: 'Quiet', prefix: 'QT', updatedAt }
+      { ownerId, name: 'Counted', prefix: countedPrefix, updatedAt },
+      { ownerId, name: 'Quiet', prefix: quietPrefix, updatedAt }
     ]).returning({ id: project.id })
     projectIds.push(counted!.id, quiet!.id)
     await createDefaultSections(database, counted!.id)
@@ -146,7 +154,7 @@ describe('project list', { timeout: 30000 }, async () => {
     })
 
     await page.goto(new URL('/', page.url()).href, { waitUntil: 'hydration' })
-    const row = page.locator('[data-project="CT"]')
+    const row = page.locator(`[data-project="${countedPrefix}"]`)
     await expect.poll(() => row.isVisible()).toBe(true)
 
     await expect.poll(() => row.locator('dl').innerText().then(text => text.replace(/\s+/g, ' ').trim()))
@@ -155,8 +163,8 @@ describe('project list', { timeout: 30000 }, async () => {
     await expect.poll(() => row.getByRole('img', { name: '2 of 5 issues done' }).isVisible()).toBe(true)
     await expect.poll(() => row.getByText('40% of issues done').isVisible()).toBe(true)
     const active = row.getByRole('link', { name: /Query events/ })
-    await expect.poll(() => active.getAttribute('href')).toBe('/cards/CT-3')
-    await expect.poll(() => active.innerText().then(text => text.replace(/\s+/g, ' '))).toContain('CT-3')
+    await expect.poll(() => active.getAttribute('href')).toBe(`/cards/${countedPrefix}-3`)
+    await expect.poll(() => active.innerText().then(text => text.replace(/\s+/g, ' '))).toContain(`${countedPrefix}-3`)
     await expect.poll(() => row.getByRole('link', { name: 'Overview' }).getAttribute('href'))
       .toBe(`/projects/${counted!.id}`)
     await expect.poll(() => row.getByRole('link', { name: 'Board' }).getAttribute('href'))
@@ -165,7 +173,7 @@ describe('project list', { timeout: 30000 }, async () => {
       .toBe(`/projects/${counted!.id}/epics`)
     await expect.poll(() => page.getByText('2 projects. Pick up where you left off.').isVisible()).toBe(true)
 
-    const quietRow = page.locator('[data-project="QT"]')
+    const quietRow = page.locator(`[data-project="${quietPrefix}"]`)
     await expect.poll(() => quietRow.getByText('No cards yet').isVisible()).toBe(true)
     await expect.poll(() => quietRow.getByRole('link', { name: 'Create first card' }).getAttribute('href'))
       .toBe(`/projects/${quiet!.id}/backlog`)
@@ -179,7 +187,7 @@ describe('project list', { timeout: 30000 }, async () => {
     await loginTestAccount(page, owner)
     const [{ id: ownerId }] = await database.select({ id: user.id }).from(user)
       .where(inArray(user.email, [owner.email])) as [{ id: string }]
-    const [created] = await database.insert(project).values({ ownerId, name: 'A project with a rather long name to wrap', prefix: 'LONG' })
+    const [created] = await database.insert(project).values({ ownerId, name: 'A project with a rather long name to wrap', prefix: longPrefix })
       .returning({ id: project.id })
     projectIds.push(created!.id)
     await createDefaultSections(database, created!.id)
@@ -187,7 +195,7 @@ describe('project list', { timeout: 30000 }, async () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(new URL('/', page.url()).href, { waitUntil: 'hydration' })
 
-    const row = page.locator('[data-project="LONG"]')
+    const row = page.locator(`[data-project="${longPrefix}"]`)
     await expect.poll(() => row.isVisible()).toBe(true)
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     await expect.poll(overflow).toBeLessThanOrEqual(0)
