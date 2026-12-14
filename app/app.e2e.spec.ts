@@ -82,6 +82,8 @@ describe('application shell', async () => {
     await page.keyboard.press(key)
     const input = page.getByPlaceholder('Type a project or action…')
     await expect.poll(() => input.isVisible()).toBe(true)
+    // The palette focuses its input a moment after it opens; keys typed before that go to the page.
+    await expect.poll(() => input.evaluate(element => element === document.activeElement)).toBe(true)
 
     await page.keyboard.type('shell')
     // The list re-filters while typing; click only once the other project is gone.
