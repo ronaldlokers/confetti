@@ -28,7 +28,7 @@ export async function createProject(
     const [created] = await transaction
       .insert(project)
       .values({ ownerId: actorId, ...values })
-      .onConflictDoNothing({ target: [project.ownerId, project.prefix] })
+      .onConflictDoNothing({ target: project.prefix })
       .returning()
 
     if (!created) {

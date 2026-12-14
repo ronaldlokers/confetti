@@ -9,6 +9,7 @@ import { user } from './auth'
 import { domainEvent } from './domain-event'
 import { project } from './project'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { uniquePrefix } from '~~/test/helpers/prefix'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -26,7 +27,7 @@ beforeEach(async () => {
 
   const [createdProject] = await database
     .insert(project)
-    .values({ ownerId: actorId, name: 'Confetti', prefix: 'CF' })
+    .values({ ownerId: actorId, name: 'Confetti', prefix: uniquePrefix() })
     .returning({ id: project.id })
 
   if (!createdProject) {

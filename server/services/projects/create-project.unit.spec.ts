@@ -139,3 +139,20 @@ test('rejects a duplicate prefix for the same owner', async () => {
     expect(projects).toHaveLength(1)
   })
 })
+
+test('rejects a prefix another owner already uses', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const firstOwner = await createActor(transaction)
+    const secondOwner = await createActor(transaction)
+
+    await createProject(transaction, firstOwner, { name: 'Confetti', prefix: 'CF' })
+
+    const attempt = createProject(transaction, secondOwner, { name: 'Other', prefix: 'CF' })
+    await expect(attempt).rejects.toBeInstanceOf(ProjectPrefixConflictError)
+    // The error does not say whose project holds the prefix.
+    await expect(attempt).rejects.toThrow(/^Project prefix is already in use$/)
+
+    const secondOwnerProjects = await transaction.select().from(project).where(eq(project.ownerId, secondOwner))
+    expect(secondOwnerProjects).toEqual([])
+  })
+})

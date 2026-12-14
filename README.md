@@ -115,6 +115,17 @@ To migrate as a separate step, set `CONFETTI_MIGRATE_ON_START=false` and run thi
 node .output/server/index.mjs --migrate
 ```
 
+#### Duplicate project prefixes
+
+A project prefix is unique in the whole installation, so a card key such as `CF-42` names one card. Earlier versions allowed one prefix per owner. If two projects share a prefix, the upgrade stops before changing anything and its error lists them as `PREFIX: project id (name), …`. Give all but one of them a new prefix of two to four capitals or digits, starting with a capital, then start Confetti again. With the bundled database:
+
+```sh
+docker compose exec db psql -U confetti -d confetti \
+  -c "UPDATE project SET prefix = 'NEW' WHERE id = 'PROJECT-ID'"
+```
+
+Use `psql` with your own connection details for another PostgreSQL server. The project's cards take the new prefix in their keys, so links with the old key stop working.
+
 ### Health
 
 `GET /api/health` returns `200` when Confetti can reach its database and `503` when it cannot. It needs no login and reveals no details, so Compose healthchecks and Kubernetes readiness and liveness probes can use it. The image has a matching `HEALTHCHECK`. On `SIGTERM` Confetti finishes running requests and closes its database connections before it exits.

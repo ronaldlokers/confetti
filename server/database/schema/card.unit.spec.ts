@@ -11,6 +11,7 @@ import { card } from './card'
 import { project } from './project'
 import { section } from './section'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { uniquePrefix } from '~~/test/helpers/prefix'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -28,7 +29,7 @@ beforeEach(async () => {
 
   const [createdProject] = await database
     .insert(project)
-    .values({ ownerId, name: 'Confetti', prefix: 'CF' })
+    .values({ ownerId, name: 'Confetti', prefix: uniquePrefix() })
     .returning({ id: project.id })
 
   if (!createdProject) {
@@ -103,7 +104,7 @@ test.each([
 })
 
 test('rejects a card in a section that only exists in another project', async () => {
-  const [other] = await database.insert(project).values({ ownerId, name: 'Other', prefix: 'OT' }).returning()
+  const [other] = await database.insert(project).values({ ownerId, name: 'Other', prefix: uniquePrefix() }).returning()
   const key = randomUUID()
   await database.insert(section).values({ projectId: other!.id, key, name: 'Sprint', position: 0 })
 

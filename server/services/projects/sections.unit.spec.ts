@@ -16,6 +16,7 @@ import { moveBacklogCards } from '../cards/move-backlog-cards'
 import { moveCard } from '../cards/move-card'
 import { createCard } from '../cards/create-card'
 import { addSection, deleteSection, listDeletedSections, listSections, moveSection, renameSection, SectionDestinationError, SectionNotFoundError, SectionPinnedError, SectionPositionTargetNotFoundError, SectionProtectedError, sectionPositions, setBoardSection } from './sections'
+import { uniquePrefix } from '~~/test/helpers/prefix'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -201,8 +202,8 @@ const cardOrder = async (transaction: DatabaseTransaction | typeof database, pro
   (await transaction.select({ number: card.number, section: card.backlogSection, rank: card.rank }).from(card)
     .where(eq(card.projectId, projectId)).orderBy(card.rank)).map(item => `${item.number}@${item.section}:${item.rank}`)
 
-async function seedMoveProject(transaction: DatabaseTransaction | typeof database, ownerId: string) {
-  const created = await createProject(transaction as never, ownerId, { name: 'Confetti', prefix: 'CF' })
+async function seedMoveProject(transaction: DatabaseTransaction | typeof database, ownerId: string, prefix = 'CF') {
+  const created = await createProject(transaction as never, ownerId, { name: 'Confetti', prefix })
   const extra = randomUUID()
   await transaction.insert(section).values({ projectId: created.id, key: extra, name: 'Sprint', position: 3 })
   // Ranks run in section order: ready, refined, inbox, then the extra section.
@@ -321,7 +322,8 @@ test('writes nothing when the event cannot be written', async () => {
 test('takes the project lock, and parallel moves leave consistent positions and ranks', async () => {
   const ownerId = randomUUID()
   await database.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
-  const { projectId, extra } = await seedMoveProject(database, ownerId)
+  // Committed, so a prefix of its own: a fixed one would clash with other test files running at the same time.
+  const { projectId, extra } = await seedMoveProject(database, ownerId, uniquePrefix())
 
   try {
     // A transaction holding the project lock keeps a move waiting until it ends.

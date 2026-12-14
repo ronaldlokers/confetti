@@ -47,7 +47,7 @@ async function inRollbackTransaction(
   throw new Error('Test transaction was not rolled back')
 }
 
-async function createBacklog(transaction: DatabaseTransaction) {
+async function createBacklog(transaction: DatabaseTransaction, prefix = 'CF') {
   const ownerId = randomUUID()
   const otherOwnerId = randomUUID()
 
@@ -57,7 +57,7 @@ async function createBacklog(transaction: DatabaseTransaction) {
   ])
   const [createdProject] = await transaction
     .insert(project)
-    .values({ ownerId, name: 'Confetti', prefix: 'CF' })
+    .values({ ownerId, name: 'Confetti', prefix })
     .returning({ id: project.id })
 
   if (!createdProject) throw new Error('Project was not returned after creation')
@@ -350,7 +350,7 @@ test('moves cards into an empty section at its stored position', async () => {
 test('rejects a section that is not in the project', async () => {
   await inRollbackTransaction(async (transaction) => {
     const { ownerId, projectId } = await createFiveSections(transaction)
-    const other = await createBacklog(transaction)
+    const other = await createBacklog(transaction, 'OT')
     const foreignKey = await insertSectionAt(transaction, other.projectId, 'Foreign', 0)
 
     for (const missing of [randomUUID(), foreignKey]) {
