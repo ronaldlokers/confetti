@@ -15,12 +15,6 @@ afterAll(async () => {
   await database.$client.end()
 })
 
-test('requires a database URL', () => {
-  expect(() => createDatabase('')).toThrow(
-    'NUXT_DATABASE_URL is required'
-  )
-})
-
 test('connects to PostgreSQL', async () => {
   const result = await database.execute(
     sql<{ value: number }>`SELECT 1 AS value`

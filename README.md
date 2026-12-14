@@ -37,6 +37,33 @@ docker run -p 3000:3000 \
 
 Inside a container, `localhost` is the container itself. To reach PostgreSQL on the Docker host, use `host.docker.internal` (add `--add-host=host.docker.internal:host-gateway` on Linux). For TLS, add `?sslmode=require` to the URL.
 
+### Configuration
+
+All settings are environment variables; the image holds no secrets.
+
+| Variable | |
+| --- | --- |
+| `NUXT_DATABASE_URL` | Required. A `postgres://` URL. |
+| `BETTER_AUTH_SECRET` | Required. At least 32 random characters. |
+| `BETTER_AUTH_URL` | Required in production. The public `http(s)://` URL people open. |
+| `CONFETTI_MIGRATE_ON_START` | `true` (default) or `false`. |
+
+Confetti checks these at startup and exits with a message naming each missing or invalid variable.
+
+### Migrations
+
+By default every start applies pending database migrations before it handles a request. A PostgreSQL advisory lock makes copies that start together (Kubernetes replicas, a rolling update) run each migration once. If a migration fails, Confetti exits instead of serving a half-migrated database.
+
+To migrate as a separate step, set `CONFETTI_MIGRATE_ON_START=false` and run this once per upgrade, for example as a Kubernetes Job or init container, with the same environment:
+
+```sh
+node .output/server/index.mjs --migrate
+```
+
+### Health
+
+`GET /api/health` returns `200` when Confetti can reach its database and `503` when it cannot. It needs no login and reveals no details, so Compose healthchecks and Kubernetes readiness and liveness probes can use it. The image has a matching `HEALTHCHECK`. On `SIGTERM` Confetti finishes running requests and closes its database connections before it exits.
+
 ## API authentication
 
 Routes under `/api/v1/` accept a browser session or an `Authorization: Bearer <personal-access-token>` header. The header takes precedence over cookies. Invalid, expired, revoked or query-string credentials return `401`.
