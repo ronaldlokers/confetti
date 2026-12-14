@@ -12,10 +12,10 @@ import { project } from '~~/server/database/schema/project'
 import { section } from '~~/server/database/schema/section'
 import { settleOpenPages } from '~~/test/helpers/page'
 
-const databaseUrl = env.NUXT_DATABASE_URL
+const databaseUrl = env.CONFETTI_DATABASE_URL
 
 if (!databaseUrl) {
-  throw new Error('NUXT_DATABASE_URL is required for E2E tests')
+  throw new Error('CONFETTI_DATABASE_URL is required for E2E tests')
 }
 
 if (new URL(databaseUrl).pathname !== '/confetti_test') {

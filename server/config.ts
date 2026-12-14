@@ -6,9 +6,9 @@ const publicUrl = z.url({ protocol: /^https?$/, error: required('must be an http
 
 // Development and tests derive the public URL from the request; production must state it.
 const configSchema = (production: boolean) => z.object({
-  NUXT_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: required('must be a postgres:// URL') }),
-  BETTER_AUTH_SECRET: z.string({ error: required('must be text') }).min(32, 'must be at least 32 characters'),
-  BETTER_AUTH_URL: production ? publicUrl : publicUrl.optional(),
+  CONFETTI_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: required('must be a postgres:// URL') }),
+  CONFETTI_AUTH_SECRET: z.string({ error: required('must be text') }).min(32, 'must be at least 32 characters'),
+  CONFETTI_URL: production ? publicUrl : publicUrl.optional(),
   CONFETTI_MIGRATE_ON_START: z.enum(['true', 'false'], { error: 'must be true or false' }).default('true')
 })
 
@@ -23,7 +23,7 @@ export function loadConfig(env: Record<string, string | undefined>) {
   }
 
   return {
-    databaseUrl: result.data.NUXT_DATABASE_URL,
+    databaseUrl: result.data.CONFETTI_DATABASE_URL,
     migrateOnStart: result.data.CONFETTI_MIGRATE_ON_START === 'true'
   }
 }

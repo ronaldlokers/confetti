@@ -10,10 +10,10 @@ import { domainEvent } from './domain-event'
 import { project } from './project'
 import { createDefaultSections } from '#server/services/projects/sections'
 
-const databaseUrl = env.NUXT_DATABASE_URL
+const databaseUrl = env.CONFETTI_DATABASE_URL
 
 if (!databaseUrl) {
-  throw new Error('NUXT_DATABASE_URL is required to run database tests')
+  throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
 }
 
 const database = createDatabase(databaseUrl)

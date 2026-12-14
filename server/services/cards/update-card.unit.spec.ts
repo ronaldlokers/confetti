@@ -13,7 +13,7 @@ import { project } from '#server/database/schema/project'
 import { updateCard } from './update-card'
 import { createDefaultSections } from '#server/services/projects/sections'
 
-const databaseUrl = env.NUXT_DATABASE_URL
+const databaseUrl = env.CONFETTI_DATABASE_URL
 if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') {
   throw new Error('Card update tests require the isolated confetti_test database')
 }

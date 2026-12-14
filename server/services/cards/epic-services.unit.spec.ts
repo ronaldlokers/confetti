@@ -34,7 +34,7 @@ vi.mock('#server/database', async importOriginal => ({
 }))
 vi.mock('#server/utils/require-user', () => ({ requireUser: vi.fn() }))
 
-const databaseUrl = env.NUXT_DATABASE_URL
+const databaseUrl = env.CONFETTI_DATABASE_URL
 if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') {
   throw new Error('Epic service tests require the isolated confetti_test database')
 }

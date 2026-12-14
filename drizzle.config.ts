@@ -7,10 +7,10 @@ if (existsSync('.env')) {
   loadEnvFile()
 }
 
-const url = env.NUXT_DATABASE_URL
+const url = env.CONFETTI_DATABASE_URL
 
 if (!url) {
-  throw new Error('NUXT_DATABASE_URL is required')
+  throw new Error('CONFETTI_DATABASE_URL is required')
 }
 
 export default defineConfig({

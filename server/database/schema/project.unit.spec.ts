@@ -8,10 +8,10 @@ import { createDatabase } from '..'
 import { user } from './auth'
 import { project } from './project'
 
-const databaseUrl = env.NUXT_DATABASE_URL
+const databaseUrl = env.CONFETTI_DATABASE_URL
 
 if (!databaseUrl) {
-  throw new Error('NUXT_DATABASE_URL is required to run database tests')
+  throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
 }
 
 const database = createDatabase(databaseUrl)

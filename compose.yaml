@@ -1,19 +1,49 @@
+# Production setup: the published Confetti image and PostgreSQL.
+# Copy .env.example to .env, fill it in, then run `docker compose up -d`.
+# For development, use compose.dev.yaml instead (database only, for `pnpm dev`).
+
 services:
-  postgres:
+  db:
     image: postgres:18-alpine
+    # Started when COMPOSE_PROFILES in .env contains `db`; leave it out to use your own PostgreSQL server.
+    profiles: [db]
+    restart: unless-stopped
     environment:
       POSTGRES_DB: confetti
       POSTGRES_USER: confetti
-      POSTGRES_PASSWORD: confetti
-    ports:
-      - "127.0.0.1:5432:5432"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
     volumes:
-      - postgres-data:/var/lib/postgresql
+      - db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U confetti -d confetti"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
+
+  app:
+    image: ghcr.io/ronaldlokers/confetti:${CONFETTI_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      CONFETTI_DATABASE_URL: ${CONFETTI_DATABASE_URL:?Set CONFETTI_DATABASE_URL in .env}
+      CONFETTI_AUTH_SECRET: ${CONFETTI_AUTH_SECRET:?Set CONFETTI_AUTH_SECRET in .env}
+      CONFETTI_URL: ${CONFETTI_URL:?Set CONFETTI_URL in .env}
+      CONFETTI_MIGRATE_ON_START: ${CONFETTI_MIGRATE_ON_START:-true}
+    extra_hosts:
+      # Reaches a PostgreSQL server on the Docker host as host.docker.internal, also on Linux.
+      - host.docker.internal:host-gateway
+    ports:
+      - ${CONFETTI_PORT:-127.0.0.1:3000}:3000
+    depends_on:
+      db:
+        condition: service_healthy
+        # Lets the app start without the bundled database, when the `db` profile is off.
+        required: false
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
 
 volumes:
-  postgres-data:
+  db-data:

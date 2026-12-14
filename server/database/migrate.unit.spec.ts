@@ -7,9 +7,9 @@ import { afterAll, beforeAll, expect, test } from 'vitest'
 import { runMigrations } from './migrate'
 
 // A throwaway database, so the migrations run from scratch without touching confetti_test.
-const admin = new pg.Client({ connectionString: env.NUXT_DATABASE_URL })
+const admin = new pg.Client({ connectionString: env.CONFETTI_DATABASE_URL })
 const name = `confetti_migrate_${randomUUID().replaceAll('-', '')}`
-const url = new URL(env.NUXT_DATABASE_URL!)
+const url = new URL(env.CONFETTI_DATABASE_URL!)
 url.pathname = `/${name}`
 
 beforeAll(async () => {

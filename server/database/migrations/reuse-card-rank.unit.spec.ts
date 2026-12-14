@@ -6,8 +6,8 @@ import { afterAll, expect, test } from 'vitest'
 
 import { createDatabase } from '#server/database'
 
-const databaseUrl = env.NUXT_DATABASE_URL
-if (!databaseUrl) throw new Error('NUXT_DATABASE_URL is required to run database tests')
+const databaseUrl = env.CONFETTI_DATABASE_URL
+if (!databaseUrl) throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
 const database = createDatabase(databaseUrl)
 afterAll(() => database.$client.end())
 

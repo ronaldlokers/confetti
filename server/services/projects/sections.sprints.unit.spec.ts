@@ -19,10 +19,10 @@ import { listBoardCards } from '../cards/list-board-cards'
 import { createProject } from './create-project'
 import { addSection, completeSprint, SectionDestinationError, SectionNotFoundError, deleteSection, listSections, moveSection, SectionPinnedError, SectionProtectedError, setBoardSection, setProjectMode, setSectionType, SprintRuleError, startSprint } from './sections'
 
-const databaseUrl = env.NUXT_DATABASE_URL
+const databaseUrl = env.CONFETTI_DATABASE_URL
 
 if (!databaseUrl) {
-  throw new Error('NUXT_DATABASE_URL is required to run database tests')
+  throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
 }
 
 const database = createDatabase(databaseUrl)

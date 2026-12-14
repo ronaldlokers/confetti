@@ -17,10 +17,10 @@ import { moveCard } from '../cards/move-card'
 import { createCard } from '../cards/create-card'
 import { addSection, deleteSection, listDeletedSections, listSections, moveSection, renameSection, SectionDestinationError, SectionNotFoundError, SectionPinnedError, SectionPositionTargetNotFoundError, SectionProtectedError, sectionPositions, setBoardSection } from './sections'
 
-const databaseUrl = env.NUXT_DATABASE_URL
+const databaseUrl = env.CONFETTI_DATABASE_URL
 
 if (!databaseUrl) {
-  throw new Error('NUXT_DATABASE_URL is required to run database tests')
+  throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
 }
 
 const database = createDatabase(databaseUrl)

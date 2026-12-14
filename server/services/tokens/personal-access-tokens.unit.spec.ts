@@ -10,7 +10,7 @@ import { personalAccessToken, tokenProject } from '#server/database/schema/perso
 import { project } from '#server/database/schema/project'
 import { createToken, lookupToken, revokeToken } from './personal-access-tokens'
 
-const databaseUrl = env.NUXT_DATABASE_URL
+const databaseUrl = env.CONFETTI_DATABASE_URL
 if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') throw new Error('Expected confetti_test')
 const database = createDatabase(databaseUrl)
 const ownerId = randomUUID()
