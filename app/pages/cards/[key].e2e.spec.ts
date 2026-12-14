@@ -64,7 +64,7 @@ describe('card details', async () => {
     await createDefaultSections(database, createdProject.id)
 
     projectId = createdProject.id
-    await database.insert(card).values({
+    const [createdCard] = await database.insert(card).values({
       projectId,
       number: 1,
       rank: 1,
@@ -72,9 +72,19 @@ describe('card details', async () => {
       description: '# Acceptance criteria\n\n[Outside](https://example.com)\n\n<script>alert("unsafe")</script>',
       backlogSection: 'ready',
       status: 'in_progress'
+    }).returning({ id: card.id })
+    await database.insert(domainEvent).values({
+      type: 'card.created',
+      version: 1,
+      actorId: owner.id,
+      projectId,
+      aggregateType: 'card',
+      aggregateId: createdCard!.id,
+      payload: { key: 'CF-1', title: 'Show card details' }
     })
 
     await page.goto(new URL('/cards/CF-1', page.url()).href, { waitUntil: 'hydration' })
+    await expect.poll(() => page.getByText('by Project Owner').isVisible()).toBe(true)
 
     await expect.poll(
       () => page.getByRole('heading', { name: 'Show card details', level: 1 }).isVisible()

@@ -486,6 +486,7 @@
       "backlogSectionLabel": "Backlog section",
       "sectionLabel": "Section",
       "createdLabel": "Created",
+      "createdBy": "by {name}",
       "updatedLabel": "Updated",
       "close": "Close card details",
       "openPage": "Open page",

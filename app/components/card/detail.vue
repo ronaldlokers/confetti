@@ -398,6 +398,9 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
         </dt>
         <dd class="max-md:hidden">
           <time :datetime="currentCard.createdAt">{{ formatDate(currentCard.createdAt, locale, timeZone) }}</time>
+          <template v-if="currentCard.createdBy">
+            {{ ' ' + $t('cards.detail.createdBy', { name: currentCard.createdBy.name }) }}
+          </template>
         </dd>
         <dt class="text-dimmed max-md:hidden">
           {{ $t('cards.detail.updatedLabel') }}
