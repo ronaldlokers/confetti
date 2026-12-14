@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { describe, expect, test } from 'vitest'
 
-import { createProjectSchema, projectResponseSchema, projectSummaryResponseSchema } from './project'
+import { createProjectSchema, projectResponseSchema, projectSummaryResponseSchema, updateProjectSchema } from './project'
 
 describe('createProjectSchema', () => {
   test('normalizes valid project input', () => {
@@ -70,4 +70,20 @@ test('defines the project summary with real counts', () => {
   expect(projectSummaryResponseSchema.parse(summary)).toEqual(summary)
   expect(projectSummaryResponseSchema.safeParse({ ...summary, openIssues: -1 }).success).toBe(false)
   expect(projectSummaryResponseSchema.safeParse({ ...summary, inProgressCard: undefined }).success).toBe(false)
+})
+
+describe('updateProjectSchema', () => {
+  test('trims the name and accepts 100 characters', () => {
+    expect(updateProjectSchema.parse({ name: ' Confetti ' })).toEqual({ name: 'Confetti' })
+    expect(updateProjectSchema.safeParse({ name: 'C'.repeat(100) }).success).toBe(true)
+  })
+
+  test.each([{ name: '' }, { name: '   ' }, { name: 'C'.repeat(101) }, {}, { name: 3 }])('rejects %j', (input) => {
+    expect(updateProjectSchema.safeParse(input).success).toBe(false)
+  })
+
+  test('rejects a prefix or any other key', () => {
+    expect(updateProjectSchema.safeParse({ name: 'Confetti', prefix: 'ZZ' }).success).toBe(false)
+    expect(updateProjectSchema.safeParse({ name: 'Confetti', ownerId: randomUUID() }).success).toBe(false)
+  })
 })

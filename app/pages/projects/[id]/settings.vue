@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import type { ProjectResponse } from '#shared/contracts/project'
+import { updateProjectSchema, type ProjectDetailResponse } from '#shared/contracts/project'
 
 const route = useRoute()
 const { t } = useI18n()
+const toast = useToast()
 const projectId = String(route.params.id)
 // Non-owners get a 404 from this endpoint, the same as for the other project pages.
-const { data: project, error } = await useFetch<ProjectResponse>(`/api/v1/projects/${projectId}`)
+const { data: project, error } = await useFetch<ProjectDetailResponse>(`/api/v1/projects/${projectId}`)
 
 if (error.value) {
   throw createError({
@@ -16,7 +17,39 @@ if (error.value) {
 
 if (!project.value) throw createError({ statusCode: 404, statusMessage: 'Project not found' })
 
-const currentProject = project.value
+// Reactive, so the breadcrumb and title follow a rename.
+const currentProject = reactive({ id: project.value.id, name: project.value.name, prefix: project.value.prefix })
+
+// The sidebar and command menu read this cache (key set in the default layout).
+const { data: sidebar } = useNuxtData<ProjectDetailResponse[]>('sidebar-projects')
+const name = ref(currentProject.name)
+const pending = ref(false)
+const submitted = ref(false)
+// The same rules as creating a project; this only picks the message.
+const nameError = computed(() => {
+  if (updateProjectSchema.shape.name.safeParse(name.value).success) return undefined
+  return t(name.value.trim() ? 'projects.settings.nameTooLong' : 'projects.settings.nameRequired')
+})
+const unchanged = computed(() => name.value.trim() === currentProject.name)
+
+async function saveName() {
+  submitted.value = true
+  if (nameError.value || unchanged.value || pending.value) return
+  pending.value = true
+  try {
+    const saved = await $fetch<ProjectDetailResponse>(`/api/v1/projects/${currentProject.id}`, { method: 'PATCH', body: { name: name.value } })
+    currentProject.name = saved.name
+    name.value = saved.name
+    submitted.value = false
+    // Rename in place so the sidebar and command menu do not wait for a reload.
+    sidebar.value = sidebar.value?.map(item => item.id === saved.id ? { ...item, name: saved.name } : item)
+    toast.add({ title: t('projects.settings.nameSaved'), color: 'success' })
+  } catch {
+    toast.add({ title: t('projects.settings.nameError'), description: t('projects.settings.nameErrorDescription'), color: 'error' })
+  } finally {
+    pending.value = false
+  }
+}
 
 // One entry per tab; later tabs (Labels) are added here. The tab lives in `?tab=`.
 const tabs = computed(() => [
@@ -63,16 +96,35 @@ useSeoMeta({ title: () => `${t('projects.detail.settings')} · ${currentProject.
               {{ $t('projects.settings.generalDescription') }}
             </p>
           </div>
-          <div class="flex flex-col gap-5 rounded-xl border border-default bg-muted p-5">
-            <label class="flex max-w-80 flex-col gap-1.5 text-[13px] font-medium">
-              {{ $t('projects.settings.name') }}
+          <form
+            class="flex flex-col gap-5 rounded-xl border border-default bg-muted p-5"
+            novalidate
+            data-settings-general
+            @submit.prevent="saveName"
+          >
+            <div class="flex flex-col gap-1.5">
+              <label
+                for="settings-name"
+                class="text-[13px] font-medium"
+              >{{ $t('projects.settings.name') }}</label>
               <input
-                :value="currentProject.name"
-                readonly
-                class="h-[38px] rounded-lg border border-default bg-default px-2.5 text-sm font-normal text-highlighted"
+                id="settings-name"
+                v-model="name"
+                maxlength="200"
+                autocomplete="off"
+                :aria-invalid="submitted && !!nameError"
+                aria-describedby="settings-name-error"
+                class="h-[38px] max-w-80 rounded-lg border bg-default px-2.5 text-sm font-normal text-highlighted aria-invalid:border-error"
+                :class="submitted && nameError ? 'border-error' : 'border-default'"
                 data-settings-name
               >
-            </label>
+              <span
+                id="settings-name-error"
+                role="alert"
+                class="text-xs font-normal text-error empty:hidden"
+                data-settings-name-error
+              >{{ submitted ? nameError : '' }}</span>
+            </div>
             <div class="flex flex-col gap-1.5">
               <label
                 for="settings-prefix"
@@ -91,7 +143,17 @@ useSeoMeta({ title: () => `${t('projects.detail.settings')} · ${currentProject.
                 class="text-xs font-normal text-dimmed"
               >{{ $t('projects.settings.prefixReason') }}</span>
             </div>
-          </div>
+            <div class="flex flex-wrap justify-end gap-2">
+              <UButton
+                type="submit"
+                :loading="pending"
+                :disabled="unchanged || pending"
+                data-settings-name-save
+              >
+                {{ $t('projects.settings.save') }}
+              </UButton>
+            </div>
+          </form>
         </template>
         <template v-else-if="tab === 'board'">
           <div class="flex flex-col gap-1">
