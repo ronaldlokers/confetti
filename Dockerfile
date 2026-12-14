@@ -20,6 +20,9 @@ ENV NODE_ENV=production \
     NUXT_PUBLIC_VERSION=$VERSION
 WORKDIR /app
 COPY --from=build --chown=node:node /app/.output ./.output
+COPY --from=build --chown=node:node /app/server/database/migrations/*.sql ./server/database/migrations/
+COPY --from=build --chown=node:node /app/server/database/migrations/meta ./server/database/migrations/meta
 USER node
 EXPOSE 3000
+HEALTHCHECK CMD wget -qO /dev/null "http://127.0.0.1:$PORT/api/health" || exit 1
 CMD ["node", ".output/server/index.mjs"]
