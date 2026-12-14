@@ -21,12 +21,24 @@ This describes the intended product model. The first release deliberately implem
 - Cards belong to projects, not boards. Boards are filtered views of project cards.
 - A card has one canonical status and one project-wide rank, so changes appear consistently on every board.
 - Backlog sections are configurable. A section is a list or a sprint, and a card is in exactly one section. In kanban mode one section feeds the board; in sprint mode the active sprint does.
-- Project prefixes and project-local card numbers produce keys such as `CF-42`. Prefixes are immutable in V1, and card numbers are never reused. Moving a card to another project later assigns a new key while every previous key remains a permanent alias.
-- `Done`, `Archived` and `Deleted` are distinct lifecycle states. Normal deletion is recoverable; permanent deletion is a privileged privacy operation.
+- Project prefixes and project-local card numbers produce keys such as `CF-42`. Prefixes are unique per installation and immutable in V1, and card numbers are never reused. Moving a card to another project later assigns a new key while every previous key remains a permanent alias.
+- `Done` and `Archived` are distinct lifecycle states. Archiving is recoverable; deleting is permanent. Deleting a card removes it and its tasks, while the project history keeps its key and title, and the key is never reused. Once archiving exists, deleting a card that has work in it offers archiving first.
 - A sprint is a backlog section that is planned, active or completed. A project has at most one active sprint, and unfinished work requires an explicit destination when the sprint completes.
 - Card types initially are Story, Bug and Task. Cards also support labels, multiple assignees, priority, an optional positive-integer estimate, a due date, ordered checklist tasks and card relationships.
 - Descriptions and comments use sanitized Markdown. File attachments are deferred.
-- Projects start private. Project roles are Owner, Member and Viewer; Administrator is a system-wide role.
+- Projects start private. Project roles are Owner, Member and Viewer, as described under [Members and roles](#members-and-roles). Administrator is an installation-wide role that gives no access to other people's projects.
+
+### Members and roles
+
+Members come after the first release, apart from installation-wide unique prefixes.
+
+- Viewers read everything in the project. Members also create, edit, move and delete cards, and manage sprints and sections. Owners also manage project settings, members, invite links and agents, and archive or delete the project.
+- A project can have several Owners and always has at least one. The last Owner cannot leave, be removed or get a lower role.
+- Owners add people by name or email address. The search suggests people they already share a project with; anyone else is found only by their full email address, so people cannot look up strangers.
+- Invite links give the Member or Viewer role, never Owner. They expire, can be revoked and work once or several times. A valid link allows registration even when open registration is off.
+- Access ends with the next request after someone leaves or is removed, including access through API tokens. Their cards and history stay under their name.
+- AI agents are members of one project, with the Member or Viewer role and their own API token. They cannot sign in to the web UI, and the history marks their work as done by an agent.
+- Membership lives in Confetti's own table, with fixed roles in code and one shared permission check. Better Auth organizations were rejected because they are built around email invitations and would still need separate work for agents and reusable links. Permissions that each project can configure were rejected as needless complexity for now.
 
 ### First release
 
@@ -76,7 +88,7 @@ This describes the intended product model. The first release deliberately implem
 
 Confetti remains one repository and one Nuxt application. All external input is validated, API contracts stay separate from database schemas and database constraints form the final integrity boundary.
 
-Retain business records for history and audits. Deactivate users instead of deleting them, and preserve their references in historical activity. Transient authentication data such as sessions and verification tokens may be deleted. Personal data may be anonymised when required without removing the related business history.
+Retain business records for history and audits, except for what a user deletes on purpose. Deactivate users instead of deleting them, and preserve their references in historical activity. Transient authentication data such as sessions and verification tokens may be deleted. Personal data may be anonymised when required without removing the related business history.
 
 Shared application services support both the web application and versioned REST API. External clients use hashed, revocable, project-scoped personal access tokens. MCP, a published OpenAPI specification and persistent idempotency follow when the implemented API surface justifies them.
 
@@ -88,7 +100,7 @@ One explicit project-wide card rank defines ordering. Its implementation only ch
 
 Administrator bootstrap, TOTP MFA, recovery codes and a restricted security audit log are not V1 prerequisites.
 
-Domain authorization lives in shared application services so the web UI, REST API and MCP server enforce identical rules. Personal access tokens are hashed, expiring, revocable and scoped by project and capability.
+Domain authorization lives in shared application services so the web UI, REST API and MCP server enforce identical rules. Personal access tokens are hashed, expiring, revocable and scoped by project and capability, and never allow more than the current role of the person or agent they belong to.
 
 ## Delivery
 

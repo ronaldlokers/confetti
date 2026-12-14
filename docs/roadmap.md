@@ -18,7 +18,7 @@ This expansion also brings cross-project transfers with historical key aliases, 
 
 ## Phase 2 — Collaborate & Deliver
 
-Collaboration adds existing-account project membership, fixed project roles, groups, resource-scoped permission policies, multiple assignees, Markdown comments, mixed activity timelines, watchers, mentions and in-app notifications.
+Collaboration adds project membership for people and AI agents, invite links, fixed project roles, groups, resource-scoped permission policies, multiple assignees, Markdown comments, mixed activity timelines, watchers, mentions and in-app notifications.
 
 Releases and milestones remain independent of board and sprint membership. An internal integration SDK prototype uses real application services and events.
 
