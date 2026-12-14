@@ -1,4 +1,3 @@
-import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
@@ -9,6 +8,7 @@ import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { database, registerCleanup } from '~~/test/e2e-cleanup'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { openPage, reloadPage } from '~~/test/helpers/page'
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -26,7 +26,7 @@ describe('backlog panel', async () => {
   await setupE2e()
 
   test('shows the subtask icon in its own backlog column only while the issue has subtasks', { timeout: 60_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount()
     email = account.email
     await loginTestAccount(page, account)
@@ -60,8 +60,7 @@ describe('backlog panel', async () => {
 
     await page.getByRole('button', { name: 'Close card details' }).click()
     await page.waitForURL(url => !url.searchParams.has('card'))
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
     await expect.poll(() => icon.isVisible()).toBe(true)
     const emptySubtaskCell = page.locator('[data-card-key="CF-2"]')
       .locator('xpath=ancestor::td/following-sibling::td[1]')
@@ -73,7 +72,7 @@ describe('backlog panel', async () => {
   })
 
   test('opens the card in a slideover over the full-width backlog and keeps status labels on one line', { timeout: 60_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount()
     email = account.email
     await loginTestAccount(page, account)
@@ -134,7 +133,7 @@ describe('backlog panel', async () => {
   })
 
   test('edits a row title by clicking the title of the open card', { timeout: 60_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount()
     email = account.email
     await loginTestAccount(page, account)
@@ -186,13 +185,12 @@ describe('backlog panel', async () => {
     await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe('CF-2')
     expect(await list.locator('[data-card-row="CF-2"] textarea').count()).toBe(0)
 
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
     await expect.poll(() => list.locator('a[data-card-key="CF-1"]').textContent()).toContain('First renamed')
   })
 
   test('docks the card panel next to the list when the page body is wide enough', { timeout: 60_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount()
     email = account.email
     await loginTestAccount(page, account)
@@ -245,7 +243,7 @@ describe('backlog panel', async () => {
   })
 
   test('shows the card panel fields, description box and task list as designed', { timeout: 60_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount()
     email = account.email
     await loginTestAccount(page, account)

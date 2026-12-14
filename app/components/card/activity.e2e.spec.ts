@@ -2,10 +2,9 @@
 import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
 
-import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq, inArray, sql } from 'drizzle-orm'
-import type { Page } from 'playwright-core'
+import type { E2ePage as Page } from '~~/test/helpers/page'
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
 
 import { createDatabase } from '#server/database'
@@ -15,6 +14,7 @@ import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { openPage } from '~~/test/helpers/page'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') {
@@ -106,7 +106,7 @@ describe('card activity', async () => {
   beforeAll(async () => {
     const account = await createTestAccount({ name: 'Ada Activity' })
     email = account.email
-    page = await createPage('/login')
+    page = await openPage('/login')
     await loginTestAccount(page, account)
     const [owner] = await database.select({ id: user.id }).from(user).where(eq(user.email, account.email))
     if (!owner) throw new Error('Owner not found')
@@ -119,8 +119,7 @@ describe('card activity', async () => {
 
   test('shows the history in order as readable sentences, never raw payloads', { timeout: 60_000 }, async () => {
     await seedHistory(ownerId)
-    await page.goto(new URL('/cards/ACT-1', page.url()).href)
-    await waitForHydration(page, '/cards/ACT-1', 'hydration')
+    await page.goto(new URL('/cards/ACT-1', page.url()).href, { waitUntil: 'hydration' })
 
     await expect.poll(texts(page)).toEqual(expected)
     const section = page.locator('[data-card-activity]')
@@ -135,8 +134,7 @@ describe('card activity', async () => {
 
   test('adds an entry without a reload after the status changes', { timeout: 60_000 }, async () => {
     await seedHistory(ownerId)
-    await page.goto(new URL('/cards/ACT-1', page.url()).href)
-    await waitForHydration(page, '/cards/ACT-1', 'hydration')
+    await page.goto(new URL('/cards/ACT-1', page.url()).href, { waitUntil: 'hydration' })
     await expect.poll(texts(page)).toEqual(expected)
 
     await page.evaluate(() => Object.assign(window, { keep: true }))
@@ -149,8 +147,7 @@ describe('card activity', async () => {
 
   test('shows the activity in the backlog side panel', { timeout: 60_000 }, async () => {
     const projectId = await seedHistory(ownerId)
-    await page.goto(new URL(`/projects/${projectId}/backlog?card=ACT-1`, page.url()).href)
-    await waitForHydration(page, `/projects/${projectId}/backlog?card=ACT-1`, 'hydration')
+    await page.goto(new URL(`/projects/${projectId}/backlog?card=ACT-1`, page.url()).href, { waitUntil: 'hydration' })
 
     await expect.poll(texts(page.getByRole('dialog'))).toEqual(expected)
   })

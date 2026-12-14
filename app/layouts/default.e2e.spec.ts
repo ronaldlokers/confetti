@@ -1,7 +1,6 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
@@ -11,6 +10,7 @@ import { user } from '~~/server/database/schema/auth'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { openPage } from '~~/test/helpers/page'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -41,7 +41,7 @@ describe('navigation drawer', async () => {
   await setupE2e()
 
   test('opens from the menu button on a phone, navigates, and closes with Escape back to the button', { timeout: 60_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount()
     email = account.email
     await loginTestAccount(page, account)
@@ -52,8 +52,7 @@ describe('navigation drawer', async () => {
     await createDefaultSections(database, created!.id)
     projectId = created!.id
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
-    await waitForHydration(page, page.url(), 'hydration')
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
 
     const menu = page.getByRole('button', { name: 'Open navigation' })
     expect(await menu.count()).toBe(1)

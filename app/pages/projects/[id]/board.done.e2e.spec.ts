@@ -1,7 +1,7 @@
-import { url, waitForHydration } from '@nuxt/test-utils/e2e'
+import { url } from '@nuxt/test-utils/e2e'
 import { eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
-import type { Page } from 'playwright-core'
+import type { E2ePage as Page } from '~~/test/helpers/page'
 
 import { card } from '~~/server/database/schema/card'
 import { domainEvent } from '~~/server/database/schema/domain-event'
@@ -45,8 +45,7 @@ async function seed(seeds: Seed[], size = { width: 1280, height: 900 }) {
 
 async function openBoard(page: Page, projectId: string) {
   const path = `/projects/${projectId}/board`
-  await page.goto(url(path))
-  await waitForHydration(page, path, 'hydration')
+  await page.goto(url(path), { waitUntil: 'hydration' })
 }
 
 const column = (page: Page, status: string) => page.locator(`[data-board-column="${status}"]`)

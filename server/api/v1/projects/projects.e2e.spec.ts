@@ -1,7 +1,6 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
@@ -11,6 +10,7 @@ import { user } from '#server/database/schema/auth'
 import { project } from '#server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { openPage } from '~~/test/helpers/page'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -75,7 +75,7 @@ describe('project privacy', async () => {
     await createDefaultSections(database, created.id)
 
     projectId = created.id
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const anonymousResponse = await page.evaluate(async (projectId) => {
       const response = await fetch(`/api/v1/projects/${projectId}`)
 

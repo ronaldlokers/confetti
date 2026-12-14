@@ -1,4 +1,3 @@
-import { waitForHydration } from '@nuxt/test-utils/e2e'
 import { themeColor, setupE2e } from '~~/test/e2e'
 import type { Locator } from 'playwright-core'
 import { and, eq } from 'drizzle-orm'
@@ -8,6 +7,7 @@ import { card } from '~~/server/database/schema/card'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { box, seedCardPage } from '~~/test/helpers/card-page'
+import { reloadPage } from '~~/test/helpers/page'
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -44,10 +44,9 @@ describe('card details epic', async () => {
       { projectId: id, number: 5, rank: 5, title: 'Loose issue' },
       { projectId: id, number: 6, rank: 6, title: 'Needle in another epic', epicId: other!.id }
     ])
-    await page.goto(new URL('/cards/CF-1', page.url()).href)
+    await page.goto(new URL('/cards/CF-1', page.url()).href, { waitUntil: 'hydration' })
     const issues = page.locator('[data-card-epic-issues]')
     await issues.waitFor()
-    await waitForHydration(page, page.url(), 'hydration')
     return { page, id, issues, menu: page.locator('[data-epic-issue-menu]'), epicId: epic!.id, otherId: other!.id }
   }
 
@@ -112,8 +111,7 @@ describe('card details epic', async () => {
     expect(await field.evaluate(el => el === document.activeElement)).toBe(true)
     expect((await epicOf(id, 6)).epicId).toBe(epicId)
 
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
     await expect.poll(() => issues.getByRole('link', { name: 'CF-6 Needle in another epic, To do' }).isVisible()).toBe(true)
   })
 
@@ -132,8 +130,7 @@ describe('card details epic', async () => {
       .from(card).where(and(eq(card.projectId, id), eq(card.number, 7)))
     expect(created).toEqual([{ epicId, backlogSection: 'inbox', type: 'issue' }])
 
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
     await expect.poll(() => issues.getByRole('link', { name: 'CF-7 Brand new issue, To do' }).isVisible()).toBe(true)
   })
 
@@ -142,8 +139,7 @@ describe('card details epic', async () => {
     // Non-default status and section so a removal that resets them is noticed.
     await database.update(card).set({ status: 'in_progress', backlogSection: 'ready' })
       .where(and(eq(card.projectId, id), eq(card.number, 4)))
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
     const [before] = await database.select({ status: card.status, backlogSection: card.backlogSection, rank: card.rank })
       .from(card).where(and(eq(card.projectId, id), eq(card.number, 4)))
     expect(before).toMatchObject({ status: 'in_progress', backlogSection: 'ready' })

@@ -1,8 +1,8 @@
-import { url, waitForHydration } from '@nuxt/test-utils/e2e'
+import { url } from '@nuxt/test-utils/e2e'
 import { and, eq } from 'drizzle-orm'
 import { themeColor, setupE2e } from '~~/test/e2e'
 import { describe, expect, test } from 'vitest'
-import type { Page } from 'playwright-core'
+import type { E2ePage as Page } from '~~/test/helpers/page'
 
 import { card } from '~~/server/database/schema/card'
 import { domainEvent } from '~~/server/database/schema/domain-event'
@@ -44,8 +44,7 @@ async function seed(epics: Array<string | { title: string, status: 'done' }>, is
 
 async function open(page: Page, projectId: string) {
   const path = `/projects/${projectId}`
-  await page.goto(url(path))
-  await waitForHydration(page, path, 'hydration')
+  await page.goto(url(path), { waitUntil: 'hydration' })
 }
 
 const ready = { backlogSection: 'ready' } as const
@@ -174,8 +173,7 @@ describe('project overview', { timeout: 90000 }, async () => {
     await page.keyboard.press('Escape')
 
     const path = `/projects/${projectId}/epics`
-    await page.goto(url(path))
-    await waitForHydration(page, path, 'hydration')
+    await page.goto(url(path), { waitUntil: 'hydration' })
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Overview' }).click()
     await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}`)
   })

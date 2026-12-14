@@ -1,7 +1,6 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { and, eq, or, sql } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
@@ -13,6 +12,7 @@ import { domainEvent } from '~~/server/database/schema/domain-event'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { openPage, reloadPage } from '~~/test/helpers/page'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -60,7 +60,7 @@ afterAll(async () => {
 })
 
 async function openProject(path: 'backlog' | 'board' | 'epics') {
-  const page = await createPage('/login')
+  const page = await openPage('/login')
   const account = await createTestAccount()
   email = account.email
   await loginTestAccount(page, account)
@@ -76,8 +76,7 @@ async function openProject(path: 'backlog' | 'board' | 'epics') {
     projectId, number: 1, rank: 1, title: 'Existing card', backlogSection: 'ready'
   })
   const url = new URL(`/projects/${projectId}/${path}`, page.url()).href
-  await page.goto(url)
-  await waitForHydration(page, url, 'hydration')
+  await page.goto(url, { waitUntil: 'hydration' })
   return page
 }
 
@@ -102,8 +101,7 @@ describe('new issue button and shortcut', async () => {
     await page.goBack()
     await page.locator('[data-new-issue]').first().waitFor()
     await expect.poll(() => hint.count()).toBe(0)
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
     expect(await hint.count()).toBe(0)
     await page.keyboard.press('c')
     await page.keyboard.press('j')
@@ -159,8 +157,7 @@ describe('new issue button and shortcut', async () => {
     await page.getByRole('button', { name: 'Create issue in Inbox' }).click()
     const input = page.getByPlaceholder('What needs to be done?')
     await input.waitFor()
-    await input.focus()
-    await page.keyboard.type('cc')
+    await input.pressSequentially('cc')
     const typed = () => page.evaluate(() => document.querySelector<HTMLInputElement>('[data-inline-create] input')?.value ?? null)
     await expect.poll(typed).toBe('cc')
     expect(await page.getByRole('dialog').count()).toBe(0)
@@ -168,8 +165,7 @@ describe('new issue button and shortcut', async () => {
     await page.getByRole('button', { name: /New issue/ }).click()
     const title = page.getByRole('dialog').getByRole('textbox', { name: 'Title' })
     await title.fill('')
-    await title.focus()
-    await page.keyboard.type('cc')
+    await title.pressSequentially('cc')
     await expect.poll(() => title.inputValue()).toBe('cc')
     expect(await page.getByRole('dialog').count()).toBe(1)
   })

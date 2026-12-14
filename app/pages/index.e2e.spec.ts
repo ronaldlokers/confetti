@@ -1,7 +1,6 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { themeColor, setupE2e } from '~~/test/e2e'
 import { inArray } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
@@ -13,6 +12,7 @@ import { card } from '~~/server/database/schema/card'
 import { project } from '~~/server/database/schema/project'
 import { createDefaultSections } from '~~/server/services/projects/sections'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+import { openPage, reloadPage } from '~~/test/helpers/page'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -48,7 +48,7 @@ describe('project list', { timeout: 30000 }, async () => {
   await setupE2e()
 
   test('shows an empty state and only projects owned by the user', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const owner = await createTestAccount({ name: 'Project Owner' })
     const otherOwner = await createTestAccount({ name: 'Other Owner' })
     emails.push(owner.email, otherOwner.email)
@@ -74,8 +74,7 @@ describe('project list', { timeout: 30000 }, async () => {
     ]).returning({ id: project.id })
     projectIds.push(...created.map(project => project.id))
 
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
 
     const projectLink = page.getByRole('link', { name: /Visible project VP/ })
     await expect.poll(() => projectLink.isVisible()).toBe(true)
@@ -101,7 +100,7 @@ describe('project list', { timeout: 30000 }, async () => {
     ).toBe(0)
   })
   test('the header New project button and C lead to the new project page', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const owner = await createTestAccount({ name: 'Shortcut Owner' })
     emails.push(owner.email)
     await loginTestAccount(page, owner)
@@ -111,15 +110,14 @@ describe('project list', { timeout: 30000 }, async () => {
       .returning({ id: project.id })
     projectIds.push(created!.id)
     const url = new URL('/', page.url()).href
-    await page.goto(url)
-    await waitForHydration(page, url, 'hydration')
+    await page.goto(url, { waitUntil: 'hydration' })
 
     await expect.poll(() => page.locator('[data-new-project]').getAttribute('href')).toBe('/projects/new')
     await page.keyboard.press('c')
     await expect.poll(() => new URL(page.url()).pathname).toBe('/projects/new')
   })
   test('summarises each project with counts derived from its cards', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const owner = await createTestAccount({ name: 'Summary Owner' })
     emails.push(owner.email)
     await loginTestAccount(page, owner)
@@ -175,7 +173,7 @@ describe('project list', { timeout: 30000 }, async () => {
   })
 
   test('fits a narrow screen without sideways scrolling', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const owner = await createTestAccount({ name: 'Mobile Owner' })
     emails.push(owner.email)
     await loginTestAccount(page, owner)
@@ -201,7 +199,7 @@ describe('project list', { timeout: 30000 }, async () => {
 
   // One account for both modes: sign-up is rate limited.
   test('uses the design palette in dark and light mode', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount()
     emails.push(account.email)
     await loginTestAccount(page, account)

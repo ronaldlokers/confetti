@@ -1,7 +1,7 @@
-import { url, waitForHydration } from '@nuxt/test-utils/e2e'
+import { url } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
-import type { Page } from 'playwright-core'
+import type { E2ePage as Page } from '~~/test/helpers/page'
 import { describe, expect, test } from 'vitest'
 
 import { card } from '~~/server/database/schema/card'
@@ -43,23 +43,20 @@ describe('dates in the browser time zone', { timeout: 60000 }, async () => {
     const { page, hydrationWarnings } = await seed()
     await clearZoneCookie(page)
 
-    await page.goto(url('/'))
-    await waitForHydration(page, '/', 'hydration')
+    await page.goto(url('/'), { waitUntil: 'hydration' })
     await expect.poll(() => page.getByText('updated Dec 10').count()).toBe(1)
     expect(hydrationWarnings).toEqual([])
     await expect.poll(async () => decodeURIComponent((await page.context().cookies()).find(cookie => cookie.name === 'tz')?.value ?? '')).toBe(zone)
 
     await clearZoneCookie(page)
-    await page.goto(url('/cards/CF-1'))
-    await waitForHydration(page, '/cards/CF-1', 'hydration')
+    await page.goto(url('/cards/CF-1'), { waitUntil: 'hydration' })
     await expect.poll(() => createdDate(page)).toBe('Dec 10')
     expect(hydrationWarnings).toEqual([])
   })
 
   test('with the cookie the server renders the local day directly', async () => {
     const { page } = await seed()
-    await page.goto(url('/cards/CF-1'))
-    await waitForHydration(page, '/cards/CF-1', 'hydration')
+    await page.goto(url('/cards/CF-1'), { waitUntil: 'hydration' })
     await expect.poll(() => createdDate(page)).toBe('Dec 10')
 
     // The HTML as the server sent it, before any script runs.

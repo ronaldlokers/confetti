@@ -1,7 +1,6 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
@@ -15,6 +14,7 @@ import {
   loginTestAccount,
   type TestAccount
 } from '~~/test/fixtures/auth'
+import { openPage } from '~~/test/helpers/page'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -60,7 +60,7 @@ describe('error page', async () => {
   })
 
   test('shows a friendly 404 for an unknown route', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     await loginTestAccount(page, account)
 
     const response = await page.goto(new URL('/missing', page.url()).href)
@@ -74,7 +74,7 @@ describe('error page', async () => {
   })
 
   test('does not reveal an inaccessible project', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const ownerAccount = await createTestAccount({ name: 'Project Owner' })
     emails.push(ownerAccount.email)
     await loginTestAccount(page, account)
@@ -118,7 +118,7 @@ describe('error page', async () => {
   })
 
   test('shows a generic page for an unexpected error', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     await loginTestAccount(page, account)
 
     const response = await page.goto(new URL('/test-error', page.url()).href)

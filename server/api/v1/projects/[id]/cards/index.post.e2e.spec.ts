@@ -1,7 +1,6 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { createPage } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
@@ -13,6 +12,7 @@ import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { openPage } from '~~/test/helpers/page'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -56,7 +56,7 @@ describe('create card API', async () => {
   await setupE2e()
 
   test('creates a card for an authenticated project owner', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const anonymousStatus = await page.evaluate(async () => {
       return (await fetch('/api/v1/projects/1a8c4cb2-bcaa-45e9-930b-81a46cc86319/cards', {
         method: 'POST',

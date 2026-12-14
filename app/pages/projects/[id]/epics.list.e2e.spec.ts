@@ -1,4 +1,3 @@
-import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { themeColor, setupE2e } from '~~/test/e2e'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
@@ -10,6 +9,7 @@ import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { database, registerCleanup } from '~~/test/e2e-cleanup'
 import { createEpic } from '~~/test/helpers/epics-page'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { type E2ePage, openPage, reloadPage } from '~~/test/helpers/page'
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -23,7 +23,7 @@ registerCleanup(() => {
   return rows
 })
 
-type TestPage = Awaited<ReturnType<typeof createPage>>
+type TestPage = E2ePage
 
 describe('project epics list', async () => {
   await setupE2e()
@@ -57,9 +57,8 @@ describe('project epics list', async () => {
   }
 
   test('removes an issue from an expanded epic and updates its counts without a reload', { timeout: 60_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     await seedProject(page, true)
-    await waitForHydration(page, page.url(), 'hydration')
     const epic = page.locator('[data-epic="CF-1"]')
     await epic.getByRole('button', { name: /CF-1 Board workflow/ }).click()
     const panel = epic.locator('[data-epic-panel]')
@@ -79,7 +78,7 @@ describe('project epics list', async () => {
   })
 
   test('shows epic colour, progress from child issues and an expandable linked-issue list', { timeout: 60_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     await seedProject(page, true)
     const epic = page.locator('[data-epic="CF-1"]')
     const toggle = epic.getByRole('button', { name: /CF-1 Board workflow/ })
@@ -138,7 +137,7 @@ describe('project epics list', async () => {
   })
 
   test('shows an empty state when the project has no epics', { timeout: 60_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     await seedProject(page, false)
     await expect.poll(() => page.locator('[data-epics-empty]').allTextContents()).toEqual(['No epics yet. Use “New epic” to group related issues under one goal.'])
     expect(await page.locator('[data-epic-list]').count()).toBe(0)
@@ -150,7 +149,7 @@ describe('project epics list', async () => {
   })
 
   test('creates epics from the New epic popover', { timeout: 90_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     await seedProject(page, true)
     const trigger = page.getByRole('button', { name: 'New epic' })
     const menu = page.locator('[data-epic-create]')
@@ -196,8 +195,7 @@ describe('project epics list', async () => {
     await expect.poll(() => created.getByRole('button', { name: /CF-8 Notifications/ }).count()).toBe(1)
     await expect.poll(() => page.getByRole('status').textContent()).toBe('Created CF-8 Notifications')
     await expect.poll(() => focusedIs('[data-epic-new]')).toBe(true)
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
     await expect.poll(() => page.locator('[data-epic="CF-8"]').count()).toBe(1)
 
     // The description path creates with Ctrl+Enter and the text shows when the epic is expanded.
@@ -214,7 +212,7 @@ describe('project epics list', async () => {
   })
 
   test('keeps the New epic popover inside a phone viewport', { timeout: 60_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     await seedProject(page, true)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.getByRole('button', { name: 'New epic' }).click()

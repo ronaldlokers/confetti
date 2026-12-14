@@ -1,4 +1,3 @@
-import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { setupE2e, settle } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
@@ -10,6 +9,7 @@ import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { openBacklogPage } from '~~/test/helpers/backlog-page'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { openPage, reloadPage } from '~~/test/helpers/page'
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -35,7 +35,7 @@ describe('backlog keyboard', async () => {
   const openBacklog = (sections: Array<[string]>) => openBacklogPage(sections, track)
 
   test('reorders a card from its row handle with the arrow keys and has no row menu', { timeout: 60_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount()
     email = account.email
     await loginTestAccount(page, account)
@@ -54,8 +54,7 @@ describe('backlog keyboard', async () => {
       { projectId, number: 3, rank: 3, title: 'Third ready', backlogSection: 'ready' }
     ])
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href)
-    await waitForHydration(page, page.url(), 'hydration')
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
     const ready = page.locator('[data-backlog-section="ready"]')
     const order = () => ready.locator('[data-card-row]').evaluateAll(rows => rows.map(row => row.getAttribute('data-card-row')))
     await expect.poll(order).toEqual(['CF-1', 'CF-2', 'CF-3'])
@@ -114,8 +113,7 @@ describe('backlog keyboard', async () => {
     expect(writes.filter(write => write.startsWith('PATCH ') && write.includes('/position'))).toHaveLength(1)
     await expect.poll(() => hint.count(), { timeout: 8000 }).toBe(0)
 
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
     await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3'])
   })
 
@@ -191,8 +189,7 @@ describe('backlog keyboard', async () => {
     await settle(page)
     expect(writes).toHaveLength(1)
 
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
     await expect.poll(() => section('ready')).toEqual(['CF-1'])
     await expect.poll(() => section('refined')).toEqual(['CF-2', 'CF-3'])
     await expect.poll(() => section('inbox')).toEqual(['CF-4'])
@@ -260,14 +257,13 @@ describe('backlog keyboard', async () => {
     expect(writes).toHaveLength(1)
     expect(await boundary.evaluate(el => document.activeElement === el)).toBe(true)
 
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
     await expect.poll(() => section('ready')).toEqual(['CF-1', 'CF-2', 'CF-3'])
     await expect.poll(() => section('refined')).toEqual([])
   })
 
   test('moves a card to the top, up, down and bottom of its section from the card panel', { timeout: 60_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount()
     email = account.email
     await loginTestAccount(page, account)
@@ -316,8 +312,7 @@ describe('backlog keyboard', async () => {
     await page.getByRole('menuitem', { name: 'Move to top' }).click()
     await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3', 'CF-4'])
 
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
     await expect.poll(order).toEqual(['CF-2', 'CF-1', 'CF-3', 'CF-4'])
   })
 })

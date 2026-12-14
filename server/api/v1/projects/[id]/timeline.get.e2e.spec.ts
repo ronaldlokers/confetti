@@ -2,10 +2,9 @@
 import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
 
-import { createPage } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq, inArray, sql } from 'drizzle-orm'
-import type { Page } from 'playwright-core'
+import type { E2ePage as Page } from '~~/test/helpers/page'
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
 
 import { createDatabase } from '#server/database'
@@ -15,6 +14,7 @@ import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { openPage } from '~~/test/helpers/page'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') {
@@ -98,14 +98,14 @@ describe('project timeline API', async () => {
     const primary = await createOwner()
     const other = await createOwner()
     owner = primary.owner
-    ownerPage = await createPage('/login')
-    otherPage = await createPage('/login')
+    ownerPage = await openPage('/login')
+    otherPage = await openPage('/login')
     await loginTestAccount(ownerPage, primary.account)
     await loginTestAccount(otherPage, other.account)
   })
 
   test('requires an authenticated caller', async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     expect(await requestTimeline(page, '1a8c4cb2-bcaa-45e9-930b-81a46cc86319')).toMatchObject({ status: 401 })
   })
 

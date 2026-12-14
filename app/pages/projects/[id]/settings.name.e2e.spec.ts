@@ -1,7 +1,7 @@
-import { url, waitForHydration } from '@nuxt/test-utils/e2e'
+import { url } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
-import type { Page } from 'playwright-core'
+import type { E2ePage as Page } from '~~/test/helpers/page'
 import { describe, expect, test } from 'vitest'
 
 import { user } from '~~/server/database/schema/auth'
@@ -19,8 +19,7 @@ registerCleanup(() => {
 })
 
 async function open(page: Page, path: string) {
-  await page.goto(url(path))
-  await waitForHydration(page, path.split('?')[0]!, 'hydration')
+  await page.goto(url(path), { waitUntil: 'hydration' })
 }
 
 const stored = async (projectId: string) => (await database.select().from(project).where(eq(project.id, projectId)))[0]!

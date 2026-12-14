@@ -1,4 +1,3 @@
-import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
@@ -9,6 +8,7 @@ import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { database, registerCleanup } from '~~/test/e2e-cleanup'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { openPage, reloadPage } from '~~/test/helpers/page'
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -26,7 +26,7 @@ describe('backlog drag and drop', async () => {
   await setupE2e()
 
   test('shows the backlog sections, rows, boundary dividers and side panel in the redesign', { timeout: 60_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount()
     email = account.email
     await loginTestAccount(page, account)
@@ -143,7 +143,7 @@ describe('backlog drag and drop', async () => {
   })
 
   test('shows a drop zone in empty sections and moves a dragged card into it', { timeout: 60_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount()
     email = account.email
     await loginTestAccount(page, account)
@@ -212,14 +212,13 @@ describe('backlog drag and drop', async () => {
     await expect.poll(() => keys('refined')).toEqual(['CF-2'])
     await expect.poll(() => keys('ready')).toEqual(['CF-1', 'CF-3'])
     expect(await refined.locator('[data-section-empty]').count()).toBe(0)
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
     await expect.poll(() => keys('refined')).toEqual(['CF-2'])
     await expect.poll(() => backlog.locator('[data-section-empty]').count()).toBe(1)
   })
 
   test('reorders subtasks by dragging and keeps the order after reload', { timeout: 60_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount()
     email = account.email
     await loginTestAccount(page, account)
@@ -264,8 +263,7 @@ describe('backlog drag and drop', async () => {
     await expect.poll(order).toEqual(['CF-4', 'CF-2', 'CF-3'])
     await drag('CF-2', 'CF-3', 'bottom')
     await expect.poll(order).toEqual(['CF-4', 'CF-3', 'CF-2'])
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
     await list.waitFor()
     await expect.poll(order).toEqual(['CF-4', 'CF-3', 'CF-2'])
   })

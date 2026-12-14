@@ -1,4 +1,3 @@
-import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
@@ -10,6 +9,7 @@ import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { database, registerCleanup } from '~~/test/e2e-cleanup'
 import { createEpic } from '~~/test/helpers/epics-page'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { openPage, reloadPage } from '~~/test/helpers/page'
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -27,7 +27,7 @@ describe('project epics', async () => {
   await setupE2e()
 
   test('creates an epic and manages issue membership from issue detail', { timeout: 60_000 }, async () => {
-    const page = await createPage('/login')
+    const page = await openPage('/login')
     const account = await createTestAccount()
     email = account.email
     await loginTestAccount(page, account)
@@ -56,8 +56,7 @@ describe('project epics', async () => {
     await page.getByRole('button', { name: /CF-3.*Launch/ }).waitFor()
     await createEpic(page, 'Follow-up')
     await page.getByRole('button', { name: /CF-4.*Follow-up/ }).waitFor()
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
     await page.getByRole('button', { name: /CF-4.*Follow-up/ }).waitFor()
     await page.getByRole('button', { name: /CF-4.*Follow-up/ }).click()
     await page.getByRole('link', { name: 'Open epic' }).click()
@@ -93,8 +92,7 @@ describe('project epics', async () => {
     await page.getByRole('button', { name: 'Close card details' }).click()
     await page.waitForURL(url => !url.searchParams.has('card'))
     await expect.poll(() => launchEpic.isVisible()).toBe(true)
-    await page.reload()
-    await waitForHydration(page, page.url(), 'hydration')
+    await reloadPage(page)
     await expect.poll(() => launchEpic.getAttribute('href')).toBe(`/projects/${projectId}/backlog?card=CF-3`)
     await expect.poll(() => backlogRow.locator('[data-card-epic]').textContent()).toBe('Launch')
     const issueLink = backlogRow.getByRole('link', { name: /CF-1: Review release notes/ })

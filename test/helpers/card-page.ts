@@ -1,4 +1,3 @@
-import { createPage } from '@nuxt/test-utils/e2e'
 import type { BrowserContextOptions, Locator } from 'playwright-core'
 import { eq } from 'drizzle-orm'
 
@@ -7,13 +6,14 @@ import { project } from '~~/server/database/schema/project'
 import { createDefaultSections } from '~~/server/services/projects/sections'
 import { type CreatedRows, database } from '~~/test/e2e-cleanup'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+import { openPage } from '~~/test/helpers/page'
 
 export const box = async (locator: Locator) => (await locator.boundingBox())!
 
 // Logs in a fresh owner and creates their project. `track` gets the created ids as soon as
 // they exist, so the spec's cleanup can remove them.
 export async function seedCardPage(track: (rows: CreatedRows) => void, options: { prefix?: string, context?: BrowserContextOptions } = {}) {
-  const page = await createPage('/login', options.context)
+  const page = await openPage('/login', options.context)
   const account = await createTestAccount({ name: 'Project Owner' })
   track({ email: account.email })
   await loginTestAccount(page, account)

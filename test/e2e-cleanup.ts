@@ -10,6 +10,7 @@ import { card } from '~~/server/database/schema/card'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { project } from '~~/server/database/schema/project'
 import { section } from '~~/server/database/schema/section'
+import { settleOpenPages } from '~~/test/helpers/page'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -33,6 +34,7 @@ export interface CreatedRows {
 // ids the spec tracked and clears them there. Call it at the top level of a spec file.
 export function registerCleanup(take: () => CreatedRows) {
   afterEach(async () => {
+    await settleOpenPages()
     const { projectId, userId, email } = take()
 
     if (projectId || userId) {

@@ -1,5 +1,3 @@
-import type { createPage } from '@nuxt/test-utils/e2e'
-import { waitForHydration } from '@nuxt/test-utils/e2e'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
 
@@ -7,6 +5,7 @@ import { card } from '~~/server/database/schema/card'
 import { setupE2e } from '~~/test/e2e'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
+import type { E2ePage as Page } from '~~/test/helpers/page'
 
 let projectId: string | undefined
 let userId: string | undefined
@@ -26,14 +25,11 @@ registerCleanup(() => {
   return rows
 })
 
-type Page = Awaited<ReturnType<typeof createPage>>
-
 describe('deleting issues and epics', async () => {
   await setupE2e()
 
   const open = async (page: Page, path: string) => {
     await page.goto(new URL(path, page.url()).href, { waitUntil: 'hydration' })
-    await waitForHydration(page, page.url(), 'hydration')
   }
   const rowsOf = (id: string) => database.select().from(card).where(eq(card.projectId, id))
   const status = (page: Page, path: string, method = 'get') => page.context().request.fetch(new URL(path, page.url()).href, { method, data: method === 'get' || method === 'delete' ? undefined : { title: 'x' } }).then(response => response.status())

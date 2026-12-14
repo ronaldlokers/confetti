@@ -1,7 +1,7 @@
-import type { createPage } from '@nuxt/test-utils/e2e'
 import { expect } from 'vitest'
+import type { E2ePage } from '~~/test/helpers/page'
 
-type TestPage = Awaited<ReturnType<typeof createPage>>
+type TestPage = E2ePage
 
 export async function createEpic(page: TestPage, title: string) {
   await page.getByRole('button', { name: 'New epic' }).click()

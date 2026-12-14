@@ -1,13 +1,13 @@
 /// <reference types="node" />
 import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
-import { createPage, waitForHydration } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, test } from 'vitest'
 import { createDatabase } from '~~/server/database'
 import { user } from '~~/server/database/schema/auth'
 import { createTestAccount } from '~~/test/fixtures/auth'
+import { openPage } from '~~/test/helpers/page'
 
 const databaseUrl = env.NUXT_DATABASE_URL
 
@@ -39,7 +39,7 @@ describe('registration page', async () => {
   await setupE2e()
 
   test('validates the registration form', async () => {
-    const page = await createPage('/register')
+    const page = await openPage('/register')
 
     await page.getByRole('button', {
       name: 'Create account'
@@ -59,7 +59,7 @@ describe('registration page', async () => {
   })
 
   test('registers and starts a session', async () => {
-    const page = await createPage('/register')
+    const page = await openPage('/register')
     const name = 'Confetti Tester'
     const email = `${randomUUID()}@example.com`
     registeredEmail = email
@@ -94,7 +94,7 @@ describe('registration page', async () => {
   })
 
   test('shows a generic error for an existing email address', async () => {
-    const page = await createPage('/register')
+    const page = await openPage('/register')
     const account = await createTestAccount()
     registeredEmail = account.email
 
@@ -109,8 +109,7 @@ describe('registration page', async () => {
   })
 
   test('marks Register in the switch and links back to log in', async () => {
-    const page = await createPage('/register')
-    await waitForHydration(page, '/register', 'hydration')
+    const page = await openPage('/register')
     const switcher = page.getByRole('navigation', { name: 'Account' })
 
     await expect.poll(
@@ -126,7 +125,7 @@ describe('registration page', async () => {
   })
 
   test('fits a narrow screen without sideways scrolling', async () => {
-    const page = await createPage('/register')
+    const page = await openPage('/register')
     await page.setViewportSize({ width: 390, height: 844 })
     await expect.poll(
       () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)

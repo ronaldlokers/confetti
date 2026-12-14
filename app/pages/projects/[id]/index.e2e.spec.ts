@@ -1,7 +1,7 @@
-import { url, waitForHydration } from '@nuxt/test-utils/e2e'
+import { url } from '@nuxt/test-utils/e2e'
 import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
-import type { Page } from 'playwright-core'
+import type { E2ePage as Page } from '~~/test/helpers/page'
 import { describe, expect, test } from 'vitest'
 
 import { user } from '~~/server/database/schema/auth'
@@ -46,8 +46,7 @@ async function seed(events: (base: Base, ids: Record<number, string>) => (typeof
 
 const open = async (page: Page, projectId: string) => {
   const path = `/projects/${projectId}`
-  await page.goto(url(path))
-  await waitForHydration(page, path, 'hydration')
+  await page.goto(url(path), { waitUntil: 'hydration' })
 }
 
 const lines = (page: Page) => page.locator('[data-project-timeline] [data-activity-entry]')
@@ -101,7 +100,6 @@ describe('project overview timeline', { timeout: 90000 }, async () => {
     await link(0, 'CF-5 Support images').click()
     await page.waitForURL(`**/cards/CF-5`)
     await page.goBack()
-    await waitForHydration(page, `/projects/${projectId}`, 'hydration')
 
     // The start of the project closes the timeline only once the earlier page is loaded.
     await expect.poll(() => lines(page).count()).toBe(18)
