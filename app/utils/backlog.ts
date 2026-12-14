@@ -78,3 +78,21 @@ export function applyCardMove(
   remaining.splice(Math.max(index, 0), 0, { ...card, backlogSection: move.backlogSection })
   return remaining
 }
+
+// Lower case, trimmed and without diacritics, so "cafe" finds "Café".
+const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+
+export function matchesBacklogSearch(card: Pick<CardSummaryResponse, 'key' | 'title'>, term: string) {
+  const needle = fold(term.trim())
+  return !needle || fold(`${card.key} ${card.title}`).includes(needle)
+}
+
+// Filters every section but keeps the sections themselves and the stored order of the cards.
+export function filterBacklogSections(
+  cardsBySection: Record<string, CardSummaryResponse[]>,
+  term: string
+): Record<string, CardSummaryResponse[]> {
+  if (!term.trim()) return cardsBySection
+  return Object.fromEntries(Object.entries(cardsBySection)
+    .map(([section, cards]) => [section, cards.filter(card => matchesBacklogSearch(card, term))]))
+}
