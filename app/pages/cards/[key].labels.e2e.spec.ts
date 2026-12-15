@@ -145,4 +145,57 @@ describe('card labels on the card page', { timeout: 60_000 }, async () => {
     expect(await page.locator('[data-card-label="bug"]').getAttribute('data-archived')).toBe('true')
     expect(await stored(cardId)).toEqual(['api', 'bug'])
   })
+
+  test('creates a missing label with the next free colour and assigns it, by keyboard', async () => {
+    const { page, cardId } = await seed()
+    const search = await openMenu(page)
+    await search.fill('doc')
+    // Partial matches come first; the create row last, with the first colour no active label uses.
+    await expect.poll(() => page.getByRole('option').allTextContents().then(texts => texts.map(text => text.trim())))
+      .toEqual(['docs', 'Create label “doc”, colour Blue'])
+    await search.press('ArrowDown')
+    await search.press('Enter')
+    await expect.poll(() => badges(page)).toEqual(['api', 'bug', 'doc'])
+    await expect.poll(() => status(page)).toBe('Created label doc and added it')
+    await expect.poll(() => stored(cardId)).toEqual(['api', 'bug', 'doc'])
+    const [created] = await database.select({ color: label.color }).from(label).where(eq(label.name, 'doc'))
+    expect(created!.color).toBe('blue')
+    await expect.poll(() => page.getByRole('option', { name: 'doc', exact: true }).getAttribute('aria-selected')).toBe('true')
+    expect(await page.getByRole('option', { name: /^Create label/ }).count()).toBe(0)
+  })
+
+  test('offers no create row for an existing, archived or too long name, and says why', async () => {
+    const { page } = await seed()
+    const search = await openMenu(page)
+    const options = () => page.getByRole('option').allTextContents().then(texts => texts.map(text => text.trim()))
+    const note = page.locator('[data-card-label-note]')
+
+    await search.fill('API')
+    await expect.poll(options).toEqual(['api'])
+    expect(await note.count()).toBe(0)
+
+    await search.fill('BUG')
+    await expect.poll(() => note.textContent().then(text => text?.trim())).toBe('“bug” is archived. Restore it in Settings › Labels.')
+    expect(await options()).toEqual([])
+    expect(await note.getByRole('link', { name: 'Settings › Labels' }).getAttribute('href')).toMatch(/\/settings\?tab=labels$/)
+
+    await search.fill('x'.repeat(51))
+    await expect.poll(() => note.textContent().then(text => text?.trim())).toBe('Names can be at most 50 characters.')
+    expect(await options()).toEqual([])
+  })
+
+  test('offers the label instead when its name was taken meanwhile', async () => {
+    const { page, cardId } = await seed()
+    const search = await openMenu(page)
+    await search.fill('ops')
+    await expect.poll(() => page.getByRole('option').allTextContents().then(texts => texts.map(text => text.trim())))
+      .toEqual(['Create label “ops”, colour Blue'])
+    const [{ projectId }] = await database.select({ projectId: card.projectId }).from(card).where(eq(card.id, cardId)) as [{ projectId: string }]
+    await database.insert(label).values({ projectId, name: 'OPS', color: 'red' })
+    await search.press('Enter')
+    await expect.poll(() => page.locator('[data-card-labels] [role="alert"]').textContent())
+      .toBe('A label named “ops” already exists. Pick another name.')
+    await expect.poll(() => page.getByRole('option').allTextContents().then(texts => texts.map(text => text.trim()))).toEqual(['OPS'])
+    expect(await stored(cardId)).toEqual(['api', 'bug'])
+  })
 })
