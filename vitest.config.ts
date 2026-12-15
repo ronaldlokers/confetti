@@ -30,6 +30,7 @@ export default defineConfig(() => {
         {
           test: {
             name: 'unit',
+            globalSetup: ['./test/unit-global-setup.ts'],
             include: ['**/*.unit.spec.ts'],
             environment: 'node'
           }

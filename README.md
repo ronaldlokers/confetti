@@ -2,25 +2,54 @@
 
 **Bring order to the party.**
 
-Confetti is a simple project-management application with ordered backlogs, focused boards, stable card keys, and an API for people and AI tools.
+Confetti is an open source project-management application for small teams and solo developers who want an ordered backlog and a clear board without turning project management into a job of its own. It runs on your own server with one container and PostgreSQL, and everything you can do in the browser you can also do through its REST API, so scripts and AI agents can work on the same cards as you.
 
-See [the project decisions](docs/project-decisions.md) for the product scope and architecture and [the roadmap](docs/roadmap.md) for the planned delivery phases.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/backlog-dark.png">
+  <img alt="The backlog of a project, with an active sprint, sections and cards with stable keys" src="docs/screenshots/backlog-light.png">
+</picture>
 
-## Setup
+## Features
 
-Install the pinned Node.js and pnpm versions with [mise](https://mise.jdx.dev/), then install dependencies:
+- **Projects with stable card keys.** Every project has a prefix, and its cards get keys such as `CF-42` that never change or get reused.
+- **An ordered backlog.** Cards sit in sections you add, rename and reorder, starting with Inbox, Refined and Ready. Drag them or move them with the keyboard, and search as you type.
+- **Kanban or sprints.** Let one section feed the board, or plan sprints, start one at a time and choose where unfinished work goes when a sprint completes.
+- **A focused board.** To Do, In Progress and Done, for the cards that are in play right now.
+- **Cards that hold the work.** Markdown descriptions, ordered tasks, epics that group issues, and an activity timeline of everything that happened to a card.
+- **Keyboard first.** Shortcuts for the common actions, visible focus everywhere, and light and dark themes that meet WCAG 2.2 AA contrast.
+- **A REST API.** Personal access tokens scoped to read or write per project, with stable JSON errors.
+- **Your own sign-in.** Email and password, or your identity provider through OpenID Connect. Registration can be closed once your team has joined.
+- **Easy to run.** One image for amd64 and arm64, migrations on start, a health endpoint, and backups with the standard PostgreSQL tools.
+
+Confetti is young: V1 covers one person's projects. Project members, labels, comments and more are planned; see [the roadmap](docs/roadmap.md) and [the project decisions](docs/project-decisions.md).
+
+<table>
+  <tr>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/board-dark.png"><img alt="The board with To Do, In Progress and Done columns" src="docs/screenshots/board-light.png"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/card-dark.png"><img alt="A card with its description, tasks and activity" src="docs/screenshots/card-light.png"></picture></td>
+  </tr>
+</table>
+
+The screenshots follow your GitHub theme: switch between light and dark to see both.
+
+## Quickstart
+
+To run Confetti for yourself or your team, install it with Docker Compose (next section). To run it from source, for example to try a change, you need [mise](https://mise.jdx.dev/) and Docker:
 
 ```sh
-mise install
+git clone https://github.com/ronaldlokers/confetti.git
+cd confetti
+mise install                                  # the pinned Node.js and pnpm
 pnpm install
-```
-
-Start the development database and the development server. `compose.dev.yaml` runs only PostgreSQL on `127.0.0.1:5432`; `compose.yaml` is the production setup below.
-
-```sh
-docker compose -f compose.dev.yaml up -d
+docker compose -f compose.dev.yaml up -d      # PostgreSQL on 127.0.0.1:5432
+cat > .env <<EOF
+CONFETTI_DATABASE_URL=postgres://confetti:confetti@localhost:5432/confetti
+CONFETTI_AUTH_SECRET=$(openssl rand -base64 32)
+EOF
 pnpm dev
 ```
+
+Open http://localhost:3000, register an account and create your first project. The server migrates the database when it starts. See [Development](#development) for the tests and how the code is organised.
 
 ## Install with Docker Compose
 
@@ -204,18 +233,69 @@ Manage personal access tokens under **Account → API tokens**. Creating, listin
 
 See [API errors](docs/api-errors.md) for the JSON response format and stable error codes.
 
-## Checks
+## Development
+
+### Local setup
+
+Follow the [Quickstart](#quickstart). `compose.dev.yaml` runs only PostgreSQL on `127.0.0.1:5432`, with a `confetti` database for `pnpm dev` and a `confetti_test` database for the tests; `compose.yaml` is the production setup. `pnpm dev` reads `.env`, which takes the variables under [Configuration](#configuration). Outside production `CONFETTI_URL` is optional: the server uses the address of the request. `.env.test` holds the test settings and is committed; the tests refuse to run against any database but `confetti_test`.
+
+After changing the schema in `server/database/schema/`, run `pnpm db:generate` to write a migration to `server/database/migrations/`. The dev server applies it on its next start, the tests before they run.
+
+### Architecture
+
+Confetti is one Nuxt application: the Vue pages and the API server are built and deployed together.
+
+```mermaid
+flowchart LR
+  browser["Browser<br/>Vue, Nuxt UI, Pinia"] -->|session cookie| api
+  client["Scripts and agents"] -->|personal access token| api
+  subgraph server["Nuxt server (Nitro)"]
+    api["REST API<br/>server/api/v1"] --> services["Application services<br/>server/services"]
+    auth["Better Auth<br/>server/api/auth"]
+  end
+  services -->|"Drizzle ORM, one transaction"| db[("PostgreSQL<br/>tables and domain events")]
+  auth --> db
+```
+
+- **`app/`** holds the pages, components and the Pinia store. The pages reach the server only through the same `/api/v1` routes that other clients use.
+- **`server/api/v1/`** holds the REST routes. Each validates its input with Zod, checks who is asking (a session or a token) and calls a service.
+- **`server/services/`** holds the business rules and authorization, shared by every route, so the web UI and the API cannot drift apart.
+- **`server/database/`** holds the Drizzle schema, the migrations and the migration runner. Database constraints are the last line of defence for integrity.
+- **`shared/`** holds the Zod contracts and types used by both the app and the server.
+- **Domain events.** Every completed business operation appends a small, typed, immutable event in the same transaction. Current state lives in ordinary tables; the events power the activity timeline and later integrations. Confetti is not event sourced.
+- **Ordering.** A card has one project-wide rank, so the backlog and the board show the same order.
+
+[The project decisions](docs/project-decisions.md) explain these choices and what was left out on purpose.
+
+### Tests
 
 ```sh
 pnpm lint
 pnpm typecheck
+pnpm test:unit    # services, routes and the database
+pnpm test:e2e     # the app in a real browser
 pnpm build
 ```
 
-`pnpm test:unit` needs the test database from `compose.dev.yaml` and Docker: the backup test runs the PostgreSQL client tools from the `postgres:18-alpine` image.
+Both test commands run against `confetti_test` from `compose.dev.yaml` and migrate it first. `pnpm test:unit` also needs Docker itself: the backup test runs the PostgreSQL client tools from the `postgres:18-alpine` image. `pnpm test:e2e` needs Chromium for Playwright, installed once with `pnpm exec playwright-core install chromium`; it builds the app once and shares one server between its files, so run one e2e run at a time. CI runs the same checks, and also builds the image and starts it with `compose.yaml`.
 
-## Browser tests
+#### Browser tests
 
 `pnpm test:e2e` drives a real browser. Open every page with `openPage()` and reload with `reloadPage()`, both from `test/helpers/page.ts` (ESLint rejects `createPage`, `page.reload()` and `page.keyboard.type()` in specs). `openPage` waits for hydration and for the app's API requests to finish, so a test never acts before its data has arrived. A navigation or `reloadPage` first waits for pending saves, so a reload never cuts off an optimistic save.
 
 Every API response is delayed by `E2E_API_DELAY` ms (default 300 for the e2e project, `0` turns it off), so a fast machine behaves like a loaded CI runner and timing races fail locally instead of once in a while on CI. Fix a failing test at its cause: wait for the save or the data through the helper. Do not add retries or longer timeouts.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. For anything larger than a small fix, open an issue first, so we can agree on the approach before you spend time on it; [the roadmap](docs/roadmap.md) and [the project decisions](docs/project-decisions.md) say what is planned and what was left out on purpose.
+
+- Work on a short-lived branch from `main`, named `feat/<topic>` or `fix/<topic>`.
+- Keep a pull request to one change that can be reviewed in one sitting.
+- Use [conventional commit](https://www.conventionalcommits.org/) titles in lowercase and the imperative, such as `feat: reorder backlog sections` or `fix: keep focus after closing a card`. Pull requests are squash-merged, so the title becomes the commit on `main`.
+- Add or update tests for the behaviour you change, and keep lint, typecheck and the tests green. CI runs them on every pull request.
+- Keep the web UI usable with the keyboard alone and within WCAG 2.2 AA; `app/a11y.e2e.spec.ts` checks the main pages with axe.
+- Never commit secrets or real personal data.
+
+## License
+
+[MIT](LICENSE)
