@@ -22,17 +22,21 @@ const keyboardMove = ref<KeyboardMove>()
 const keyboardResult = ref<string>()
 let resultTimer: ReturnType<typeof setTimeout> | undefined
 
-const othersIn = (status: CardStatus, key: string) => boardCards.value.filter(card => card.status === status && card.key !== key)
+// Labels filter the loaded cards; moves and keyboard positions count among the cards shown.
+const labelFilter = useLabelFilter(props.projectId)
+const shownCards = computed(() => boardCards.value.filter(labelFilter.matches))
+
+const othersIn = (status: CardStatus, key: string) => shownCards.value.filter(card => card.status === status && card.key !== key)
 
 const cardsByStatus = computed(() => {
   const move = keyboardMove.value
   const columns = Object.fromEntries(
     CARD_STATUSES.map(status => [
       status,
-      boardCards.value.filter(card => card.status === status && card.key !== move?.key)
+      shownCards.value.filter(card => card.status === status && card.key !== move?.key)
     ])
   ) as Record<CardStatus, typeof boardCards.value>
-  const held = move && boardCards.value.find(card => card.key === move.key)
+  const held = move && shownCards.value.find(card => card.key === move.key)
   if (move && held) columns[move.status].splice(move.index, 0, held)
   return columns
 })
@@ -279,6 +283,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
         <i18n-t
           keypath="projects.detail.boardShowing"
           tag="span"
+          data-board-showing
           scope="global"
         >
           <template #section>
@@ -291,7 +296,17 @@ void store.loadBoard(props.projectId).catch(() => undefined)
           </template>
         </i18n-t>
       </template>
+      <ProjectsProjectLabelFilter
+        class="ms-auto"
+        :project-id="projectId"
+      />
     </div>
+    <ProjectsProjectFilterSummary
+      v-if="labelFilter.active.value && boardLoaded && !boardLoading && !boardError && !noSprint"
+      :project-id="projectId"
+      :shown="shownCards.length"
+      :total="boardCards.length"
+    />
 
     <p
       id="board-move-hint"
@@ -470,7 +485,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
             v-if="!boardLoading && cardsByStatus[status].length === 0 && dropTarget?.status !== status && keyboardOrigin?.status !== status"
             class="px-2 py-4 text-sm text-muted"
           >
-            {{ $t('projects.detail.boardEmpty') }}
+            {{ labelFilter.active.value ? $t('cards.filters.noMatchColumn') : $t('projects.detail.boardEmpty') }}
           </p>
         </div>
       </section>

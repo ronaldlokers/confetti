@@ -20,11 +20,13 @@ vi.mock('#server/utils/require-user', () => ({
 
 const projectId = '1a8c4cb2-bcaa-45e9-930b-81a46cc86319'
 const cardId = '4c7a097e-7539-4c7d-a216-8a63bca91432'
+const labelId = 'b3f1c1de-2f7e-4f43-9d0a-1d2f3e4a5b6c'
+const otherLabelId = '0d6c3c55-6a0e-4d4c-8c1b-3f2b9a7e1c42'
 const database = {}
 const authenticatedUser = { id: 'user-id' }
 
-function createEvent(id = projectId) {
-  const req = new Request(`http://localhost/api/v1/projects/${id}/cards`)
+function createEvent(id = projectId, query = '') {
+  const req = new Request(`http://localhost/api/v1/projects/${id}/cards${query}`)
 
   return {
     req,
@@ -55,6 +57,7 @@ test('lists compact backlog cards for an owned project', async () => {
     hasSubtasks: true,
     epicId: null,
     epic: { key: 'CF-2', title: 'Board workflow' },
+    labels: [{ id: labelId, name: 'api', color: 'orange', archived: false }],
     number: 1,
     key: 'CF-1',
     rank: 1,
@@ -74,6 +77,7 @@ test('lists compact backlog cards for an owned project', async () => {
     parentCardKey: null,
     hasSubtasks: true,
     epic: { key: 'CF-2', title: 'Board workflow' },
+    labels: [{ id: labelId, name: 'api', color: 'orange', archived: false }],
     rank: 1,
     title: 'Query the backlog',
     backlogSection: 'ready',
@@ -81,7 +85,7 @@ test('lists compact backlog cards for an owned project', async () => {
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString()
   }])
-  expect(listBacklogCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id)
+  expect(listBacklogCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, [])
 })
 
 test('returns an empty list for an owned project without unfinished cards', async () => {
@@ -96,12 +100,26 @@ test.each(['not-a-project-id', projectId])(
     await expect(handler(createEvent(id))).rejects.toMatchObject({ statusCode: 404 })
 
     if (id === projectId) {
-      expect(listBacklogCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id)
+      expect(listBacklogCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, [])
     } else {
       expect(listBacklogCards).not.toHaveBeenCalled()
     }
   }
 )
+
+test('passes one or several labels on to the service', async () => {
+  vi.mocked(listBacklogCards).mockResolvedValue([])
+
+  await handler(createEvent(projectId, `?label=${labelId}`))
+  expect(listBacklogCards).toHaveBeenLastCalledWith(database, projectId, authenticatedUser.id, [labelId])
+  await handler(createEvent(projectId, `?label=${labelId}&label=${otherLabelId}`))
+  expect(listBacklogCards).toHaveBeenLastCalledWith(database, projectId, authenticatedUser.id, [labelId, otherLabelId])
+})
+
+test.each(['?label=not-a-uuid', '?status=todo'])('rejects the query %s', async (query) => {
+  await expect(handler(createEvent(projectId, query))).rejects.toMatchObject({ statusCode: 400 })
+  expect(listBacklogCards).not.toHaveBeenCalled()
+})
 
 test('rejects anonymous requests before listing cards', async () => {
   const unauthorized = Object.assign(new Error('Unauthorized'), { status: 401 })

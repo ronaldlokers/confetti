@@ -1,10 +1,10 @@
-import { defineEventHandler, getRouterParam } from 'nuxt/server'
+import { defineEventHandler, getQuery, getRouterParam } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
 import { listBacklogCards } from '#server/services/cards/list-backlog-cards'
 import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
-import { cardListResponseSchema } from '#shared/contracts/card'
+import { cardListQuerySchema, cardListResponseSchema } from '#shared/contracts/card'
 import { projectResponseSchema } from '#shared/contracts/project'
 
 export default defineEventHandler(async (event) => {
@@ -15,7 +15,13 @@ export default defineEventHandler(async (event) => {
     throw apiError(404, 'Project not found')
   }
 
-  const cards = await listBacklogCards(useDatabase(), projectId.data, user.id)
+  const query = cardListQuerySchema.safeParse(getQuery(event))
+
+  if (!query.success) {
+    throw apiError(400, 'Invalid card list query')
+  }
+
+  const cards = await listBacklogCards(useDatabase(), projectId.data, user.id, query.data.label)
 
   if (!cards) {
     throw apiError(404, 'Project not found')
@@ -26,6 +32,7 @@ export default defineEventHandler(async (event) => {
     key: card.key,
     hasSubtasks: card.hasSubtasks,
     epic: card.epic,
+    labels: card.labels,
     title: card.title,
     backlogSection: card.backlogSection,
     status: card.status,

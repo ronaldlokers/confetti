@@ -7,6 +7,7 @@ import { afterAll, expect, test } from 'vitest'
 import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
+import { cardLabel, label } from '#server/database/schema/label'
 import { project } from '#server/database/schema/project'
 import { listBacklogCards } from './list-backlog-cards'
 import { listBoardCards } from './list-board-cards'
@@ -106,6 +107,44 @@ test('lists unfinished cards for an owned project in global rank order', async (
       ])
       await expect(listBoardCards(transaction, ownedProject.id, otherOwnerId))
         .resolves.toBeUndefined()
+      transaction.rollback()
+    })
+  } catch (error) {
+    if (error instanceof TransactionRollbackError) return
+    throw error
+  }
+
+  throw new Error('Test transaction was not rolled back')
+})
+
+test('returns each card\'s labels, and with labels only the cards carrying any of them', async () => {
+  try {
+    await database.transaction(async (transaction: DatabaseTransaction) => {
+      const ownerId = randomUUID()
+      await transaction.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
+      const [created] = await transaction.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' }).returning()
+      const projectId = created!.id
+      await createDefaultSections(transaction, projectId)
+      const [one, two] = await transaction.insert(card).values([1, 2, 3].map(number => ({
+        projectId, number, rank: number, title: `Card ${number}`, backlogSection: 'inbox' as const
+      }))).returning()
+      const [ui, old] = await transaction.insert(label).values([
+        { projectId, name: 'ui', color: 'teal' },
+        { projectId, name: 'old', color: 'slate', archivedAt: new Date() }
+      ]).returning()
+      await transaction.insert(cardLabel).values([
+        { projectId, cardId: one!.id, labelId: ui!.id },
+        { projectId, cardId: two!.id, labelId: old!.id }
+      ])
+
+      expect((await listBacklogCards(transaction, projectId, ownerId))!.map(item => [item.key, item.labels])).toEqual([
+        ['CF-1', [{ id: ui!.id, name: 'ui', color: 'teal', archived: false }]],
+        ['CF-2', [{ id: old!.id, name: 'old', color: 'slate', archived: true }]],
+        ['CF-3', []]
+      ])
+      expect((await listBacklogCards(transaction, projectId, ownerId, [ui!.id, old!.id]))!.map(item => item.key))
+        .toEqual(['CF-1', 'CF-2'])
+      expect((await listBacklogCards(transaction, projectId, ownerId, [old!.id]))!.map(item => item.key)).toEqual(['CF-2'])
       transaction.rollback()
     })
   } catch (error) {

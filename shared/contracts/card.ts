@@ -44,7 +44,17 @@ export const moveTaskSchema = z.strictObject({
 })
 
 // `recent`: Done holds only cards finished lately; `all` adds the older ones.
-export const boardCardsQuerySchema = z.strictObject({
+// `?label=<id>&label=<id>`: cards carrying any of these labels. One value arrives as a string, several as an array.
+const labelFilterSchema = z.preprocess(
+  value => value === undefined ? [] : [value].flat(),
+  z.array(z.uuid()).max(50)
+)
+
+/** Query of GET /cards (the backlog). */
+export const cardListQuerySchema = z.strictObject({ label: labelFilterSchema })
+
+/** Query of GET /board/cards. */
+export const boardCardsQuerySchema = cardListQuerySchema.extend({
   done: z.enum(['recent', 'all']).default('recent')
 })
 
@@ -94,7 +104,7 @@ export const cardSummaryResponseSchema = cardResponseSchema.omit({
 }).extend({
   hasSubtasks: z.boolean().optional(),
   epic: epicReferenceSchema.optional(),
-  // Only on board cards.
+  // On backlog and board cards.
   labels: z.array(cardLabelSchema).optional()
 })
 
