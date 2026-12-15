@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
+import { cardComment } from '#server/database/schema/comment'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { cardDeletedEventSchema } from '#shared/events/card'
@@ -19,11 +20,11 @@ export class TaskNotFoundError extends Error {
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
 
-/** Deletes a task and records it. The caller holds the project lock. */
+/** Deletes a task with its comments and records it. The caller holds the project lock. */
 export async function removeTask(transaction: Transaction, actorId: string, key: string, projectId: string, number: number) {
-  const [task] = await transaction.delete(card)
-    .where(and(eq(card.projectId, projectId), eq(card.number, number), eq(card.type, 'task')))
-    .returning()
+  const target = and(eq(card.projectId, projectId), eq(card.number, number), eq(card.type, 'task'))
+  await transaction.delete(cardComment).where(inArray(cardComment.cardId, transaction.select({ id: card.id }).from(card).where(target)))
+  const [task] = await transaction.delete(card).where(target).returning()
   if (!task) throw new TaskNotFoundError()
   await transaction.insert(domainEvent).values(cardDeletedEventSchema.parse({
     id: randomUUID(),
