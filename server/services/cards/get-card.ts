@@ -4,6 +4,7 @@ import type { Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
+import { cardLabel, label } from '#server/database/schema/label'
 import { project } from '#server/database/schema/project'
 import { statusEvents } from '../projects/status-events'
 
@@ -71,6 +72,13 @@ export async function getCard(
       )).orderBy(asc(card.rank))
     : []
 
+  const labels = await database
+    .select({ id: label.id, name: label.name, color: label.color, archived: sql<boolean>`${label.archivedAt} is not null` })
+    .from(cardLabel)
+    .innerJoin(label, eq(cardLabel.labelId, label.id))
+    .where(and(eq(cardLabel.cardId, result.id), eq(cardLabel.projectId, result.projectId)))
+    .orderBy(asc(sql`lower(${label.name})`), asc(label.id))
+
   // Done now, and the latest status change (not updated_at, which any edit moves) was the move to done.
   const [latest] = result.status === 'done'
     ? (await database.execute<{ status: string, occurred_at: Date }>(sql`
@@ -102,6 +110,7 @@ export async function getCard(
     parentCardKey: parent ? keyFor(parent.number) : null,
     tasks: tasks.map(task => ({ ...task, key: keyFor(task.number) })),
     epic: epic ? { key: keyFor(epic.number), title: epic.title } : null,
-    issues: issues.map(issue => ({ ...issue, key: keyFor(issue.number) }))
+    issues: issues.map(issue => ({ ...issue, key: keyFor(issue.number) })),
+    labels
   }
 }

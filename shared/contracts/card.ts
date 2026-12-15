@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { CARD_STATUSES, CARD_TYPES } from '../constants/card'
 import { PROJECT_PREFIX_REGEX } from '../constants/project'
+import { labelResponseSchema } from './label'
 
 export const cardTitleSchema = z.string().trim().min(1).max(200)
 export const cardDescriptionSchema = z.string().max(10_000)
@@ -101,7 +102,9 @@ export const cardDetailResponseSchema = cardResponseSchema.extend({
   }),
   tasks: z.array(cardResponseSchema.omit({ description: true })).default([]),
   epic: epicReferenceSchema.default(null),
-  issues: z.array(cardSummaryResponseSchema).default([])
+  issues: z.array(cardSummaryResponseSchema).default([]),
+  // Active and archived labels on the card, by name ignoring case.
+  labels: z.array(labelResponseSchema.omit({ cardCount: true })).default([])
 })
 
 export const epicSummaryResponseSchema = cardSummaryResponseSchema.extend({
