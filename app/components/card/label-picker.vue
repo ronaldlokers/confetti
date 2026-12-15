@@ -65,7 +65,7 @@ function onSelect(ids: string[]) {
         <button
           type="button"
           :aria-label="$t('cards.labels.remove', { name: label.name })"
-          class="grid size-5 cursor-pointer place-items-center rounded-full text-dimmed hover:bg-accented hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
+          class="grid size-5 cursor-pointer place-items-center rounded-full text-dimmed hover:bg-wash hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
           @click="toggle(label, false)"
         >
           <UIcon
@@ -89,7 +89,7 @@ function onSelect(ids: string[]) {
         variant="ghost"
         size="xs"
         :aria-label="$t('cards.labels.change', { key: card.key })"
-        class="h-6 px-1.5 text-xs text-dimmed"
+        class="h-6 cursor-pointer px-1.5 text-xs text-dimmed hover:bg-wash hover:text-highlighted focus:bg-wash focus:text-highlighted"
         data-card-label-trigger
         @update:model-value="onSelect"
       >
