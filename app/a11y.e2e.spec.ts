@@ -4,6 +4,7 @@ import { url } from '@nuxt/test-utils/e2e'
 import type { AxeResults } from 'axe-core'
 import { describe, expect, test } from 'vitest'
 
+import { LABEL_COLORS } from '~~/shared/constants/project'
 import { card } from '~~/server/database/schema/card'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { setupE2e } from '~~/test/e2e'
@@ -49,7 +50,9 @@ const TOKEN_PAIRS: [string, string, number][] = [
   ['--cf-keycap-label', '--cf-keycap', 4.5],
   // Focus ring and the done status icon need 3:1 against what they sit on.
   ...SURFACES.map((surface): [string, string, number] => ['--cf-ring', surface, 3]),
-  ...SURFACES.slice(0, 4).map((surface): [string, string, number] => ['--cf-done', surface, 3])
+  ...SURFACES.slice(0, 4).map((surface): [string, string, number] => ['--cf-done', surface, 3]),
+  // Label and epic swatches are markers beside their name: 3:1 against the page surfaces.
+  ...LABEL_COLORS.flatMap(color => SURFACES.slice(0, 4).map((surface): [string, string, number] => [`--swatch-${color}`, surface, 3]))
 ]
 
 // Contrast ratios below the minimum, as "foreground on background: ratio" lines, resolved by the browser (color-mix included).

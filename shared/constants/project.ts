@@ -13,8 +13,12 @@ export type SectionType = (typeof SECTION_TYPES)[number]
 export const SPRINT_STATES = ['planned', 'active', 'completed'] as const
 export type SprintState = (typeof SPRINT_STATES)[number]
 
-// Named label colours; the UI maps each to a Nuxt UI colour. A label starts neutral.
-export const LABEL_COLORS = ['neutral', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'violet', 'pink'] as const
+// Named colours for labels and epics, each a --swatch-<name> token in theme.css. Epics take them in this order by
+// issue number, so new colours go at the end. A label starts slate.
+export const LABEL_COLORS = [
+  'blue', 'orange', 'olive', 'purple', 'rose', 'cyan', 'amber', 'slate',
+  'red', 'green', 'indigo', 'teal', 'sky', 'magenta'
+] as const
 export type LabelColor = (typeof LABEL_COLORS)[number]
-export const DEFAULT_LABEL_COLOR: LabelColor = 'neutral'
+export const DEFAULT_LABEL_COLOR: LabelColor = 'slate'
 export const LABEL_NAME_MAX_LENGTH = 50
