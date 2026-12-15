@@ -9,6 +9,8 @@ export const createCommentSchema = z.strictObject({
   body: commentBodySchema
 })
 
+export const updateCommentSchema = createCommentSchema
+
 /** A deleted comment is a tombstone: body is null and its retained versions stay hidden. */
 export const commentResponseSchema = z.object({
   id: z.uuid(),

@@ -1,0 +1,107 @@
+import { randomUUID } from 'node:crypto'
+
+import { and, eq, sql } from 'drizzle-orm'
+
+import type { Database } from '#server/database'
+import { cardComment, cardCommentVersion } from '#server/database/schema/comment'
+import { domainEvent } from '#server/database/schema/domain-event'
+import { commentDeletedEventSchema, commentUpdatedEventSchema } from '#shared/events/comment'
+import { findOwnedCard, selectComments, toCommentResponse } from './list-comments'
+
+export class CommentNotFoundError extends Error {
+  constructor() {
+    super('Comment not found')
+  }
+}
+
+export class CommentForbiddenError extends Error {
+  constructor(action: 'edit' | 'delete') {
+    super(`You cannot ${action} this comment`)
+  }
+}
+
+export class CommentDeletedError extends Error {
+  constructor() {
+    super('Comment is deleted')
+  }
+}
+
+type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
+
+/**
+ * Locks a comment on a card the actor can open. In V1 that is a card in a project they own, which also makes them its
+ * administrator. Cards are hard-deleted with their comments, so a deleted card's comment is not found.
+ */
+async function lockComment(transaction: Transaction, actorId: string, key: string, commentId: string) {
+  const owned = await findOwnedCard(transaction, actorId, key)
+  if (!owned) throw new CommentNotFoundError()
+  const [found] = await transaction.select({
+    authorId: cardComment.authorId,
+    latestVersion: cardComment.latestVersion,
+    deletedAt: cardComment.deletedAt
+  })
+    .from(cardComment)
+    .where(and(eq(cardComment.id, commentId), eq(cardComment.cardId, owned.id)))
+    .for('update')
+  if (!found) throw new CommentNotFoundError()
+  if (found.deletedAt) throw new CommentDeletedError()
+  // ponytail: owner = administrator until project roles exist; then look up the actor's role here.
+  return { ...found, cardId: owned.id, projectId: owned.projectId, key, isAdministrator: true }
+}
+
+async function respond(transaction: Transaction, commentId: string) {
+  const [row] = await selectComments(transaction).where(eq(cardComment.id, commentId))
+  return toCommentResponse(row!)
+}
+
+/** Appends a version to the actor's own comment, with a comment.updated event, in one transaction. */
+export async function editComment(database: Pick<Database, 'transaction'>, actorId: string, key: string, commentId: string, body: string) {
+  return database.transaction(async (transaction) => {
+    const found = await lockComment(transaction, actorId, key, commentId)
+    // Authors only: administrators may delete someone else's comment but never put words in it.
+    if (found.authorId !== actorId) throw new CommentForbiddenError('edit')
+
+    const version = found.latestVersion + 1
+    const [created] = await transaction.insert(cardCommentVersion)
+      .values({ commentId, version, body, editorId: actorId })
+      .returning({ createdAt: cardCommentVersion.createdAt })
+    await transaction.update(cardComment).set({ latestVersion: version }).where(eq(cardComment.id, commentId))
+    await transaction.insert(domainEvent).values(commentUpdatedEventSchema.parse({
+      id: randomUUID(),
+      type: 'comment.updated',
+      version: 1,
+      actorId,
+      projectId: found.projectId,
+      aggregateType: 'card_comment',
+      aggregateId: commentId,
+      payload: { cardId: found.cardId, key: found.key, version },
+      occurredAt: created!.createdAt
+    }))
+    return respond(transaction, commentId)
+  })
+}
+
+/** Soft-deletes a comment, keeping its versions, with a comment.deleted event, in one transaction. */
+export async function deleteComment(database: Pick<Database, 'transaction'>, actorId: string, key: string, commentId: string) {
+  return database.transaction(async (transaction) => {
+    const found = await lockComment(transaction, actorId, key, commentId)
+    if (found.authorId !== actorId && !found.isAdministrator) throw new CommentForbiddenError('delete')
+
+    const [deleted] = await transaction.update(cardComment)
+      .set({ deletedAt: sql`now()`, deletedById: actorId })
+      .where(eq(cardComment.id, commentId))
+      .returning({ deletedAt: cardComment.deletedAt })
+    await transaction.insert(domainEvent).values(commentDeletedEventSchema.parse({
+      id: randomUUID(),
+      type: 'comment.deleted',
+      version: 1,
+      actorId,
+      projectId: found.projectId,
+      aggregateType: 'card_comment',
+      aggregateId: commentId,
+      payload: { cardId: found.cardId, key: found.key },
+      occurredAt: deleted!.deletedAt
+    }))
+    return respond(transaction, commentId)
+  })
+}
