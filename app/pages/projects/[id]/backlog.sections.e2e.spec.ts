@@ -328,7 +328,7 @@ describe('backlog sections and layout', async () => {
       )
     ).toEqual([`${prefix}-3: Refined work, In progress`])
 
-    await inbox.getByRole('button', { name: 'Create issue in Inbox' }).click()
+    await inbox.getByRole('button', { name: 'Add issue to Inbox' }).click()
     await page.getByLabel('Title').fill('Inline card')
     await page.getByLabel('Title').press('Enter')
 

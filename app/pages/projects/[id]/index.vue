@@ -509,7 +509,7 @@ async function addCreatedCard(card: CardResponse) {
               <template #card>
                 <NuxtLink
                   :to="`/cards/${nextReady.key}`"
-                  class="text-primary hover:text-highlighted"
+                  class="text-primary underline underline-offset-2 hover:text-highlighted"
                   data-overview-next
                 >
                   {{ nextReady.key }} {{ nextReady.title }}

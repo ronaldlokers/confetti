@@ -284,7 +284,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
           <template #section>
             <NuxtLink
               :to="`/projects/${projectId}/backlog`"
-              class="text-primary underline-offset-2 hover:underline"
+              class="text-primary underline underline-offset-2 hover:text-highlighted"
             >
               {{ store.sectionName(pinnedSectionKey ?? store.boardSectionKey) }}
             </NuxtLink>

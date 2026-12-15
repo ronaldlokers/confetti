@@ -112,6 +112,7 @@
   },
   "navigation": {
     "main": "Main navigation",
+    "sidebar": "Sidebar",
     "open": "Open navigation",
     "close": "Close navigation",
     "drawer": "Navigation",
@@ -317,7 +318,7 @@
       "createError": "We couldn't create the epic. Try again.",
       "assignError": "We couldn't change the epic. Try again.",
       "none": "No epic",
-      "change": "Change epic",
+      "change": "{epic}: change epic",
       "open": "Open {key}",
       "issues": {
         "heading": "Issues",
@@ -440,7 +441,7 @@
         "collapse": "Collapse {section}",
         "expand": "Expand {section}"
       },
-      "changeStatus": "Change the status of {key}",
+      "changeStatus": "{status}: change the status of {key}",
       "confirmTitle": "Confirm title",
       "cancelTitleEditing": "Cancel title editing",
       "reorder": "Reorder {key}",
@@ -482,8 +483,8 @@
       "cancelTitleEditing": "Cancel title editing",
       "confirmDescription": "Save",
       "cancelDescriptionEditing": "Cancel",
-      "changeStatus": "Change the status of {key}",
-      "changeBacklogSection": "Change the backlog section of {key}",
+      "changeStatus": "{status}: change the status of {key}",
+      "changeBacklogSection": "{section}: change the backlog section of {key}",
       "move": "Move {key}",
       "moveTop": "Move to top",
       "moveUp": "Move up",
@@ -569,7 +570,7 @@
       "submit": "Create card",
       "inlineCreate": {
         "label": "Add issue",
-        "ariaLabel": "Create issue in {section}",
+        "ariaLabel": "Add issue to {section}",
         "placeholder": "What needs to be done?",
         "add": "add"
       },

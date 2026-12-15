@@ -275,7 +275,7 @@ async function remove(task: CardSummaryResponse) {
           <button
             type="button"
             class="-m-1 grid size-6 shrink-0 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-primary"
-            :aria-label="$t('cards.detail.changeStatus', { key: task.key })"
+            :aria-label="$t('cards.detail.changeStatus', { key: task.key, status: $t(`cards.detail.status.${task.status}`) })"
             :data-task-status="task.status"
             @click.stop
           >

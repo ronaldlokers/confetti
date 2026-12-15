@@ -8,7 +8,8 @@ import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup
 import { seedCardPage } from '~~/test/helpers/card-page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 
-const prefix = uniquePrefix()
+// No E: the search for 'e' below must match titles only, never the key.
+const prefix = uniquePrefix().replaceAll('E', 'X')
 
 let rows: CreatedRows = {}
 

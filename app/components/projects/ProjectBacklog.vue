@@ -277,7 +277,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
       :class="sprintMode ? 'mb-3 -mt-2 md:mt-0 md:mb-4' : 'mb-3'"
     >
       <label
-        class="me-auto flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[9px] border border-default bg-elevated px-2.5 text-[13px] text-dimmed focus-within:border-primary md:h-[34px] md:max-w-80"
+        class="me-auto flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[9px] border border-default bg-elevated px-2.5 text-[13px] text-dimmed focus-within:border-primary focus-within:ring-1 focus-within:ring-primary md:h-[34px] md:max-w-80"
       >
         <UIcon
           name="i-tabler-search"
@@ -409,7 +409,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 :id="`backlog-${section}`"
                 class="sr-only"
                 role="heading"
-                aria-level="3"
+                aria-level="2"
               >
                 {{ sectionLabel(section) }}
               </span>
@@ -444,7 +444,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 class="font-semibold wrap-anywhere text-highlighted"
                 :class="sprintMode ? 'text-sm' : 'text-[13px]'"
                 role="heading"
-                aria-level="3"
+                aria-level="2"
               >
                 {{ sectionLabel(section) }}
               </span>
@@ -732,7 +732,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                       >
                         <button
                           type="button"
-                          :aria-label="$t('cards.backlog.changeStatus', { key: row.original.key })"
+                          :aria-label="$t('cards.backlog.changeStatus', { key: row.original.key, status: $t(`cards.detail.status.${row.original.status}`) })"
                           class="box-content inline-flex h-[22px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary"
                           :class="[STATUS_PILL[row.original.status], { 'opacity-60': updatingCardKey === row.original.key, 'max-md:px-0': sprintMode }]"
                           :data-status-pill="row.original.status"
@@ -809,6 +809,9 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
           role="separator"
           aria-orientation="horizontal"
           tabindex="0"
+          aria-valuemin="0"
+          :aria-valuenow="cardsBySection[section]!.length"
+          :aria-valuemax="cardsBySection[section]!.length + cardsBySection[sectionOrder[sectionIndex + 1]!]!.length"
           :aria-disabled="query ? true : undefined"
           :title="query ? $t('cards.backlog.search.reorderReason') : undefined"
           :aria-describedby="query ? 'backlog-search-reason' : 'backlog-boundary-hint'"
