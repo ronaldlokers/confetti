@@ -20,21 +20,66 @@ registerCleanup(() => {
   return taken
 })
 
+type ColorScheme = 'light' | 'dark'
+const colorSchemes: ColorScheme[] = ['light', 'dark']
+
 const axePath = createRequire(import.meta.url).resolve('axe-core')
 
-// Axe's WCAG 2.1 A/AA and best-practice rules, as "rule: selector" lines. Colour contrast is CF-131's audit.
+// Axe's WCAG 2.1 A/AA and best-practice rules, colour contrast included, as "rule: selector" lines.
 async function violations(page: E2ePage) {
   await page.addScriptTag({ path: axePath })
   const result = await page.evaluate(() => (window as unknown as { axe: { run: (context: Document, options: object) => Promise<AxeResults> } }).axe.run(document, {
-    runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'],
-    rules: { 'color-contrast': { enabled: false } }
+    runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']
   }))
   return result.violations.flatMap(violation => violation.nodes.map(node => `${violation.id}: ${node.target.join(' ')}`))
 }
 
+// Colour pairs axe cannot see: non-text contrast (focus ring, status icons), and states not on screen at rest
+// (selected rows, hovered and pressed buttons). [foreground, background, minimum ratio] as CSS colours.
+const SURFACES = ['--ui-bg', '--ui-bg-muted', '--ui-bg-elevated', '--ui-bg-accented', '--cf-tint']
+const TOKEN_PAIRS: [string, string, number][] = [
+  // Text on every surface; on a selected row (--cf-tint) the dimmed key reads as muted, see theme.css.
+  ...['--ui-text', '--ui-text-muted', '--ui-primary', '--ui-error', '--ui-warning', '--cf-progress']
+    .flatMap(text => SURFACES.map((surface): [string, string, number] => [text, surface, 4.5])),
+  ...SURFACES.slice(0, 4).map((surface): [string, string, number] => ['--ui-text-dimmed', surface, 4.5]),
+  // Labels on solid fills: buttons in every state, the done pill, the in-progress pill, the keycap on a button.
+  ...['--cf-button', '--cf-button-hover', '--cf-button-active', '--cf-done']
+    .map((fill): [string, string, number] => ['--cf-on-solid', fill, 4.5]),
+  ['--cf-progress', '--cf-progress-soft', 4.5],
+  ['--cf-keycap-label', '--cf-keycap', 4.5],
+  // Focus ring and the done status icon need 3:1 against what they sit on.
+  ...SURFACES.map((surface): [string, string, number] => ['--cf-ring', surface, 3]),
+  ...SURFACES.slice(0, 4).map((surface): [string, string, number] => ['--cf-done', surface, 3])
+]
+
+// Contrast ratios below the minimum, as "foreground on background: ratio" lines, resolved by the browser (color-mix included).
+async function lowContrastPairs(page: E2ePage) {
+  return page.evaluate((pairs) => {
+    const probe = document.body.appendChild(document.createElement('span'))
+    const rgb = (variable: string) => {
+      probe.style.color = `var(${variable})`
+      const color = getComputedStyle(probe).color
+      const numbers = color.match(/[\d.]+/g)!.map(Number)
+      // Chrome gives color-mix() results as color(srgb r g b) with 0 to 1 channels.
+      return color.startsWith('color(') ? numbers.slice(0, 3) : numbers.slice(0, 3).map(channel => channel / 255)
+    }
+    const luminance = (variable: string) => {
+      const [r, g, b] = rgb(variable).map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+    }
+    const low = pairs.flatMap(([foreground, background, minimum]) => {
+      const [light, dark] = [luminance(foreground), luminance(background)].sort((a, b) => b - a)
+      const ratio = (light! + 0.05) / (dark! + 0.05)
+      return ratio < minimum ? [`${foreground} on ${background}: ${ratio.toFixed(2)}`] : []
+    })
+    probe.remove()
+    return low
+  }, TOKEN_PAIRS)
+}
+
 // A project with an epic, an issue in it with a task, and an issue in progress: CF-1 to CF-4.
-async function seedProject() {
-  const { page, projectId } = await seedCardPage(next => (rows = next), { prefix })
+async function seedProject(colorScheme: ColorScheme = 'light') {
+  const { page, projectId } = await seedCardPage(next => (rows = next), { prefix, context: { colorScheme } })
   const [epic] = await database.insert(card).values({
     projectId, number: 1, rank: 1, title: 'Epic one', type: 'epic', backlogSection: 'ready', status: 'todo'
   }).returning({ id: card.id })
@@ -52,15 +97,22 @@ async function seedProject() {
 describe('accessibility', async () => {
   await setupE2e()
 
-  test('the sign-in pages have no axe violations', async () => {
-    const page = await openPage('/login')
+  test.each(colorSchemes)('the sign-in pages have no axe violations in %s mode', async (colorScheme) => {
+    const page = await openPage('/login', { colorScheme })
     expect(await violations(page)).toEqual([])
     await page.goto(url('/register'), { waitUntil: 'hydration' })
     expect(await violations(page)).toEqual([])
   })
 
-  test('every signed-in V1 page has no axe violations', { timeout: 120_000 }, async () => {
-    const { page, projectId } = await seedProject()
+  test.each(colorSchemes)('the theme colours meet WCAG AA contrast in %s mode', async (colorScheme) => {
+    const page = await openPage('/login', { colorScheme })
+    expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(colorScheme === 'dark')
+    expect(await lowContrastPairs(page)).toEqual([])
+  })
+
+  test.each(colorSchemes)('every signed-in V1 page has no axe violations in %s mode', { timeout: 120_000 }, async (colorScheme) => {
+    const { page, projectId } = await seedProject(colorScheme)
+    expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(colorScheme === 'dark')
     const found: Record<string, string[]> = {}
     for (const path of [
       '/',
