@@ -134,6 +134,13 @@
       "when": 1797279877199,
       "tag": "0018_unique_project_prefix",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797300703518,
+      "tag": "0019_project_labels",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import { createDatabase } from '~~/server/database'
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
 import { domainEvent } from '~~/server/database/schema/domain-event'
+import { cardLabel, label } from '~~/server/database/schema/label'
 import { project } from '~~/server/database/schema/project'
 import { section } from '~~/server/database/schema/section'
 import { settleOpenPages } from '~~/test/helpers/page'
@@ -47,6 +48,9 @@ export function registerCleanup(take: () => CreatedRows) {
             userId ? eq(domainEvent.actorId, userId) : undefined
           ))
         if (projectId) {
+          // Replica mode skips foreign key cascades, so every project table is cleared by hand.
+          await transaction.delete(cardLabel).where(eq(cardLabel.projectId, projectId))
+          await transaction.delete(label).where(eq(label.projectId, projectId))
           await transaction.delete(card).where(eq(card.projectId, projectId))
           await transaction.delete(section).where(eq(section.projectId, projectId))
           await transaction.delete(project).where(eq(project.id, projectId))
