@@ -36,7 +36,7 @@
   --cf-tint: #36314f; /* Selection */
   --cf-progress: #92c4ff; /* Active */
   --cf-progress-soft: #203957; /* Active tint */
-  --cf-done: #347558; /* Done */
+  --cf-done: #3a7e60; /* Done: 3:1 on a card, 4.5:1 under white */
   --ui-border: #303137; /* Border */
   --ui-border-muted: #35363e; /* Card edge */
   --ui-border-accented: #4b4c58; /* Control */

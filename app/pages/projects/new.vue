@@ -197,7 +197,7 @@ async function createProject(event: FormSubmitEvent<Schema>) {
               />
               <span class="truncate text-muted">{{ $t('projects.create.previewFirst') }}</span>
             </div>
-            <div class="flex h-[42px] items-center gap-3 rounded-lg border border-dashed border-default px-3 opacity-75">
+            <div class="flex h-[42px] items-center gap-3 rounded-lg border border-dashed border-default px-3">
               <CardKey
                 :card-key="`${previewPrefix}-2`"
                 class="text-[13px]! font-semibold"
