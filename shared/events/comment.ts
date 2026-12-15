@@ -2,18 +2,37 @@ import { z } from 'zod'
 
 import { cardResponseSchema } from '../contracts/card'
 
-/** Identifiers only: the Markdown stays in card_comment_version. */
-export const commentCreatedEventSchema = z.strictObject({
+const commentEventBase = {
   id: z.uuid(),
-  type: z.literal('comment.created'),
   version: z.literal(1),
   actorId: z.string().min(1),
   projectId: z.uuid(),
   aggregateType: z.literal('card_comment'),
   aggregateId: z.uuid(),
-  payload: z.strictObject({
-    cardId: z.uuid(),
-    key: cardResponseSchema.shape.key
-  }),
   occurredAt: z.date()
+}
+
+const commentEventPayload = {
+  cardId: z.uuid(),
+  key: cardResponseSchema.shape.key
+}
+
+/** Identifiers only: the Markdown stays in card_comment_version. */
+export const commentCreatedEventSchema = z.strictObject({
+  ...commentEventBase,
+  type: z.literal('comment.created'),
+  payload: z.strictObject(commentEventPayload)
+})
+
+/** version names the card_comment_version the edit appended. */
+export const commentUpdatedEventSchema = z.strictObject({
+  ...commentEventBase,
+  type: z.literal('comment.updated'),
+  payload: z.strictObject({ ...commentEventPayload, version: z.int().min(2) })
+})
+
+export const commentDeletedEventSchema = z.strictObject({
+  ...commentEventBase,
+  type: z.literal('comment.deleted'),
+  payload: z.strictObject(commentEventPayload)
 })
