@@ -4,6 +4,7 @@ import { url } from '@nuxt/test-utils/e2e'
 import type { AxeResults } from 'axe-core'
 import { describe, expect, test } from 'vitest'
 
+import { LABEL_COLORS } from '~~/shared/constants/project'
 import { card } from '~~/server/database/schema/card'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { setupE2e } from '~~/test/e2e'
@@ -49,7 +50,11 @@ const TOKEN_PAIRS: [string, string, number][] = [
   ['--cf-keycap-label', '--cf-keycap', 4.5],
   // Focus ring and the done status icon need 3:1 against what they sit on.
   ...SURFACES.map((surface): [string, string, number] => ['--cf-ring', surface, 3]),
-  ...SURFACES.slice(0, 4).map((surface): [string, string, number] => ['--cf-done', surface, 3])
+  ...SURFACES.slice(0, 4).map((surface): [string, string, number] => ['--cf-done', surface, 3]),
+  // Label and epic swatches are markers beside their name: 3:1 on every surface, the selected row (--cf-tint) included.
+  // A hovered row (--cf-wash, half the tint) lies between its surface and the tint, so it passes when both do.
+  // An epic's progress bar fills its track (--ui-border) with the swatch.
+  ...LABEL_COLORS.flatMap(color => [...SURFACES, '--ui-border'].map((surface): [string, string, number] => [`--swatch-${color}`, surface, 3]))
 ]
 
 // Contrast ratios below the minimum, as "foreground on background: ratio" lines, resolved by the browser (color-mix included).
@@ -75,6 +80,41 @@ async function lowContrastPairs(page: E2ePage) {
     probe.remove()
     return low
   }, TOKEN_PAIRS)
+}
+
+// Swatches as the page renders them, against the colour actually behind each one (translucent layers composited):
+// how many were checked, and "colour on backdrop: ratio" lines below 3:1.
+async function swatchContrast(page: E2ePage) {
+  return page.evaluate(() => {
+    const parse = (color: string) => {
+      const numbers = color.match(/[\d.]+/g)!.map(Number)
+      // Chrome gives color-mix() results as color(srgb r g b / a) with 0 to 1 channels.
+      const rgb = color.startsWith('color(') ? numbers.slice(0, 3).map(channel => channel * 255) : numbers.slice(0, 3)
+      return { rgb, alpha: numbers[3] ?? 1 }
+    }
+    const backdrop = (element: Element) => {
+      const layers = []
+      for (let node = element.parentElement; node; node = node.parentElement) {
+        const layer = parse(getComputedStyle(node).backgroundColor)
+        if (layer.alpha > 0) layers.unshift(layer)
+        if (layer.alpha >= 1) break
+      }
+      // The browser canvas is white when nothing is opaque.
+      return layers.reduce((under, { rgb, alpha }) => rgb.map((channel, index) => channel * alpha + under[index]! * (1 - alpha)), [255, 255, 255])
+    }
+    const luminance = (rgb: number[]) => {
+      const [r, g, b] = rgb.map(channel => channel / 255).map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+    }
+    const swatches = [...document.querySelectorAll<HTMLElement>('[style*="--swatch-"]')]
+    const low = swatches.flatMap((swatch) => {
+      const under = backdrop(swatch)
+      const [light, dark] = [luminance(parse(getComputedStyle(swatch).backgroundColor).rgb), luminance(under)].sort((a, b) => b - a)
+      const ratio = (light! + 0.05) / (dark! + 0.05)
+      return ratio < 3 ? [`${swatch.style.backgroundColor} on rgb(${under.map(Math.round).join(', ')}): ${ratio.toFixed(2)}`] : []
+    })
+    return { checked: swatches.length, low }
+  })
 }
 
 // A project with an epic, an issue in it with a task, and an issue in progress: CF-1 to CF-4.
@@ -114,6 +154,9 @@ describe('accessibility', async () => {
     const { page, projectId } = await seedProject(colorScheme)
     expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(colorScheme === 'dark')
     const found: Record<string, string[]> = {}
+    const swatches: Record<string, { checked: number, low: string[] }> = {}
+    // The pages that show the epic's colour load it after hydration: wait for it, so the swatch check has something to measure.
+    const withSwatches = [`/projects/${projectId}`, `/projects/${projectId}/backlog`, `/projects/${projectId}/board`, `/projects/${projectId}/epics`, `/cards/${prefix}-2`]
     for (const path of [
       '/',
       `/projects/${projectId}`,
@@ -128,9 +171,14 @@ describe('accessibility', async () => {
       '/no-such-page'
     ]) {
       await page.goto(url(path), { waitUntil: 'hydration' })
+      if (withSwatches.includes(path)) {
+        await expect.poll(() => page.locator('[style*="--swatch-"]').count(), { message: path }).toBeGreaterThan(0)
+      }
       found[path] = await violations(page)
+      swatches[path] = await swatchContrast(page)
     }
     expect(found).toEqual(Object.fromEntries(Object.keys(found).map(path => [path, []])))
+    expect(Object.values(swatches).flatMap(({ low }) => low)).toEqual([])
 
     // Backlog sections sit right under the page's h1.
     await page.goto(url(`/projects/${projectId}/backlog`), { waitUntil: 'hydration' })

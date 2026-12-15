@@ -104,7 +104,7 @@ describe('project overview', { timeout: 90000 }, async () => {
     await expect.poll(() => epics.count()).toBe(2)
     expect(await text(epics.nth(0))).toBe('Board workflow 1/4')
     expect(await text(epics.nth(1))).toBe('Empty epic 0/0')
-    expect(await epics.nth(0).locator('[data-epic-dot]').evaluate(dot => getComputedStyle(dot).backgroundColor)).toBe(await themeColor(page, '--epic-2'))
+    expect(await epics.nth(0).locator('[data-epic-dot]').evaluate(dot => getComputedStyle(dot).backgroundColor)).toBe(await themeColor(page, '--swatch-orange'))
     expect(await epics.nth(0).getByRole('img').getAttribute('aria-label')).toBe('1 of 4 issues done')
 
     const cards = page.locator('[data-overview-card]')
@@ -345,7 +345,7 @@ describe('project overview', { timeout: 90000 }, async () => {
         `${prefix}-6 Done D ${label(11)}`
       ])
       expect(await rows.nth(0).getByRole('link').getAttribute('href')).toBe(`/cards/${prefix}-2`)
-      expect(await rows.nth(0).locator('span.rounded-full').evaluate(dot => getComputedStyle(dot).backgroundColor)).toBe(await themeColor(page, '--epic-2'))
+      expect(await rows.nth(0).locator('span.rounded-full').evaluate(dot => getComputedStyle(dot).backgroundColor)).toBe(await themeColor(page, '--swatch-orange'))
     })
 
     test('stacks health, in progress and recently done on the right of the timeline, throughput above the epics', async () => {

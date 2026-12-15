@@ -69,7 +69,7 @@ test('stores a label with the neutral colour by default', async () => {
 
   const created = await createLabel(projectId)
 
-  expect(created).toMatchObject({ projectId, name: 'Bug', color: 'neutral', archivedAt: null })
+  expect(created).toMatchObject({ projectId, name: 'Bug', color: 'slate', archivedAt: null })
 })
 
 test('accepts every palette colour', async () => {
@@ -81,8 +81,8 @@ test('accepts every palette colour', async () => {
 })
 
 test.each([
-  { name: ' ', color: 'neutral' },
-  { name: 'x'.repeat(LABEL_NAME_MAX_LENGTH + 1), color: 'neutral' },
+  { name: ' ', color: 'slate' },
+  { name: 'x'.repeat(LABEL_NAME_MAX_LENGTH + 1), color: 'slate' },
   { name: 'Unknown colour', color: 'mauve' }
 ])('rejects invalid label values ($name.length chars, $color)', async ({ name, color }) => {
   const projectId = await createProject()

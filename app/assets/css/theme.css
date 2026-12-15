@@ -48,6 +48,20 @@
   --ui-error: #fda4af; /* Validation and destructive actions */
 }
 
+/* Swatches for dark mode, see the light ones below. */
+:root.dark {
+  --swatch-blue: #4aa5f0;
+  --swatch-orange: #fea75f;
+  --swatch-lime: #b5c654;
+  --swatch-purple: #9d7ddc;
+  --swatch-pink: #ef8fd0;
+  --swatch-teal: #0bcdaf;
+  --swatch-amber: #ae8113;
+  --swatch-slate: #b0bfd5;
+  --swatch-red: #de7064;
+  --swatch-green: #64a248;
+}
+
 /* Shared roles follow the current mode. */
 :root {
   --ui-text-highlighted: var(--ui-text);
@@ -64,15 +78,19 @@
   --cf-button-hover: color-mix(in srgb, var(--cf-button), black 12%);
   --cf-button-active: color-mix(in srgb, var(--cf-button), black 20%);
 
-  /* Epic markers, indexed by issue number. The first four are the preview dots. */
-  --epic-1: #4985ac;
-  --epic-2: #ce7950;
-  --epic-3: #82835e;
-  --epic-4: #9773a5;
-  --epic-5: #ba6388;
-  --epic-6: #398880;
-  --epic-7: #ab873e;
-  --epic-8: #78849b;
+  /* Label and epic swatches, named as in LABEL_COLORS: darker here, lighter in dark mode. Each is at least 3:1 on every
+     surface of its mode, selected and hovered rows and the progress track included; lightness and strength vary so
+     they stay easy to tell apart. */
+  --swatch-blue: #2c7ac6;
+  --swatch-orange: #b96408;
+  --swatch-lime: #7a8200;
+  --swatch-purple: #896cc9;
+  --swatch-pink: #8c3471;
+  --swatch-teal: #0d8775;
+  --swatch-amber: #725603;
+  --swatch-slate: #4a5a6b;
+  --swatch-red: #932c21;
+  --swatch-green: #2a731c;
 
   /* Stable backgrounds for activity initials. */
   --avatar-1: linear-gradient(120deg, #0e7490, var(--cf-button));
@@ -103,8 +121,8 @@
   --color-done: var(--cf-done);
   --color-track: var(--ui-border);
   /* Decorative confetti and timeline marker */
-  --color-spark: var(--epic-2);
-  --color-dot: var(--epic-1);
-  --color-ribbon: var(--epic-4);
-  --background-image-celebration: linear-gradient(120deg, var(--epic-4), var(--epic-2), var(--epic-1));
+  --color-spark: var(--swatch-orange);
+  --color-dot: var(--swatch-blue);
+  --color-ribbon: var(--swatch-purple);
+  --background-image-celebration: linear-gradient(120deg, var(--swatch-purple), var(--swatch-orange), var(--swatch-blue));
 }

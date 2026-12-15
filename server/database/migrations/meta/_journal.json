@@ -141,6 +141,13 @@
       "when": 1797300703518,
       "tag": "0019_project_labels",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797349436698,
+      "tag": "0020_label_palette",
+      "breakpoints": true
     }
   ]
 }
