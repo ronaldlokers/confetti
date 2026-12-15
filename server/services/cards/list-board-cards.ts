@@ -3,10 +3,11 @@ import { alias } from 'drizzle-orm/pg-core'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
+import { cardLabel, label } from '#server/database/schema/label'
 import { project } from '#server/database/schema/project'
 import { section } from '#server/database/schema/section'
 import { BOARD_DONE_RECENT_DAYS } from '#shared/constants/card'
-import type { BoardDoneFilter } from '#shared/contracts/card'
+import type { BoardDoneFilter, CardLabelResponse } from '#shared/contracts/card'
 import { statusEvents } from '../projects/status-events'
 
 type CardDatabase = Pick<Database, 'select'>
@@ -44,9 +45,17 @@ export async function listBoardCards(
     order by s.occurred_at desc, s.id desc limit 1) end`
   const cutoff = new Date(now.getTime() - BOARD_DONE_RECENT_DAYS * 86_400_000)
 
+  // Each card's labels, active and archived, by name ignoring case (as in get-card): one correlated lookup in
+  // the same query, so no request per card.
+  const labels = sql<CardLabelResponse[]>`coalesce((
+    select json_agg(json_build_object('id', ${label.id}, 'name', ${label.name}, 'color', ${label.color},
+      'archived', ${label.archivedAt} is not null) order by lower(${label.name}), ${label.id})
+    from ${cardLabel} inner join ${label} on ${label.id} = ${cardLabel.labelId}
+    where ${cardLabel.cardId} = ${card.id} and ${cardLabel.projectId} = ${card.projectId}), '[]'::json)`
+
   const epic = alias(card, 'epic')
   const cards = await database
-    .select({ ...getTableColumns(card), completedAt, epic: { number: epic.number, title: epic.title } })
+    .select({ ...getTableColumns(card), completedAt, labels, epic: { number: epic.number, title: epic.title } })
     .from(card)
     .leftJoin(epic, and(eq(epic.id, card.epicId), eq(epic.projectId, card.projectId), eq(epic.type, 'epic')))
     .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), eq(card.backlogSection, feedKey),

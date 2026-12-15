@@ -710,7 +710,10 @@
       "created": "Created label {name} and added it",
       "archivedName": "{name} is archived. Restore it in {settings}.",
       "settingsLink": "Settings › Labels",
-      "tooLong": "Names can be at most {max} characters."
+      "tooLong": "Names can be at most {max} characters.",
+      "onCard": "Labels:",
+      "archivedOnCard": "(archived)",
+      "more": "1 more label: {names} | {count} more labels: {names}"
     }
   },
   "auth": {

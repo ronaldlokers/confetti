@@ -183,7 +183,8 @@ export const useProjectStore = defineStore('project', () => {
       createdAt: card.createdAt,
       updatedAt: card.updatedAt,
       ...('tasks' in card ? { hasSubtasks: card.tasks.length > 0 } : {}),
-      ...('epic' in card ? { epic: card.epic } : {})
+      ...('epic' in card ? { epic: card.epic } : {}),
+      ...('labels' in card ? { labels: card.labels } : {})
     }
     const index = cards.value.findIndex(item => item.id === card.id)
     const boardIndex = boardCards.value.findIndex(item => item.id === card.id)
@@ -562,6 +563,8 @@ export const useProjectStore = defineStore('project', () => {
       if (add) labels.push(label)
       labels.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
       details.value = { ...details.value, [key]: { ...current, labels } }
+      // The board card shows the same labels, so a change in the card panel shows there at once.
+      boardCards.value = boardCards.value.map(item => item.key === key ? { ...item, labels } : item)
     }
     update(assigned)
     try {
