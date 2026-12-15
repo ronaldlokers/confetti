@@ -205,7 +205,7 @@ test('with labels, keeps the cards carrying any of them, archived labels too', a
       { projectId, cardId: cardId(3), labelId: old!.id }
     ])
     const filtered = async (labelIds: string[]) =>
-      (await listBoardCards(transaction, projectId, ownerId, 'recent', now, labelIds))!.map(item => item.key)
+      (await listBoardCards(transaction, projectId, ownerId, 'recent', now, { label: labelIds }))!.map(item => item.key)
 
     expect(await filtered([ui!.id, api!.id])).toEqual(['CF-1', 'CF-2'])
     expect(await filtered([old!.id])).toEqual(['CF-3'])

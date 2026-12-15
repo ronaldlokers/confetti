@@ -43,18 +43,23 @@ export const moveTaskSchema = z.strictObject({
   beforeTaskKey: cardKeySchema.nullable()
 })
 
-// `recent`: Done holds only cards finished lately; `all` adds the older ones.
-// `?label=<id>&label=<id>`: cards carrying any of these labels. One value arrives as a string, several as an array.
-const labelFilterSchema = z.preprocess(
+// A repeatable query value: one arrives as a string, several as an array.
+const repeatable = <T extends z.ZodType>(item: T) => z.preprocess(
   value => value === undefined ? [] : [value].flat(),
-  z.array(z.uuid()).max(50)
+  z.array(item).max(50)
 )
 
+// `?label=<id>`, `?epic=<key>`, `?status=<status>`, each repeatable: cards with any of the values of each filter.
 /** Query of GET /cards (the backlog). */
-export const cardListQuerySchema = z.strictObject({ label: labelFilterSchema })
+export const cardListQuerySchema = z.strictObject({
+  label: repeatable(z.uuid()),
+  epic: repeatable(cardKeySchema),
+  status: repeatable(cardStatusSchema)
+})
 
-/** Query of GET /board/cards. */
-export const boardCardsQuerySchema = cardListQuerySchema.extend({
+/** Query of GET /board/cards: the board's columns are the statuses, so no status filter. `recent`: Done holds only
+ * cards finished lately; `all` adds the older ones. */
+export const boardCardsQuerySchema = cardListQuerySchema.omit({ status: true }).extend({
   done: z.enum(['recent', 'all']).default('recent')
 })
 

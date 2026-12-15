@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 
+import { CARD_STATUSES } from '#shared/constants/card'
 import { useProjectStore } from '~/stores/project'
 import { filterBacklogSections, matchesBacklogSearch } from '~/utils/backlog'
 
@@ -75,22 +76,24 @@ const search = ref('')
 const searchInput = ref<HTMLInputElement>()
 // Filtering is client-side and instant over the loaded cards, so there is no debounce. It never touches ranks.
 const query = computed(() => search.value.trim())
-// Labels filter the same loaded cards; the server query can filter too (`?label=`), for API clients.
-const labelFilter = useLabelFilter(props.projectId)
-const filtering = computed(() => !!query.value || labelFilter.active.value)
+// Labels, epics and statuses filter the same loaded cards; the server query can filter too, for API clients.
+const cardFilter = useCardFilters(props.projectId)
+// The backlog holds no done cards, so done is no filter here.
+const backlogStatuses = CARD_STATUSES.filter(status => status !== 'done')
+const filtering = computed(() => !!query.value || cardFilter.active.value)
 const reorderReason = computed(() => t(query.value ? 'cards.backlog.search.reorderReason' : 'cards.filters.reorderReason'))
 const visibleCards = computed(() => {
   const searched = filterBacklogSections(cardsBySection.value, query.value)
-  if (!labelFilter.active.value) return searched
-  return Object.fromEntries(Object.entries(searched).map(([section, cards]) => [section, cards.filter(labelFilter.matches)]))
+  if (!cardFilter.active.value) return searched
+  return Object.fromEntries(Object.entries(searched).map(([section, cards]) => [section, cards.filter(cardFilter.matches)]))
 })
 const count = (sections: Record<string, unknown[]>) => Object.values(sections).reduce((sum, items) => sum + items.length, 0)
 const matchCount = computed(() => count(visibleCards.value))
 const totalCount = computed(() => count(cardsBySection.value))
-// While labels filter, a section without a matching card is hidden.
-const showSection = (section: string) => !labelFilter.active.value || !!visibleCards.value[section]?.length
+// While filters are set, a section without a matching card is hidden.
+const showSection = (section: string) => !cardFilter.active.value || !!visibleCards.value[section]?.length
 const allKeys = computed(() => Object.values(cardsBySection.value).flat().map(card => card.key))
-// A card created while filtering that the search or labels would hide clears them, so it does not vanish.
+// A card created while filtering that the search or filters would hide clears them, so it does not vanish.
 // The first load is not a creation: a search typed before the cards arrive must survive it.
 watch(allKeys, (keys, before) => {
   if (!filtering.value || !before.length || backlogLoading.value) return
@@ -98,7 +101,7 @@ watch(allKeys, (keys, before) => {
   const created = Object.values(cardsBySection.value).flat().find(card => !known.has(card.key) && keys.includes(card.key))
   if (!created) return
   if (!matchesBacklogSearch(created, query.value)) search.value = ''
-  if (!labelFilter.matches(created)) void labelFilter.clear()
+  if (!cardFilter.matches(created)) void cardFilter.clear()
 })
 function focusSearch() {
   searchInput.value?.focus()
@@ -329,9 +332,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
           aria-hidden="true"
         />
       </label>
-      <ProjectsProjectLabelFilter
+      <ProjectsProjectCardFilter
         class="me-auto"
         :project-id="projectId"
+        :statuses="backlogStatuses"
       />
       <UButton
         v-if="sprintMode || projectStore.hasPastSprints"
@@ -347,7 +351,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
       <ProjectsProjectSectionAdd :project-id="props.projectId" />
     </div>
     <ProjectsProjectFilterSummary
-      v-if="labelFilter.active.value && !backlogLoading && !backlogError"
+      v-if="cardFilter.active.value && !backlogLoading && !backlogError"
       :project-id="projectId"
       :shown="matchCount"
       :total="totalCount"
@@ -364,12 +368,15 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
       class="flex flex-col items-center gap-3 py-8 text-center text-sm text-muted"
       data-search-empty
     >
-      <template v-if="labelFilter.active.value">
+      <template v-if="cardFilter.active.value">
         <p class="font-semibold text-highlighted">
           {{ $t('cards.filters.noMatchTitle') }}
         </p>
-        <p v-if="!query">
-          {{ $t('cards.filters.noMatchBacklog', { names: labelFilter.selected.value.map(label => label.name).join(', ') }, labelFilter.selected.value.length) }}
+        <p v-if="!query && (cardFilter.epicKeys.value.length || cardFilter.statuses.value.length)">
+          {{ $t('cards.filters.noMatchFilters') }}
+        </p>
+        <p v-else-if="!query">
+          {{ $t('cards.filters.noMatchBacklog', { names: cardFilter.selected.value.map(label => label.name).join(', ') }, cardFilter.selected.value.length) }}
         </p>
       </template>
       <p v-else>
@@ -387,12 +394,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
           {{ $t('cards.backlog.search.clearAction') }}
         </UButton>
         <UButton
-          v-if="labelFilter.active.value"
+          v-if="cardFilter.active.value"
           color="neutral"
           variant="outline"
           size="sm"
           data-filter-clear-all
-          @click="labelFilter.clear()"
+          @click="cardFilter.clear()"
         >
           {{ $t('cards.filters.clear') }}
         </UButton>
@@ -511,7 +518,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 v-else-if="projectStore.activeSprint?.key !== section"
                 class="text-xs font-normal tabular-nums text-dimmed"
               >
-                <template v-if="labelFilter.active.value">
+                <template v-if="cardFilter.active.value">
                   {{ $t(sprintMode ? 'cards.filters.sectionCardCount' : 'cards.filters.sectionCount', { shown: visibleCards[section]!.length, total: cardsBySection[section]!.length }) }}
                 </template>
                 <template v-else>
@@ -854,7 +861,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
         </section>
 
         <div
-          v-if="sectionIndex < sectionOrder.length - 1 && !labelFilter.active.value"
+          v-if="sectionIndex < sectionOrder.length - 1 && !cardFilter.active.value"
           class="group/divider flex items-center gap-2 rounded-md text-dimmed touch-none focus-visible:outline-2 focus-visible:outline-primary hover:text-primary focus-visible:text-primary [@media(pointer:coarse)]:hidden"
           :class="[sprintMode ? 'mx-2 h-8 max-md:hidden' : 'h-6', filtering ? 'cursor-not-allowed opacity-40' : 'cursor-ns-resize', { 'text-primary': isDraggingBoundary(section, sectionOrder[sectionIndex + 1]) }]"
           :data-active="isDraggingBoundary(section, sectionOrder[sectionIndex + 1])"

@@ -21,7 +21,7 @@ export default defineEventHandler(async (event) => {
     throw apiError(400, 'Invalid card list query')
   }
 
-  const cards = await listBacklogCards(useDatabase(), projectId.data, user.id, query.data.label)
+  const cards = await listBacklogCards(useDatabase(), projectId.data, user.id, query.data)
 
   if (!cards) {
     throw apiError(404, 'Project not found')

@@ -22,9 +22,9 @@ const keyboardMove = ref<KeyboardMove>()
 const keyboardResult = ref<string>()
 let resultTimer: ReturnType<typeof setTimeout> | undefined
 
-// Labels filter the loaded cards; moves and keyboard positions count among the cards shown.
-const labelFilter = useLabelFilter(props.projectId)
-const shownCards = computed(() => boardCards.value.filter(labelFilter.matches))
+// Labels and epics filter the loaded cards; moves and keyboard positions count among the cards shown.
+const cardFilter = useCardFilters(props.projectId)
+const shownCards = computed(() => boardCards.value.filter(cardFilter.matches))
 
 const othersIn = (status: CardStatus, key: string) => shownCards.value.filter(card => card.status === status && card.key !== key)
 
@@ -296,13 +296,13 @@ void store.loadBoard(props.projectId).catch(() => undefined)
           </template>
         </i18n-t>
       </template>
-      <ProjectsProjectLabelFilter
+      <ProjectsProjectCardFilter
         class="ms-auto"
         :project-id="projectId"
       />
     </div>
     <ProjectsProjectFilterSummary
-      v-if="labelFilter.active.value && boardLoaded && !boardLoading && !boardError && !noSprint"
+      v-if="cardFilter.active.value && boardLoaded && !boardLoading && !boardError && !noSprint"
       :project-id="projectId"
       :shown="shownCards.length"
       :total="boardCards.length"
@@ -485,7 +485,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
             v-if="!boardLoading && cardsByStatus[status].length === 0 && dropTarget?.status !== status && keyboardOrigin?.status !== status"
             class="px-2 py-4 text-sm text-muted"
           >
-            {{ labelFilter.active.value ? $t('cards.filters.noMatchColumn') : $t('projects.detail.boardEmpty') }}
+            {{ cardFilter.active.value ? $t('cards.filters.noMatchColumn') : $t('projects.detail.boardEmpty') }}
           </p>
         </div>
       </section>

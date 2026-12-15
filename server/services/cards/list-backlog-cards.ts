@@ -4,7 +4,7 @@ import { alias } from 'drizzle-orm/pg-core'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
-import { cardLabels, hasAnyLabel } from './card-label-sql'
+import { type CardFilters, cardFilters, cardLabels } from './card-filter-sql'
 
 type CardDatabase = Pick<Database, 'select'>
 
@@ -12,7 +12,7 @@ export async function listBacklogCards(
   database: CardDatabase,
   projectId: string,
   ownerId: string,
-  labelIds: string[] = []
+  filters: CardFilters = {}
 ) {
   const [ownedProject] = await database
     .select({ prefix: project.prefix })
@@ -37,7 +37,8 @@ export async function listBacklogCards(
     })
     .from(card)
     .leftJoin(epic, and(eq(epic.id, card.epicId), eq(epic.projectId, card.projectId), eq(epic.type, 'epic')))
-    .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), ne(card.status, 'done'), hasAnyLabel(labelIds)))
+    .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), ne(card.status, 'done'),
+      cardFilters(filters, ownedProject.prefix, epic.number)))
     .orderBy(asc(card.rank))
 
   return cards.map(({ epic, ...card }) => ({

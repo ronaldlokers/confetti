@@ -85,7 +85,7 @@ test('lists compact backlog cards for an owned project', async () => {
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString()
   }])
-  expect(listBacklogCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, [])
+  expect(listBacklogCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, { label: [], epic: [], status: [] })
 })
 
 test('returns an empty list for an owned project without unfinished cards', async () => {
@@ -100,23 +100,25 @@ test.each(['not-a-project-id', projectId])(
     await expect(handler(createEvent(id))).rejects.toMatchObject({ statusCode: 404 })
 
     if (id === projectId) {
-      expect(listBacklogCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, [])
+      expect(listBacklogCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, { label: [], epic: [], status: [] })
     } else {
       expect(listBacklogCards).not.toHaveBeenCalled()
     }
   }
 )
 
-test('passes one or several labels on to the service', async () => {
+test('passes one or several labels, epics and statuses on to the service', async () => {
   vi.mocked(listBacklogCards).mockResolvedValue([])
 
   await handler(createEvent(projectId, `?label=${labelId}`))
-  expect(listBacklogCards).toHaveBeenLastCalledWith(database, projectId, authenticatedUser.id, [labelId])
-  await handler(createEvent(projectId, `?label=${labelId}&label=${otherLabelId}`))
-  expect(listBacklogCards).toHaveBeenLastCalledWith(database, projectId, authenticatedUser.id, [labelId, otherLabelId])
+  expect(listBacklogCards).toHaveBeenLastCalledWith(database, projectId, authenticatedUser.id, { label: [labelId], epic: [], status: [] })
+  await handler(createEvent(projectId, `?label=${labelId}&label=${otherLabelId}&epic=CF-12&status=todo&status=in_progress`))
+  expect(listBacklogCards).toHaveBeenLastCalledWith(database, projectId, authenticatedUser.id, {
+    label: [labelId, otherLabelId], epic: ['CF-12'], status: ['todo', 'in_progress']
+  })
 })
 
-test.each(['?label=not-a-uuid', '?status=todo'])('rejects the query %s', async (query) => {
+test.each(['?label=not-a-uuid', '?epic=12', '?status=open', '?sort=title'])('rejects the query %s', async (query) => {
   await expect(handler(createEvent(projectId, query))).rejects.toMatchObject({ statusCode: 400 })
   expect(listBacklogCards).not.toHaveBeenCalled()
 })
