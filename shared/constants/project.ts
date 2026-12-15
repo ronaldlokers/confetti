@@ -12,3 +12,9 @@ export type SectionType = (typeof SECTION_TYPES)[number]
 // Only sprint sections have a state. Starting and completing them come with the cards that add those buttons.
 export const SPRINT_STATES = ['planned', 'active', 'completed'] as const
 export type SprintState = (typeof SPRINT_STATES)[number]
+
+// Named label colours; the UI maps each to a Nuxt UI colour. A label starts neutral.
+export const LABEL_COLORS = ['neutral', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'violet', 'pink'] as const
+export type LabelColor = (typeof LABEL_COLORS)[number]
+export const DEFAULT_LABEL_COLOR: LabelColor = 'neutral'
+export const LABEL_NAME_MAX_LENGTH = 50
