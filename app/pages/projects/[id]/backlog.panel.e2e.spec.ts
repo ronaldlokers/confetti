@@ -277,6 +277,8 @@ describe('backlog panel', async () => {
     const trigger = dialog.getByRole('button', { name: 'Change epic' })
     await expect.poll(() => trigger.textContent()).toContain('Launch plan')
     expect(await dialog.locator('select').count()).toBe(0)
+    // The trigger stays disabled while the epics load, and press(), unlike click(), does not wait for that.
+    await expect.poll(() => trigger.isEnabled()).toBe(true)
     await trigger.press('Enter')
     await expect.poll(() => page.getByRole('menuitemcheckbox', { name: `${prefix}-9 Launch plan` }).getAttribute('aria-checked')).toBe('true')
     await page.keyboard.press('Escape')
