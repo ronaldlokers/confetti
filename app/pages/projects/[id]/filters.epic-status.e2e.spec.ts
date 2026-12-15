@@ -76,7 +76,8 @@ describe('filter cards by epic and status', { timeout: 60_000 }, async () => {
 
     await reloadPage(page)
     expect(await backlogKeys(page)).toEqual(keys([2]))
-    expect(await chips(page)).toEqual(['Epic: Sprints', 'Status: In progress'])
+    // Epic titles load client-only after hydration; until then the chip shows the key.
+    await expect.poll(() => chips(page)).toEqual(['Epic: Sprints', 'Status: In progress'])
 
     await page.getByRole('button', { name: 'Remove filter Epic: Sprints' }).click()
     await expect.poll(() => backlogKeys(page)).toEqual(keys([2, 4]))

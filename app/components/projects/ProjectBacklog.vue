@@ -3,7 +3,8 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 
 import { CARD_STATUSES } from '#shared/constants/card'
 import { useProjectStore } from '~/stores/project'
-import { filterBacklogSections, matchesBacklogSearch } from '~/utils/backlog'
+import { BACKLOG_SORTS, filterBacklogSections, matchesBacklogSearch, sortBacklogSections } from '~/utils/backlog'
+import type { BacklogSort } from '~/utils/backlog'
 
 const props = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ select: [cardKey: string] }>()
@@ -81,11 +82,25 @@ const cardFilter = useCardFilters(props.projectId)
 // The backlog holds no done cards, so done is no filter here.
 const backlogStatuses = CARD_STATUSES.filter(status => status !== 'done')
 const filtering = computed(() => !!query.value || cardFilter.active.value)
-const reorderReason = computed(() => t(query.value ? 'cards.backlog.search.reorderReason' : 'cards.filters.reorderReason'))
+// A view sort in the URL (`?sort=`); manual rank is the default and the only order that can be dragged.
+const router = useRouter()
+const sort = computed<BacklogSort>(() => BACKLOG_SORTS.find(value => value === route.query.sort) ?? 'rank')
+const setSort = (value: BacklogSort) => router.replace({ query: { ...route.query, sort: value === 'rank' ? undefined : value } })
+const sortItems = computed<DropdownMenuItem[]>(() => BACKLOG_SORTS.map(value => ({
+  label: t(`cards.backlog.sort.${value}`),
+  type: 'checkbox' as const,
+  checked: sort.value === value,
+  onSelect: () => void setSort(value)
+})))
+// Search, filters or a sort other than rank lock reordering: the rows shown are not the stored order.
+const reorderLocked = computed(() => filtering.value || sort.value !== 'rank')
+const reorderReason = computed(() => t(query.value ? 'cards.backlog.search.reorderReason' : cardFilter.active.value ? 'cards.filters.reorderReason' : 'cards.backlog.sort.reorderReason'))
 const visibleCards = computed(() => {
   const searched = filterBacklogSections(cardsBySection.value, query.value)
-  if (!cardFilter.active.value) return searched
-  return Object.fromEntries(Object.entries(searched).map(([section, cards]) => [section, cards.filter(cardFilter.matches)]))
+  const filtered = cardFilter.active.value
+    ? Object.fromEntries(Object.entries(searched).map(([section, cards]) => [section, cards.filter(cardFilter.matches)]))
+    : searched
+  return sortBacklogSections(filtered, sort.value)
 })
 const count = (sections: Record<string, unknown[]>) => Object.values(sections).reduce((sum, items) => sum + items.length, 0)
 const matchCount = computed(() => count(visibleCards.value))
@@ -153,14 +168,14 @@ const sectionMenu = (section: string): DropdownMenuItem[][] => [[{
 }], [{
   label: t('cards.backlog.sections.moveUp'),
   icon: 'i-tabler-arrow-up',
-  disabled: !canStepSection(section, -1) || movingSection.value || !!filtering.value,
-  description: filtering.value ? reorderReason.value : undefined,
+  disabled: !canStepSection(section, -1) || movingSection.value || reorderLocked.value,
+  description: reorderLocked.value ? reorderReason.value : undefined,
   onSelect: () => stepSection(section, -1)
 }, {
   label: t('cards.backlog.sections.moveDown'),
   icon: 'i-tabler-arrow-down',
-  disabled: !canStepSection(section, 1) || movingSection.value || !!filtering.value,
-  description: filtering.value ? reorderReason.value : undefined,
+  disabled: !canStepSection(section, 1) || movingSection.value || reorderLocked.value,
+  description: reorderLocked.value ? reorderReason.value : undefined,
   onSelect: () => stepSection(section, 1)
 }, ...typeItems(section)], [{
   label: t('cards.backlog.sections.delete'),
@@ -333,10 +348,25 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
         />
       </label>
       <ProjectsProjectCardFilter
-        class="me-auto"
         :project-id="projectId"
         :statuses="backlogStatuses"
       />
+      <UDropdownMenu
+        :items="sortItems"
+        :content="{ align: 'start' }"
+      >
+        <UButton
+          icon="i-tabler-arrows-sort"
+          color="neutral"
+          variant="outline"
+          class="me-auto h-11 shrink-0 rounded-[9px] text-[13px] text-highlighted md:h-[34px]"
+          :class="sort !== 'rank' && 'border-primary bg-tint ring-primary'"
+          :aria-label="$t('cards.backlog.sort.button', { sort: $t(`cards.backlog.sort.${sort}`) })"
+          data-backlog-sort
+        >
+          <span class="max-md:sr-only">{{ sort === 'rank' ? $t('cards.backlog.sort.label') : $t(`cards.backlog.sort.${sort}`) }}</span>
+        </UButton>
+      </UDropdownMenu>
       <UButton
         v-if="sprintMode || projectStore.hasPastSprints"
         :to="`/projects/${projectId}/past-sprints`"
@@ -441,12 +471,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
             <span
               v-if="!sprintMode || !isPinnedSection(section)"
               class="grid size-7 shrink-0 place-items-center rounded max-md:hidden"
-              :class="isPinnedSection(section) ? 'text-transparent' : filtering ? 'cursor-not-allowed opacity-40' : 'cursor-grab active:cursor-grabbing'"
-              :draggable="!filtering && !isPinnedSection(section)"
-              :aria-disabled="filtering && !isPinnedSection(section) ? true : undefined"
-              :title="isPinnedSection(section) ? undefined : filtering ? reorderReason : $t('cards.backlog.sections.reorder', { section: sectionLabel(section) })"
+              :class="isPinnedSection(section) ? 'text-transparent' : reorderLocked ? 'cursor-not-allowed opacity-40' : 'cursor-grab active:cursor-grabbing'"
+              :draggable="!reorderLocked && !isPinnedSection(section)"
+              :aria-disabled="reorderLocked && !isPinnedSection(section) ? true : undefined"
+              :title="isPinnedSection(section) ? undefined : reorderLocked ? reorderReason : $t('cards.backlog.sections.reorder', { section: sectionLabel(section) })"
               data-section-handle
-              @dragstart="filtering ? $event.preventDefault() : startSectionDrag($event, section)"
+              @dragstart="reorderLocked ? $event.preventDefault() : startSectionDrag($event, section)"
               @dragend="finishSectionDrag"
             >
               <UIcon
@@ -653,9 +683,9 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                         class="relative flex w-full min-w-0 cursor-grab items-center active:cursor-grabbing max-md:contents"
                         :class="{ 'z-20': editingTitleCardKey === row.original.key }"
                         :data-card-row="row.original.key"
-                        :draggable="!filtering"
+                        :draggable="!reorderLocked"
                         @click="openCard(row.original.key)"
-                        @dragstart="filtering ? $event.preventDefault() : startDragging($event, row.original)"
+                        @dragstart="reorderLocked ? $event.preventDefault() : startDragging($event, row.original)"
                         @dragend="finishDragging"
                         @dragenter.prevent="showDropTarget(section, row.original.key)"
                         @dragover.prevent="showDropTarget(section, row.original.key)"
@@ -678,10 +708,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                           <button
                             type="button"
                             :aria-label="$t('cards.backlog.reorder', { key: row.original.key })"
-                            :aria-describedby="filtering ? 'backlog-search-reason' : 'backlog-reorder-hint'"
-                            :title="filtering ? reorderReason : undefined"
+                            :aria-describedby="reorderLocked ? 'backlog-search-reason' : 'backlog-reorder-hint'"
+                            :title="reorderLocked ? reorderReason : undefined"
                             class="grid size-7 shrink-0 cursor-grab place-items-center rounded disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-primary max-md:col-start-1 max-md:row-span-2 max-md:row-start-1 max-md:self-start"
-                            :disabled="!!filtering"
+                            :disabled="reorderLocked"
                             data-row-handle
                             @click.stop
                             @keydown="handleRowKeydown($event, row.original)"
@@ -863,7 +893,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
         <div
           v-if="sectionIndex < sectionOrder.length - 1 && !cardFilter.active.value"
           class="group/divider flex items-center gap-2 rounded-md text-dimmed touch-none focus-visible:outline-2 focus-visible:outline-primary hover:text-primary focus-visible:text-primary [@media(pointer:coarse)]:hidden"
-          :class="[sprintMode ? 'mx-2 h-8 max-md:hidden' : 'h-6', filtering ? 'cursor-not-allowed opacity-40' : 'cursor-ns-resize', { 'text-primary': isDraggingBoundary(section, sectionOrder[sectionIndex + 1]) }]"
+          :class="[sprintMode ? 'mx-2 h-8 max-md:hidden' : 'h-6', reorderLocked ? 'cursor-not-allowed opacity-40' : 'cursor-ns-resize', { 'text-primary': isDraggingBoundary(section, sectionOrder[sectionIndex + 1]) }]"
           :data-active="isDraggingBoundary(section, sectionOrder[sectionIndex + 1])"
           :data-backlog-boundary="`${section}-${sectionOrder[sectionIndex + 1]}`"
           role="separator"
@@ -872,15 +902,15 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
           aria-valuemin="0"
           :aria-valuenow="cardsBySection[section]!.length"
           :aria-valuemax="cardsBySection[section]!.length + cardsBySection[sectionOrder[sectionIndex + 1]!]!.length"
-          :aria-disabled="filtering ? true : undefined"
-          :title="filtering ? reorderReason : undefined"
-          :aria-describedby="filtering ? 'backlog-search-reason' : 'backlog-boundary-hint'"
+          :aria-disabled="reorderLocked ? true : undefined"
+          :title="reorderLocked ? reorderReason : undefined"
+          :aria-describedby="reorderLocked ? 'backlog-search-reason' : 'backlog-boundary-hint'"
           :aria-label="$t('cards.backlog.moveBoundary', {
             from: sectionLabel(section),
             to: sectionLabel(sectionOrder[sectionIndex + 1]!)
           })"
-          @pointerdown="!filtering && startBoundaryDrag($event, section, sectionOrder[sectionIndex + 1]!)"
-          @keydown="!filtering && handleBoundaryKeydown($event, section, sectionOrder[sectionIndex + 1]!)"
+          @pointerdown="!reorderLocked && startBoundaryDrag($event, section, sectionOrder[sectionIndex + 1]!)"
+          @keydown="!reorderLocked && handleBoundaryKeydown($event, section, sectionOrder[sectionIndex + 1]!)"
           @blur="cancelKeyboardMoveOnBlur"
         >
           <span

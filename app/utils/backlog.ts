@@ -96,3 +96,21 @@ export function filterBacklogSections(
   return Object.fromEntries(Object.entries(cardsBySection)
     .map(([section, cards]) => [section, cards.filter(card => matchesBacklogSearch(card, term))]))
 }
+
+export const BACKLOG_SORTS = ['rank', 'updated', 'key', 'status'] as const
+export type BacklogSort = typeof BACKLOG_SORTS[number]
+const STATUS_ORDER: Record<string, number> = { in_progress: 0, todo: 1, done: 2 }
+const compare: Record<Exclude<BacklogSort, 'rank'>, (a: CardSummaryResponse, b: CardSummaryResponse) => number> = {
+  updated: (a, b) => b.updatedAt.localeCompare(a.updatedAt),
+  key: (a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }),
+  status: (a, b) => STATUS_ORDER[a.status]! - STATUS_ORDER[b.status]!
+}
+
+// A view order only: sorts copies of each section, so stored ranks never change. Ties keep the rank order.
+export function sortBacklogSections(
+  cardsBySection: Record<string, CardSummaryResponse[]>,
+  sort: BacklogSort
+): Record<string, CardSummaryResponse[]> {
+  if (sort === 'rank') return cardsBySection
+  return Object.fromEntries(Object.entries(cardsBySection).map(([section, cards]) => [section, cards.toSorted(compare[sort])]))
+}
