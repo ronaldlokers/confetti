@@ -9,6 +9,7 @@ import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
+import { cardLabel, label } from '#server/database/schema/label'
 import { project } from '#server/database/schema/project'
 import { listBoardCards } from './list-board-cards'
 import { createDefaultSections } from '#server/services/projects/sections'
@@ -156,5 +157,34 @@ test('shows the cards of the section the project chose, not of Ready', async () 
 
     await transaction.update(project).set({ boardSectionKey: 'refined' }).where(eq(project.id, projectId))
     expect(await keys(transaction, projectId, ownerId)).toEqual(['CF-2'])
+  })
+})
+
+test('returns each card\'s labels, archived ones marked, by name ignoring case, and none of another card', async () => {
+  await withBoard([{ number: 1, status: 'todo' }, { number: 2, status: 'todo' }, { number: 3, status: 'todo' }], [], async (transaction, { projectId, ownerId }) => {
+    const cards = await transaction.select({ id: card.id, number: card.number }).from(card).where(eq(card.projectId, projectId))
+    const cardId = (number: number) => cards.find(row => row.number === number)!.id
+    const [ui, Api, bug] = await transaction.insert(label).values([
+      { projectId, name: 'ui', color: 'teal' },
+      { projectId, name: 'Api', color: 'orange' },
+      { projectId, name: 'bug', color: 'red', archivedAt: now }
+    ]).returning()
+    await transaction.insert(cardLabel).values([
+      { projectId, cardId: cardId(1), labelId: ui!.id },
+      { projectId, cardId: cardId(1), labelId: bug!.id },
+      { projectId, cardId: cardId(1), labelId: Api!.id },
+      { projectId, cardId: cardId(2), labelId: ui!.id }
+    ])
+
+    const labels = (await listBoardCards(transaction, projectId, ownerId, 'recent', now))!.map(item => [item.key, item.labels])
+    expect(labels).toEqual([
+      ['CF-1', [
+        { id: Api!.id, name: 'Api', color: 'orange', archived: false },
+        { id: bug!.id, name: 'bug', color: 'red', archived: true },
+        { id: ui!.id, name: 'ui', color: 'teal', archived: false }
+      ]],
+      ['CF-2', [{ id: ui!.id, name: 'ui', color: 'teal', archived: false }]],
+      ['CF-3', []]
+    ])
   })
 })

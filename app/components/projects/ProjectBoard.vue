@@ -438,6 +438,11 @@ void store.loadBoard(props.projectId).catch(() => undefined)
               <span class="text-sm/5 text-highlighted">
                 {{ card.title }}
               </span>
+              <CardLabelChips
+                v-if="card.labels?.length"
+                :labels="card.labels"
+                data-board-card-labels
+              />
               <CardEpicLabel
                 v-if="card.epic"
                 :epic="card.epic"

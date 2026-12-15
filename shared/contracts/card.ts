@@ -86,11 +86,16 @@ export const cardResponseSchema = z.object({
 
 const epicReferenceSchema = cardResponseSchema.pick({ key: true, title: true }).nullable()
 
+// A label on a card: active or archived, by name ignoring case.
+const cardLabelSchema = labelResponseSchema.omit({ cardCount: true })
+
 export const cardSummaryResponseSchema = cardResponseSchema.omit({
   description: true
 }).extend({
   hasSubtasks: z.boolean().optional(),
-  epic: epicReferenceSchema.optional()
+  epic: epicReferenceSchema.optional(),
+  // Only on board cards.
+  labels: z.array(cardLabelSchema).optional()
 })
 
 export const cardDetailResponseSchema = cardResponseSchema.extend({
@@ -103,8 +108,7 @@ export const cardDetailResponseSchema = cardResponseSchema.extend({
   tasks: z.array(cardResponseSchema.omit({ description: true })).default([]),
   epic: epicReferenceSchema.default(null),
   issues: z.array(cardSummaryResponseSchema).default([]),
-  // Active and archived labels on the card, by name ignoring case.
-  labels: z.array(labelResponseSchema.omit({ cardCount: true })).default([])
+  labels: z.array(cardLabelSchema).default([])
 })
 
 export const epicSummaryResponseSchema = cardSummaryResponseSchema.extend({
@@ -131,6 +135,7 @@ export type UpdateCardInput = z.output<typeof updateCardSchema>
 export type MoveBacklogCardsInput = z.output<typeof moveBacklogCardsSchema>
 export type CardResponse = z.output<typeof cardResponseSchema>
 export type CardDetailResponse = z.output<typeof cardDetailResponseSchema>
+export type CardLabelResponse = z.output<typeof cardLabelSchema>
 export type EpicSummaryResponse = z.output<typeof epicSummaryResponseSchema>
 export type BoardDoneFilter = z.output<typeof boardCardsQuerySchema>['done']
 export type CardSummaryResponse = z.output<typeof cardSummaryResponseSchema>

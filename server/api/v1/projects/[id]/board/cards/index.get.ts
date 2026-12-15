@@ -31,6 +31,7 @@ export default defineEventHandler(async (event) => {
     id: card.id,
     key: card.key,
     epic: card.epic,
+    labels: card.labels,
     title: card.title,
     backlogSection: card.backlogSection,
     status: card.status,
