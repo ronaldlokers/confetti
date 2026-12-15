@@ -64,22 +64,22 @@
   --cf-button-hover: color-mix(in srgb, var(--cf-button), black 12%);
   --cf-button-active: color-mix(in srgb, var(--cf-button), black 20%);
 
-  /* Label and epic swatches, named as in LABEL_COLORS. One luminance for all, so each is about 3.7:1 on every
-     page surface in both modes; they differ by hue. */
-  --swatch-blue: #4883ab;
-  --swatch-orange: #b56a45;
-  --swatch-olive: #807f55;
-  --swatch-purple: #9071a8;
-  --swatch-rose: #b46486;
-  --swatch-cyan: #368987;
-  --swatch-amber: #9d7730;
-  --swatch-slate: #727d93;
-  --swatch-red: #bc6362;
-  --swatch-green: #578859;
-  --swatch-indigo: #7178b7;
-  --swatch-teal: #458971;
-  --swatch-sky: #35879d;
-  --swatch-magenta: #a5699d;
+  /* Label and epic swatches, named as in LABEL_COLORS. All share one luminance, picked so each is at least 3.1:1 on
+     every surface in both modes, selected and hovered rows included; they differ by hue. */
+  --swatch-blue: #4b86ae;
+  --swatch-orange: #b96c47;
+  --swatch-olive: #838258;
+  --swatch-purple: #9374ab;
+  --swatch-rose: #b86789;
+  --swatch-cyan: #398c8a;
+  --swatch-amber: #a07a33;
+  --swatch-slate: #758196;
+  --swatch-red: #c06665;
+  --swatch-green: #5a8c5b;
+  --swatch-indigo: #747cba;
+  --swatch-teal: #488d74;
+  --swatch-sky: #388aa0;
+  --swatch-magenta: #a96ca0;
 
   /* Stable backgrounds for activity initials. */
   --avatar-1: linear-gradient(120deg, #0e7490, var(--cf-button));
