@@ -32,5 +32,6 @@ export const labelUpdateInputSchema = z.strictObject({
 }).refine(input => Object.keys(input).length > 0, { message: 'Nothing to change' })
 
 export type LabelResponse = z.output<typeof labelResponseSchema>
+export type LabelListResponse = z.output<typeof labelListResponseSchema>
 export type LabelCreateInput = z.output<typeof labelCreateInputSchema>
 export type LabelUpdateInput = z.output<typeof labelUpdateInputSchema>
