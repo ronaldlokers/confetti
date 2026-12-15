@@ -691,6 +691,20 @@
       "taskStatusSet": "set the status of task {task} to {toStatus}",
       "taskReordered": "reordered task {task}",
       "generic": "made a change to {subject}"
+    },
+    "labels": {
+      "title": "Labels",
+      "add": "Add label",
+      "change": "Add label to {key}",
+      "search": "Search labels",
+      "noMatch": "No matching labels",
+      "none": "This project has no labels yet. Create them in the project settings.",
+      "remove": "Remove label {name}",
+      "archived": "archived",
+      "added": "Added label {name}",
+      "removed": "Removed label {name}",
+      "saveError": "We couldn't change the labels. Try again.",
+      "loadError": "We couldn't load this project's labels."
     }
   },
   "auth": {
