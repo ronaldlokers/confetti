@@ -185,7 +185,7 @@ describe('backlog drag and drop', async () => {
     expect(await hairlines(backlog.locator('[data-backlog-section="ready"]'))).toEqual(['1px', '0px'])
 
     // Create control: a quiet "+ Add issue" button that becomes a field in place; Escape and an empty blur close it.
-    const addIssue = refined.getByRole('button', { name: 'Create issue in Refined' })
+    const addIssue = refined.getByRole('button', { name: 'Add issue to Refined' })
     expect((await addIssue.textContent())?.trim()).toBe('Add issue')
     expect(Math.round((await addIssue.boundingBox())!.height)).toBe(30)
     await addIssue.click()

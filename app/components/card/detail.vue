@@ -318,7 +318,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
         <UDropdownMenu :items="statusItems">
           <button
             type="button"
-            :aria-label="$t('cards.detail.changeStatus', { key: currentCard.key })"
+            :aria-label="$t('cards.detail.changeStatus', { key: currentCard.key, status: $t(`cards.detail.status.${currentCard.status}`) })"
             class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-default bg-elevated pe-1.5 focus-visible:outline-2 focus-visible:outline-primary"
             :class="panel ? 'h-7 ps-1' : 'h-11 ps-1.5 md:h-[30px]'"
             data-status-button
@@ -359,7 +359,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           >
             <button
               type="button"
-              :aria-label="$t('cards.detail.changeBacklogSection', { key: currentCard.key })"
+              :aria-label="$t('cards.detail.changeBacklogSection', { key: currentCard.key, section: projectStore.sectionName(currentCard.backlogSection) })"
               class="inline-flex cursor-pointer items-center gap-1 rounded focus-visible:outline-2 focus-visible:outline-primary"
             >
               {{ projectStore.sectionName(currentCard.backlogSection) }}

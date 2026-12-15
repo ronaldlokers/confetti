@@ -19,10 +19,7 @@ useHead({
     { rel: 'icon', type: 'image/png', href: '/favicon-32x32.png', sizes: '32x32' },
     { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
     { rel: 'manifest', href: '/site.webmanifest' }
-  ],
-  htmlAttrs: {
-    lang: 'en'
-  }
+  ]
 })
 
 useSeoMeta({

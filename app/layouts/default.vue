@@ -111,6 +111,8 @@ const userMenu = computed<DropdownMenuItem[][]>(() => [[
   >
     <UDashboardSidebar
       v-model:open="drawerOpen"
+      role="complementary"
+      :aria-label="$t('navigation.sidebar')"
       collapsible
       :default-size="15"
       :collapsed-size="3.5"
@@ -209,6 +211,8 @@ const userMenu = computed<DropdownMenuItem[][]>(() => [[
       </template>
     </UDashboardSearch>
 
-    <slot />
+    <main class="flex min-w-0 flex-1">
+      <slot />
+    </main>
   </UDashboardGroup>
 </template>

@@ -15,6 +15,8 @@ export default defineNuxtConfig({
 
   app: {
     head: {
+      // Here rather than in app.vue, so the error page has it too.
+      htmlAttrs: { lang: 'en' },
       title: 'Confetti',
       titleTemplate: '%s | Confetti'
     }

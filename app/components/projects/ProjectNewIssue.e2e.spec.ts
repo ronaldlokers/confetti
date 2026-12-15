@@ -157,7 +157,7 @@ describe('new issue button and shortcut', async () => {
 
   test('C typed into an input does not open the dialog', { timeout: 60_000 }, async () => {
     const page = await openProject('backlog')
-    await page.getByRole('button', { name: 'Create issue in Inbox' }).click()
+    await page.getByRole('button', { name: 'Add issue to Inbox' }).click()
     const input = page.getByPlaceholder('What needs to be done?')
     await input.waitFor()
     await input.pressSequentially('cc')

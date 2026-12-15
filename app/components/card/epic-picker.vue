@@ -55,7 +55,7 @@ const menuItems = computed<DropdownMenuItem[][]>(() => {
       <UDropdownMenu :items="menuItems">
         <button
           type="button"
-          :aria-label="$t('projects.epics.change')"
+          :aria-label="$t('projects.epics.change', { epic: card.epic?.title ?? $t('projects.epics.none') })"
           :disabled="saving || status === 'pending' || Boolean(error)"
           class="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded text-start text-[13px] text-highlighted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60"
           data-epic-trigger
