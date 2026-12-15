@@ -46,19 +46,36 @@ Change `CONFETTI_VERSION` in `.env` and run `docker compose up -d`. The new vers
 
 ### Back up and restore
 
-The database lives in the `db-data` volume. Back it up while Confetti runs:
+Everything Confetti stores is in its PostgreSQL database: accounts, projects, cards and their history. The standard PostgreSQL tools back it up into one file. Back it up while Confetti runs:
 
 ```sh
-docker compose exec -T db pg_dump -U confetti -Fc confetti > confetti.dump
+docker compose exec -T db pg_dump -U confetti -Fc confetti > confetti-$(date +%F).dump
 ```
 
-Restore a backup into the running database, with Confetti stopped:
+To restore, stop Confetti, load the backup and start Confetti again. The same commands work for the installation the backup came from and for a new, empty one, for example on a replacement server with `compose.yaml` and your `.env` copied over (keep the same `CONFETTI_AUTH_SECRET`). The restore replaces everything in the database and is all-or-nothing: if it fails, the database is left as it was.
 
 ```sh
 docker compose stop app
-docker compose exec -T db pg_restore -U confetti -d confetti --clean --if-exists < confetti.dump
-docker compose start app
+docker compose up -d db
+docker compose exec -T db pg_restore -U confetti -d confetti --clean --if-exists --no-owner --single-transaction < confetti-2026-01-31.dump
+docker compose up -d
 ```
+
+A backup from an older version restores the same way: on start, Confetti applies the migrations it is missing (see "Migrations"). A backup from a newer version than the one you run is not supported.
+
+With your own PostgreSQL server, run `pg_dump` and `pg_restore` with the same options and `-d "$CONFETTI_DATABASE_URL"` instead of `-U confetti -d confetti`. Use client tools of the same major version as the server, or run them from the `postgres:18-alpine` image.
+
+#### Schedule backups
+
+Run the backup command from cron or a systemd timer on the Docker host. This crontab line, for Confetti in `/srv/confetti` with a `backups` directory next to `compose.yaml`, backs up every night at 03:00 and deletes backups older than 30 days:
+
+```sh
+0 3 * * * cd /srv/confetti && docker compose exec -T db pg_dump -U confetti -Fc confetti > backups/confetti-$(date +\%F).dump && find backups -name 'confetti-*.dump' -mtime +30 -delete
+```
+
+Keep copies somewhere other than the server, so losing the server does not lose the backups too, and restore one now and then to check it works.
+
+Backups contain personal data: the names and email addresses of everyone with an account, password hashes, sessions and API token hashes, and everything written in projects and cards. Store them encrypted, limit who can read them, and delete old ones as your retention rules require. Someone who asked to have their account removed is still in older backups until those are deleted.
 
 ### Behind a reverse proxy with HTTPS
 
@@ -194,6 +211,8 @@ pnpm lint
 pnpm typecheck
 pnpm build
 ```
+
+`pnpm test:unit` needs the test database from `compose.dev.yaml` and Docker: the backup test runs the PostgreSQL client tools from the `postgres:18-alpine` image.
 
 ## Browser tests
 
