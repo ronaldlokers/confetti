@@ -97,3 +97,18 @@ export const cardDeletedEventSchema = z.union([cardDeletedTaskEventSchema, cardD
 export type CardCreatedEvent = z.output<typeof cardCreatedEventSchema>
 export type CardMovedEvent = z.output<typeof cardMovedEventSchema>
 export type CardUpdatedEvent = z.output<typeof cardUpdatedEventSchema>
+
+// Identifiers only: the label's name and colour live on the label and may change later.
+export const cardLabelAddedEventSchema = z.strictObject({
+  id: z.uuid(),
+  type: z.literal('card.label.added'),
+  version: z.literal(1),
+  actorId: z.string().min(1),
+  projectId: z.uuid(),
+  aggregateType: z.literal('card'),
+  aggregateId: z.uuid(),
+  payload: z.strictObject({ key: cardResponseSchema.shape.key, labelId: z.uuid() }),
+  occurredAt: z.date()
+})
+
+export const cardLabelRemovedEventSchema = cardLabelAddedEventSchema.extend({ type: z.literal('card.label.removed') })
