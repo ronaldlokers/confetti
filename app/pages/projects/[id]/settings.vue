@@ -51,10 +51,11 @@ async function saveName() {
   }
 }
 
-// One entry per tab; later tabs (Labels) are added here. The tab lives in `?tab=`.
+// One entry per tab. The tab lives in `?tab=`.
 const tabs = computed(() => [
   { value: 'general', label: t('projects.settings.general') },
-  { value: 'board', label: t('projects.settings.board') }
+  { value: 'board', label: t('projects.settings.board') },
+  { value: 'labels', label: t('projects.settings.labels') }
 ])
 const tab = computed(() => tabs.value.find(entry => entry.value === route.query.tab)?.value ?? tabs.value[0]!.value)
 const breadcrumb = computed(() => [
@@ -165,6 +166,17 @@ useSeoMeta({ title: () => `${t('projects.detail.settings')} · ${currentProject.
             </p>
           </div>
           <ProjectsProjectBoardSettings :project-id="currentProject.id" />
+        </template>
+        <template v-else-if="tab === 'labels'">
+          <div class="flex flex-col gap-1">
+            <h1 class="text-[22px] font-semibold">
+              {{ $t('projects.settings.labels') }}
+            </h1>
+            <p class="text-[13px] text-muted">
+              {{ $t('projects.settings.labelsDescription') }}
+            </p>
+          </div>
+          <ProjectsProjectLabelSettings :project-id="currentProject.id" />
         </template>
       </div>
     </div>

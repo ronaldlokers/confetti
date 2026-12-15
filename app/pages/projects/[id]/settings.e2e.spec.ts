@@ -36,7 +36,7 @@ describe('project settings', { timeout: 60000 }, async () => {
     expect(await page.locator('[data-settings-name]').inputValue()).toBe('Confetti')
     expect(await page.locator('[data-settings-prefix]').inputValue()).toBe(prefix)
     expect(await page.getByText('The prefix is part of every card key, so it can\'t change.').count()).toBe(1)
-    expect(await page.getByRole('link', { name: 'Labels' }).count()).toBe(0)
+    expect(await page.getByRole('link', { name: 'Labels' }).count()).toBe(1)
     expect(await page.locator('[data-breadcrumb-prefix]').textContent()).toBe(prefix)
 
     await page.goto(url(`/projects/${projectId}/backlog`), { waitUntil: 'hydration' })
