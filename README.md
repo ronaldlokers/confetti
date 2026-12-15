@@ -21,7 +21,7 @@ Confetti is an open source project-management application for small teams and so
 - **Your own sign-in.** Email and password, or your identity provider through OpenID Connect. Registration can be closed once your team has joined.
 - **Easy to run.** One image for amd64 and arm64, migrations on start, a health endpoint, and backups with the standard PostgreSQL tools.
 
-Confetti is young: V1 covers one person's projects. Project members, labels, comments and more are planned; see [the roadmap](docs/roadmap.md) and [the project decisions](docs/project-decisions.md).
+Confetti is young: V1 covers one person's projects. See [Known limitations](#known-limitations) for what it does not do yet, and [the roadmap](docs/roadmap.md) and [the project decisions](docs/project-decisions.md) for what is planned.
 
 <table>
   <tr>
@@ -31,6 +31,22 @@ Confetti is young: V1 covers one person's projects. Project members, labels, com
 </table>
 
 The screenshots follow your GitHub theme: switch between light and dark to see both.
+
+## Known limitations
+
+V1 is usable on its own, but these are not part of it yet. None of them puts your data at risk; most are planned on [the roadmap](docs/roadmap.md).
+
+- **Projects belong to one person.** There are no project members, roles or invite links, so you cannot share a project with someone else. Each person who registers gets their own private projects.
+- **No password reset or change.** Confetti sends no email. Someone who forgets their password cannot reset it, and a signed-in person cannot change it; sign in with OpenID Connect if your team needs recovery through its identity provider.
+- **No administrator.** Registration is open or closed for everyone through `CONFETTI_ALLOW_REGISTRATION`; there is no administrator role, user list or way to remove an account from the web UI.
+- **Fixed statuses.** The board always has To Do, In Progress and Done.
+- **No labels, filters or sorting.** The backlog has search as you type, but you cannot label cards, filter by label or sort the backlog.
+- **No comments.** A card has a description, tasks and an activity timeline, but no discussion.
+- **Deleting is permanent.** A deleted card or epic cannot be archived, restored or undone; restore a [backup](#back-up-and-restore) if you delete one by mistake. Projects cannot be deleted or archived at all.
+- **Pages do not update live.** Changes from another tab or through the API show up when you reload the page.
+- **Large backlogs load at once.** The backlog is not paginated, so a project with thousands of cards loads slowly.
+- **Text-only descriptions.** Markdown descriptions cannot hold images.
+- **No export, OpenAPI document or MCP server.** Back up the database to keep your data; the REST API is described in this README and [API errors](docs/api-errors.md).
 
 ## Quickstart
 
@@ -295,6 +311,8 @@ Bug reports, ideas and pull requests are welcome. For anything larger than a sma
 - Add or update tests for the behaviour you change, and keep lint, typecheck and the tests green. CI runs them on every pull request.
 - Keep the web UI usable with the keyboard alone and within WCAG 2.2 AA; `app/a11y.e2e.spec.ts` checks the main pages with axe.
 - Never commit secrets or real personal data.
+
+Releases follow [the release checklist](docs/release-checklist.md).
 
 ## License
 
