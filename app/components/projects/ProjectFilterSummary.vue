@@ -1,7 +1,19 @@
 <script setup lang="ts">
-// "Showing 7 of 60 with any of [a11y ×] [api ×] · Clear filters", under the toolbar while labels filter the cards.
+import type { CardStatus } from '#shared/constants/card'
+
+// "Showing 7 of 60 with any of [a11y ×] [api ×] [Epic: Sprints ×] · Clear filters", under the toolbar while filters
+// narrow the cards.
 const props = defineProps<{ projectId: string, shown: number, total: number }>()
-const { selected, toggle, clear } = useLabelFilter(props.projectId)
+const { selected, selectedEpics, statuses, toggle, toggleEpic, toggleStatus, clear } = useCardFilters(props.projectId)
+const { t } = useI18n()
+const chips = computed(() => [
+  ...selectedEpics.value.map(epic => ({ key: `epic-${epic.key}`, name: t('cards.filters.epicChip', { title: epic.title }), remove: () => toggleEpic(epic.key) })),
+  ...statuses.value.map(value => ({
+    key: `status-${value}`,
+    name: t('cards.filters.statusChip', { status: t(`cards.detail.status.${value}`) }),
+    remove: () => toggleStatus(value as CardStatus)
+  }))
+])
 </script>
 
 <template>
@@ -13,7 +25,7 @@ const { selected, toggle, clear } = useLabelFilter(props.projectId)
       role="status"
       data-filter-showing
     >{{ $t('cards.filters.showing', { shown, total }) }}</span>
-    <span>{{ $t('cards.filters.withAnyOf', selected.length) }}</span>
+    <span v-if="selected.length">{{ $t('cards.filters.withAnyOf', selected.length) }}</span>
     <span
       v-for="label in selected"
       :key="label.id"
@@ -33,6 +45,26 @@ const { selected, toggle, clear } = useLabelFilter(props.projectId)
         class="grid size-6 cursor-pointer place-items-center rounded-md text-dimmed hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
         :aria-label="$t('cards.filters.remove', { name: label.name })"
         @click="toggle(label.id)"
+      >
+        <UIcon
+          name="i-tabler-x"
+          class="size-3"
+          aria-hidden="true"
+        />
+      </button>
+    </span>
+    <span
+      v-for="chip in chips"
+      :key="chip.key"
+      class="inline-flex h-6 items-center gap-1.5 rounded-md border border-default bg-elevated ps-2 text-xs font-medium text-highlighted"
+      :data-filter-chip="chip.name"
+    >
+      <span class="max-w-45 truncate">{{ chip.name }}</span>
+      <button
+        type="button"
+        class="grid size-6 cursor-pointer place-items-center rounded-md text-dimmed hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
+        :aria-label="$t('cards.filters.remove', { name: chip.name })"
+        @click="chip.remove()"
       >
         <UIcon
           name="i-tabler-x"

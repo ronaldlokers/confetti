@@ -21,7 +21,7 @@ export default defineEventHandler(async (event) => {
     throw apiError(400, 'Invalid board query')
   }
 
-  const cards = await listBoardCards(useDatabase(), projectId.data, user.id, query.data.done, undefined, query.data.label)
+  const cards = await listBoardCards(useDatabase(), projectId.data, user.id, query.data.done, undefined, query.data)
 
   if (!cards) {
     throw apiError(404, 'Project not found')

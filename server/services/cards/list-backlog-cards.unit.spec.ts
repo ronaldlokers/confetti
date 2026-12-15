@@ -142,9 +142,45 @@ test('returns each card\'s labels, and with labels only the cards carrying any o
         ['CF-2', [{ id: old!.id, name: 'old', color: 'slate', archived: true }]],
         ['CF-3', []]
       ])
-      expect((await listBacklogCards(transaction, projectId, ownerId, [ui!.id, old!.id]))!.map(item => item.key))
+      expect((await listBacklogCards(transaction, projectId, ownerId, { label: [ui!.id, old!.id] }))!.map(item => item.key))
         .toEqual(['CF-1', 'CF-2'])
-      expect((await listBacklogCards(transaction, projectId, ownerId, [old!.id]))!.map(item => item.key)).toEqual(['CF-2'])
+      expect((await listBacklogCards(transaction, projectId, ownerId, { label: [old!.id] }))!.map(item => item.key)).toEqual(['CF-2'])
+      transaction.rollback()
+    })
+  } catch (error) {
+    if (error instanceof TransactionRollbackError) return
+    throw error
+  }
+
+  throw new Error('Test transaction was not rolled back')
+})
+
+test('with epics and statuses, keeps the cards in any of the epics and with any of the statuses, both at once', async () => {
+  try {
+    await database.transaction(async (transaction: DatabaseTransaction) => {
+      const ownerId = randomUUID()
+      await transaction.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
+      const [created] = await transaction.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' }).returning()
+      const projectId = created!.id
+      await createDefaultSections(transaction, projectId)
+      const [sprints, labels] = await transaction.insert(card).values([10, 11].map(number => ({
+        projectId, number, rank: number, title: `Epic ${number}`, type: 'epic' as const, backlogSection: 'inbox' as const
+      }))).returning()
+      // CF-1 (Sprints, todo), CF-2 (Sprints, in progress), CF-3 (Labels, todo), CF-4 (no epic, todo).
+      await transaction.insert(card).values([sprints, sprints, labels, undefined].map((epic, index) => ({
+        projectId, number: index + 1, rank: index + 1, title: `Card ${index + 1}`, backlogSection: 'inbox' as const,
+        epicId: epic?.id, status: index === 1 ? 'in_progress' as const : 'todo' as const
+      })))
+      const keys = async (filters: Parameters<typeof listBacklogCards>[3]) =>
+        (await listBacklogCards(transaction, projectId, ownerId, filters))!.map(item => item.key)
+
+      expect(await keys({ epic: ['CF-10'] })).toEqual(['CF-1', 'CF-2'])
+      expect(await keys({ epic: ['CF-10', 'CF-11'] })).toEqual(['CF-1', 'CF-2', 'CF-3'])
+      expect(await keys({ status: ['in_progress'] })).toEqual(['CF-2'])
+      expect(await keys({ epic: ['CF-10'], status: ['todo'] })).toEqual(['CF-1'])
+      // An epic key of another project matches nothing, rather than being no filter.
+      expect(await keys({ epic: ['XY-10'] })).toEqual([])
+      expect(await keys({ epic: [], status: [] })).toEqual(['CF-1', 'CF-2', 'CF-3', 'CF-4'])
       transaction.rollback()
     })
   } catch (error) {

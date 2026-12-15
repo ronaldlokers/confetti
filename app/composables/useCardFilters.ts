@@ -1,0 +1,57 @@
+import type { CardStatus } from '#shared/constants/card'
+import type { CardLabelResponse, EpicSummaryResponse } from '#shared/contracts/card'
+import type { LabelListResponse } from '#shared/contracts/label'
+
+type FilterKey = 'label' | 'epic' | 'status'
+type FilterableCard = { labels?: CardLabelResponse[], epic?: { key: string } | null, status: CardStatus }
+
+/**
+ * The card filters shared by the backlog and the board, in the URL so they survive reload and navigation:
+ * `?label=<id>`, `?epic=<key>` and (backlog only) `?status=<status>`, each repeatable. A card matches any of the
+ * values within one filter, and every filter that is set.
+ */
+export function useCardFilters(projectId: string) {
+  const route = useRoute()
+  const router = useRouter()
+  const values = (key: FilterKey) => computed(() => [route.query[key] ?? []].flat().filter((id): id is string => typeof id === 'string'))
+  const ids = values('label')
+  const epicKeys = values('epic')
+  const statuses = values('status')
+  const count = computed(() => ids.value.length + epicKeys.value.length + statuses.value.length)
+  const active = computed(() => count.value > 0)
+  // Client-only: on the server these requests would hold back the render, long enough for the backlog or board
+  // cards (loaded without waiting) to land in the server HTML but not in the client's first render, a hydration
+  // mismatch. Archived labels too: one that is still assigned stays usable as a filter.
+  const { data, status, refresh } = useLazyFetch<LabelListResponse>(`/api/v1/projects/${projectId}/labels`, {
+    key: `label-filter-${projectId}`,
+    query: { archived: 'true' },
+    server: false
+  })
+  const { data: epicData, refresh: refreshEpics } = useLazyFetch<EpicSummaryResponse[]>(`/api/v1/projects/${projectId}/epics`, {
+    key: `epic-filter-${projectId}`,
+    server: false
+  })
+  const labels = computed(() => data.value?.items ?? [])
+  const epics = computed(() => epicData.value ?? [])
+  const selected = computed(() => labels.value.filter(label => ids.value.includes(label.id)))
+  // An epic not (yet) loaded still shows as a chip, by its key.
+  const selectedEpics = computed(() => epicKeys.value.map(key => ({ key, title: epics.value.find(epic => epic.key === key)?.title ?? key })))
+
+  const set = (key: FilterKey, next: string[]) => router.replace({ query: { ...route.query, [key]: next.length ? next : undefined } })
+  const toggleIn = (key: FilterKey, list: string[], value: string) =>
+    set(key, list.includes(value) ? list.filter(item => item !== value) : [...list, value])
+  const toggle = (id: string) => toggleIn('label', ids.value, id)
+  const toggleEpic = (key: string) => toggleIn('epic', epicKeys.value, key)
+  const toggleStatus = (value: CardStatus) => toggleIn('status', statuses.value, value)
+  const clear = () => router.replace({ query: { ...route.query, label: undefined, epic: undefined, status: undefined } })
+  const matches = (card: FilterableCard) =>
+    (!ids.value.length || !!card.labels?.some(label => ids.value.includes(label.id)))
+    && (!epicKeys.value.length || (!!card.epic && epicKeys.value.includes(card.epic.key)))
+    && (!statuses.value.length || statuses.value.includes(card.status))
+
+  return {
+    ids, epicKeys, statuses, count, active, labels, epics, status, selected, selectedEpics,
+    refresh: () => Promise.all([refresh(), refreshEpics()]),
+    toggle, toggleEpic, toggleStatus, clear, matches
+  }
+}
