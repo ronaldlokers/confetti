@@ -6,7 +6,7 @@ Confetti is an open source project-management application for small teams and so
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/backlog-dark.png">
-  <img alt="The backlog of a project, with an active sprint, sections and cards with stable keys" src="docs/screenshots/backlog-light.png">
+  <img alt="The backlog of a project, filtered by two labels, with an active sprint, sections and cards with stable keys" src="docs/screenshots/backlog-light.png">
 </picture>
 
 ## Features
@@ -16,6 +16,7 @@ Confetti is an open source project-management application for small teams and so
 - **Kanban or sprints.** Let one section feed the board, or plan sprints, start one at a time and choose where unfinished work goes when a sprint completes.
 - **A focused board.** To Do, In Progress and Done, for the cards that are in play right now.
 - **Cards that hold the work.** Markdown descriptions, ordered tasks, epics that group issues, and an activity timeline of everything that happened to a card.
+- **Labels, filters and sorting.** Colour-coded project labels on the card page and the board. Filter the backlog and the board by label, and the backlog also by epic and status; sort the backlog by key, status or most recently updated. Filters and sort live in the URL, so a view can be bookmarked or shared.
 - **Keyboard first.** Shortcuts for the common actions, visible focus everywhere, and light and dark themes that meet WCAG 2.2 AA contrast.
 - **A REST API.** Personal access tokens scoped to read or write per project, with stable JSON errors.
 - **Your own sign-in.** Email and password, or your identity provider through OpenID Connect. Registration can be closed once your team has joined.
@@ -25,8 +26,8 @@ Confetti is young: V1 covers one person's projects. See [Known limitations](#kno
 
 <table>
   <tr>
-    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/board-dark.png"><img alt="The board with To Do, In Progress and Done columns" src="docs/screenshots/board-light.png"></picture></td>
-    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/card-dark.png"><img alt="A card with its description, tasks and activity" src="docs/screenshots/card-light.png"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/board-dark.png"><img alt="The board with To Do, In Progress and Done columns, and labels on the cards" src="docs/screenshots/board-light.png"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/card-dark.png"><img alt="A card with its description, labels, tasks and activity" src="docs/screenshots/card-light.png"></picture></td>
   </tr>
 </table>
 
@@ -40,7 +41,6 @@ V1 is usable on its own, but these are not part of it yet. None of them puts you
 - **No password reset or change.** Confetti sends no email. Someone who forgets their password cannot reset it, and a signed-in person cannot change it; sign in with OpenID Connect if your team needs recovery through its identity provider.
 - **No administrator.** Registration is open or closed for everyone through `CONFETTI_ALLOW_REGISTRATION`; there is no administrator role, user list or way to remove an account from the web UI.
 - **Fixed statuses.** The board always has To Do, In Progress and Done.
-- **No labels, filters or sorting.** The backlog has search as you type, but you cannot label cards, filter by label or sort the backlog.
 - **No comments.** A card has a description, tasks and an activity timeline, but no discussion.
 - **Deleting is permanent.** A deleted card or epic cannot be archived, restored or undone; restore a [backup](#back-up-and-restore) if you delete one by mistake. Projects cannot be deleted or archived at all.
 - **Pages do not update live.** Changes from another tab or through the API show up when you reload the page.
