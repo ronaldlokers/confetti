@@ -550,6 +550,28 @@ export const useProjectStore = defineStore('project', () => {
     }
   }
 
+  /**
+   * Adds or removes a label on the cached card detail at once, then saves it; a failed save undoes the change and
+   * rethrows. The response is not applied, so a slow answer cannot undo a later toggle of another label.
+   */
+  async function setCardLabel(key: string, label: CardDetailResponse['labels'][number], assigned: boolean) {
+    const update = (add: boolean) => {
+      const current = details.value[key]
+      if (!current) return
+      const labels = current.labels.filter(item => item.id !== label.id)
+      if (add) labels.push(label)
+      labels.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+      details.value = { ...details.value, [key]: { ...current, labels } }
+    }
+    update(assigned)
+    try {
+      await apiFetch(`/api/v1/cards/${encodeURIComponent(key)}/labels/${label.id}`, { method: assigned ? 'PUT' : 'DELETE' })
+    } catch (error) {
+      update(!assigned)
+      throw error
+    }
+  }
+
   async function createCard(
     nextProjectId: string,
     title: string,
@@ -910,6 +932,7 @@ export const useProjectStore = defineStore('project', () => {
     createCard,
     updateCard,
     assignEpic,
+    setCardLabel,
     moveCard,
     sectionMoveTarget,
     moveBoardCard,

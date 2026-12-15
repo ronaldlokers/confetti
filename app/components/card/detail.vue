@@ -392,6 +392,10 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
         :key="currentCard.id"
         :card="currentCard"
       />
+      <CardLabelPicker
+        :key="currentCard.id"
+        :card="currentCard"
+      />
       <template v-if="!panel">
         <dt class="text-dimmed max-md:hidden">
           {{ $t('cards.detail.createdLabel') }}
