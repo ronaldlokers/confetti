@@ -10,6 +10,7 @@ const configSchema = (production: boolean) => z.object({
   CONFETTI_AUTH_SECRET: z.string({ error: required('must be text') }).min(32, 'must be at least 32 characters'),
   CONFETTI_URL: production ? publicUrl : publicUrl.optional(),
   CONFETTI_MIGRATE_ON_START: z.enum(['true', 'false'], { error: 'must be true or false' }).default('true'),
+  CONFETTI_ALLOW_REGISTRATION: z.enum(['true', 'false'], { error: 'must be true or false' }).default('true'),
   CONFETTI_OIDC_ISSUER: publicUrl.optional()
 })
 

@@ -4,6 +4,7 @@ import { betterAuth } from 'better-auth'
 import { APIError } from 'better-auth/api'
 import { genericOAuth } from 'better-auth/plugins/generic-oauth'
 import { oidcConfig } from '../server/config.ts'
+import { registrationOpen } from '../server/registration.ts'
 import { displayNameSchema } from '../shared/contracts/profile.ts'
 import { useDatabase } from '../server/database/index.ts'
 import * as schema from '../server/database/schema/auth.ts'
@@ -23,6 +24,15 @@ export const auth = betterAuth({
   }),
   databaseHooks: {
     user: {
+      // Every sign-in method creates people through here: email and password, and a first OpenID Connect sign-in.
+      create: {
+        before: async () => {
+          // Not FORBIDDEN: with autoSignIn off, sign-up turns a 403 into a fake success.
+          if (!await registrationOpen()) {
+            throw new APIError('BAD_REQUEST', { code: 'registration_closed', message: 'Registration is closed' })
+          }
+        }
+      },
       update: {
         before: async (data) => {
           if (data.name === undefined) return

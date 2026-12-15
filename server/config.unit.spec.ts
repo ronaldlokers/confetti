@@ -33,12 +33,14 @@ test('names invalid variables', () => {
     CONFETTI_DATABASE_URL: 'mysql://db/confetti',
     CONFETTI_AUTH_SECRET: 'short',
     CONFETTI_URL: 'confetti.example.com',
-    CONFETTI_MIGRATE_ON_START: 'yes'
+    CONFETTI_MIGRATE_ON_START: 'yes',
+    CONFETTI_ALLOW_REGISTRATION: 'no'
   })).toThrow(
     '  CONFETTI_DATABASE_URL must be a postgres:// URL\n'
     + '  CONFETTI_AUTH_SECRET must be at least 32 characters\n'
     + '  CONFETTI_URL must be an http:// or https:// URL\n'
-    + '  CONFETTI_MIGRATE_ON_START must be true or false'
+    + '  CONFETTI_MIGRATE_ON_START must be true or false\n'
+    + '  CONFETTI_ALLOW_REGISTRATION must be true or false'
   )
 })
 

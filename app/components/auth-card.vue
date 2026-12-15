@@ -1,6 +1,9 @@
 <script setup lang="ts">
 const props = defineProps<{ mode: 'login' | 'register' }>()
 
+const { data: options } = await useFetch('/api/sign-in-options')
+const registration = computed(() => options.value?.registration !== false)
+
 const otherMode = computed(() => props.mode === 'login' ? 'register' : 'login')
 const tabs = [
   { to: '/login', key: 'login' },
@@ -46,6 +49,7 @@ const tabs = [
 
     <div class="flex w-full flex-col gap-5 rounded-2xl border border-default bg-muted p-6">
       <nav
+        v-if="registration"
         :aria-label="$t('auth.switch')"
         class="flex gap-1 rounded-[10px] bg-accented p-1"
       >
@@ -61,11 +65,24 @@ const tabs = [
       <h1 class="sr-only">
         {{ $t(`auth.${mode}.title`) }}
       </h1>
-      <slot />
-      <OidcSignIn />
+      <template v-if="mode === 'login' || registration">
+        <slot />
+        <OidcSignIn />
+      </template>
+      <template v-else>
+        <p class="text-[15px] font-semibold text-highlighted">
+          {{ $t('auth.register.closedTitle') }}
+        </p>
+        <p class="text-sm text-muted">
+          {{ $t('auth.register.closed') }}
+        </p>
+      </template>
     </div>
 
-    <p class="text-[13px] text-muted">
+    <p
+      v-if="mode === 'register' || registration"
+      class="text-[13px] text-muted"
+    >
       {{ $t(`auth.${mode}.switchPrompt`) }}
       <NuxtLink
         :to="`/${otherMode}`"
