@@ -188,3 +188,27 @@ test('returns each card\'s labels, archived ones marked, by name ignoring case, 
     ])
   })
 })
+
+test('with labels, keeps the cards carrying any of them, archived labels too', async () => {
+  await withBoard([1, 2, 3, 4].map(number => ({ number, status: 'todo' as const })), [], async (transaction, { projectId, ownerId }) => {
+    const cards = await transaction.select({ id: card.id, number: card.number }).from(card).where(eq(card.projectId, projectId))
+    const cardId = (number: number) => cards.find(row => row.number === number)!.id
+    const [ui, api, old] = await transaction.insert(label).values([
+      { projectId, name: 'ui', color: 'teal' },
+      { projectId, name: 'api', color: 'orange' },
+      { projectId, name: 'old', color: 'slate', archivedAt: now }
+    ]).returning()
+    await transaction.insert(cardLabel).values([
+      { projectId, cardId: cardId(1), labelId: ui!.id },
+      { projectId, cardId: cardId(1), labelId: api!.id },
+      { projectId, cardId: cardId(2), labelId: api!.id },
+      { projectId, cardId: cardId(3), labelId: old!.id }
+    ])
+    const filtered = async (labelIds: string[]) =>
+      (await listBoardCards(transaction, projectId, ownerId, 'recent', now, labelIds))!.map(item => item.key)
+
+    expect(await filtered([ui!.id, api!.id])).toEqual(['CF-1', 'CF-2'])
+    expect(await filtered([old!.id])).toEqual(['CF-3'])
+    expect(await filtered([])).toEqual(['CF-1', 'CF-2', 'CF-3', 'CF-4'])
+  })
+})

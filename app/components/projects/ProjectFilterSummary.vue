@@ -1,0 +1,55 @@
+<script setup lang="ts">
+// "Showing 7 of 60 with any of [a11y ×] [api ×] · Clear filters", under the toolbar while labels filter the cards.
+const props = defineProps<{ projectId: string, shown: number, total: number }>()
+const { selected, toggle, clear } = useLabelFilter(props.projectId)
+</script>
+
+<template>
+  <div
+    class="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-muted"
+    data-filter-summary
+  >
+    <span
+      role="status"
+      data-filter-showing
+    >{{ $t('cards.filters.showing', { shown, total }) }}</span>
+    <span>{{ $t('cards.filters.withAnyOf', selected.length) }}</span>
+    <span
+      v-for="label in selected"
+      :key="label.id"
+      class="inline-flex h-6 items-center gap-1.5 rounded-md border bg-elevated ps-2 text-xs font-medium text-highlighted"
+      :class="label.archived ? 'border-dashed border-(--ui-text-dimmed)' : 'border-default'"
+      :data-filter-chip="label.name"
+    >
+      <span
+        class="size-2 shrink-0 rounded-xs"
+        :class="label.archived && 'border-[1.5px]'"
+        :style="label.archived ? { borderColor: `var(--swatch-${label.color})` } : { backgroundColor: `var(--swatch-${label.color})` }"
+        aria-hidden="true"
+      />
+      <span class="max-w-35 truncate">{{ label.name }}</span>
+      <button
+        type="button"
+        class="grid size-6 cursor-pointer place-items-center rounded-md text-dimmed hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
+        :aria-label="$t('cards.filters.remove', { name: label.name })"
+        @click="toggle(label.id)"
+      >
+        <UIcon
+          name="i-tabler-x"
+          class="size-3"
+          aria-hidden="true"
+        />
+      </button>
+    </span>
+    <UButton
+      color="neutral"
+      variant="link"
+      size="sm"
+      class="px-1 text-[13px]"
+      data-filter-clear
+      @click="clear()"
+    >
+      {{ $t('cards.filters.clear') }}
+    </UButton>
+  </div>
+</template>

@@ -563,8 +563,9 @@ export const useProjectStore = defineStore('project', () => {
       if (add) labels.push(label)
       labels.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
       details.value = { ...details.value, [key]: { ...current, labels } }
-      // The board card shows the same labels, so a change in the card panel shows there at once.
+      // Board and backlog cards carry the same labels (shown, and filtered on), so a change shows there at once.
       boardCards.value = boardCards.value.map(item => item.key === key ? { ...item, labels } : item)
+      cards.value = cards.value.map(item => item.key === key ? { ...item, labels } : item)
     }
     update(assigned)
     try {

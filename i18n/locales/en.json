@@ -714,6 +714,23 @@
       "onCard": "Labels:",
       "archivedOnCard": "(archived)",
       "more": "1 more label: {names} | {count} more labels: {names}"
+    },
+    "filters": {
+      "button": "Filters",
+      "buttonActive": "Filters, 1 active | Filters, {count} active",
+      "labels": "Labels",
+      "archived": "Archived",
+      "noLabels": "This project has no labels yet.",
+      "showing": "Showing {shown} of {total}",
+      "withAnyOf": "with | with | with any of",
+      "remove": "Remove filter {name}",
+      "clear": "Clear filters",
+      "noMatchTitle": "No cards match",
+      "noMatchBacklog": "No card in the backlog has the label {names}. | No card in the backlog has the label {names}. | No card in the backlog has any of the labels {names}.",
+      "noMatchColumn": "No matching cards",
+      "sectionCount": "{shown} of {total}",
+      "sectionCardCount": "{shown} of {total} cards",
+      "reorderReason": "Clear the filters to reorder"
     }
   },
   "auth": {

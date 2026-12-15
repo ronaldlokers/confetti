@@ -101,7 +101,7 @@ describe('choosing the section that feeds the board', { timeout: 120_000 }, asyn
     await open(page, `/projects/${projectId}/board`)
     await expect.poll(() => boardKeys(page, 'todo')).toEqual([`${prefix}-3`])
     expect(await boardKeys(page, 'in_progress')).toEqual([`${prefix}-4`])
-    expect(await page.locator('[data-board-source]').innerText()).toBe('Showing cards from Sprint')
+    expect(await page.locator('[data-board-showing]').innerText()).toBe('Showing cards from Sprint')
     const [response] = await Promise.all([
       page.waitForResponse(res => res.url().endsWith(`/cards/${prefix}-3/position`) && res.request().method() === 'PATCH'),
       page.locator(`[data-board-card="${prefix}-3"]`).dragTo(column(page, 'in_progress').locator(`[data-board-card="${prefix}-4"]`), { targetPosition: { x: 20, y: 5 } })

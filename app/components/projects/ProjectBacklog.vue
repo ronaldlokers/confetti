@@ -75,16 +75,30 @@ const search = ref('')
 const searchInput = ref<HTMLInputElement>()
 // Filtering is client-side and instant over the loaded cards, so there is no debounce. It never touches ranks.
 const query = computed(() => search.value.trim())
-const visibleCards = computed(() => filterBacklogSections(cardsBySection.value, query.value))
-const matchCount = computed(() => Object.values(visibleCards.value).reduce((sum, items) => sum + items.length, 0))
+// Labels filter the same loaded cards; the server query can filter too (`?label=`), for API clients.
+const labelFilter = useLabelFilter(props.projectId)
+const filtering = computed(() => !!query.value || labelFilter.active.value)
+const reorderReason = computed(() => t(query.value ? 'cards.backlog.search.reorderReason' : 'cards.filters.reorderReason'))
+const visibleCards = computed(() => {
+  const searched = filterBacklogSections(cardsBySection.value, query.value)
+  if (!labelFilter.active.value) return searched
+  return Object.fromEntries(Object.entries(searched).map(([section, cards]) => [section, cards.filter(labelFilter.matches)]))
+})
+const count = (sections: Record<string, unknown[]>) => Object.values(sections).reduce((sum, items) => sum + items.length, 0)
+const matchCount = computed(() => count(visibleCards.value))
+const totalCount = computed(() => count(cardsBySection.value))
+// While labels filter, a section without a matching card is hidden.
+const showSection = (section: string) => !labelFilter.active.value || !!visibleCards.value[section]?.length
 const allKeys = computed(() => Object.values(cardsBySection.value).flat().map(card => card.key))
-// A card created while filtering that the search would hide clears the search, so it does not vanish.
+// A card created while filtering that the search or labels would hide clears them, so it does not vanish.
 // The first load is not a creation: a search typed before the cards arrive must survive it.
 watch(allKeys, (keys, before) => {
-  if (!query.value || !before.length || backlogLoading.value) return
+  if (!filtering.value || !before.length || backlogLoading.value) return
   const known = new Set(before)
   const created = Object.values(cardsBySection.value).flat().find(card => !known.has(card.key) && keys.includes(card.key))
-  if (created && !matchesBacklogSearch(created, query.value)) search.value = ''
+  if (!created) return
+  if (!matchesBacklogSearch(created, query.value)) search.value = ''
+  if (!labelFilter.matches(created)) void labelFilter.clear()
 })
 function focusSearch() {
   searchInput.value?.focus()
@@ -136,14 +150,14 @@ const sectionMenu = (section: string): DropdownMenuItem[][] => [[{
 }], [{
   label: t('cards.backlog.sections.moveUp'),
   icon: 'i-tabler-arrow-up',
-  disabled: !canStepSection(section, -1) || movingSection.value || !!query.value,
-  description: query.value ? t('cards.backlog.search.reorderReason') : undefined,
+  disabled: !canStepSection(section, -1) || movingSection.value || !!filtering.value,
+  description: filtering.value ? reorderReason.value : undefined,
   onSelect: () => stepSection(section, -1)
 }, {
   label: t('cards.backlog.sections.moveDown'),
   icon: 'i-tabler-arrow-down',
-  disabled: !canStepSection(section, 1) || movingSection.value || !!query.value,
-  description: query.value ? t('cards.backlog.search.reorderReason') : undefined,
+  disabled: !canStepSection(section, 1) || movingSection.value || !!filtering.value,
+  description: filtering.value ? reorderReason.value : undefined,
   onSelect: () => stepSection(section, 1)
 }, ...typeItems(section)], [{
   label: t('cards.backlog.sections.delete'),
@@ -225,13 +239,13 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
       aria-atomic="true"
       data-search-announcer
     >
-      {{ query && !backlogLoading ? $t('cards.backlog.search.count', matchCount) : '' }}
+      {{ filtering && !backlogLoading ? $t('cards.backlog.search.count', matchCount) : '' }}
     </p>
     <p
       id="backlog-search-reason"
       class="sr-only"
     >
-      {{ $t('cards.backlog.search.reorderReason') }}
+      {{ reorderReason }}
     </p>
     <p
       id="backlog-reorder-hint"
@@ -277,7 +291,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
       :class="sprintMode ? 'mb-3 -mt-2 md:mt-0 md:mb-4' : 'mb-3'"
     >
       <label
-        class="me-auto flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[9px] border border-default bg-elevated px-2.5 text-[13px] text-dimmed focus-within:border-primary focus-within:ring-1 focus-within:ring-primary md:h-[34px] md:max-w-80"
+        class="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[9px] border border-default bg-elevated px-2.5 text-[13px] text-dimmed focus-within:border-primary focus-within:ring-1 focus-within:ring-primary md:h-[34px] md:max-w-80"
       >
         <UIcon
           name="i-tabler-search"
@@ -315,6 +329,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
           aria-hidden="true"
         />
       </label>
+      <ProjectsProjectLabelFilter
+        class="me-auto"
+        :project-id="projectId"
+      />
       <UButton
         v-if="sprintMode || projectStore.hasPastSprints"
         :to="`/projects/${projectId}/past-sprints`"
@@ -328,6 +346,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
       </UButton>
       <ProjectsProjectSectionAdd :project-id="props.projectId" />
     </div>
+    <ProjectsProjectFilterSummary
+      v-if="labelFilter.active.value && !backlogLoading && !backlogError"
+      :project-id="projectId"
+      :shown="matchCount"
+      :total="totalCount"
+    />
     <UAlert
       v-if="backlogError"
       color="error"
@@ -336,20 +360,43 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
     />
 
     <div
-      v-else-if="query && !matchCount && !backlogLoading"
+      v-else-if="filtering && !matchCount && !backlogLoading"
       class="flex flex-col items-center gap-3 py-8 text-center text-sm text-muted"
       data-search-empty
     >
-      <p>{{ $t('sprint.noMatches') }}</p>
-      <UButton
-        color="neutral"
-        variant="outline"
-        size="sm"
-        data-search-clear-all
-        @click="search = ''; focusSearch()"
-      >
-        {{ $t('cards.backlog.search.clearAction') }}
-      </UButton>
+      <template v-if="labelFilter.active.value">
+        <p class="font-semibold text-highlighted">
+          {{ $t('cards.filters.noMatchTitle') }}
+        </p>
+        <p v-if="!query">
+          {{ $t('cards.filters.noMatchBacklog', { names: labelFilter.selected.value.map(label => label.name).join(', ') }, labelFilter.selected.value.length) }}
+        </p>
+      </template>
+      <p v-else>
+        {{ $t('sprint.noMatches') }}
+      </p>
+      <div class="flex gap-2">
+        <UButton
+          v-if="query"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          data-search-clear-all
+          @click="search = ''; focusSearch()"
+        >
+          {{ $t('cards.backlog.search.clearAction') }}
+        </UButton>
+        <UButton
+          v-if="labelFilter.active.value"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          data-filter-clear-all
+          @click="labelFilter.clear()"
+        >
+          {{ $t('cards.filters.clear') }}
+        </UButton>
+      </div>
     </div>
     <div
       v-else
@@ -362,6 +409,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
         :key="section"
       >
         <section
+          v-if="showSection(section)"
           class="flex flex-col transition-colors"
           :class="[
             sprintMode ? 'border bg-muted max-md:border-x-0 md:rounded-xl' : 'rounded-lg',
@@ -386,12 +434,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
             <span
               v-if="!sprintMode || !isPinnedSection(section)"
               class="grid size-7 shrink-0 place-items-center rounded max-md:hidden"
-              :class="isPinnedSection(section) ? 'text-transparent' : query ? 'cursor-not-allowed opacity-40' : 'cursor-grab active:cursor-grabbing'"
-              :draggable="!query && !isPinnedSection(section)"
-              :aria-disabled="query && !isPinnedSection(section) ? true : undefined"
-              :title="isPinnedSection(section) ? undefined : query ? $t('cards.backlog.search.reorderReason') : $t('cards.backlog.sections.reorder', { section: sectionLabel(section) })"
+              :class="isPinnedSection(section) ? 'text-transparent' : filtering ? 'cursor-not-allowed opacity-40' : 'cursor-grab active:cursor-grabbing'"
+              :draggable="!filtering && !isPinnedSection(section)"
+              :aria-disabled="filtering && !isPinnedSection(section) ? true : undefined"
+              :title="isPinnedSection(section) ? undefined : filtering ? reorderReason : $t('cards.backlog.sections.reorder', { section: sectionLabel(section) })"
               data-section-handle
-              @dragstart="query ? $event.preventDefault() : startSectionDrag($event, section)"
+              @dragstart="filtering ? $event.preventDefault() : startSectionDrag($event, section)"
               @dragend="finishSectionDrag"
             >
               <UIcon
@@ -423,9 +471,9 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
               v-else
               type="button"
               class="group flex min-h-11 min-w-0 flex-1 flex-wrap cursor-pointer items-center gap-2 rounded-md text-start focus-visible:outline-2 focus-visible:outline-primary md:min-h-9"
-              :class="{ 'px-1': !sprintMode, 'md:flex-initial': projectStore.activeSprint?.key === section && projectStore.activeSprint.endDate, 'cursor-default': query }"
-              :aria-expanded="!!query || isOpen(section)"
-              :disabled="!!query"
+              :class="{ 'px-1': !sprintMode, 'md:flex-initial': projectStore.activeSprint?.key === section && projectStore.activeSprint.endDate, 'cursor-default': filtering }"
+              :aria-expanded="!!filtering || isOpen(section)"
+              :disabled="!!filtering"
               @click="toggleSection(section)"
             >
               <span
@@ -435,7 +483,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 <UIcon
                   name="i-tabler-chevron-down"
                   class="size-3.5 transition-transform duration-200"
-                  :class="{ '-rotate-90': !query && !isOpen(section) }"
+                  :class="{ '-rotate-90': !filtering && !isOpen(section) }"
                   aria-hidden="true"
                 />
               </span>
@@ -463,7 +511,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 v-else-if="projectStore.activeSprint?.key !== section"
                 class="text-xs font-normal tabular-nums text-dimmed"
               >
-                {{ sprintMode ? $t('sprint.cardCount', visibleCards[section]!.length) : visibleCards[section]!.length }}
+                <template v-if="labelFilter.active.value">
+                  {{ $t(sprintMode ? 'cards.filters.sectionCardCount' : 'cards.filters.sectionCount', { shown: visibleCards[section]!.length, total: cardsBySection[section]!.length }) }}
+                </template>
+                <template v-else>
+                  {{ sprintMode ? $t('sprint.cardCount', visibleCards[section]!.length) : visibleCards[section]!.length }}
+                </template>
               </span>
               <span
                 v-if="isPinnedSection(section) && !sprintMode"
@@ -549,7 +602,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
               />
             </UDropdownMenu>
           </div>
-          <UCollapsible :open="!!query || isOpen(section)">
+          <UCollapsible :open="!!filtering || isOpen(section)">
             <template #content>
               <div
                 class="relative"
@@ -564,10 +617,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                     v-if="!backlogLoading && !visibleCards[section]!.length"
                     class="my-1 flex h-11 items-center justify-center rounded-[10px] border-[1.5px] border-dashed px-3 text-center text-xs text-dimmed transition-colors"
                     :class="[isDropTarget(section, null) ? 'border-primary bg-primary/5' : 'border-default', { 'mx-2 my-2': sprintMode }]"
-                    :data-section-empty="query ? undefined : ''"
-                    :data-section-no-matches="query ? '' : undefined"
+                    :data-section-empty="filtering ? undefined : ''"
+                    :data-section-no-matches="filtering ? '' : undefined"
                   >
-                    {{ query ? $t('cards.backlog.search.sectionEmpty', { section: sectionLabel(section) }) : $t('cards.backlog.sectionEmpty', { section: sectionLabel(section) }) }}
+                    {{ filtering ? $t('cards.backlog.search.sectionEmpty', { section: sectionLabel(section) }) : $t('cards.backlog.sectionEmpty', { section: sectionLabel(section) }) }}
                   </div>
                   <UTable
                     v-else
@@ -593,9 +646,9 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                         class="relative flex w-full min-w-0 cursor-grab items-center active:cursor-grabbing max-md:contents"
                         :class="{ 'z-20': editingTitleCardKey === row.original.key }"
                         :data-card-row="row.original.key"
-                        :draggable="!query"
+                        :draggable="!filtering"
                         @click="openCard(row.original.key)"
-                        @dragstart="query ? $event.preventDefault() : startDragging($event, row.original)"
+                        @dragstart="filtering ? $event.preventDefault() : startDragging($event, row.original)"
                         @dragend="finishDragging"
                         @dragenter.prevent="showDropTarget(section, row.original.key)"
                         @dragover.prevent="showDropTarget(section, row.original.key)"
@@ -618,10 +671,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                           <button
                             type="button"
                             :aria-label="$t('cards.backlog.reorder', { key: row.original.key })"
-                            :aria-describedby="query ? 'backlog-search-reason' : 'backlog-reorder-hint'"
-                            :title="query ? $t('cards.backlog.search.reorderReason') : undefined"
+                            :aria-describedby="filtering ? 'backlog-search-reason' : 'backlog-reorder-hint'"
+                            :title="filtering ? reorderReason : undefined"
                             class="grid size-7 shrink-0 cursor-grab place-items-center rounded disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-primary max-md:col-start-1 max-md:row-span-2 max-md:row-start-1 max-md:self-start"
-                            :disabled="!!query"
+                            :disabled="!!filtering"
                             data-row-handle
                             @click.stop
                             @keydown="handleRowKeydown($event, row.original)"
@@ -801,9 +854,9 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
         </section>
 
         <div
-          v-if="sectionIndex < sectionOrder.length - 1"
+          v-if="sectionIndex < sectionOrder.length - 1 && !labelFilter.active.value"
           class="group/divider flex items-center gap-2 rounded-md text-dimmed touch-none focus-visible:outline-2 focus-visible:outline-primary hover:text-primary focus-visible:text-primary [@media(pointer:coarse)]:hidden"
-          :class="[sprintMode ? 'mx-2 h-8 max-md:hidden' : 'h-6', query ? 'cursor-not-allowed opacity-40' : 'cursor-ns-resize', { 'text-primary': isDraggingBoundary(section, sectionOrder[sectionIndex + 1]) }]"
+          :class="[sprintMode ? 'mx-2 h-8 max-md:hidden' : 'h-6', filtering ? 'cursor-not-allowed opacity-40' : 'cursor-ns-resize', { 'text-primary': isDraggingBoundary(section, sectionOrder[sectionIndex + 1]) }]"
           :data-active="isDraggingBoundary(section, sectionOrder[sectionIndex + 1])"
           :data-backlog-boundary="`${section}-${sectionOrder[sectionIndex + 1]}`"
           role="separator"
@@ -812,15 +865,15 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
           aria-valuemin="0"
           :aria-valuenow="cardsBySection[section]!.length"
           :aria-valuemax="cardsBySection[section]!.length + cardsBySection[sectionOrder[sectionIndex + 1]!]!.length"
-          :aria-disabled="query ? true : undefined"
-          :title="query ? $t('cards.backlog.search.reorderReason') : undefined"
-          :aria-describedby="query ? 'backlog-search-reason' : 'backlog-boundary-hint'"
+          :aria-disabled="filtering ? true : undefined"
+          :title="filtering ? reorderReason : undefined"
+          :aria-describedby="filtering ? 'backlog-search-reason' : 'backlog-boundary-hint'"
           :aria-label="$t('cards.backlog.moveBoundary', {
             from: sectionLabel(section),
             to: sectionLabel(sectionOrder[sectionIndex + 1]!)
           })"
-          @pointerdown="!query && startBoundaryDrag($event, section, sectionOrder[sectionIndex + 1]!)"
-          @keydown="!query && handleBoundaryKeydown($event, section, sectionOrder[sectionIndex + 1]!)"
+          @pointerdown="!filtering && startBoundaryDrag($event, section, sectionOrder[sectionIndex + 1]!)"
+          @keydown="!filtering && handleBoundaryKeydown($event, section, sectionOrder[sectionIndex + 1]!)"
           @blur="cancelKeyboardMoveOnBlur"
         >
           <span
