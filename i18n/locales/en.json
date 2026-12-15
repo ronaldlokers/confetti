@@ -428,6 +428,15 @@
         "count": "No matching issues | 1 matching issue | {count} matching issues",
         "reorderReason": "Clear the search to reorder"
       },
+      "sort": {
+        "label": "Sort",
+        "button": "Sort: {sort}",
+        "rank": "Manual order",
+        "updated": "Recently updated",
+        "key": "Key",
+        "status": "Status",
+        "reorderReason": "Switch to manual order to reorder"
+      },
       "sections": {
         "add": "Add section",
         "addTitle": "Add a section",
