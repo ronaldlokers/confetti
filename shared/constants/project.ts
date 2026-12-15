@@ -15,10 +15,7 @@ export type SprintState = (typeof SPRINT_STATES)[number]
 
 // Named colours for labels and epics, each a --swatch-<name> token in theme.css. Epics take them in this order by
 // issue number, so new colours go at the end. A label starts slate.
-export const LABEL_COLORS = [
-  'blue', 'orange', 'olive', 'purple', 'rose', 'cyan', 'amber', 'slate',
-  'red', 'green', 'indigo', 'teal', 'sky', 'magenta'
-] as const
+export const LABEL_COLORS = ['blue', 'orange', 'lime', 'purple', 'pink', 'teal', 'amber', 'slate', 'red', 'green'] as const
 export type LabelColor = (typeof LABEL_COLORS)[number]
 export const DEFAULT_LABEL_COLOR: LabelColor = 'slate'
 export const LABEL_NAME_MAX_LENGTH = 50

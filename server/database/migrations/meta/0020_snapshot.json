@@ -1016,7 +1016,7 @@
         },
         "label_color_valid": {
           "name": "label_color_valid",
-          "value": "\"label\".\"color\" in ('blue', 'orange', 'olive', 'purple', 'rose', 'cyan', 'amber', 'slate', 'red', 'green', 'indigo', 'teal', 'sky', 'magenta')"
+          "value": "\"label\".\"color\" in ('blue', 'orange', 'lime', 'purple', 'pink', 'teal', 'amber', 'slate', 'red', 'green')"
         }
       },
       "isRLSEnabled": false

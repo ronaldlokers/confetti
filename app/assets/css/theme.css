@@ -48,6 +48,20 @@
   --ui-error: #fda4af; /* Validation and destructive actions */
 }
 
+/* Swatches for dark mode, see the light ones below. */
+:root.dark {
+  --swatch-blue: #4aa5f0;
+  --swatch-orange: #fea75f;
+  --swatch-lime: #b5c654;
+  --swatch-purple: #9d7ddc;
+  --swatch-pink: #ef8fd0;
+  --swatch-teal: #0bcdaf;
+  --swatch-amber: #ae8113;
+  --swatch-slate: #b0bfd5;
+  --swatch-red: #de7064;
+  --swatch-green: #64a248;
+}
+
 /* Shared roles follow the current mode. */
 :root {
   --ui-text-highlighted: var(--ui-text);
@@ -64,22 +78,19 @@
   --cf-button-hover: color-mix(in srgb, var(--cf-button), black 12%);
   --cf-button-active: color-mix(in srgb, var(--cf-button), black 20%);
 
-  /* Label and epic swatches, named as in LABEL_COLORS. All share one luminance, picked so each is at least 3.1:1 on
-     every surface in both modes, selected and hovered rows included; they differ by hue. */
-  --swatch-blue: #4b86ae;
-  --swatch-orange: #b96c47;
-  --swatch-olive: #838258;
-  --swatch-purple: #9374ab;
-  --swatch-rose: #b86789;
-  --swatch-cyan: #398c8a;
-  --swatch-amber: #a07a33;
-  --swatch-slate: #758196;
-  --swatch-red: #c06665;
-  --swatch-green: #5a8c5b;
-  --swatch-indigo: #747cba;
-  --swatch-teal: #488d74;
-  --swatch-sky: #388aa0;
-  --swatch-magenta: #a96ca0;
+  /* Label and epic swatches, named as in LABEL_COLORS: darker here, lighter in dark mode. Each is at least 3:1 on every
+     surface of its mode, selected and hovered rows and the progress track included; lightness and strength vary so
+     they stay easy to tell apart. */
+  --swatch-blue: #2c7ac6;
+  --swatch-orange: #b96408;
+  --swatch-lime: #7a8200;
+  --swatch-purple: #896cc9;
+  --swatch-pink: #8c3471;
+  --swatch-teal: #0d8775;
+  --swatch-amber: #725603;
+  --swatch-slate: #4a5a6b;
+  --swatch-red: #932c21;
+  --swatch-green: #2a731c;
 
   /* Stable backgrounds for activity initials. */
   --avatar-1: linear-gradient(120deg, #0e7490, var(--cf-button));
