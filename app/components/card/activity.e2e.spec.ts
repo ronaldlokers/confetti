@@ -98,7 +98,7 @@ const expected = [
   `Ada Activity completed task ${prefix}-3 Task 3`,
   'Ada Activity changed the description of this issue',
   `Ada Activity added this issue to epic ${prefix}-9`
-]
+].reverse() // The timeline shows the newest entry first.
 
 describe('card activity', async () => {
   await setupE2e()
@@ -120,7 +120,7 @@ describe('card activity', async () => {
   const texts = (scope: Page | ReturnType<Page['getByRole']>) => async () =>
     (await entries(scope).locator('[data-activity-text]').allTextContents()).map(text => text.replace(/\s+/g, ' ').replace(/\s*[A-Z][a-z]{2} \d+$/, '').trim())
 
-  test('shows the history in order as readable sentences, never raw payloads', { timeout: 60_000 }, async () => {
+  test('shows the history newest first as readable sentences, never raw payloads', { timeout: 60_000 }, async () => {
     await seedHistory(ownerId)
     await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
 
@@ -132,7 +132,7 @@ describe('card activity', async () => {
     }
     const pills = section.locator('[data-activity-status-pill]')
     await expect.poll(async () => pills.allTextContents()).toEqual(['To do', 'In progress'])
-    expect(await section.locator('time').first().getAttribute('datetime')).toBe('2026-01-01T10:00:00.000Z')
+    expect(await section.locator('time').last().getAttribute('datetime')).toBe('2026-01-01T10:00:00.000Z')
   })
 
   test('adds an entry without a reload after the status changes', { timeout: 60_000 }, async () => {
@@ -144,7 +144,7 @@ describe('card activity', async () => {
     await page.locator('[data-status-button]').click()
     await page.getByRole('menuitemcheckbox', { name: 'Done' }).click()
 
-    await expect.poll(texts(page)).toEqual([...expected, 'Ada Activity completed this issue'])
+    await expect.poll(texts(page)).toEqual(['Ada Activity completed this issue', ...expected])
     expect(await page.evaluate(() => (window as unknown as { keep?: boolean }).keep)).toBe(true)
   })
 

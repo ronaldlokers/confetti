@@ -747,6 +747,42 @@
       "sectionCount": "{shown} of {total}",
       "sectionCardCount": "{shown} of {total} cards",
       "reorderReason": "Clear the filters to reorder"
+    },
+    "comments": {
+      "addLabel": "Add a comment",
+      "placeholder": "Add a comment…",
+      "add": "Comment",
+      "editLabel": "Edit comment",
+      "edit": "Edit comment by {name}",
+      "delete": "Delete comment by {name}",
+      "save": "Save",
+      "cancel": "Cancel",
+      "edited": "edited",
+      "deleted": "{name} deleted a comment · {date}",
+      "deleteTitle": "Delete this comment?",
+      "deleteDescription": "Its text is removed for everyone. A placeholder stays in the discussion.",
+      "deleteConfirm": "Delete comment",
+      "errors": {
+        "blank": "Write something before saving.",
+        "tooLong": "Keep comments under {max} characters.",
+        "save": "The comment could not be saved. Your text is kept; try again.",
+        "delete": "The comment could not be deleted."
+      }
+    },
+    "timeline": {
+      "heading": "Timeline",
+      "loadError": "We couldn't load the timeline. Try again.",
+      "views": "Timeline view",
+      "view": {
+        "mixed": "Mixed",
+        "comments": "Comments",
+        "activity": "Activity"
+      },
+      "empty": {
+        "mixed": "Nothing here yet.",
+        "comments": "No comments yet.",
+        "activity": "No activity yet."
+      }
     }
   },
   "auth": {
