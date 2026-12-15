@@ -704,7 +704,13 @@
       "added": "Added label {name}",
       "removed": "Removed label {name}",
       "saveError": "We couldn't change the labels. Try again.",
-      "loadError": "We couldn't load this project's labels."
+      "loadError": "We couldn't load this project's labels.",
+      "create": "Create label “{name}”",
+      "createColor": ", colour {color}",
+      "created": "Created label {name} and added it",
+      "archivedName": "{name} is archived. Restore it in {settings}.",
+      "settingsLink": "Settings › Labels",
+      "tooLong": "Names can be at most {max} characters."
     }
   },
   "auth": {
