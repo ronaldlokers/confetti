@@ -117,4 +117,32 @@ describe('card labels on the card page', { timeout: 60_000 }, async () => {
     await expect.poll(() => page.getByRole('option').count()).toBe(3)
     expect(await page.getByRole('option', { name: 'bug' }).count()).toBe(0)
   })
+
+  test('shows a change at once and undoes it when the save fails', async () => {
+    const { page, cardId } = await seed()
+    // Each save is held until the test releases it with a 500.
+    const held: (() => Promise<void>)[] = []
+    await page.route('**/api/v1/cards/*/labels/*', route => void held.push(() => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })))
+    const alert = page.locator('[data-card-labels] [role="alert"]')
+
+    const search = await openMenu(page)
+    await search.fill('ui')
+    await search.press('Enter')
+    await expect.poll(() => badges(page)).toEqual(['api', 'bug', 'ui'])
+    await expect.poll(() => held.length).toBe(1)
+    await held.shift()!()
+    await expect.poll(() => badges(page)).toEqual(['api', 'bug'])
+    await expect.poll(() => alert.textContent()).toBe('We couldn\'t change the labels. Try again.')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => page.getByRole('listbox').count()).toBe(0)
+
+    await page.getByRole('button', { name: 'Remove label bug' }).click()
+    await expect.poll(() => badges(page)).toEqual(['api'])
+    await expect.poll(() => held.length).toBe(1)
+    await held.shift()!()
+    await expect.poll(() => badges(page)).toEqual(['api', 'bug'])
+    // The undone archived label keeps its marking.
+    expect(await page.locator('[data-card-label="bug"]').getAttribute('data-archived')).toBe('true')
+    expect(await stored(cardId)).toEqual(['api', 'bug'])
+  })
 })

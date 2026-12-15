@@ -84,6 +84,8 @@ function onSelect(ids: string[]) {
         :search-input="{ placeholder: $t('cards.labels.search') }"
         :disabled="status === 'pending' || Boolean(error)"
         :trailing-icon="false"
+        :content="{ align: 'start' }"
+        :ui="{ content: 'min-w-52' }"
         variant="ghost"
         size="xs"
         :aria-label="$t('cards.labels.change', { key: card.key })"
@@ -101,7 +103,7 @@ function onSelect(ids: string[]) {
         </span>
         <template #item-leading="{ item }">
           <span
-            class="ms-0.5 size-2 shrink-0 rounded-full"
+            class="ms-0.5 size-2 shrink-0 self-center rounded-full"
             :style="{ backgroundColor: `var(--swatch-${item.color})` }"
             aria-hidden="true"
           />
