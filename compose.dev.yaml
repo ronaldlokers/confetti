@@ -9,6 +9,8 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
+      # Creates the confetti_test database for the tests on the first start.
+      - ./test/create-test-database.sql:/docker-entrypoint-initdb.d/create-test-database.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U confetti -d confetti"]
       interval: 5s
