@@ -47,7 +47,8 @@ export function useProjectBacklog(projectId: string) {
     {
       id: 'epic',
       header: t('projects.epics.epic'),
-      meta: { class: { th: 'hidden w-px md:table-cell', td: 'hidden w-px px-0 pe-2.5 py-0 text-right whitespace-nowrap md:table-cell' } }
+      // Only when the list is wide enough to keep the title readable, the side panel open or not.
+      meta: { class: { th: 'hidden w-px @xl:table-cell', td: 'hidden w-px px-0 pe-2.5 py-0 text-right whitespace-nowrap @xl:table-cell' } }
     },
     {
       id: 'status',

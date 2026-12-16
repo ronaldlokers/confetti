@@ -94,6 +94,9 @@ const sortItems = computed<DropdownMenuItem[]>(() => BACKLOG_SORTS.map(value => 
 })))
 // Search, filters or a sort other than rank lock reordering: the rows shown are not the stored order.
 const reorderLocked = computed(() => filtering.value || sort.value !== 'rank')
+// Every key takes the width of the longest one, so titles line up across sections however long the numbers get.
+const longestKey = computed(() => Object.values(cardsBySection.value).flat()
+  .reduce((longest, card) => card.key.length > longest.length ? card.key : longest, ''))
 const reorderReason = computed(() => t(query.value ? 'cards.backlog.search.reorderReason' : cardFilter.active.value ? 'cards.filters.reorderReason' : 'cards.backlog.sort.reorderReason'))
 const visibleCards = computed(() => {
   const searched = filterBacklogSections(cardsBySection.value, query.value)
@@ -668,7 +671,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                     :meta="{ style: { tr: row => backlogRowStyle(section, row, selectedCardKey) } }"
                     :ui="{
                       tbody: 'divide-y divide-default max-md:block',
-                      root: 'relative overflow-visible',
+                      root: 'relative overflow-visible @container',
                       base: 'min-w-full overflow-visible max-md:block',
                       thead: 'h-0 max-md:hidden',
                       th: 'h-0 max-h-0 overflow-hidden p-0 text-[0px] leading-none',
@@ -723,10 +726,25 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                               aria-hidden="true"
                             />
                           </button>
-                          <CardKey
-                            :card-key="row.original.key"
-                            class="w-11 shrink-0 max-md:col-start-2 max-md:row-start-1"
-                          />
+                          <span class="flex shrink-0 items-center gap-1.5 max-md:col-start-2 max-md:row-start-1">
+                            <CardTypeIcon
+                              :type="row.original.type"
+                              :label="$t(`cards.detail.type.${row.original.type}`)"
+                            />
+                            <span class="grid">
+                              <!-- Holds the width: the longest key, styled as CardKey, drawn by CSS so it is not text on the page. -->
+                              <span
+                                class="invisible col-start-1 row-start-1 text-xs font-medium tabular-nums whitespace-nowrap before:font-semibold before:content-[attr(data-prefix)] after:content-[attr(data-number)]"
+                                :data-prefix="longestKey.slice(0, longestKey.indexOf('-'))"
+                                :data-number="longestKey.slice(longestKey.indexOf('-'))"
+                                aria-hidden="true"
+                              />
+                              <CardKey
+                                :card-key="row.original.key"
+                                class="col-start-1 row-start-1"
+                              />
+                            </span>
+                          </span>
                           <div class="relative min-h-7 w-full min-w-0 flex-1 self-stretch max-md:col-span-4 max-md:col-start-2 max-md:row-start-2">
                             <div
                               v-if="editingTitleCardKey === row.original.key"
@@ -807,7 +825,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                         v-if="row.original.epic"
                         :to="epicLink(row.original.epic.key)"
                         :title="row.original.epic.title"
-                        class="inline-flex h-6 max-w-56 items-center rounded-md bg-accented px-2 hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
+                        class="inline-flex h-6 max-w-[clamp(7rem,24cqw,14rem)] items-center rounded-md bg-accented px-2 hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
                       >
                         <CardEpicLabel
                           :epic="row.original.epic"
