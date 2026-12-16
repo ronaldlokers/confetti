@@ -9,6 +9,7 @@ import { project } from '#server/database/schema/project'
 import type { MoveTaskInput } from '#shared/contracts/card'
 import { moveTaskSchema } from '#shared/contracts/card'
 import { cardMovedEventSchema } from '#shared/events/card'
+import { assertNotArchived } from './archive-card'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -39,7 +40,7 @@ export async function moveTask(
 
   return database.transaction(async (transaction) => {
     const [existing] = await transaction
-      .select({ id: card.id, projectId: card.projectId, parentId: card.parentCardId })
+      .select({ id: card.id, projectId: card.projectId, parentId: card.parentCardId, archivedAt: card.archivedAt })
       .from(card)
       .innerJoin(project, eq(card.projectId, project.id))
       .where(and(
@@ -50,6 +51,7 @@ export async function moveTask(
       ))
       .limit(1)
     if (!existing?.parentId) throw new TaskNotFoundError()
+    assertNotArchived(existing)
 
     await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${existing.projectId}))`)
 

@@ -1,6 +1,7 @@
 import { defineEventHandler, getRouterParam } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
+import { ArchivedCardError } from '#server/services/cards/archive-card'
 import { ArchivedLabelError, LabelNotFoundError, setCardLabel } from '#server/services/cards/card-labels'
 import { CardNotFoundError } from '#server/services/cards/update-card'
 import { apiError } from '#server/utils/api-error'
@@ -18,6 +19,7 @@ export default defineEventHandler(async (event) => {
   } catch (error) {
     if (error instanceof CardNotFoundError || error instanceof LabelNotFoundError) throw apiError(404, error.message)
     if (error instanceof ArchivedLabelError) throw apiError(422, error.message)
+    if (error instanceof ArchivedCardError) throw apiError(409, error.message)
     throw error
   }
 })

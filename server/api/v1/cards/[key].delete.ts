@@ -1,6 +1,7 @@
 import { defineEventHandler, getRouterParam } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
+import { ArchivedCardError } from '#server/services/cards/archive-card'
 import { deleteCard } from '#server/services/cards/delete-card'
 import { TaskNotFoundError } from '#server/services/cards/delete-task'
 import { CardNotFoundError } from '#server/services/cards/update-card'
@@ -20,6 +21,7 @@ export default defineEventHandler(async (event) => {
     if (error instanceof CardNotFoundError || error instanceof TaskNotFoundError) {
       throw apiError(404, 'Card not found')
     }
+    if (error instanceof ArchivedCardError) throw apiError(409, error.message)
     throw error
   }
 })

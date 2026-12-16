@@ -64,6 +64,7 @@ test('moves a card relative to another card', async () => {
     parentCardId: null,
     number: 1,
     epicId: null,
+    archivedAt: null,
     rank: 2,
     key: 'CF-1',
     title: 'Move a card',

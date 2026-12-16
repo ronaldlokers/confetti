@@ -70,6 +70,7 @@ test('moves the exact backlog cards for an owned project', async () => {
     parentCardId: null,
     number: 12,
     epicId: null,
+    archivedAt: null,
     rank: 2,
     key: 'CF-12',
     title: 'Move a boundary',

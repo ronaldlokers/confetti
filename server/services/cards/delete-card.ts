@@ -9,6 +9,7 @@ import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { cardKeySchema } from '#shared/contracts/card'
 import { cardDeletedEventSchema, cardUpdatedEventSchema } from '#shared/events/card'
+import { assertNotArchived } from './archive-card'
 import { removeTask } from './delete-task'
 import { CardNotFoundError } from './update-card'
 
@@ -39,7 +40,10 @@ export async function deleteCard(database: Pick<Database, 'transaction'>, actorI
       .for('update')
     if (!existing) throw new CardNotFoundError()
 
-    if (existing.type === 'task') return removeTask(transaction, actorId, key, ownedProject.id, number)
+    if (existing.type === 'task') {
+      assertNotArchived(existing)
+      return removeTask(transaction, actorId, key, ownedProject.id, number)
+    }
 
     await transaction.delete(cardComment).where(inArray(cardComment.cardId, transaction.select({ id: card.id }).from(card)
       .where(or(eq(card.id, existing.id), and(eq(card.parentCardId, existing.id), eq(card.type, 'task'))))))

@@ -1,6 +1,7 @@
 import { defineEventHandler, getRouterParam, readValidatedBody, setResponseStatus } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
+import { ArchivedCardError } from '#server/services/cards/archive-card'
 import { createComment } from '#server/services/cards/create-comment'
 import { CardNotFoundError } from '#server/services/cards/update-card'
 import { apiError } from '#server/utils/api-error'
@@ -20,6 +21,7 @@ export default defineEventHandler(async (event) => {
     return comment
   } catch (error) {
     if (error instanceof CardNotFoundError) throw apiError(404, error.message)
+    if (error instanceof ArchivedCardError) throw apiError(409, error.message)
     throw error
   }
 })

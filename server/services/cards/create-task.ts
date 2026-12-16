@@ -10,6 +10,7 @@ import type { CreateTaskInput } from '#shared/contracts/card'
 import { createTaskSchema } from '#shared/contracts/card'
 import { cardCreatedEventSchema } from '#shared/events/card'
 import { allocateCardNumberAndRank } from './allocate-card-number-and-rank'
+import { assertNotArchived } from './archive-card'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -45,6 +46,7 @@ export async function createTask(
       .limit(1)
 
     if (!parent) throw new TaskParentNotFoundError()
+    assertNotArchived(parent.card)
 
     const allocation = await allocateCardNumberAndRank(transaction, parent.card.projectId)
 

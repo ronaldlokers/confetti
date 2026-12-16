@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
@@ -32,6 +32,7 @@ export async function getCard(
       backlogSection: card.backlogSection,
       status: card.status,
       rank: card.rank,
+      archivedAt: card.archivedAt,
       createdAt: card.createdAt,
       updatedAt: card.updatedAt,
       projectId: project.id,
@@ -68,7 +69,7 @@ export async function getCard(
     : []
   const issues = result.type === 'epic'
     ? await database.select().from(card).where(and(
-        eq(card.epicId, result.id), eq(card.projectId, result.projectId), eq(card.type, 'issue')
+        eq(card.epicId, result.id), eq(card.projectId, result.projectId), eq(card.type, 'issue'), isNull(card.archivedAt)
       )).orderBy(asc(card.rank))
     : []
 
@@ -100,6 +101,19 @@ export async function getCard(
     ))
     .limit(1)
 
+  const [archiver] = result.archivedAt
+    ? await database.select({ name: user.name }).from(domainEvent)
+        .innerJoin(user, eq(domainEvent.actorId, user.id))
+        .where(and(
+          eq(domainEvent.projectId, result.projectId),
+          eq(domainEvent.aggregateType, 'card'),
+          eq(domainEvent.aggregateId, result.id),
+          eq(domainEvent.type, 'card.archived')
+        ))
+        .orderBy(desc(domainEvent.occurredAt))
+        .limit(1)
+    : []
+
   const keyFor = (number: number) => `${result.keyPrefix}-${number}`
 
   return {
@@ -107,6 +121,7 @@ export async function getCard(
     key: keyFor(result.number),
     completedAt,
     createdBy: creator ? { name: creator.name } : null,
+    archivedBy: archiver ? { name: archiver.name } : null,
     parentCardKey: parent ? keyFor(parent.number) : null,
     tasks: tasks.map(task => ({ ...task, key: keyFor(task.number) })),
     epic: epic ? { key: keyFor(epic.number), title: epic.title } : null,

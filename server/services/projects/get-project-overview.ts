@@ -58,7 +58,7 @@ export async function getProjectOverview(
         from (${statusEvents(projectId)}) s
         order by s.aggregate_id, s.occurred_at desc, s.id desc
       ) l
-      join card c on c.id::text = l.aggregate_id and c.project_id = ${projectId} and c.type = 'issue' and c.status = 'done'
+      join card c on c.id::text = l.aggregate_id and c.project_id = ${projectId} and c.type = 'issue' and c.status = 'done' and c.archived_at is null
       left join card ep on ep.id = c.epic_id
       where l.status = 'done'
       order by l.occurred_at desc, c.number desc
@@ -72,7 +72,7 @@ export async function getProjectOverview(
         where s.status = 'in_progress'
         order by s.aggregate_id, s.occurred_at desc, s.id desc
       ) l
-      join card c on c.id::text = l.aggregate_id and c.project_id = ${projectId} and c.type = 'issue' and c.status = 'in_progress'`)
+      join card c on c.id::text = l.aggregate_id and c.project_id = ${projectId} and c.type = 'issue' and c.status = 'in_progress' and c.archived_at is null`)
 
   const perWeek = new Map(done.rows.map(row => [row.week, row.done]))
   return {

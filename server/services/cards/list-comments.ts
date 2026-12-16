@@ -14,7 +14,7 @@ type Query = Pick<Database, 'select'>
 export async function findOwnedCard(database: Query, ownerId: string, key: string) {
   if (!cardKeySchema.safeParse(key).success) return undefined
   const separator = key.lastIndexOf('-')
-  const [owned] = await database.select({ id: card.id, projectId: card.projectId }).from(card)
+  const [owned] = await database.select({ id: card.id, projectId: card.projectId, archivedAt: card.archivedAt }).from(card)
     .innerJoin(project, eq(card.projectId, project.id))
     .where(and(eq(project.ownerId, ownerId), eq(project.prefix, key.slice(0, separator)), eq(card.number, Number(key.slice(separator + 1)))))
     .limit(1)

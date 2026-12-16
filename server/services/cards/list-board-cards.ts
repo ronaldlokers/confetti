@@ -51,7 +51,7 @@ export async function listBoardCards(
     .select({ ...getTableColumns(card), completedAt, labels: cardLabels(), epic: { number: epic.number, title: epic.title } })
     .from(card)
     .leftJoin(epic, and(eq(epic.id, card.epicId), eq(epic.projectId, card.projectId), eq(epic.type, 'epic')))
-    .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), eq(card.backlogSection, feedKey),
+    .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), eq(card.backlogSection, feedKey), isNull(card.archivedAt),
       cardFilters(filters, ownedProject.prefix, epic.number),
       ownedProject.mode === 'sprints' || done === 'all' ? undefined : sql`(${card.status} <> 'done' or ${completedAt} >= ${cutoff.toISOString()}::timestamptz)`
     ))

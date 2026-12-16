@@ -56,6 +56,7 @@ test('lists compact backlog cards for an owned project', async () => {
     parentCardId: null,
     hasSubtasks: true,
     epicId: null,
+    archivedAt: null,
     epic: { key: 'CF-2', title: 'Board workflow' },
     labels: [{ id: labelId, name: 'api', color: 'orange', archived: false }],
     number: 1,

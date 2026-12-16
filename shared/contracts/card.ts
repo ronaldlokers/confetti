@@ -50,16 +50,18 @@ const repeatable = <T extends z.ZodType>(item: T) => z.preprocess(
 )
 
 // `?label=<id>`, `?epic=<key>`, `?status=<status>`, each repeatable: cards with any of the values of each filter.
+// `?archived=true`: the archived issues instead, done ones included, most recently archived first.
 /** Query of GET /cards (the backlog). */
 export const cardListQuerySchema = z.strictObject({
   label: repeatable(z.uuid()),
   epic: repeatable(cardKeySchema),
-  status: repeatable(cardStatusSchema)
+  status: repeatable(cardStatusSchema),
+  archived: z.stringbool().default(false)
 })
 
 /** Query of GET /board/cards: the board's columns are the statuses, so no status filter. `recent`: Done holds only
  * cards finished lately; `all` adds the older ones. */
-export const boardCardsQuerySchema = cardListQuerySchema.omit({ status: true }).extend({
+export const boardCardsQuerySchema = cardListQuerySchema.omit({ status: true, archived: true }).extend({
   done: z.enum(['recent', 'all']).default('recent')
 })
 
@@ -110,12 +112,17 @@ export const cardSummaryResponseSchema = cardResponseSchema.omit({
   hasSubtasks: z.boolean().optional(),
   epic: epicReferenceSchema.optional(),
   // On backlog and board cards.
-  labels: z.array(cardLabelSchema).optional()
+  labels: z.array(cardLabelSchema).optional(),
+  // On the backlog's archived list.
+  archivedAt: z.iso.datetime().nullable().optional()
 })
 
 export const cardDetailResponseSchema = cardResponseSchema.extend({
   completedAt: z.iso.datetime().nullable().default(null),
   createdBy: z.object({ name: z.string() }).nullable().default(null),
+  // Set while archived: when, and who archived it (from the latest card.archived event).
+  archivedAt: z.iso.datetime().nullable().default(null),
+  archivedBy: z.object({ name: z.string() }).nullable().default(null),
   project: z.object({
     id: z.uuid(),
     name: z.string().trim().min(1).max(100)

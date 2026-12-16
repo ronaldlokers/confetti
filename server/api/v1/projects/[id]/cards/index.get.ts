@@ -38,6 +38,7 @@ export default defineEventHandler(async (event) => {
     status: card.status,
     rank: card.rank,
     createdAt: card.createdAt.toISOString(),
-    updatedAt: card.updatedAt.toISOString()
+    updatedAt: card.updatedAt.toISOString(),
+    archivedAt: card.archivedAt?.toISOString() ?? null
   })))
 })

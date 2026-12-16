@@ -6,6 +6,7 @@ import type { Database } from '#server/database'
 import { cardComment, cardCommentVersion } from '#server/database/schema/comment'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { commentCreatedEventSchema } from '#shared/events/comment'
+import { assertNotArchived } from './archive-card'
 import { findOwnedCard, selectComments, toCommentResponse } from './list-comments'
 import { CardNotFoundError } from './update-card'
 
@@ -17,6 +18,7 @@ export async function createComment(database: Pick<Database, 'transaction'>, act
   return database.transaction(async (transaction) => {
     const owned = await findOwnedCard(transaction, actorId, key)
     if (!owned) throw new CardNotFoundError()
+    assertNotArchived(owned)
 
     const [comment] = await transaction.insert(cardComment)
       .values({ cardId: owned.id, authorId: actorId })

@@ -43,6 +43,7 @@ test('lists ready board cards, including completed cards', async () => {
     parentCardId: null,
     number: 1,
     epicId: null,
+    archivedAt: null,
     epic: { key: 'CF-2', title: 'Board workflow' },
     labels: [{ id: 'b3f1c1de-2f7e-4f43-9d0a-1d2f3e4a5b6c', name: 'bug', color: 'red', archived: true }],
     key: 'CF-1',

@@ -10,6 +10,7 @@ import { cardKeySchema, updateCardEpicSchema, type UpdateCardEpicInput } from '#
 import { cardUpdatedEventSchema } from '#shared/events/card'
 import { getCard } from './get-card'
 import { CardNotFoundError } from './update-card'
+import { assertNotArchived } from './archive-card'
 
 export class CardEpicValidationError extends Error {
   constructor(message: string) {
@@ -60,6 +61,7 @@ export async function updateCardEpic(database: Pick<Database, 'transaction'>, ac
       .for('update')
 
     if (!existing) throw new CardNotFoundError()
+    assertNotArchived(existing)
     if (existing.type !== 'issue') {
       throw new CardEpicValidationError('Only issues can be assigned to an epic')
     }

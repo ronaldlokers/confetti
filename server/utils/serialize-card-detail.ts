@@ -8,6 +8,7 @@ function serializeDates<T extends { createdAt: Date, updatedAt: Date }>(card: T)
 export function serializeCardDetail(card: NonNullable<Awaited<ReturnType<typeof getCard>>>) {
   return cardDetailResponseSchema.parse({
     ...serializeDates(card),
+    archivedAt: card.archivedAt?.toISOString() ?? null,
     tasks: card.tasks.map(serializeDates),
     issues: card.issues.map(serializeDates),
     project: { id: card.projectId, name: card.projectName }

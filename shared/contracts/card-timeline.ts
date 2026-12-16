@@ -49,6 +49,16 @@ export const cardTimelineEventSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     ...eventFields,
+    type: z.literal('card.archived'),
+    payload: cardResponseSchema.pick({ key: true }).extend({ taskKeys: z.array(cardResponseSchema.shape.key).optional() })
+  }),
+  z.object({
+    ...eventFields,
+    type: z.literal('card.restored'),
+    payload: cardResponseSchema.pick({ key: true, backlogSection: true })
+  }),
+  z.object({
+    ...eventFields,
     type: z.literal('card.subtask.changed'),
     payload: cardResponseSchema.pick({ key: true, title: true }).extend({
       taskKey: cardResponseSchema.shape.key,

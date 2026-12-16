@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNotNull, sql } from 'drizzle-orm'
+import { and, asc, count, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
@@ -26,7 +26,7 @@ export async function listEpics(database: Pick<Database, 'select'>, projectId: s
       inProgressCount: count(sql`case when ${card.status} = 'in_progress' then 1 end`)
     })
     .from(card)
-    .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), isNotNull(card.epicId)))
+    .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), isNotNull(card.epicId), isNull(card.archivedAt)))
     .groupBy(card.epicId)
   const byEpic = new Map(progress.map(row => [row.epicId, row]))
 

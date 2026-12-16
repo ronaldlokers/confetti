@@ -2,6 +2,7 @@ import { defineEventHandler, getRouterParam, type RequestEvent } from 'nuxt/serv
 import { z } from 'zod'
 
 import { useDatabase } from '#server/database'
+import { ArchivedCardError } from '#server/services/cards/archive-card'
 import { CommentDeletedError, CommentForbiddenError, CommentNotFoundError } from '#server/services/cards/change-comment'
 import { setReaction } from '#server/services/cards/react-to-comment'
 import { apiError } from '#server/utils/api-error'
@@ -21,7 +22,7 @@ export async function readCommentRoute(event: RequestEvent) {
 export function commentRouteError(error: unknown) {
   if (error instanceof CommentNotFoundError) return apiError(404, error.message)
   if (error instanceof CommentForbiddenError) return apiError(403, error.message)
-  if (error instanceof CommentDeletedError) return apiError(409, error.message)
+  if (error instanceof CommentDeletedError || error instanceof ArchivedCardError) return apiError(409, error.message)
   return error
 }
 
