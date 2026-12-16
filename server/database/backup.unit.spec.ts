@@ -17,8 +17,10 @@ import { listProjects } from '#server/services/projects/list-projects'
 
 // The PostgreSQL 18 client tools from the same image as compose.yaml, so the test needs no local install
 // and the client matches the server version. Host networking reaches the server on localhost.
+// The host network reaches compose.dev.yaml's database; the devcontainer points this at its own (.devcontainer/compose.yaml).
 function postgresTool(args: string[], input?: Buffer) {
-  return execFileSync('docker', ['run', '--rm', '-i', '--network', 'host', 'postgres:18-alpine', ...args], {
+  const network = env.CONFETTI_TEST_DOCKER_NETWORK ?? 'host'
+  return execFileSync('docker', ['run', '--rm', '-i', '--network', network, 'postgres:18-alpine', ...args], {
     input,
     maxBuffer: 64 * 1024 * 1024
   })

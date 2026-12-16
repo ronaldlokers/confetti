@@ -1,0 +1,22 @@
+{
+  "name": "confetti",
+  // Ubuntu 24.04 (Dockerfile), next to its own PostgreSQL (compose.yaml).
+  "dockerComposeFile": "compose.yaml",
+  "service": "dev",
+  "runServices": ["dev", "postgres"],
+  "workspaceFolder": "/workspaces/confetti",
+  "remoteUser": "vscode",
+  // Keeps the container user's UID in step with the host's, so files
+  // written in the workspace are not owned by the wrong id.
+  "updateRemoteUserUID": true,
+  "features": {
+    // The Docker CLI on the host's Docker, usable without sudo: the backup unit test
+    // runs pg_dump and pg_restore from the postgres image.
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {}
+  },
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "Nuxt dev server", "onAutoForward": "notify" }
+  }
+}

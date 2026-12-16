@@ -1,0 +1,39 @@
+# The devcontainer and its own PostgreSQL, apart from the host's compose.dev.yaml
+# database. `dev` shares the database's network, so localhost:5432 inside the
+# container is this PostgreSQL, as .env and .env.test expect.
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      - ..:/workspaces/confetti:cached
+      # Claude Code's login and settings, kept across container rebuilds.
+      - claude-config:/home/vscode/.claude
+    environment:
+      # The backup test's pg_dump container joins this database's network instead of the host's.
+      CONFETTI_TEST_DOCKER_NETWORK: container:confetti-devcontainer-postgres
+    network_mode: service:postgres
+    command: sleep infinity
+
+  postgres:
+    image: postgres:18-alpine
+    # Fixed, so the backup test can name this network (CONFETTI_TEST_DOCKER_NETWORK).
+    container_name: confetti-devcontainer-postgres
+    environment:
+      POSTGRES_DB: confetti
+      POSTGRES_USER: confetti
+      POSTGRES_PASSWORD: confetti
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      # Creates the confetti_test database for the tests on the first start.
+      - ../test/create-test-database.sql:/docker-entrypoint-initdb.d/create-test-database.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U confetti -d confetti"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres-data:
+  claude-config:
