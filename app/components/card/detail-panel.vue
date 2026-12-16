@@ -47,10 +47,14 @@ watch(() => props.cardKey, loadCard, { immediate: true })
       />
       <span
         v-if="card"
-        class="text-xs text-dimmed"
+        class="flex items-center gap-1 text-xs text-dimmed"
         data-card-type
       >
-        {{ $t(`cards.detail.type.${card.type}`) }}
+        <CardTypeIcon
+          :type="card.type"
+          class="size-3.5"
+        />
+        <span>{{ $t(`cards.detail.type.${card.type}`) }}</span>
       </span>
       <span class="flex-1" />
       <NuxtLink

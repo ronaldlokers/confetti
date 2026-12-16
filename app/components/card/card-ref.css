@@ -1,0 +1,96 @@
+/* Card links as chips, in saved text (CardDescription) and in the editor (CardDescriptionEditor). Unscoped: both get
+   the chips' markup from outside Vue, rendered Markdown and ProseMirror widgets. */
+/* The design's `.ref`: a chip with type icon, key, title and status. */
+.card-ref,
+a:has(> .card-ref-key) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 360px;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 2px 0 6px;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--ui-text);
+  text-decoration: none;
+  vertical-align: -5px;
+  white-space: nowrap;
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  border-radius: 6px;
+}
+
+a.card-ref:hover,
+a.card-ref:focus-visible,
+a:has(> .card-ref-key):hover {
+  background: color-mix(in oklab, var(--ui-primary) 12%, transparent);
+  border-color: var(--ui-primary);
+}
+
+.card-ref-key {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-primary);
+}
+
+.card-ref-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ui-text-muted);
+}
+
+a.card-ref:hover .card-ref-title,
+a:has(> .card-ref-key):hover .card-ref-title {
+  color: var(--ui-text);
+}
+
+.card-ref-gone {
+  padding: 0 6px;
+  color: var(--ui-text-dimmed);
+  cursor: default;
+  background: none;
+  border-style: dashed;
+}
+
+.card-ref-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.card-link .card-ref-icon {
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: -3px;
+}
+
+.card-ref-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 15px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  border-radius: 999px;
+}
+
+.card-link .card-ref-status {
+  margin-left: 5px;
+  vertical-align: 1px;
+}
+
+/* In the editor, the chip's widgets sit around the key, which stays editable text. */
+.card-ref-rest {
+  display: contents;
+}
+
+.card-ref-gone-key {
+  color: var(--ui-text-dimmed);
+  text-decoration: line-through;
+}

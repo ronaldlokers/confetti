@@ -1,16 +1,112 @@
 <script setup lang="ts">
+import type { CardReference } from '#shared/contracts/card'
+
 const props = defineProps<{ markdown: string }>()
-const html = computed(() => renderMarkdown(props.markdown))
+const references = useCardReferences()
+const contextualLink = useContextualCardLink()
+
+const labels = useCardLinkLabels()
+const html = computed(() => renderMarkdown(props.markdown, { reference: references.get, labels: labels.value }))
+onMounted(() => watch(() => cardLinkKeys(props.markdown), keys => references.load(keys), { immediate: true }))
+
+const linkOf = (event: Event) => (event.target as Element | null)?.closest?.<HTMLAnchorElement>('a[data-card-ref]')
+
+// Card links open in the app: in the side panel on the backlog and board, otherwise the card page.
+function open(event: MouseEvent) {
+  const link = linkOf(event)
+  if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  navigateTo(contextualLink(link.dataset.cardRef!))
+}
+
+// Fixed to the viewport, in the body, so a scrolling or clipping container (the comments) never cuts it off.
+const preview = ref<{ card: CardReference, top: number, left: number, above: boolean }>()
+function showPreview(event: Event) {
+  const link = linkOf(event)
+  const card = link && references.get(link.dataset.cardRef!)
+  if (!link || !card) return
+  const target = link.getBoundingClientRect()
+  // Above the link when there is no room for it below.
+  const above = target.bottom + 180 > window.innerHeight && target.top > 180
+  preview.value = {
+    card,
+    top: above ? target.top - 8 : target.bottom + 8,
+    left: Math.max(8, Math.min(target.left, window.innerWidth - 308)),
+    above
+  }
+}
+function hidePreview(event: Event) {
+  if (linkOf(event)) preview.value = undefined
+}
+// Fixed in place, it would stay behind when the page or a container scrolls.
+const hideOnScroll = () => (preview.value = undefined)
+onMounted(() => window.addEventListener('scroll', hideOnScroll, { capture: true, passive: true }))
+onBeforeUnmount(() => window.removeEventListener('scroll', hideOnScroll, { capture: true }))
 </script>
 
 <template>
-  <!-- eslint-disable vue/no-v-html -->
-  <!-- The renderer escapes HTML and rejects unsafe link protocols. -->
   <div
-    data-card-description
-    v-html="html"
-  />
+    @click="open"
+    @mouseover="showPreview"
+    @mouseout="hidePreview"
+    @focusin="showPreview"
+    @focusout="hidePreview"
+  >
+    <!-- eslint-disable vue/no-v-html -->
+    <!-- The renderer escapes HTML and rejects unsafe link protocols. -->
+    <div
+      data-card-description
+      v-html="html"
+    />
+    <!-- eslint-enable vue/no-v-html -->
+    <!-- Card links draw their type icons with these icons' CSS. -->
+    <span class="hidden"><UIcon
+      v-for="icon in CARD_TYPE_ICONS"
+      :key="icon"
+      :name="icon"
+    /></span>
+    <Teleport to="body">
+      <div
+        v-if="preview"
+        role="tooltip"
+        data-card-preview
+        class="pointer-events-none fixed z-50 flex w-[300px] flex-col gap-2 rounded-xl border border-default bg-default px-3.5 py-3 text-[13px] leading-snug shadow-lg"
+        :class="preview.above && '-translate-y-full'"
+        :style="{ top: `${preview.top}px`, left: `${preview.left}px` }"
+      >
+        <span class="flex items-center gap-2">
+          <CardKey :card-key="preview.card.key" />
+          <span class="flex items-center gap-1 text-[11px] text-dimmed"><CardTypeIcon
+            :type="preview.card.type"
+            class="size-3.5"
+          />{{ $t(`cards.detail.type.${preview.card.type}`) }}</span>
+          <span class="flex-1" />
+          <span
+            class="inline-flex h-5 items-center rounded-full px-2 text-xs font-medium"
+            :class="STATUS_PILL[preview.card.status]"
+          >{{ $t(`cards.detail.status.${preview.card.status}`) }}</span>
+        </span>
+        <b class="text-sm font-semibold text-highlighted">{{ preview.card.title }}</b>
+        <span
+          v-if="preview.card.epic"
+          class="flex items-center gap-1.5 text-muted"
+        >
+          <CardTypeIcon
+            type="epic"
+            class="size-3.5"
+          />
+          {{ $t('cards.detail.type.epic') }} <CardKey :card-key="preview.card.epic.key" /> {{ preview.card.epic.title }}
+        </span>
+        <span
+          v-if="preview.card.taskCount"
+          class="text-xs text-dimmed"
+        >{{ $t('cards.detail.tasks.progress', { done: preview.card.doneTaskCount, total: preview.card.taskCount }) }}</span>
+      </div>
+    </Teleport>
+  </div>
 </template>
+
+<style src="./card-ref.css" />
 
 <style scoped>
 /* The design's `.md`: 14px at 1.65, 12px between blocks. Markdown headings are shifted down a level by the renderer. */
@@ -24,7 +120,7 @@ const html = computed(() => renderMarkdown(props.markdown))
   margin: 0 0 0.75rem;
 }
 
-[data-card-description] :deep(a) {
+[data-card-description] :deep(a:not(.card-ref)) {
   color: var(--ui-primary);
   text-decoration: underline;
   text-underline-offset: 2px;

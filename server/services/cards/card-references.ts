@@ -1,0 +1,58 @@
+import { and, desc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
+
+import type { Database } from '#server/database'
+import { card } from '#server/database/schema/card'
+import { project } from '#server/database/schema/project'
+import { cardKeySchema } from '#shared/contracts/card'
+
+type Query = Pick<Database, 'select'>
+
+const epic = alias(card, 'epic')
+const key = sql<string>`${project.prefix} || '-' || ${card.number}`
+
+function selectReferences(database: Query) {
+  return database.select({
+    key,
+    type: card.type,
+    title: card.title,
+    status: card.status,
+    epic: sql<{ key: string, title: string } | null>`case when ${epic.id} is null then null
+      else json_build_object('key', ${project.prefix} || '-' || ${epic.number}, 'title', ${epic.title}) end`,
+    taskCount: sql<number>`(select count(*)::int from card t where t.parent_card_id = ${card.id} and t.type = 'task')`,
+    doneTaskCount: sql<number>`(select count(*)::int from card t where t.parent_card_id = ${card.id} and t.type = 'task' and t.status = 'done')`
+  })
+    .from(card)
+    .innerJoin(project, eq(card.projectId, project.id))
+    .leftJoin(epic, and(eq(epic.id, card.epicId), eq(epic.projectId, card.projectId), eq(epic.type, 'epic')))
+    .$dynamic()
+}
+
+/** The cards behind links in Markdown, in one query. Keys the reader cannot see are left out, so a link never leaks a title.
+ * An API token passes the projects it may read. */
+export async function resolveCardReferences(database: Query, ownerId: string, keys: string[], readableProjectIds?: string[]) {
+  const valid = [...new Set(keys)].filter(value => cardKeySchema.safeParse(value).success)
+  if (valid.length === 0) return []
+
+  return selectReferences(database).where(and(
+    eq(project.ownerId, ownerId),
+    inArray(key, valid),
+    readableProjectIds && inArray(project.id, readableProjectIds)
+  ))
+}
+
+/** At most 8 cards of a project matching a key or title, for the link picker: an exact key first, then the latest changed. */
+export async function searchCardReferences(database: Query, ownerId: string, projectId: string, query: string, excludeKey?: string) {
+  const term = query.trim()
+  const pattern = `%${term.replace(/[\\%_]/g, '\\$&')}%`
+
+  return selectReferences(database)
+    .where(and(
+      eq(project.ownerId, ownerId),
+      eq(project.id, projectId),
+      excludeKey ? ne(key, excludeKey) : undefined,
+      term ? or(ilike(card.title, pattern), ilike(key, pattern)) : undefined
+    ))
+    .orderBy(desc(sql`upper(${key}) = upper(${term})`), desc(card.updatedAt))
+    .limit(8)
+}

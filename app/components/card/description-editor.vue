@@ -13,28 +13,53 @@ const props = withDefaults(defineProps<{
   compact?: boolean
   /** Id of the validation message; marks the editable area invalid. */
   errorId?: string
+  /** Project whose cards `#` and the Link button offer. */
+  projectId?: string
+  /** The card being edited, left out of the link picker. */
+  cardKey?: string
 }>(), {
   disabled: false,
   placeholder: '',
   label: undefined,
   autofocus: false,
   compact: false,
-  errorId: undefined
+  errorId: undefined,
+  projectId: undefined,
+  cardKey: undefined
 })
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const { t } = useI18n()
 
 const editorExtensions = [TableKit]
 // ProseMirror owns the editable element's attributes, so they go through the editor, not the DOM.
-const attributes = computed(() => props.label
-  ? {
-      'aria-label': props.label,
-      'role': 'textbox',
-      'aria-multiline': 'true',
-      ...props.errorId ? { 'aria-invalid': 'true', 'aria-describedby': props.errorId } : {}
-    }
-  : {})
+const linkPopover = useTemplateRef('linkPopover')
+const attributes = computed(() => ({
+  ...props.label
+    ? {
+        'aria-label': props.label,
+        'role': 'textbox',
+        'aria-multiline': 'true',
+        ...props.errorId ? { 'aria-invalid': 'true', 'aria-describedby': props.errorId } : {}
+      }
+    : {},
+  // While `#` has the link picker open, the editor keeps focus and points at the active match.
+  ...linkPopover.value?.open && linkPopover.value.fromTrigger
+    ? {
+        'aria-autocomplete': 'list',
+        'aria-expanded': 'true',
+        'aria-controls': linkPopover.value.listboxId,
+        ...linkPopover.value.activeId ? { 'aria-activedescendant': linkPopover.value.activeId } : {}
+      }
+    : {}
+}))
 const editorRef = useTemplateRef('editorRef')
+// Esc closes an open `#` picker before a host's own Esc (cancelling a comment edit) sees it.
+function closeLinkPicker(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !linkPopover.value?.open || !linkPopover.value.fromTrigger) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  linkPopover.value.close()
+}
 watchEffect(() => {
   // UEditor sets class attributes itself; keep them.
   const editor = editorRef.value?.editor
@@ -43,6 +68,18 @@ watchEffect(() => {
   const base = typeof current === 'object' ? Object.fromEntries(Object.entries(current).filter(([name]) => !name.startsWith('aria-') && name !== 'role')) : {}
   editor.setOptions({ editorProps: { ...editor.options.editorProps, attributes: { ...base, ...attributes.value } } })
 })
+// Links to cards show as the chips the saved text shows.
+const references = useCardReferences()
+const labels = useCardLinkLabels()
+watch(() => editorRef.value?.editor, (editor, _, onCleanup) => {
+  if (!editor || editor.isDestroyed) return
+  editor.registerPlugin(cardRefsPlugin({
+    reference: references.get,
+    load: references.load,
+    labels: labels.value
+  }))
+  onCleanup(() => editor.isDestroyed || editor.unregisterPlugin(cardRefsKey))
+}, { immediate: true })
 const tableHandlers = {
   insertTable: {
     canExecute: editor => !editor.isActive('table')
@@ -145,9 +182,10 @@ const toolbarItems = [[
     tooltip: { text: t('cards.create.editor.inlineCode') }
   },
   {
-    kind: 'link' as const,
-    icon: 'i-tabler-link',
-    tooltip: { text: t('cards.create.editor.link') }
+    'icon': 'i-tabler-link',
+    'tooltip': { text: t('cards.create.editor.link') },
+    'aria-label': t('cards.create.editor.link'),
+    'onClick': () => linkPopover.value?.openFromToolbar()
   }
 ], [
   {
@@ -166,7 +204,10 @@ const toolbarItems = [[
 </script>
 
 <template>
-  <div :class="!props.compact && 'overflow-hidden rounded-md border border-default'">
+  <div
+    :class="!props.compact && 'overflow-hidden rounded-md border border-default'"
+    @keydown.capture="closeLinkPicker"
+  >
     <UEditor
       ref="editorRef"
       :model-value="props.modelValue"
@@ -189,7 +230,21 @@ const toolbarItems = [[
           :items="toolbarItems"
           class="overflow-x-auto border-b border-default p-1"
         />
+        <!-- Card links draw their type icons with these icons' CSS. -->
+        <span class="hidden"><UIcon
+          v-for="icon in CARD_TYPE_ICONS"
+          :key="icon"
+          :name="icon"
+        /></span>
+        <CardLinkPopover
+          ref="linkPopover"
+          :editor="editor"
+          :project-id="props.projectId"
+          :card-key="props.cardKey"
+        />
       </template>
     </UEditor>
   </div>
 </template>
+
+<style src="./card-ref.css" />

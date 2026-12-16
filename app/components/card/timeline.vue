@@ -8,7 +8,7 @@ import { useProjectStore } from '~/stores/project'
 // The card's timeline: activity and comments merged newest first on one rail, under the comment box. Comment Markdown goes through the
 // description renderer; only the author sees edit and delete; a deleted comment stays as a tombstone. Drafts
 // survive failed saves.
-const props = defineProps<{ cardKey: string, subject: ActivitySubject, panel?: boolean }>()
+const props = defineProps<{ cardKey: string, projectId: string, subject: ActivitySubject, panel?: boolean }>()
 const { t, locale } = useI18n()
 const timeZone = useTimeZone()
 const toast = useToast()
@@ -195,6 +195,8 @@ const deleteOpen = computed({
             :placeholder="$t('cards.comments.placeholder')"
             :error-id="draftError ? 'comment-add-error' : undefined"
             compact
+            :project-id="props.projectId"
+            :card-key="props.cardKey"
             data-comment-input
             @keydown.capture.meta.enter.prevent.stop="add"
             @keydown.capture.ctrl.enter.prevent.stop="add"
@@ -207,6 +209,17 @@ const deleteOpen = computed({
             >
               {{ draftError }}
             </p>
+            <i18n-t
+              v-else
+              keypath="cards.links.hint"
+              tag="span"
+              scope="global"
+              class="me-auto text-xs text-dimmed"
+            >
+              <template #key>
+                <UKbd value="#" />
+              </template>
+            </i18n-t>
             <UButton
               :loading="posting"
               size="sm"
@@ -318,6 +331,8 @@ const deleteOpen = computed({
                   :error-id="editError ? 'comment-edit-error' : undefined"
                   autofocus
                   compact
+                  :project-id="props.projectId"
+                  :card-key="props.cardKey"
                   data-comment-edit-input
                   @keydown.capture.esc.prevent.stop="stopEditing"
                   @keydown.capture.meta.enter.prevent.stop="saveEdit(item.comment)"
@@ -331,6 +346,17 @@ const deleteOpen = computed({
                   >
                     {{ editError }}
                   </p>
+                  <i18n-t
+                    v-else
+                    keypath="cards.links.hint"
+                    tag="span"
+                    scope="global"
+                    class="me-auto text-xs text-dimmed"
+                  >
+                    <template #key>
+                      <UKbd value="#" />
+                    </template>
+                  </i18n-t>
                   <UButton
                     color="neutral"
                     variant="ghost"

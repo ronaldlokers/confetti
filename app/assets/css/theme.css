@@ -20,6 +20,9 @@
   --cf-keycap-label: var(--ui-primary);
   --ui-warning: #924100; /* Low capacity and stalled work */
   --ui-error: #be123c; /* Validation and destructive actions */
+  --cf-type-epic: #6d4fc2; /* Card type icons */
+  --cf-type-issue: #1f7a54;
+  --cf-type-task: #2563a8;
 }
 
 /* Iris · dark */
@@ -46,6 +49,9 @@
   --cf-keycap-label: var(--cf-tint);
   --ui-warning: #ffb35c; /* Low capacity and stalled work */
   --ui-error: #fda4af; /* Validation and destructive actions */
+  --cf-type-epic: #b39cf5; /* Card type icons */
+  --cf-type-issue: #5fcf9b;
+  --cf-type-task: #7db4f5;
 }
 
 /* Swatches for dark mode, see the light ones below. */
@@ -120,6 +126,9 @@
   --color-progress-soft: var(--cf-progress-soft);
   --color-done: var(--cf-done);
   --color-track: var(--ui-border);
+  --color-type-epic: var(--cf-type-epic);
+  --color-type-issue: var(--cf-type-issue);
+  --color-type-task: var(--cf-type-task);
   /* Decorative confetti and timeline marker */
   --color-spark: var(--swatch-orange);
   --color-dot: var(--swatch-blue);

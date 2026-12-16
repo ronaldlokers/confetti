@@ -74,6 +74,39 @@ describe('backlog panel', async () => {
     await expect.poll(() => icon.count()).toBe(0)
   })
 
+  test('shows the type icon before each key and lines titles up whatever the key length', { timeout: 60_000 }, async () => {
+    const page = await openPage('/login')
+    const account = await createTestAccount()
+    email = account.email
+    await loginTestAccount(page, account)
+    const [owner] = await database.select().from(user).where(eq(user.email, account.email))
+    if (!owner) throw new Error('Project owner was not found')
+    userId = owner.id
+    const [createdProject] = await database.insert(project)
+      .values({ ownerId: owner.id, name: 'Confetti', prefix })
+      .returning()
+    if (!createdProject) throw new Error('Project was not returned')
+    projectId = createdProject.id
+    await createDefaultSections(database, projectId)
+    await database.insert(card).values([
+      { projectId, number: 1, rank: 1, title: 'Short key', backlogSection: 'ready' },
+      { projectId, number: 1234, rank: 2, title: 'Long key', backlogSection: 'inbox' }
+    ])
+
+    await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
+    const short = page.locator(`[data-card-key="${prefix}-1"]`)
+    const long = page.locator(`[data-card-key="${prefix}-1234"]`)
+    await long.waitFor()
+    const row = page.locator(`[data-card-row="${prefix}-1"]`)
+    expect(await row.locator('[data-card-type-icon]').getAttribute('aria-label')).toBe('Issue')
+    // In different sections too, titles start at the same place, after the longest key.
+    const [shortBox, longBox] = [await short.boundingBox(), await long.boundingBox()]
+    expect(shortBox!.x).toBe(longBox!.x)
+    const longKey = page.locator(`[data-card-row="${prefix}-1234"] [data-key-prefix]`)
+    const keyBox = (await longKey.locator('xpath=..').boundingBox())!
+    expect(keyBox.x + keyBox.width).toBeLessThanOrEqual(longBox!.x)
+  })
+
   test('opens the card in a slideover over the full-width backlog and keeps status labels on one line', { timeout: 60_000 }, async () => {
     const page = await openPage('/login')
     const account = await createTestAccount()

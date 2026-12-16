@@ -88,14 +88,15 @@ describe('backlog drag and drop', async () => {
     ).toBe('in_progress')
     expect(await withoutEpic.locator('[data-card-epic]').count()).toBe(0)
 
-    // Geometry from the design: 45px rows (44 + hairline), title 96px from the row edge, 8px around dividers.
+    // Geometry from the design: 45px rows (44 + hairline), title 10px after the key, 8px around dividers.
     const rowBox = (await withEpic.boundingBox())!
     expect(Math.round(rowBox.height)).toBe(45)
     // The status pill keeps the design's 10px inset from the row's right edge.
     const pillBox = (await withEpic.locator('[data-status-pill]').boundingBox())!
     expect(Math.round(rowBox.x + rowBox.width - (pillBox.x + pillBox.width))).toBe(10)
     const titleBox = (await withEpic.locator('a[data-card-key]').boundingBox())!
-    expect(Math.round(titleBox.x - rowBox.x)).toBe(96)
+    const keyBox = (await withEpic.locator('[data-key-prefix]').locator('xpath=..').boundingBox())!
+    expect(Math.round(titleBox.x - (keyBox.x + keyBox.width))).toBe(10)
     const sectionBox = (await backlog.locator('[data-backlog-section="ready"]').boundingBox())!
     const dividerBox = (await backlog.locator('[data-backlog-boundary="ready-refined"]').boundingBox())!
     expect(Math.round(dividerBox.y - (sectionBox.y + sectionBox.height))).toBe(8)

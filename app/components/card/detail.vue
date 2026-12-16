@@ -203,10 +203,14 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           class="text-[13px]"
         />
         <span
-          class="text-xs text-dimmed"
+          class="flex items-center gap-1 text-xs text-dimmed"
           data-card-type
         >
-          {{ $t(`cards.detail.type.${currentCard.type}`) }}
+          <CardTypeIcon
+            :type="currentCard.type"
+            class="size-3.5"
+          />
+          <span>{{ $t(`cards.detail.type.${currentCard.type}`) }}</span>
         </span>
         <span class="flex-1" />
         <CardDelete
@@ -450,6 +454,8 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
             <CardDescriptionEditor
               v-model="descriptionDraft"
               :placeholder="$t('cards.create.descriptionPlaceholder')"
+              :project-id="currentCard.project.id"
+              :card-key="currentCard.key"
             />
             <div class="mt-2 flex justify-end gap-2">
               <UButton
@@ -498,6 +504,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
       />
       <CardTimeline
         :card-key="currentCard.key"
+        :project-id="currentCard.project.id"
         :subject="currentCard.type"
         :panel="panel"
       />
