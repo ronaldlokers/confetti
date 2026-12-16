@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import Suggestion, { SuggestionPluginKey, type SuggestionKeyDownProps, type SuggestionProps } from '@tiptap/suggestion'
 
-import type { CardType } from '#shared/constants/card'
 import type { CardReference } from '#shared/contracts/card'
 
 type Editor = SuggestionProps['editor']
@@ -14,12 +13,6 @@ const props = defineProps<{
   /** The card being edited, left out of the matches. */
   cardKey?: string
 }>()
-
-const TYPE_ICONS: Record<CardType, string> = {
-  epic: 'i-tabler-bolt',
-  issue: 'i-tabler-bookmark',
-  task: 'i-tabler-square-check'
-}
 
 const id = useId()
 const listboxId = `${id}-targets`
@@ -308,9 +301,9 @@ defineExpose({ open, fromTrigger, listboxId, activeId, openFromToolbar, close, s
             <template v-if="option.card">
               <CardKey :card-key="option.card.key" />
               <span class="flex items-center gap-1 text-[11px] text-dimmed">
-                <UIcon
-                  :name="TYPE_ICONS[option.card.type]"
-                  class="size-3 flex-none"
+                <CardTypeIcon
+                  :type="option.card.type"
+                  class="size-3.5"
                 />
                 {{ $t(`cards.detail.type.${option.card.type}`) }}
               </span>

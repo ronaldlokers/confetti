@@ -76,7 +76,10 @@ onBeforeUnmount(() => window.removeEventListener('scroll', hideOnScroll, { captu
       >
         <span class="flex items-center gap-2">
           <CardKey :card-key="preview.card.key" />
-          <span class="text-[11px] text-dimmed">{{ $t(`cards.detail.type.${preview.card.type}`) }}</span>
+          <span class="flex items-center gap-1 text-[11px] text-dimmed"><CardTypeIcon
+            :type="preview.card.type"
+            class="size-3.5"
+          />{{ $t(`cards.detail.type.${preview.card.type}`) }}</span>
           <span class="flex-1" />
           <span
             class="inline-flex h-5 items-center rounded-full px-2 text-xs font-medium"
@@ -88,8 +91,8 @@ onBeforeUnmount(() => window.removeEventListener('scroll', hideOnScroll, { captu
           v-if="preview.card.epic"
           class="flex items-center gap-1.5 text-muted"
         >
-          <UIcon
-            name="i-tabler-bolt"
+          <CardTypeIcon
+            type="epic"
             class="size-3.5"
           />
           {{ $t('cards.detail.type.epic') }} <CardKey :card-key="preview.card.epic.key" /> {{ preview.card.epic.title }}

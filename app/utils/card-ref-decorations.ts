@@ -4,7 +4,8 @@ import type { Node } from '@tiptap/pm/model'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { shallowRef, watch } from 'vue'
 
-import { CARD_HREF, typeIconClass, type CardLinkOptions } from './render-markdown'
+import { typeIconClass } from './card-type-icon'
+import { CARD_HREF, type CardLinkOptions } from './render-markdown'
 import { STATUS_PILL } from './status-pill'
 
 export const cardRefsKey = new PluginKey<DecorationSet>('cardRefs')
@@ -41,7 +42,7 @@ function decorations(state: EditorState, options: Options) {
     // The key stays editable text; the icon, title and status are widgets inside the same link.
     result.push(
       Decoration.widget(from, () => {
-        const icon = element('span', typeIconClass(card.type))
+        const icon = element('span', `card-ref-icon ${typeIconClass(card.type)}`)
         icon.setAttribute('role', 'img')
         icon.setAttribute('aria-label', options.labels.type[card.type])
         return icon

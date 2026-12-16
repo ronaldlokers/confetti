@@ -87,13 +87,11 @@ a:has(> .card-ref-key):hover .card-ref-title {
   flex: none;
   width: 16px;
   height: 16px;
-  color: var(--ui-text-muted);
 }
 
 .card-link .card-ref-icon {
   display: inline-block;
   margin-right: 4px;
-  color: inherit;
   vertical-align: -3px;
 }
 

@@ -99,11 +99,7 @@ function onDescriptionKeydown(event: KeyboardEvent) {
         data-epic-create
       >
         <div class="flex min-h-[38px] items-center gap-2.5 px-2">
-          <UIcon
-            name="i-tabler-bolt"
-            class="size-4 shrink-0 text-dimmed"
-            aria-hidden="true"
-          />
+          <CardTypeIcon type="epic" />
           <input
             v-model="title"
             type="text"

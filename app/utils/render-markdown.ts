@@ -3,6 +3,7 @@ import type { Token } from 'markdown-it'
 
 import type { CardStatus, CardType } from '#shared/constants/card'
 import type { CardReference } from '#shared/contracts/card'
+import { typeIconClass } from './card-type-icon'
 import { STATUS_PILL } from './status-pill'
 
 const markdown = new MarkdownIt({ html: false, linkify: true })
@@ -59,21 +60,9 @@ export type CardLinkOptions = {
   }
 }
 
-/** Tabler's filled icons per card type, as `UIcon` names. HTML needs their CSS: render them once with `UIcon` too. */
-export const CARD_TYPE_ICONS: Record<CardType, string> = {
-  epic: 'i-tabler-bolt-filled',
-  issue: 'i-tabler-bookmark-filled',
-  task: 'i-tabler-square-check-filled'
-}
-
-/** The icon as Nuxt Icon's CSS mode draws it: `i-tabler-bolt-filled` is the class `i-tabler:bolt-filled`. */
-export function typeIconClass(type: CardType) {
-  return `card-ref-icon iconify ${CARD_TYPE_ICONS[type].replace(/^i-([a-z]+)-/, 'i-$1:')}`
-}
-
 function typeIcon(type: CardType, label?: string) {
   const role = label ? `role="img" aria-label="${escape(label)}"` : 'aria-hidden="true"'
-  return `<span class="${typeIconClass(type)}" ${role}></span>`
+  return `<span class="card-ref-icon ${typeIconClass(type)}" ${role}></span>`
 }
 
 const escape = (value: string) => markdown.utils.escapeHtml(value)
