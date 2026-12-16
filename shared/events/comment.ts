@@ -36,3 +36,10 @@ export const commentDeletedEventSchema = z.strictObject({
   type: z.literal('comment.deleted'),
   payload: z.strictObject(commentEventPayload)
 })
+
+/** Reactions are recorded but stay out of the activity timeline, which reads card events only. */
+export const commentReactionEventSchema = z.strictObject({
+  ...commentEventBase,
+  type: z.enum(['comment.reaction_added', 'comment.reaction_removed']),
+  payload: z.strictObject({ ...commentEventPayload, emoji: z.string().min(1) })
+})

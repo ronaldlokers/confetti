@@ -21,7 +21,8 @@ const comment = {
   body: 'Hi',
   createdAt: '2026-12-16T10:00:00.000Z',
   editedAt: null,
-  deletedAt: null
+  deletedAt: null,
+  reactions: []
 }
 
 function createEvent(method: string, body?: unknown, key = 'CF-1') {

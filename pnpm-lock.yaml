@@ -214,6 +214,9 @@ importers:
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
+      unicode-emoji-json:
+        specifier: 0.9.0
+        version: 0.9.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -5850,6 +5853,9 @@ packages:
     peerDependenciesMeta:
       vite:
         optional: true
+
+  unicode-emoji-json@0.9.0:
+    resolution: {integrity: sha512-HdrQW/7SdbXUsTd8uTATv7LvQJkCSgbAgRCDCtOhQ6xn3EAx+xZHQtRniOXWJK3ywIqPegkNhP4U4EbuFsiQng==}
 
   unicorn-magic@0.3.0:
     resolution: {integrity: sha512-+QBBXBCvifc56fsbuxZQ6Sic3wqqc3WWaqxs58gvJrcOuN83HGTCwz3oS5phzU9LthRNE9VrJCFCLUgHeeFnfA==}
@@ -12286,6 +12292,8 @@ snapshots:
       - rollup
       - unloader
       - webpack
+
+  unicode-emoji-json@0.9.0: {}
 
   unicorn-magic@0.3.0: {}
 

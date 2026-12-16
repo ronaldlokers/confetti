@@ -804,6 +804,15 @@
       "close": "close",
       "remove": "Remove link",
       "hint": "Type {key} to link a card"
+    },
+    "reactions": {
+      "group": "Reactions",
+      "add": "Add reaction",
+      "pill": "{emoji} {count} reaction | {emoji} {count} reactions",
+      "pillMine": "{emoji} {count} reaction, you reacted | {emoji} {count} reactions, you reacted",
+      "who": "{names} reacted with {emoji}",
+      "others": "{count} other | {count} others",
+      "error": "The reaction could not be saved."
     }
   },
   "auth": {
@@ -850,6 +859,26 @@
       "registrationClosed": "This Confetti isn't open for new accounts, so you can't sign in with {provider} yet. Ask the person who runs it for access.",
       "failed": "We couldn't sign you in with {provider}. Try again.",
       "unreachable": "We couldn't reach {provider}. Try again later, or log in with your password."
+    }
+  },
+  "emojiPicker": {
+    "quick": "Quick reactions",
+    "search": "Search emoji",
+    "categories": "Emoji categories",
+    "results": "Search results",
+    "empty": "No emoji found",
+    "move": "move",
+    "pick": "react",
+    "close": "close",
+    "group": {
+      "smileys_emotion": "Smileys and emotion",
+      "people_body": "People and body",
+      "animals_nature": "Animals and nature",
+      "food_drink": "Food and drink",
+      "activities": "Activities",
+      "travel_places": "Travel and places",
+      "objects": "Objects",
+      "symbols": "Symbols"
     }
   }
 }
