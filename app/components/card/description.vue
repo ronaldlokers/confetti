@@ -89,7 +89,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', hideOnScroll, { captu
           class="flex items-center gap-1.5 text-muted"
         >
           <UIcon
-            name="i-tabler-stack-2"
+            name="i-tabler-bolt"
             class="size-3.5"
           />
           {{ $t('cards.detail.type.epic') }} <CardKey :card-key="preview.card.epic.key" /> {{ preview.card.epic.title }}

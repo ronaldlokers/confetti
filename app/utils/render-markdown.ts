@@ -61,12 +61,12 @@ export type CardLinkOptions = {
 
 /** Tabler's filled icons per card type, as `UIcon` names. HTML needs their CSS: render them once with `UIcon` too. */
 export const CARD_TYPE_ICONS: Record<CardType, string> = {
-  epic: 'i-tabler-stack-2-filled',
-  issue: 'i-tabler-circle-dot-filled',
+  epic: 'i-tabler-bolt-filled',
+  issue: 'i-tabler-bookmark-filled',
   task: 'i-tabler-square-check-filled'
 }
 
-/** The icon as Nuxt Icon's CSS mode draws it: `i-tabler-stack-2-filled` is the class `i-tabler:stack-2-filled`. */
+/** The icon as Nuxt Icon's CSS mode draws it: `i-tabler-bolt-filled` is the class `i-tabler:bolt-filled`. */
 export function typeIconClass(type: CardType) {
   return `card-ref-icon iconify ${CARD_TYPE_ICONS[type].replace(/^i-([a-z]+)-/, 'i-$1:')}`
 }

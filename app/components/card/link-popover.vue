@@ -16,8 +16,8 @@ const props = defineProps<{
 }>()
 
 const TYPE_ICONS: Record<CardType, string> = {
-  epic: 'i-tabler-stack-2',
-  issue: 'i-tabler-circle-dot',
+  epic: 'i-tabler-bolt',
+  issue: 'i-tabler-bookmark',
   task: 'i-tabler-square-check'
 }
 
