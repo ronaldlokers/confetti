@@ -154,3 +154,25 @@ export type CardLabelResponse = z.output<typeof cardLabelSchema>
 export type EpicSummaryResponse = z.output<typeof epicSummaryResponseSchema>
 export type BoardDoneFilter = z.output<typeof boardCardsQuerySchema>['done']
 export type CardSummaryResponse = z.output<typeof cardSummaryResponseSchema>
+
+/** Query of GET /card-references: `?key=<key>`, repeatable. */
+export const cardReferencesQuerySchema = z.strictObject({
+  key: repeatable(z.string().max(40))
+})
+
+/** Query of GET /projects/:id/cards/search: a key or title fragment, and the card being edited, left out. */
+export const cardSearchQuerySchema = z.strictObject({
+  q: z.string().max(200).default(''),
+  exclude: cardKeySchema.optional()
+})
+
+/** A card a Markdown link points at: what its reference chip and hover preview show. */
+export const cardReferenceResponseSchema = cardResponseSchema.pick({ key: true, type: true, title: true, status: true }).extend({
+  epic: epicReferenceSchema,
+  taskCount: z.int().nonnegative(),
+  doneTaskCount: z.int().nonnegative()
+})
+
+export const cardReferenceListResponseSchema = z.array(cardReferenceResponseSchema)
+
+export type CardReference = z.infer<typeof cardReferenceResponseSchema>

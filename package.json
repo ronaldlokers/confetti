@@ -24,6 +24,7 @@
     "@nuxt/ui": "~4.12.2",
     "@nuxtjs/i18n": "10.6.0",
     "@tiptap/extension-table": "3.33.0",
+    "@tiptap/suggestion": "3.33.0",
     "better-auth": "^1.7.18",
     "drizzle-orm": "^0.45.4",
     "markdown-it": "^15.0.3",

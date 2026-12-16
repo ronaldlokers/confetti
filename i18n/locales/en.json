@@ -783,6 +783,26 @@
         "comments": "No comments yet.",
         "activity": "No activity yet."
       }
+    },
+    "links": {
+      "unavailable": "Deleted, or you can't see this card",
+      "unavailableSuffix": " (unavailable)",
+      "insert": "Insert link",
+      "edit": "Edit link",
+      "search": "Search cards or paste a link",
+      "text": "Text to show",
+      "optional": "Optional",
+      "cards": "Cards",
+      "matches": "No matches | 1 match | {count} matches",
+      "results": "Link targets",
+      "webLink": "Web link",
+      "linkTo": "Link to {url}",
+      "move": "move",
+      "pick": "insert",
+      "update": "update",
+      "close": "close",
+      "remove": "Remove link",
+      "hint": "Type {key} to link a card"
     }
   },
   "auth": {

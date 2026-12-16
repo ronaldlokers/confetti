@@ -450,6 +450,8 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
             <CardDescriptionEditor
               v-model="descriptionDraft"
               :placeholder="$t('cards.create.descriptionPlaceholder')"
+              :project-id="currentCard.project.id"
+              :card-key="currentCard.key"
             />
             <div class="mt-2 flex justify-end gap-2">
               <UButton
@@ -498,6 +500,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
       />
       <CardTimeline
         :card-key="currentCard.key"
+        :project-id="currentCard.project.id"
         :subject="currentCard.type"
         :panel="panel"
       />

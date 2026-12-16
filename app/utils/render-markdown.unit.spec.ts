@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
-import { renderMarkdown } from './render-markdown'
+import type { CardReference } from '#shared/contracts/card'
+import { cardLinkKeys, renderMarkdown, type CardLinkOptions } from './render-markdown'
 
 describe('renderMarkdown', () => {
   test('renders useful Markdown without allowing active content', () => {
@@ -28,5 +29,59 @@ const key = 'CF-1'
     expect(rendered).toContain('![Diagram](https://example.com/diagram.png)')
     expect(rendered).not.toContain('<img')
     expect(rendered).toContain('const key = \'CF-1\'')
+  })
+
+  const references: Record<string, CardReference | null> = {
+    'CF-12': { key: 'CF-12', type: 'issue', title: 'Assign <b>epics</b>', status: 'in_progress', epic: null, taskCount: 0, doneTaskCount: 0 },
+    'CF-31': null
+  }
+  const cardLinks: CardLinkOptions = {
+    reference: key => references[key],
+    labels: {
+      type: { issue: 'Issue', epic: 'Epic', task: 'Task' },
+      status: { todo: 'To do', in_progress: 'In progress', done: 'Done' },
+      unavailable: 'Deleted, or you can\'t see this card',
+      unavailableSuffix: ' (unavailable)'
+    }
+  }
+
+  test('renders a card link as a reference chip with type, key, escaped title and status', () => {
+    const rendered = renderMarkdown('See [CF-12](/cards/CF-12).', cardLinks)
+
+    expect(rendered).toContain('<a class="card-ref" href="/cards/CF-12" data-card-ref="CF-12">')
+    expect(rendered).toContain('aria-label="Issue"')
+    expect(rendered).toContain('<span class="card-ref-title">Assign &lt;b&gt;epics&lt;/b&gt;</span>')
+    expect(rendered).toContain('>In progress</span></a>.')
+  })
+
+  test('renders a card link with its own text as a link with the type icon and status', () => {
+    const rendered = renderMarkdown('[the follow-up](/cards/CF-12)', cardLinks)
+
+    expect(rendered).toContain('<a class="card-link" href="/cards/CF-12" data-card-ref="CF-12">')
+    expect(rendered).toContain('the follow-up<span class="sr-only"> (issue CF-12)</span>')
+    expect(rendered).not.toContain('Assign')
+  })
+
+  test('a link to an unavailable card shows only its struck-through key, or the author\'s text', () => {
+    const chip = renderMarkdown('[CF-31](/cards/CF-31)', cardLinks)
+    const text = renderMarkdown('[old proposal](/cards/CF-31)', cardLinks)
+
+    expect(chip).toContain('<s>CF-31</s><span class="sr-only"> (unavailable)</span>')
+    expect(chip).not.toContain('href')
+    expect(text).toContain('<span data-card-ref-gone="CF-31">old proposal</span>')
+    expect(text).not.toContain('href')
+  })
+
+  test('a card link stays a plain link until its card is loaded, and other links are untouched', () => {
+    const rendered = renderMarkdown('[CF-40](/cards/CF-40) [**bold**](/cards/CF-12) [web](https://example.com/cards/CF-12)', cardLinks)
+
+    expect(rendered).toContain('<a href="/cards/CF-40" data-card-ref="CF-40">CF-40</a>')
+    expect(rendered).toContain('<a href="/cards/CF-12"><strong>bold</strong></a>')
+    expect(rendered).toContain('<a href="https://example.com/cards/CF-12" target="_blank"')
+  })
+
+  test('finds the keys of linked cards once each', () => {
+    expect(cardLinkKeys('[CF-1](/cards/CF-1) [x](/cards/TST2-30) [CF-1](/cards/CF-1) [no](https://x.y/cards/CF-9)'))
+      .toEqual(['CF-1', 'TST2-30'])
   })
 })
