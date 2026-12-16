@@ -89,7 +89,7 @@ describe('card links', async () => {
     await expect.poll(() => chip.count()).toBe(1)
     expect(lookups).toHaveLength(1)
     expect(await chip.textContent()).toBe(`${prefix}-2Filter the backlog by epicIn progress`)
-    expect(await chip.locator('svg').getAttribute('aria-label')).toBe('Issue')
+    expect(await chip.locator('.card-ref-icon').getAttribute('aria-label')).toBe('Issue')
     const custom = description.locator(`a.card-link[data-card-ref="${prefix}-3"]`)
     expect(await custom.textContent()).toBe(`the epic (epic ${prefix}-3)To do`)
 
@@ -145,6 +145,9 @@ describe('card links', async () => {
     const editorChip = input.locator('a:has(> .card-ref-key)')
     await expect.poll(() => editorChip.locator('.card-ref-title').count()).toBe(1)
     expect(await editorChip.textContent()).toBe(`${prefix}-2Filter the backlog by epicIn progress`)
+    // The type icon is the icon set's filled icon, drawn by its CSS.
+    const iconMask = (chip: typeof editorChip) => chip.locator('.card-ref-icon').evaluate(icon => getComputedStyle(icon).maskImage)
+    await expect.poll(() => iconMask(editorChip)).toContain('url(')
     await input.pressSequentially('next')
     await input.press('Control+Enter')
 
@@ -152,6 +155,7 @@ describe('card links', async () => {
     const chip = section.locator(`[data-comment-body] a.card-ref[data-card-ref="${prefix}-2"]`)
     await expect.poll(() => chip.count()).toBe(1)
     expect(await chip.innerText()).toContain('Filter the backlog by epic')
+    await expect.poll(() => iconMask(chip)).toContain('url(')
 
     // The comments list clips its content; the hover card sits above it, whole.
     const preview = page.locator('[data-card-preview]')

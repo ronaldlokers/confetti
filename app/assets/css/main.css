@@ -91,7 +91,7 @@ a:has(> .card-ref-key):hover .card-ref-title {
 }
 
 .card-link .card-ref-icon {
-  display: inline;
+  display: inline-block;
   margin-right: 4px;
   color: inherit;
   vertical-align: -3px;
@@ -117,7 +117,6 @@ a:has(> .card-ref-key):hover .card-ref-title {
 }
 
 /* In the editor, the chip's widgets sit around the key, which stays editable text. */
-.card-ref-icon-slot,
 .card-ref-rest {
   display: contents;
 }

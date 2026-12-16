@@ -59,6 +59,12 @@ onBeforeUnmount(() => window.removeEventListener('scroll', hideOnScroll, { captu
       v-html="html"
     />
     <!-- eslint-enable vue/no-v-html -->
+    <!-- Card links draw their type icons with these icons' CSS. -->
+    <span class="hidden"><UIcon
+      v-for="icon in CARD_TYPE_ICONS"
+      :key="icon"
+      :name="icon"
+    /></span>
     <Teleport to="body">
       <div
         v-if="preview"

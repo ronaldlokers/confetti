@@ -230,6 +230,12 @@ const toolbarItems = [[
           :items="toolbarItems"
           class="overflow-x-auto border-b border-default p-1"
         />
+        <!-- Card links draw their type icons with these icons' CSS. -->
+        <span class="hidden"><UIcon
+          v-for="icon in CARD_TYPE_ICONS"
+          :key="icon"
+          :name="icon"
+        /></span>
         <CardLinkPopover
           ref="linkPopover"
           :editor="editor"
