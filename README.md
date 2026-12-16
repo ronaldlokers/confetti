@@ -255,6 +255,10 @@ See [API errors](docs/api-errors.md) for the JSON response format and stable err
 
 Follow the [Quickstart](#quickstart). `compose.dev.yaml` runs only PostgreSQL on `127.0.0.1:5432`, with a `confetti` database for `pnpm dev` and a `confetti_test` database for the tests; `compose.yaml` is the production setup. `pnpm dev` reads `.env`, which takes the variables under [Configuration](#configuration). Outside production `CONFETTI_URL` is optional: the server uses the address of the request. `.env.test` holds the test settings and is committed; the tests refuse to run against any database but `confetti_test`.
 
+#### Devcontainer
+
+`.devcontainer/` describes a development container (Arch Linux) with its own PostgreSQL, apart from `compose.dev.yaml`: open the repository with [DevPod](https://devpod.sh/) or any tool that reads `devcontainer.json`. On creation it installs the pinned tools with mise, the dependencies and Playwright's Chromium, and writes a `.env` for its database if there is none. `pnpm dev` is forwarded on port 3000, and the tests run as described below. The container uses the host's Docker socket for the backup test, which runs PostgreSQL's client tools from the `postgres:18-alpine` image.
+
 After changing the schema in `server/database/schema/`, run `pnpm db:generate` to write a migration to `server/database/migrations/`. The dev server applies it on its next start, the tests before they run.
 
 ### Architecture
