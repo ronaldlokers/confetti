@@ -8,7 +8,8 @@ import { useProjectStore } from '~/stores/project'
 // The card's timeline: activity and comments merged newest first on one rail, under the comment box. Comment Markdown goes through the
 // description renderer; only the author sees edit and delete; a deleted comment stays as a tombstone. Drafts
 // survive failed saves.
-const props = defineProps<{ cardKey: string, projectId: string, subject: ActivitySubject, panel?: boolean }>()
+// readOnly (an archived card): no comment box, and the fieldset disables comment actions and reactions.
+const props = defineProps<{ cardKey: string, projectId: string, subject: ActivitySubject, panel?: boolean, readOnly?: boolean }>()
 const { t, locale } = useI18n()
 const timeZone = useTimeZone()
 const toast = useToast()
@@ -172,7 +173,7 @@ const deleteOpen = computed({
     </p>
     <template v-else>
       <div
-        v-if="view === 'comments'"
+        v-if="view === 'comments' && !readOnly"
         class="mb-4 flex gap-3.5"
         data-comment-composer
       >
@@ -241,165 +242,170 @@ const deleteOpen = computed({
           </div>
         </div>
       </div>
-      <ol
-        v-if="items.length"
-        class="relative flex flex-col gap-3.5 before:absolute before:inset-y-3.5 before:left-[13.5px] before:w-px before:bg-(--ui-border)"
+      <fieldset
+        class="contents"
+        :disabled="readOnly"
       >
-        <template
-          v-for="item in items"
-          :key="item.id"
+        <ol
+          v-if="items.length"
+          class="relative flex flex-col gap-3.5 before:absolute before:inset-y-3.5 before:left-[13.5px] before:w-px before:bg-(--ui-border)"
         >
-          <CardActivityEntry
-            v-if="item.kind === 'activity'"
-            :actor="item.entry.actor"
-            :icon="item.entry.icon"
-            :tone="item.entry.tone"
-            :keypath="`cards.activity.${item.entry.key}`"
-            :params="item.entry.params"
-            :count="item.entry.count"
-            :datetime="item.entry.occurredAt"
-            :time="formatDate(item.entry.occurredAt, locale, timeZone)"
-            class="relative"
-          />
-          <li
-            v-else
-            class="relative flex gap-3.5"
-            :data-comment="item.comment.id"
+          <template
+            v-for="item in items"
+            :key="item.id"
           >
-            <UAvatar
-              :text="initials(item.comment.author.name)"
-              alt=""
-              aria-hidden="true"
-              class="size-7 flex-none ring-[3px] ring-(--ui-bg)"
-              :class="item.comment.deletedAt && 'bg-accented'"
-              :style="item.comment.deletedAt ? undefined : { background: avatarGradient(item.comment.author.name) }"
-              :ui="{ fallback: item.comment.deletedAt ? 'text-[11px] font-semibold text-dimmed' : 'text-[11px] font-semibold text-on-solid' }"
+            <CardActivityEntry
+              v-if="item.kind === 'activity'"
+              :actor="item.entry.actor"
+              :icon="item.entry.icon"
+              :tone="item.entry.tone"
+              :keypath="`cards.activity.${item.entry.key}`"
+              :params="item.entry.params"
+              :count="item.entry.count"
+              :datetime="item.entry.occurredAt"
+              :time="formatDate(item.entry.occurredAt, locale, timeZone)"
+              class="relative"
             />
-            <p
-              v-if="item.comment.deletedAt"
-              class="m-0 flex-1 rounded-xl border border-dashed border-default px-3.5 py-2.5 text-[13px] text-dimmed italic"
-              data-comment-deleted
-            >
-              {{ $t('cards.comments.deleted', { name: item.comment.author.name, date: formatDate(item.comment.deletedAt, locale, timeZone) }) }}
-            </p>
-            <article
+            <li
               v-else
-              class="min-w-0 flex-1 overflow-hidden rounded-xl border border-default bg-elevated"
+              class="relative flex gap-3.5"
+              :data-comment="item.comment.id"
             >
-              <div class="flex items-center gap-2 border-b border-default bg-accented px-3 py-2 text-[13px]">
-                <span class="font-semibold text-highlighted">{{ item.comment.author.name }}</span>
-                <time
-                  :datetime="item.comment.createdAt"
-                  :title="formatTime(item.comment.createdAt, locale, timeZone)"
-                  class="text-xs whitespace-nowrap text-dimmed"
-                >{{ formatDate(item.comment.createdAt, locale, timeZone) }}</time>
-                <span
-                  v-if="item.comment.editedAt"
-                  class="text-xs whitespace-nowrap text-dimmed"
-                  :title="`${formatDate(item.comment.editedAt, locale, timeZone)}, ${formatTime(item.comment.editedAt, locale, timeZone)}`"
-                  data-comment-edited
-                >· {{ $t('cards.comments.edited') }}</span>
-                <span class="flex-1" />
-                <template v-if="item.comment.author.id === userId && editingId !== item.comment.id">
-                  <UButton
-                    :aria-label="$t('cards.comments.edit', { name: item.comment.author.name })"
-                    icon="i-tabler-pencil"
-                    color="neutral"
-                    variant="ghost"
-                    size="xs"
-                    class="size-6 justify-center p-0 text-dimmed"
-                    :data-comment-edit="item.comment.id"
-                    @click="startEditing(item.comment)"
-                  />
-                  <UButton
-                    :aria-label="$t('cards.comments.delete', { name: item.comment.author.name })"
-                    icon="i-tabler-trash"
-                    color="neutral"
-                    variant="ghost"
-                    size="xs"
-                    class="size-6 justify-center p-0 text-dimmed"
-                    data-comment-delete
-                    @click="deletingId = item.comment.id"
-                  />
-                </template>
-              </div>
-              <template v-if="editingId === item.comment.id">
-                <!-- Capture: the editor binds Mod-Enter to a line break. -->
-                <CardDescriptionEditor
-                  v-model="editDraft"
-                  :label="$t('cards.comments.editLabel')"
-                  :error-id="editError ? 'comment-edit-error' : undefined"
-                  autofocus
-                  compact
-                  :project-id="props.projectId"
-                  :card-key="props.cardKey"
-                  data-comment-edit-input
-                  @keydown.capture.esc.prevent.stop="stopEditing"
-                  @keydown.capture.meta.enter.prevent.stop="saveEdit(item.comment)"
-                  @keydown.capture.ctrl.enter.prevent.stop="saveEdit(item.comment)"
-                />
-                <div class="flex flex-wrap items-center justify-end gap-2 border-t border-default bg-accented py-2 ps-3.5 pe-2.5">
-                  <p
-                    v-if="editError"
-                    id="comment-edit-error"
-                    class="me-auto text-[13px] text-error"
-                  >
-                    {{ editError }}
-                  </p>
-                  <i18n-t
-                    v-else
-                    keypath="cards.links.hint"
-                    tag="span"
-                    scope="global"
-                    class="me-auto text-xs text-dimmed"
-                  >
-                    <template #key>
-                      <UKbd value="#" />
-                    </template>
-                  </i18n-t>
-                  <UButton
-                    color="neutral"
-                    variant="ghost"
-                    size="sm"
-                    @click="stopEditing"
-                  >
-                    {{ $t('cards.comments.cancel') }}
-                  </UButton>
-                  <UButton
-                    :loading="saving"
-                    size="sm"
-                    data-comment-save
-                    @click="saveEdit(item.comment)"
-                  >
-                    {{ $t('cards.comments.save') }}
-                  </UButton>
-                </div>
-              </template>
-              <!-- A wrapper: CardDescription's root is a fragment, so it drops attributes. -->
-              <div
-                v-else
-                class="px-3.5 py-3 [&_[data-card-description]>:last-child]:mb-0"
-                data-comment-body
-              >
-                <CardDescription :markdown="item.comment.body ?? ''" />
-              </div>
-              <CardCommentReactions
-                v-if="editingId !== item.comment.id"
-                :comment="item.comment"
-                :card-key="props.cardKey"
-                :user-id="userId"
-                @change="replace"
+              <UAvatar
+                :text="initials(item.comment.author.name)"
+                alt=""
+                aria-hidden="true"
+                class="size-7 flex-none ring-[3px] ring-(--ui-bg)"
+                :class="item.comment.deletedAt && 'bg-accented'"
+                :style="item.comment.deletedAt ? undefined : { background: avatarGradient(item.comment.author.name) }"
+                :ui="{ fallback: item.comment.deletedAt ? 'text-[11px] font-semibold text-dimmed' : 'text-[11px] font-semibold text-on-solid' }"
               />
-            </article>
-          </li>
-        </template>
-      </ol>
-      <p
-        v-else
-        class="text-[13px] text-dimmed"
-      >
-        {{ $t(`cards.timeline.empty.${view}`) }}
-      </p>
+              <p
+                v-if="item.comment.deletedAt"
+                class="m-0 flex-1 rounded-xl border border-dashed border-default px-3.5 py-2.5 text-[13px] text-dimmed italic"
+                data-comment-deleted
+              >
+                {{ $t('cards.comments.deleted', { name: item.comment.author.name, date: formatDate(item.comment.deletedAt, locale, timeZone) }) }}
+              </p>
+              <article
+                v-else
+                class="min-w-0 flex-1 overflow-hidden rounded-xl border border-default bg-elevated"
+              >
+                <div class="flex items-center gap-2 border-b border-default bg-accented px-3 py-2 text-[13px]">
+                  <span class="font-semibold text-highlighted">{{ item.comment.author.name }}</span>
+                  <time
+                    :datetime="item.comment.createdAt"
+                    :title="formatTime(item.comment.createdAt, locale, timeZone)"
+                    class="text-xs whitespace-nowrap text-dimmed"
+                  >{{ formatDate(item.comment.createdAt, locale, timeZone) }}</time>
+                  <span
+                    v-if="item.comment.editedAt"
+                    class="text-xs whitespace-nowrap text-dimmed"
+                    :title="`${formatDate(item.comment.editedAt, locale, timeZone)}, ${formatTime(item.comment.editedAt, locale, timeZone)}`"
+                    data-comment-edited
+                  >· {{ $t('cards.comments.edited') }}</span>
+                  <span class="flex-1" />
+                  <template v-if="item.comment.author.id === userId && editingId !== item.comment.id">
+                    <UButton
+                      :aria-label="$t('cards.comments.edit', { name: item.comment.author.name })"
+                      icon="i-tabler-pencil"
+                      color="neutral"
+                      variant="ghost"
+                      size="xs"
+                      class="size-6 justify-center p-0 text-dimmed"
+                      :data-comment-edit="item.comment.id"
+                      @click="startEditing(item.comment)"
+                    />
+                    <UButton
+                      :aria-label="$t('cards.comments.delete', { name: item.comment.author.name })"
+                      icon="i-tabler-trash"
+                      color="neutral"
+                      variant="ghost"
+                      size="xs"
+                      class="size-6 justify-center p-0 text-dimmed"
+                      data-comment-delete
+                      @click="deletingId = item.comment.id"
+                    />
+                  </template>
+                </div>
+                <template v-if="editingId === item.comment.id">
+                  <!-- Capture: the editor binds Mod-Enter to a line break. -->
+                  <CardDescriptionEditor
+                    v-model="editDraft"
+                    :label="$t('cards.comments.editLabel')"
+                    :error-id="editError ? 'comment-edit-error' : undefined"
+                    autofocus
+                    compact
+                    :project-id="props.projectId"
+                    :card-key="props.cardKey"
+                    data-comment-edit-input
+                    @keydown.capture.esc.prevent.stop="stopEditing"
+                    @keydown.capture.meta.enter.prevent.stop="saveEdit(item.comment)"
+                    @keydown.capture.ctrl.enter.prevent.stop="saveEdit(item.comment)"
+                  />
+                  <div class="flex flex-wrap items-center justify-end gap-2 border-t border-default bg-accented py-2 ps-3.5 pe-2.5">
+                    <p
+                      v-if="editError"
+                      id="comment-edit-error"
+                      class="me-auto text-[13px] text-error"
+                    >
+                      {{ editError }}
+                    </p>
+                    <i18n-t
+                      v-else
+                      keypath="cards.links.hint"
+                      tag="span"
+                      scope="global"
+                      class="me-auto text-xs text-dimmed"
+                    >
+                      <template #key>
+                        <UKbd value="#" />
+                      </template>
+                    </i18n-t>
+                    <UButton
+                      color="neutral"
+                      variant="ghost"
+                      size="sm"
+                      @click="stopEditing"
+                    >
+                      {{ $t('cards.comments.cancel') }}
+                    </UButton>
+                    <UButton
+                      :loading="saving"
+                      size="sm"
+                      data-comment-save
+                      @click="saveEdit(item.comment)"
+                    >
+                      {{ $t('cards.comments.save') }}
+                    </UButton>
+                  </div>
+                </template>
+                <!-- A wrapper: CardDescription's root is a fragment, so it drops attributes. -->
+                <div
+                  v-else
+                  class="px-3.5 py-3 [&_[data-card-description]>:last-child]:mb-0"
+                  data-comment-body
+                >
+                  <CardDescription :markdown="item.comment.body ?? ''" />
+                </div>
+                <CardCommentReactions
+                  v-if="editingId !== item.comment.id"
+                  :comment="item.comment"
+                  :card-key="props.cardKey"
+                  :user-id="userId"
+                  @change="replace"
+                />
+              </article>
+            </li>
+          </template>
+        </ol>
+        <p
+          v-else
+          class="text-[13px] text-dimmed"
+        >
+          {{ $t(`cards.timeline.empty.${view}`) }}
+        </p>
+      </fieldset>
     </template>
     <UModal
       v-model:open="deleteOpen"

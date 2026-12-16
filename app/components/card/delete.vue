@@ -3,14 +3,28 @@ import { useProjectStore } from '~/stores/project'
 
 // Delete button with a confirmation naming the card. The dialog opens on Cancel, so Enter or Space alone never
 // deletes; Escape or Cancel returns focus to the button. Hard delete: an issue takes its tasks along, an epic
-// releases its issues.
-const props = defineProps<{ cardKey: string, title: string, type: 'issue' | 'epic', count: number, panel?: boolean }>()
+// releases its issues. `archivable`: a live issue with work in it, where the dialog offers Archive first (and
+// opens on it) with "Delete permanently" as the second choice.
+const props = defineProps<{ cardKey: string, title: string, type: 'issue' | 'epic', count: number, panel?: boolean, archivable?: boolean }>()
 const emit = defineEmits<{ deleted: [] }>()
 const { t } = useI18n()
 const store = useProjectStore()
 const toast = useToast()
 const open = ref(false)
 const pending = ref(false)
+const archive = useCardArchive()
+
+// The work dialog opens on Archive, the safe choice, so Enter alone archives.
+function focusArchive(event: Event) {
+  event.preventDefault()
+  document.querySelector<HTMLElement>('[data-delete-archive]')?.focus()
+}
+
+const workContent = { onOpenAutoFocus: focusArchive }
+
+async function archiveInstead() {
+  if (await archive.setArchived(props.cardKey, props.title, true)) open.value = false
+}
 
 async function confirm() {
   if (pending.value) return
@@ -35,10 +49,11 @@ async function confirm() {
 <template>
   <UModal
     v-model:open="open"
-    :title="$t('cards.detail.delete.title', { key: cardKey, title })"
-    :description="$t(`cards.detail.delete.${type}`, { count }, count)"
-    :dismissible="!pending"
+    :title="archivable ? $t('cards.detail.delete.work.title', { key: cardKey }) : $t('cards.detail.delete.title', { key: cardKey, title })"
+    :description="archivable ? $t('cards.detail.delete.work.archiveFirst') : $t(`cards.detail.delete.${type}`, { count }, count)"
+    :dismissible="!pending && !archive.pending.value"
     :ui="{ title: 'pe-8' }"
+    :content="archivable ? workContent : undefined"
   >
     <UButton
       :aria-label="$t('cards.detail.delete.buttonLabel', { key: cardKey })"
@@ -53,7 +68,51 @@ async function confirm() {
         {{ $t('cards.detail.delete.button') }}
       </template>
     </UButton>
-    <template #body>
+    <template
+      v-if="archivable"
+      #body
+    >
+      <p
+        class="text-sm text-muted"
+        data-delete-warning
+      >
+        {{ $t('cards.detail.delete.work.issue', { count }, count) }}
+      </p>
+      <div class="mt-4 flex flex-wrap items-center gap-2">
+        <UButton
+          color="error"
+          variant="ghost"
+          :loading="pending"
+          :disabled="archive.pending.value"
+          data-confirm-delete
+          @click="confirm"
+        >
+          {{ $t('cards.detail.delete.work.deletePermanently') }}
+        </UButton>
+        <span class="flex-1" />
+        <UButton
+          color="neutral"
+          variant="ghost"
+          :disabled="pending || archive.pending.value"
+          @click="open = false"
+        >
+          {{ $t('cards.detail.delete.cancel') }}
+        </UButton>
+        <UButton
+          icon="i-tabler-archive"
+          :loading="archive.pending.value"
+          :disabled="pending"
+          data-delete-archive
+          @click="archiveInstead"
+        >
+          {{ $t('cards.detail.archive.button') }}
+        </UButton>
+      </div>
+    </template>
+    <template
+      v-else
+      #body
+    >
       <p
         class="text-sm text-muted"
         data-delete-warning

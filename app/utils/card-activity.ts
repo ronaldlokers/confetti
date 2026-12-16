@@ -57,6 +57,8 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
   }
 
   if (entry.type === 'card.deleted') return [{ key: 'deleted', icon: 'i-tabler-trash', params: { subject } }]
+  if (entry.type === 'card.archived') return [{ key: 'archived', icon: 'i-tabler-archive', params: { subject } }]
+  if (entry.type === 'card.restored') return [{ key: 'restored', icon: 'i-tabler-restore', params: { subject } }]
 
   if (entry.type === 'card.updated') {
     const { changes, previous } = entry.payload

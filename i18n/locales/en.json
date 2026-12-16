@@ -568,6 +568,12 @@
         "error": {
           "title": "Card not deleted",
           "description": "Something went wrong. Try again."
+        },
+        "work": {
+          "title": "{key} has work in it",
+          "archiveFirst": "Archive it to keep its history. You can restore it any time.",
+          "issue": "Deleting removes the issue for good. | Deleting removes the issue and its task for good. | Deleting removes the issue and its {count} tasks for good.",
+          "deletePermanently": "Delete permanently"
         }
       },
       "type": {
@@ -608,6 +614,25 @@
         "todo": "To do",
         "in_progress": "In progress",
         "done": "Done"
+      },
+      "archive": {
+        "button": "Archive",
+        "buttonLabel": "Archive {key}",
+        "restore": "Restore",
+        "restoreLabel": "Restore {key}",
+        "archivedBy": "Archived {date} by {name}",
+        "archived": "Archived {date}",
+        "readOnly": "Hidden from the backlog and board, and read-only until you restore it.",
+        "done": "Archived {key} {title}",
+        "restored": "Restored {key} {title}",
+        "error": {
+          "title": "Card not archived",
+          "description": "Something went wrong. Try again."
+        },
+        "restoreError": {
+          "title": "Card not restored",
+          "description": "Something went wrong. Try again."
+        }
       }
     },
     "create": {
@@ -690,6 +715,8 @@
       "epicUnlinked": "removed {subject} from epic {epic}",
       "epicUnlinkedAny": "removed {subject} from its epic",
       "deleted": "deleted {subject}",
+      "archived": "archived {subject}",
+      "restored": "restored {subject}",
       "taskCreated": "added task {task} | added {count} tasks",
       "taskCompleted": "completed task {task} | completed {count} tasks",
       "taskDeleted": "deleted task {task} | deleted {count} tasks",
@@ -737,6 +764,8 @@
       "epicChip": "Epic: {title}",
       "statusChip": "Status: {status}",
       "showing": "Showing {shown} of {total}",
+      "showingArchived": "No archived cards | Showing 1 archived card | Showing {shown} archived cards",
+      "archivedCards": "Archived",
       "withAnyOf": "with | with | with any of",
       "remove": "Remove filter {name}",
       "clear": "Clear filters",
@@ -746,7 +775,13 @@
       "noMatchColumn": "No matching cards",
       "sectionCount": "{shown} of {total}",
       "sectionCardCount": "{shown} of {total} cards",
-      "reorderReason": "Clear the filters to reorder"
+      "reorderReason": "Clear the filters to reorder",
+      "archivedHeading": "Archived",
+      "archivedCount": "{count} card | {count} cards",
+      "archivedHint": "A restored card returns to the section it came from",
+      "archivedAt": "Archived {date}",
+      "archivedEmpty": "No archived cards match.",
+      "archivedLoadError": "We couldn't load the archived cards. Try again."
     },
     "comments": {
       "addLabel": "Add a comment",

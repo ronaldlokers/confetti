@@ -7,6 +7,8 @@ const props = defineProps<{
   projectId: string
   parentCardKey: string
   tasks: CardSummaryResponse[]
+  // An archived card: no dragging; its fieldset disables the rest.
+  readOnly?: boolean
 }>()
 
 const { t } = useI18n()
@@ -256,7 +258,7 @@ async function remove(task: CardSummaryResponse) {
           aria-hidden="true"
         />
         <span
-          v-if="tasks.length > 1"
+          v-if="tasks.length > 1 && !readOnly"
           :draggable="!moving && !pending"
           :title="$t('cards.detail.tasks.dragToReorder', { key: task.key })"
           class="inline-flex text-dimmed"

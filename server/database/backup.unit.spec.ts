@@ -73,7 +73,8 @@ test('a backup of an older version restores into an empty installation, which th
       `INSERT INTO project (owner_id, name, prefix) VALUES ($1, 'Backed up', 'BK') RETURNING id`, [userId]
     )
     await createDefaultSections(source, project.id)
-    await createCard(source, userId, project.id, { title: 'Survives the restore', description: null, backlogSection: 'inbox' })
+    // The card too: the newest migration added a card column.
+    await source.$client.query(`INSERT INTO card (project_id, number, rank, title) VALUES ($1, 1, 1, 'Survives the restore')`, [project.id])
 
     // The documented commands (README, "Back up and restore"), with a connection URL instead of -U and -d.
     const dump = postgresTool(['pg_dump', '-Fc', databaseUrl(sourceName)])

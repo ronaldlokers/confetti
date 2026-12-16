@@ -8,7 +8,8 @@ type FilterableCard = { labels?: CardLabelResponse[], epic?: { key: string } | n
 /**
  * The card filters shared by the backlog and the board, in the URL so they survive reload and navigation:
  * `?label=<id>`, `?epic=<key>` and (backlog only) `?status=<status>`, each repeatable. A card matches any of the
- * values within one filter, and every filter that is set.
+ * values within one filter, and every filter that is set. `?archived=1` (backlog only) lists the archived issues
+ * instead, which the other filters then narrow.
  */
 export function useCardFilters(projectId: string) {
   const route = useRoute()
@@ -17,7 +18,8 @@ export function useCardFilters(projectId: string) {
   const ids = values('label')
   const epicKeys = values('epic')
   const statuses = values('status')
-  const count = computed(() => ids.value.length + epicKeys.value.length + statuses.value.length)
+  const archived = computed(() => route.query.archived === '1')
+  const count = computed(() => ids.value.length + epicKeys.value.length + statuses.value.length + Number(archived.value))
   const active = computed(() => count.value > 0)
   // Client-only: on the server these requests would hold back the render, long enough for the backlog or board
   // cards (loaded without waiting) to land in the server HTML but not in the client's first render, a hydration
@@ -43,15 +45,16 @@ export function useCardFilters(projectId: string) {
   const toggle = (id: string) => toggleIn('label', ids.value, id)
   const toggleEpic = (key: string) => toggleIn('epic', epicKeys.value, key)
   const toggleStatus = (value: CardStatus) => toggleIn('status', statuses.value, value)
-  const clear = () => router.replace({ query: { ...route.query, label: undefined, epic: undefined, status: undefined } })
+  const toggleArchived = () => router.replace({ query: { ...route.query, archived: archived.value ? undefined : '1' } })
+  const clear = () => router.replace({ query: { ...route.query, label: undefined, epic: undefined, status: undefined, archived: undefined } })
   const matches = (card: FilterableCard) =>
     (!ids.value.length || !!card.labels?.some(label => ids.value.includes(label.id)))
     && (!epicKeys.value.length || (!!card.epic && epicKeys.value.includes(card.epic.key)))
     && (!statuses.value.length || statuses.value.includes(card.status))
 
   return {
-    ids, epicKeys, statuses, count, active, labels, epics, status, selected, selectedEpics,
+    ids, epicKeys, statuses, archived, count, active, labels, epics, status, selected, selectedEpics,
     refresh: () => Promise.all([refresh(), refreshEpics()]),
-    toggle, toggleEpic, toggleStatus, clear, matches
+    toggle, toggleEpic, toggleStatus, toggleArchived, clear, matches
   }
 }

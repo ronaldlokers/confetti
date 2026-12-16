@@ -68,12 +68,19 @@ watch(() => props.cardKey, loadCard, { immediate: true })
           aria-hidden="true"
         />
       </NuxtLink>
+      <CardArchive
+        v-if="card?.type === 'issue' && !card.archivedAt"
+        :card-key="card.key"
+        :title="card.title"
+        panel
+      />
       <CardDelete
         v-if="card && card.type !== 'task'"
         :card-key="card.key"
         :title="card.title"
         :type="card.type"
         :count="card.type === 'epic' ? card.issues.length : card.tasks.length"
+        :archivable="offersArchive(card)"
         panel
         @deleted="emit('close')"
       />
