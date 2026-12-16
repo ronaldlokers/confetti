@@ -42,7 +42,7 @@ V1 is usable on its own, but these are not part of it yet. None of them puts you
 - **No administrator.** Registration is open or closed for everyone through `CONFETTI_ALLOW_REGISTRATION`; there is no administrator role, user list or way to remove an account from the web UI.
 - **Fixed statuses.** The board always has To Do, In Progress and Done.
 - **No comments.** A card has a description, tasks and an activity timeline, but no discussion.
-- **Deleting is permanent.** A deleted card or epic cannot be archived, restored or undone; restore a [backup](#back-up-and-restore) if you delete one by mistake. Projects cannot be deleted or archived at all.
+- **Deleting is permanent.** A deleted card or epic cannot be restored or undone; restore a [backup](#back-up-and-restore) if you delete one by mistake. Archive an issue instead to keep it out of the way: the backlog's Archived filter lists it, and you can restore it. Epics and projects cannot be archived yet, and projects cannot be deleted.
 - **Pages do not update live.** Changes from another tab or through the API show up when you reload the page.
 - **Large backlogs load at once.** The backlog is not paginated, so a project with thousands of cards loads slowly.
 - **Text-only descriptions.** Markdown descriptions cannot hold images.
