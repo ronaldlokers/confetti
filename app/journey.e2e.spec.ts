@@ -91,15 +91,15 @@ describe('V1 browser journey', async () => {
     await tasks.getByPlaceholder('Add a task').press('Enter')
     await expect.poll(() => tasks.getByText('Buy confetti', { exact: true }).isVisible()).toBe(true)
 
-    // The activity tells the whole story, in order, after a reload.
+    // The timeline tells the whole story, newest first, after a reload.
     await reloadPage(page)
     const activity = async () => (await page.locator('[data-activity-entry] [data-activity-text]').allTextContents())
       .map(text => text.replace(/\s+/g, ' ').replace(/\s*[A-Z][a-z]{2} \d+$/, '').trim())
     await expect.poll(activity).toEqual([
-      'Jamie Journey created this issue in Inbox',
-      'Jamie Journey moved this issue to Ready',
+      `Jamie Journey added task ${prefix}-2 Buy confetti`,
       'Jamie Journey moved this issue from To do to In progress',
-      `Jamie Journey added task ${prefix}-2 Buy confetti`
+      'Jamie Journey moved this issue to Ready',
+      'Jamie Journey created this issue in Inbox'
     ])
   })
 })

@@ -1,12 +1,13 @@
 /// <reference types="node" />
 import { env } from 'node:process'
 
-import { eq, or, sql } from 'drizzle-orm'
+import { eq, inArray, or, sql } from 'drizzle-orm'
 import { afterAll, afterEach } from 'vitest'
 
 import { createDatabase } from '~~/server/database'
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
+import { cardComment, cardCommentVersion } from '~~/server/database/schema/comment'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { cardLabel, label } from '~~/server/database/schema/label'
 import { project } from '~~/server/database/schema/project'
@@ -49,6 +50,10 @@ export function registerCleanup(take: () => CreatedRows) {
           ))
         if (projectId) {
           // Replica mode skips foreign key cascades, so every project table is cleared by hand.
+          const cards = transaction.select({ id: card.id }).from(card).where(eq(card.projectId, projectId))
+          const comments = transaction.select({ id: cardComment.id }).from(cardComment).where(inArray(cardComment.cardId, cards))
+          await transaction.delete(cardCommentVersion).where(inArray(cardCommentVersion.commentId, comments))
+          await transaction.delete(cardComment).where(inArray(cardComment.cardId, cards))
           await transaction.delete(cardLabel).where(eq(cardLabel.projectId, projectId))
           await transaction.delete(label).where(eq(label.projectId, projectId))
           await transaction.delete(card).where(eq(card.projectId, projectId))

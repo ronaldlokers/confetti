@@ -119,14 +119,14 @@ describe('card details', async () => {
       .toBe(true)
 
     await page.getByRole('heading', { name: 'Show card details', level: 1 }).click()
-    await page.getByRole('textbox').fill('Updated card details')
+    await page.locator('[data-card-detail] header').getByRole('textbox').fill('Updated card details')
     await page.getByRole('button', { name: 'Confirm title' }).click()
     await expect.poll(
       () => page.getByRole('heading', { name: 'Updated card details', level: 1 }).evaluate(el => el === document.activeElement)
     ).toBe(true)
 
     await page.getByRole('heading', { name: 'Acceptance criteria', level: 2 }).click()
-    await page.locator('[contenteditable="true"]').fill('Updated description')
+    await page.locator('[aria-labelledby="card-description-heading"] [contenteditable="true"]').fill('Updated description')
     await page.getByRole('button', { name: 'Save' }).click()
     await expect.poll(() => page.getByText('Updated description', { exact: true }).isVisible()).toBe(true)
 
@@ -233,10 +233,10 @@ describe('card details', async () => {
     // Empty description: the dashed box opens the editor.
     const empty = page.locator('[data-description-empty]')
     expect(await empty.evaluate(el => getComputedStyle(el).borderTopStyle)).toBe('dashed')
-    expect(await page.locator('[contenteditable="true"]').count()).toBe(0)
+    expect(await page.locator('[aria-labelledby="card-description-heading"] [contenteditable="true"]').count()).toBe(0)
     await empty.click()
-    await expect.poll(() => page.locator('[contenteditable="true"]').count()).toBe(1)
-    await page.locator('[contenteditable="true"]').fill('Written from the box')
+    await expect.poll(() => page.locator('[aria-labelledby="card-description-heading"] [contenteditable="true"]').count()).toBe(1)
+    await page.locator('[aria-labelledby="card-description-heading"] [contenteditable="true"]').fill('Written from the box')
     await page.getByRole('button', { name: 'Save' }).click()
     await expect.poll(() => page.getByText('Written from the box', { exact: true }).isVisible()).toBe(true)
     expect(await page.locator('[data-description-empty]').count()).toBe(0)
@@ -244,7 +244,7 @@ describe('card details', async () => {
     // The Edit button next to the heading opens the same editor.
     await expect.poll(() => page.getByRole('button', { name: 'Edit', exact: true }).count()).toBe(1)
     await page.getByRole('button', { name: 'Edit', exact: true }).click()
-    await expect.poll(() => page.locator('[contenteditable="true"]').isVisible()).toBe(true)
+    await expect.poll(() => page.locator('[aria-labelledby="card-description-heading"] [contenteditable="true"]').isVisible()).toBe(true)
     expect(await page.getByRole('button', { name: 'Edit', exact: true }).count()).toBe(0)
   })
 
@@ -310,7 +310,7 @@ describe('card details', async () => {
       await expect.poll(() => bannerText(page)).toBe('Completed Dec 9 · Nice one.')
 
       await page.getByRole('heading', { name: 'Ship it', level: 1 }).click()
-      await page.getByRole('textbox').fill('Shipped it')
+      await page.locator('[data-card-detail] header').getByRole('textbox').fill('Shipped it')
       await page.getByRole('button', { name: 'Confirm title' }).click()
       await expect.poll(() => page.getByRole('heading', { name: 'Shipped it', level: 1 }).isVisible()).toBe(true)
       expect(await bannerText(page)).toBe('Completed Dec 9 · Nice one.')

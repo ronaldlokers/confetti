@@ -6,14 +6,43 @@ const props = withDefaults(defineProps<{
   modelValue: string
   disabled?: boolean
   placeholder?: string
+  /** Accessible name of the editable area. */
+  label?: string
+  autofocus?: boolean
+  /** Shorter editing area without its own border, for inside a comment box. */
+  compact?: boolean
+  /** Id of the validation message; marks the editable area invalid. */
+  errorId?: string
 }>(), {
   disabled: false,
-  placeholder: ''
+  placeholder: '',
+  label: undefined,
+  autofocus: false,
+  compact: false,
+  errorId: undefined
 })
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const { t } = useI18n()
 
 const editorExtensions = [TableKit]
+// ProseMirror owns the editable element's attributes, so they go through the editor, not the DOM.
+const attributes = computed(() => props.label
+  ? {
+      'aria-label': props.label,
+      'role': 'textbox',
+      'aria-multiline': 'true',
+      ...props.errorId ? { 'aria-invalid': 'true', 'aria-describedby': props.errorId } : {}
+    }
+  : {})
+const editorRef = useTemplateRef('editorRef')
+watchEffect(() => {
+  // UEditor sets class attributes itself; keep them.
+  const editor = editorRef.value?.editor
+  if (!editor || editor.isDestroyed) return
+  const current = editor.options.editorProps.attributes
+  const base = typeof current === 'object' ? Object.fromEntries(Object.entries(current).filter(([name]) => !name.startsWith('aria-') && name !== 'role')) : {}
+  editor.setOptions({ editorProps: { ...editor.options.editorProps, attributes: { ...base, ...attributes.value } } })
+})
 const tableHandlers = {
   insertTable: {
     canExecute: editor => !editor.isActive('table')
@@ -137,8 +166,9 @@ const toolbarItems = [[
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-md border border-default">
+  <div :class="!props.compact && 'overflow-hidden rounded-md border border-default'">
     <UEditor
+      ref="editorRef"
       :model-value="props.modelValue"
       content-type="markdown"
       :extensions="editorExtensions"
@@ -147,8 +177,9 @@ const toolbarItems = [[
       :mention="false"
       :editable="!props.disabled"
       :placeholder="props.placeholder"
+      :autofocus="props.autofocus"
       :ui="{
-        content: 'min-h-48 !px-2 py-3 [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-default [&_th]:bg-elevated [&_th]:p-2 [&_td]:border [&_td]:border-default [&_td]:p-2'
+        content: (props.compact ? 'min-h-24' : 'min-h-48') + ' !px-2 py-3 [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-default [&_th]:bg-elevated [&_th]:p-2 [&_td]:border [&_td]:border-default [&_td]:p-2'
       }"
       @update:model-value="emit('update:modelValue', $event)"
     >

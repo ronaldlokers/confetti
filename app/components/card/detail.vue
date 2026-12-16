@@ -496,7 +496,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
         :epic-key="currentCard.key"
         :issues="currentCard.issues"
       />
-      <CardActivity
+      <CardTimeline
         :card-key="currentCard.key"
         :subject="currentCard.type"
         :panel="panel"
