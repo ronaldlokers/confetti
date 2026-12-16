@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, foreignKey, index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 
 import { COMMENT_BODY_MAX_LENGTH } from '../../../shared/constants/card'
 import { user } from './auth'
@@ -56,4 +56,23 @@ export const cardCommentVersion = pgTable(
     check('card_comment_version_body_not_blank', sql`${table.body} ~ '[^[:space:]]'`),
     check('card_comment_version_body_max_length', sql`char_length(${table.body}) <= ${sql.raw(String(COMMENT_BODY_MAX_LENGTH))}`)
   ]
+)
+
+/**
+ * One user's reaction to a comment: at most one per emoji (the primary key). The emoji is a Unicode string from
+ * REACTION_EMOJI, checked by the API. Reactions go with their comment when a card is hard-deleted.
+ */
+export const cardCommentReaction = pgTable(
+  'card_comment_reaction',
+  {
+    commentId: uuid('comment_id')
+      .notNull()
+      .references(() => cardComment.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'restrict' }),
+    emoji: text('emoji').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+  },
+  table => [primaryKey({ columns: [table.commentId, table.userId, table.emoji] })]
 )

@@ -1,12 +1,12 @@
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
-import { cardComment, cardCommentVersion } from '#server/database/schema/comment'
+import { cardComment, cardCommentReaction, cardCommentVersion } from '#server/database/schema/comment'
 import { project } from '#server/database/schema/project'
 import { cardKeySchema } from '#shared/contracts/card'
-import { commentResponseSchema, type CommentResponse } from '#shared/contracts/comment'
+import { commentResponseSchema, type CommentReaction, type CommentResponse } from '#shared/contracts/comment'
 
 type Query = Pick<Database, 'select'>
 
@@ -21,7 +21,23 @@ export async function findOwnedCard(database: Query, ownerId: string, key: strin
   return owned
 }
 
-/** The latest version of comments, with their author, oldest first. */
+/**
+ * A comment's reactions grouped by emoji, in the order each emoji was first used, people earliest first. The inner
+ * "user" shadows the author join of the outer query.
+ */
+const reactions = sql<CommentReaction[]>`(
+  select coalesce(json_agg(json_build_object('emoji', grouped.emoji, 'users', grouped.users) order by grouped.first_at, grouped.emoji), '[]'::json)
+  from (
+    select ${cardCommentReaction.emoji} as emoji, min(${cardCommentReaction.createdAt}) as first_at,
+      json_agg(json_build_object('id', ${user.id}, 'name', ${user.name}) order by ${cardCommentReaction.createdAt}, ${user.id}) as users
+    from ${cardCommentReaction}
+    inner join ${user} on ${user.id} = ${cardCommentReaction.userId}
+    where ${cardCommentReaction.commentId} = ${cardComment.id}
+    group by ${cardCommentReaction.emoji}
+  ) grouped
+)`
+
+/** The latest version of comments, with their author and reactions, oldest first. */
 export function selectComments(database: Query) {
   return database.select({
     id: cardComment.id,
@@ -30,7 +46,8 @@ export function selectComments(database: Query) {
     latestVersion: cardComment.latestVersion,
     createdAt: cardComment.createdAt,
     versionCreatedAt: cardCommentVersion.createdAt,
-    deletedAt: cardComment.deletedAt
+    deletedAt: cardComment.deletedAt,
+    reactions
   })
     .from(cardComment)
     .innerJoin(cardCommentVersion, and(
@@ -51,7 +68,8 @@ export function toCommentResponse(row: CommentRow): CommentResponse {
     body: row.deletedAt ? null : row.body,
     createdAt: row.createdAt.toISOString(),
     editedAt: row.latestVersion > 1 ? row.versionCreatedAt.toISOString() : null,
-    deletedAt: row.deletedAt?.toISOString() ?? null
+    deletedAt: row.deletedAt?.toISOString() ?? null,
+    reactions: row.deletedAt ? [] : row.reactions
   })
 }
 

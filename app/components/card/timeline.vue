@@ -383,6 +383,13 @@ const deleteOpen = computed({
               >
                 <CardDescription :markdown="item.comment.body ?? ''" />
               </div>
+              <CardCommentReactions
+                v-if="editingId !== item.comment.id"
+                :comment="item.comment"
+                :card-key="props.cardKey"
+                :user-id="userId"
+                @change="replace"
+              />
             </article>
           </li>
         </template>

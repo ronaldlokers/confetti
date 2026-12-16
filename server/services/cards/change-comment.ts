@@ -26,13 +26,13 @@ export class CommentDeletedError extends Error {
   }
 }
 
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
+export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
 
 /**
  * Locks a comment on a card the actor can open. In V1 that is a card in a project they own, which also makes them its
  * administrator. Cards are hard-deleted with their comments, so a deleted card's comment is not found.
  */
-async function lockComment(transaction: Transaction, actorId: string, key: string, commentId: string) {
+export async function lockComment(transaction: Transaction, actorId: string, key: string, commentId: string) {
   const owned = await findOwnedCard(transaction, actorId, key)
   if (!owned) throw new CommentNotFoundError()
   const [found] = await transaction.select({
@@ -49,7 +49,7 @@ async function lockComment(transaction: Transaction, actorId: string, key: strin
   return { ...found, cardId: owned.id, projectId: owned.projectId, key, isAdministrator: true }
 }
 
-async function respond(transaction: Transaction, commentId: string) {
+export async function respond(transaction: Transaction, commentId: string) {
   const [row] = await selectComments(transaction).where(eq(cardComment.id, commentId))
   return toCommentResponse(row!)
 }

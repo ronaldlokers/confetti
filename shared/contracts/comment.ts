@@ -11,16 +11,26 @@ export const createCommentSchema = z.strictObject({
 
 export const updateCommentSchema = createCommentSchema
 
-/** A deleted comment is a tombstone: body is null and its retained versions stay hidden. */
+const userSchema = z.object({ id: z.string().min(1), name: z.string() })
+
+/** Everyone who reacted with one emoji, earliest first. */
+export const commentReactionSchema = z.object({
+  emoji: z.string().min(1),
+  users: z.array(userSchema).min(1)
+})
+
+/** A deleted comment is a tombstone: body is null, reactions are empty and its retained versions stay hidden. */
 export const commentResponseSchema = z.object({
   id: z.uuid(),
-  author: z.object({ id: z.string().min(1), name: z.string() }),
+  author: userSchema,
   body: commentBodySchema.nullable(),
   createdAt: z.iso.datetime(),
   editedAt: z.iso.datetime().nullable(),
-  deletedAt: z.iso.datetime().nullable()
+  deletedAt: z.iso.datetime().nullable(),
+  reactions: z.array(commentReactionSchema)
 })
 
 export const commentListResponseSchema = z.array(commentResponseSchema)
 
 export type CommentResponse = z.infer<typeof commentResponseSchema>
+export type CommentReaction = z.infer<typeof commentReactionSchema>

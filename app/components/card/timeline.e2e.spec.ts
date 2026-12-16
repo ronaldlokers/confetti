@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest'
 
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
-import { cardComment, cardCommentVersion } from '~~/server/database/schema/comment'
+import { cardComment, cardCommentReaction, cardCommentVersion } from '~~/server/database/schema/comment'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { setupE2e } from '~~/test/e2e'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
@@ -24,11 +24,12 @@ registerCleanup(() => {
   return rows
 })
 
-// The other author is not a tracked account: remove their comments, then them, whatever order the hooks run in.
+// The other author is not a tracked account: remove their reactions and comments, then them, whatever order the hooks run in.
 afterEach(async () => {
   if (!otherUserId) return
   const id = otherUserId
   otherUserId = undefined
+  await database.delete(cardCommentReaction).where(eq(cardCommentReaction.userId, id))
   const theirs = database.select({ id: cardComment.id }).from(cardComment).where(eq(cardComment.authorId, id))
   await database.delete(cardCommentVersion).where(inArray(cardCommentVersion.commentId, theirs))
   await database.delete(cardComment).where(eq(cardComment.authorId, id))
@@ -147,9 +148,10 @@ describe('card comments', async () => {
     const [gone, mine, theirs] = [0, 1, 2].map(index => comments(page).nth(index))
 
     expect(await theirs!.locator('[data-comment-body]').innerText()).toBe('Theirs, first')
-    expect(await theirs!.getByRole('button').count()).toBe(0)
+    const actions = '[data-comment-edit], [data-comment-delete]'
+    expect(await theirs!.locator(actions).count()).toBe(0)
     expect(await mine!.locator('[data-comment-body]').innerText()).toBe('Mine, later')
-    expect(await mine!.getByRole('button').count()).toBe(2)
+    expect(await mine!.locator(actions).count()).toBe(2)
     expect(await gone!.locator('[data-comment-deleted]').isVisible()).toBe(true)
     expect(await gone!.innerText()).not.toContain('Gone')
   })
@@ -190,5 +192,58 @@ describe('card comments', async () => {
     await expect.poll(rows).toEqual(['tombstone', 'comment', 'activity'])
     expect(await section.locator('[data-comment-composer]').count()).toBe(0)
     expect(new URL(page.url()).searchParams.has('timeline')).toBe(false)
+  })
+
+  test('reacts to a comment with pills, the quick row and the picker by keyboard, without a reload', { timeout: 60_000 }, async () => {
+    const { page, issueId, ownerId } = await seedIssue()
+    otherUserId = randomUUID()
+    await database.insert(user).values({ id: otherUserId, name: 'Other Person', email: `${otherUserId}@example.com` })
+    const commentId = await seedComment(issueId, ownerId, 'React to me', 1)
+    await database.insert(cardCommentReaction).values({ commentId, userId: otherUserId, emoji: '👍' })
+
+    await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
+    const reactions = page.locator(`[data-comment="${commentId}"]`).getByRole('group', { name: 'Reactions' })
+    const thumbs = reactions.locator('[data-reaction="👍"]')
+    await expect.poll(() => thumbs.getAttribute('aria-label')).toBe('👍 1 reaction')
+    expect(await thumbs.getAttribute('aria-pressed')).toBe('false')
+
+    // Clicking someone else's pill adds the user's reaction; clicking it again takes it back.
+    await thumbs.click()
+    await expect.poll(() => thumbs.getAttribute('aria-label')).toBe('👍 2 reactions, you reacted')
+    expect(await thumbs.getAttribute('aria-pressed')).toBe('true')
+    // A click closes the tooltip until the pointer leaves the pill.
+    await page.mouse.move(0, 0)
+    await thumbs.hover()
+    await expect.poll(() => page.getByRole('tooltip').first().textContent({ timeout: 500 }).catch(() => null))
+      .toBe('Other Person and Project Owner reacted with 👍')
+    await thumbs.click()
+    await expect.poll(() => thumbs.getAttribute('aria-label')).toBe('👍 1 reaction')
+
+    // The picker: search keeps focus, arrows move through the grid, Enter reacts and closes it.
+    const add = reactions.getByRole('button', { name: 'Add reaction' })
+    await add.focus()
+    await page.keyboard.press('Enter')
+    const search = page.getByRole('searchbox', { name: 'Search emoji' })
+    await expect.poll(() => search.evaluate(element => element === document.activeElement)).toBe(true)
+    await search.fill('thumbs')
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => page.locator('[role="gridcell"][aria-selected="true"]').getAttribute('aria-label')).toBe('thumbs down')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => reactions.locator('[data-reaction="👎"]').getAttribute('aria-label')).toBe('👎 1 reaction, you reacted')
+    expect(await search.count()).toBe(0)
+
+    // Esc closes the picker without reacting; the quick row reacts with one click.
+    await add.click()
+    await expect.poll(() => search.isVisible()).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect.poll(() => search.count()).toBe(0)
+    await expect.poll(() => add.evaluate(element => element === document.activeElement)).toBe(true)
+    await add.click()
+    await page.getByRole('button', { name: 'party popper' }).click()
+    await expect.poll(() => reactions.locator('[data-reaction="🎉"]').getAttribute('aria-pressed')).toBe('true')
+
+    await reloadPage(page)
+    await expect.poll(async () => reactions.locator('[data-reaction]').evaluateAll(pills => pills.map(pill => pill.getAttribute('aria-label'))))
+      .toEqual(['👍 1 reaction', '👎 1 reaction, you reacted', '🎉 1 reaction, you reacted'])
   })
 })
