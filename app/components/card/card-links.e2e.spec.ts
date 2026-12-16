@@ -162,6 +162,28 @@ describe('card links', async () => {
     await expect.poll(() => editor.count()).toBe(0)
   })
 
+  test('Tab from the # picker gives a web link its text', { timeout: 60_000 }, async () => {
+    const { page, cardId } = await seed('')
+    await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
+    const section = page.locator('[data-card-comments]')
+    await section.getByRole('button', { name: 'Comments' }).click()
+    const input = section.getByRole('textbox', { name: 'Add a comment' })
+    await input.fill('Read ')
+    await input.pressSequentially('#https://example.com/spec')
+    const option = page.getByRole('listbox', { name: 'Link targets' }).getByRole('option')
+    await expect.poll(() => option.innerText()).toContain('https://example.com/spec')
+
+    await input.press('Tab')
+    const text = page.locator('[data-link-text]')
+    expect(await text.evaluate(element => element === document.activeElement)).toBe(true)
+    await text.pressSequentially('the spec')
+    await text.press('Enter')
+    await expect.poll(() => option.count()).toBe(0)
+    await input.press('Control+Enter')
+
+    await expect.poll(() => latestBody(cardId)).toEqual(['Read [the spec](https://example.com/spec)'])
+  })
+
   test('the Link button inserts, edits and removes a web link', { timeout: 60_000 }, async () => {
     const { page, cardId } = await seed('')
     await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })

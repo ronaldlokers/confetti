@@ -798,6 +798,7 @@
       "webLink": "Web link",
       "linkTo": "Link to {url}",
       "move": "move",
+      "addText": "add text",
       "pick": "insert",
       "update": "update",
       "close": "close",

@@ -36,6 +36,7 @@ const active = ref(0)
 const cards = ref<CardReference[]>([])
 const anchor = shallowRef<{ getBoundingClientRect: () => DOMRect }>()
 const searchInput = useTemplateRef('searchInput')
+const textInput = useTemplateRef('textInput')
 
 const url = computed(() => {
   const value = query.value.trim()
@@ -140,9 +141,13 @@ function scrollToActive() {
   nextTick(() => activeId.value && document.getElementById(activeId.value)?.scrollIntoView({ block: 'nearest' }))
 }
 
-/** ↑↓ move, ↵ picks, Esc closes. True when the key was handled. */
+/** ↑↓ move, ↵ picks, Esc closes, Tab from the editor goes to the link text. True when the key was handled. */
 function keydown(event: KeyboardEvent) {
   const count = options.value.length
+  if (event.key === 'Tab' && !event.shiftKey && fromTrigger.value) {
+    textInput.value?.focus()
+    return true
+  }
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     if (count) active.value = (active.value + (event.key === 'ArrowDown' ? 1 : count - 1)) % count
     scrollToActive()
@@ -161,9 +166,19 @@ function keydown(event: KeyboardEvent) {
 }
 
 function onFieldKeydown(event: KeyboardEvent) {
+  if (event.key === 'Tab' && fromTrigger.value) {
+    // Shift+Tab from the link text goes back to the `#query` in the editor.
+    if (event.shiftKey) {
+      event.preventDefault()
+      props.editor?.commands.focus()
+    }
+    return
+  }
   if (keydown(event)) {
     event.preventDefault()
     event.stopPropagation()
+    // Esc from the link text: the `#query` stays, and so does the cursor after it.
+    if (fromTrigger.value && !open.value) props.editor?.commands.focus()
   }
 }
 
@@ -251,6 +266,7 @@ defineExpose({ open, fromTrigger, listboxId, activeId, openFromToolbar, close, s
           <label class="flex min-w-0 flex-col gap-1 text-[11px] font-medium text-dimmed">
             {{ $t('cards.links.text') }}
             <input
+              ref="textInput"
               v-model="text"
               type="text"
               :placeholder="$t('cards.links.optional')"
@@ -324,6 +340,7 @@ defineExpose({ open, fromTrigger, listboxId, activeId, openFromToolbar, close, s
         </ul>
         <div class="flex flex-wrap items-center gap-3 border-t border-default bg-elevated px-3 py-2 text-[11px] text-dimmed">
           <span v-if="!editing"><UKbd value="↑" /> <UKbd value="↓" /> {{ $t('cards.links.move') }}</span>
+          <span v-if="fromTrigger"><UKbd value="Tab" /> {{ $t('cards.links.addText') }}</span>
           <span><UKbd value="↵" /> {{ editing ? $t('cards.links.update') : $t('cards.links.pick') }}</span>
           <span><UKbd value="Esc" /> {{ $t('cards.links.close') }}</span>
           <span class="flex-1" />
