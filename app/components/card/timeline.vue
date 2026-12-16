@@ -172,7 +172,7 @@ const deleteOpen = computed({
     </p>
     <template v-else>
       <div
-        v-if="view !== 'activity'"
+        v-if="view === 'comments'"
         class="mb-4 flex gap-3.5"
         data-comment-composer
       >
