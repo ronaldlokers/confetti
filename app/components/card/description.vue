@@ -106,6 +106,8 @@ onBeforeUnmount(() => window.removeEventListener('scroll', hideOnScroll, { captu
   </div>
 </template>
 
+<style src="./card-ref.css" />
+
 <style scoped>
 /* The design's `.md`: 14px at 1.65, 12px between blocks. Markdown headings are shifted down a level by the renderer. */
 [data-card-description] {

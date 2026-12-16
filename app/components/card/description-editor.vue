@@ -246,3 +246,5 @@ const toolbarItems = [[
     </UEditor>
   </div>
 </template>
+
+<style src="./card-ref.css" />
