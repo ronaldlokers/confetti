@@ -39,7 +39,7 @@ markdown.renderer.rules.image = (tokens, index) => {
 }
 
 /** A link to a card: `[CF-12](/cards/CF-12)`. Only this exact form, so the Markdown stays portable. */
-const CARD_HREF = /^\/cards\/([A-Z][A-Z0-9]*-[1-9]\d*)$/
+export const CARD_HREF = /^\/cards\/([A-Z][A-Z0-9]*-[1-9]\d*)$/
 
 /** The keys of the cards a Markdown text links to, to resolve them in one request. */
 export function cardLinkKeys(value: string) {
@@ -66,7 +66,7 @@ const TYPE_ICON_PATHS: Record<CardType, string> = {
   task: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m9 12 2 2 4-4"/>'
 }
 
-function typeIcon(type: CardType, label?: string) {
+export function typeIcon(type: CardType, label?: string) {
   const role = label ? `role="img" aria-label="${escape(label)}"` : 'aria-hidden="true"'
   return `<svg class="card-ref-icon" ${role} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${TYPE_ICON_PATHS[type]}</svg>`
 }

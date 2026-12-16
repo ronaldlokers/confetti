@@ -141,6 +141,10 @@ describe('card links', async () => {
     await input.press('Enter')
     await expect.poll(() => listbox.count()).toBe(0)
     expect(await input.getAttribute('aria-expanded')).toBeNull()
+    // The editor already shows the chip the comment will show; the Markdown keeps only the key.
+    const editorChip = input.locator('a:has(> .card-ref-key)')
+    await expect.poll(() => editorChip.locator('.card-ref-title').count()).toBe(1)
+    expect(await editorChip.textContent()).toBe(`${prefix}-2Filter the backlog by epicIn progress`)
     await input.pressSequentially('next')
     await input.press('Control+Enter')
 

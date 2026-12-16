@@ -1,18 +1,11 @@
 <script setup lang="ts">
 import type { CardReference } from '#shared/contracts/card'
-import { CARD_STATUSES, CARD_TYPES } from '#shared/constants/card'
 
 const props = defineProps<{ markdown: string }>()
-const { t } = useI18n()
 const references = useCardReferences()
 const contextualLink = useContextualCardLink()
 
-const labels = computed(() => ({
-  type: Object.fromEntries(CARD_TYPES.map(type => [type, t(`cards.detail.type.${type}`)])) as Record<(typeof CARD_TYPES)[number], string>,
-  status: Object.fromEntries(CARD_STATUSES.map(status => [status, t(`cards.detail.status.${status}`)])) as Record<(typeof CARD_STATUSES)[number], string>,
-  unavailable: t('cards.links.unavailable'),
-  unavailableSuffix: t('cards.links.unavailableSuffix')
-}))
+const labels = useCardLinkLabels()
 const html = computed(() => renderMarkdown(props.markdown, { reference: references.get, labels: labels.value }))
 onMounted(() => watch(() => cardLinkKeys(props.markdown), keys => references.load(keys), { immediate: true }))
 
@@ -109,94 +102,10 @@ function hidePreview(event: Event) {
   margin: 0 0 0.75rem;
 }
 
-[data-card-description] :deep(a) {
+[data-card-description] :deep(a:not(.card-ref)) {
   color: var(--ui-primary);
   text-decoration: underline;
   text-underline-offset: 2px;
-}
-
-/* The design's `.ref`: a chip with type icon, key, title and status. */
-[data-card-description] :deep(.card-ref) {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 360px;
-  height: 20px;
-  box-sizing: border-box;
-  padding: 0 2px 0 6px;
-  font-size: 13px;
-  line-height: 1;
-  color: var(--ui-text);
-  text-decoration: none;
-  vertical-align: -5px;
-  white-space: nowrap;
-  background: var(--ui-bg);
-  border: 1px solid var(--ui-border);
-  border-radius: 6px;
-}
-
-[data-card-description] :deep(a.card-ref:hover),
-[data-card-description] :deep(a.card-ref:focus-visible) {
-  background: color-mix(in oklab, var(--ui-primary) 12%, transparent);
-  border-color: var(--ui-primary);
-}
-
-[data-card-description] :deep(.card-ref-key) {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--ui-primary);
-}
-
-[data-card-description] :deep(.card-ref-title) {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--ui-text-muted);
-}
-
-[data-card-description] :deep(a.card-ref:hover .card-ref-title) {
-  color: var(--ui-text);
-}
-
-[data-card-description] :deep(.card-ref-gone) {
-  padding: 0 6px;
-  color: var(--ui-text-dimmed);
-  cursor: default;
-  background: none;
-  border-style: dashed;
-}
-
-[data-card-description] :deep(.card-ref-icon) {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  color: var(--ui-text-muted);
-}
-
-[data-card-description] :deep(.card-link .card-ref-icon) {
-  display: inline;
-  margin-right: 4px;
-  color: inherit;
-  vertical-align: -1px;
-}
-
-[data-card-description] :deep(.card-ref-status) {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  height: 15px;
-  padding: 0 6px;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  text-decoration: none;
-  border-radius: 999px;
-}
-
-[data-card-description] :deep(.card-link .card-ref-status) {
-  margin-left: 5px;
-  vertical-align: 1px;
 }
 
 [data-card-description] :deep(blockquote) {

@@ -68,6 +68,18 @@ watchEffect(() => {
   const base = typeof current === 'object' ? Object.fromEntries(Object.entries(current).filter(([name]) => !name.startsWith('aria-') && name !== 'role')) : {}
   editor.setOptions({ editorProps: { ...editor.options.editorProps, attributes: { ...base, ...attributes.value } } })
 })
+// Links to cards show as the chips the saved text shows.
+const references = useCardReferences()
+const labels = useCardLinkLabels()
+watch(() => editorRef.value?.editor, (editor, _, onCleanup) => {
+  if (!editor || editor.isDestroyed) return
+  editor.registerPlugin(cardRefsPlugin({
+    reference: references.get,
+    load: references.load,
+    labels: labels.value
+  }))
+  onCleanup(() => editor.isDestroyed || editor.unregisterPlugin(cardRefsKey))
+}, { immediate: true })
 const tableHandlers = {
   insertTable: {
     canExecute: editor => !editor.isActive('table')
