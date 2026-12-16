@@ -257,7 +257,7 @@ Follow the [Quickstart](#quickstart). `compose.dev.yaml` runs only PostgreSQL on
 
 #### Devcontainer
 
-`.devcontainer/` describes a development container (Arch Linux) with its own PostgreSQL, apart from `compose.dev.yaml`: open the repository with [DevPod](https://devpod.sh/) or any tool that reads `devcontainer.json`. On creation it installs the pinned tools with mise, the dependencies and Playwright's Chromium, and writes a `.env` for its database if there is none. `pnpm dev` is forwarded on port 3000, and the tests run as described below. The container uses the host's Docker socket for the backup test, which runs PostgreSQL's client tools from the `postgres:18-alpine` image.
+`.devcontainer/` describes a development container (Ubuntu 24.04, as on CI) with its own PostgreSQL, apart from `compose.dev.yaml`: open the repository with [DevPod](https://devpod.sh/) or any tool that reads `devcontainer.json`. On creation it installs the pinned tools with mise, the dependencies and Playwright's Chromium with its system libraries, and writes a `.env` for its database if there is none. `pnpm dev` is forwarded on port 3000, and the tests run as described below. The container uses the host's Docker for the backup test, which runs PostgreSQL's client tools from the `postgres:18-alpine` image. `~/.claude` is a volume, so a Claude Code login inside the container survives a rebuild.
 
 After changing the schema in `server/database/schema/`, run `pnpm db:generate` to write a migration to `server/database/migrations/`. The dev server applies it on its next start, the tests before they run.
 

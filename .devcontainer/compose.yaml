@@ -8,8 +8,8 @@ services:
       dockerfile: Dockerfile
     volumes:
       - ..:/workspaces/confetti:cached
-      # The host's Docker, for the backup unit test (see Dockerfile).
-      - /var/run/docker.sock:/var/run/docker.sock
+      # Claude Code's login and settings, kept across container rebuilds.
+      - claude-config:/home/vscode/.claude
     environment:
       # The backup test's pg_dump container joins this database's network instead of the host's.
       CONFETTI_TEST_DOCKER_NETWORK: container:confetti-devcontainer-postgres
@@ -36,3 +36,4 @@ services:
 
 volumes:
   postgres-data:
+  claude-config:
