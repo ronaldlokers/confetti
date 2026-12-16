@@ -9,7 +9,6 @@ const labels = useCardLinkLabels()
 const html = computed(() => renderMarkdown(props.markdown, { reference: references.get, labels: labels.value }))
 onMounted(() => watch(() => cardLinkKeys(props.markdown), keys => references.load(keys), { immediate: true }))
 
-const root = useTemplateRef('root')
 const linkOf = (event: Event) => (event.target as Element | null)?.closest?.<HTMLAnchorElement>('a[data-card-ref]')
 
 // Card links open in the app: in the side panel on the backlog and board, otherwise the card page.
@@ -20,28 +19,33 @@ function open(event: MouseEvent) {
   navigateTo(contextualLink(link.dataset.cardRef!))
 }
 
-const preview = ref<{ card: CardReference, top: number, left: number }>()
+// Fixed to the viewport, in the body, so a scrolling or clipping container (the comments) never cuts it off.
+const preview = ref<{ card: CardReference, top: number, left: number, above: boolean }>()
 function showPreview(event: Event) {
   const link = linkOf(event)
   const card = link && references.get(link.dataset.cardRef!)
-  if (!link || !card || !root.value) return
-  const box = root.value.getBoundingClientRect()
+  if (!link || !card) return
   const target = link.getBoundingClientRect()
+  // Above the link when there is no room for it below.
+  const above = target.bottom + 180 > window.innerHeight && target.top > 180
   preview.value = {
     card,
-    top: target.bottom - box.top + 8,
-    left: Math.max(0, Math.min(target.left - box.left, box.width - 300))
+    top: above ? target.top - 8 : target.bottom + 8,
+    left: Math.max(8, Math.min(target.left, window.innerWidth - 308)),
+    above
   }
 }
 function hidePreview(event: Event) {
   if (linkOf(event)) preview.value = undefined
 }
+// Fixed in place, it would stay behind when the page or a container scrolls.
+const hideOnScroll = () => (preview.value = undefined)
+onMounted(() => window.addEventListener('scroll', hideOnScroll, { capture: true, passive: true }))
+onBeforeUnmount(() => window.removeEventListener('scroll', hideOnScroll, { capture: true }))
 </script>
 
 <template>
   <div
-    ref="root"
-    class="relative"
     @click="open"
     @mouseover="showPreview"
     @mouseout="hidePreview"
@@ -55,38 +59,41 @@ function hidePreview(event: Event) {
       v-html="html"
     />
     <!-- eslint-enable vue/no-v-html -->
-    <div
-      v-if="preview"
-      role="tooltip"
-      data-card-preview
-      class="pointer-events-none absolute z-10 flex w-[300px] flex-col gap-2 rounded-xl border border-default bg-default px-3.5 py-3 text-[13px] leading-snug shadow-lg"
-      :style="{ top: `${preview.top}px`, left: `${preview.left}px` }"
-    >
-      <span class="flex items-center gap-2">
-        <CardKey :card-key="preview.card.key" />
-        <span class="text-[11px] text-dimmed">{{ $t(`cards.detail.type.${preview.card.type}`) }}</span>
-        <span class="flex-1" />
-        <span
-          class="inline-flex h-5 items-center rounded-full px-2 text-xs font-medium"
-          :class="STATUS_PILL[preview.card.status]"
-        >{{ $t(`cards.detail.status.${preview.card.status}`) }}</span>
-      </span>
-      <b class="text-sm font-semibold text-highlighted">{{ preview.card.title }}</b>
-      <span
-        v-if="preview.card.epic"
-        class="flex items-center gap-1.5 text-muted"
+    <Teleport to="body">
+      <div
+        v-if="preview"
+        role="tooltip"
+        data-card-preview
+        class="pointer-events-none fixed z-50 flex w-[300px] flex-col gap-2 rounded-xl border border-default bg-default px-3.5 py-3 text-[13px] leading-snug shadow-lg"
+        :class="preview.above && '-translate-y-full'"
+        :style="{ top: `${preview.top}px`, left: `${preview.left}px` }"
       >
-        <UIcon
-          name="i-tabler-stack-2"
-          class="size-3.5"
-        />
-        {{ $t('cards.detail.type.epic') }} <CardKey :card-key="preview.card.epic.key" /> {{ preview.card.epic.title }}
-      </span>
-      <span
-        v-if="preview.card.taskCount"
-        class="text-xs text-dimmed"
-      >{{ $t('cards.detail.tasks.progress', { done: preview.card.doneTaskCount, total: preview.card.taskCount }) }}</span>
-    </div>
+        <span class="flex items-center gap-2">
+          <CardKey :card-key="preview.card.key" />
+          <span class="text-[11px] text-dimmed">{{ $t(`cards.detail.type.${preview.card.type}`) }}</span>
+          <span class="flex-1" />
+          <span
+            class="inline-flex h-5 items-center rounded-full px-2 text-xs font-medium"
+            :class="STATUS_PILL[preview.card.status]"
+          >{{ $t(`cards.detail.status.${preview.card.status}`) }}</span>
+        </span>
+        <b class="text-sm font-semibold text-highlighted">{{ preview.card.title }}</b>
+        <span
+          v-if="preview.card.epic"
+          class="flex items-center gap-1.5 text-muted"
+        >
+          <UIcon
+            name="i-tabler-stack-2"
+            class="size-3.5"
+          />
+          {{ $t('cards.detail.type.epic') }} <CardKey :card-key="preview.card.epic.key" /> {{ preview.card.epic.title }}
+        </span>
+        <span
+          v-if="preview.card.taskCount"
+          class="text-xs text-dimmed"
+        >{{ $t('cards.detail.tasks.progress', { done: preview.card.doneTaskCount, total: preview.card.taskCount }) }}</span>
+      </div>
+    </Teleport>
   </div>
 </template>
 

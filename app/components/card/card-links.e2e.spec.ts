@@ -153,6 +153,24 @@ describe('card links', async () => {
     await expect.poll(() => chip.count()).toBe(1)
     expect(await chip.innerText()).toContain('Filter the backlog by epic')
 
+    // The comments list clips its content; the hover card sits above it, whole.
+    const preview = page.locator('[data-card-preview]')
+    // Hovering scrolls the chip into view, and scrolling hides the hover card: hover until it stays.
+    await expect.poll(async () => {
+      await page.mouse.move(0, 0)
+      await chip.hover()
+      return preview.isVisible()
+    }).toBe(true)
+    expect(await preview.evaluate((element) => {
+      // elementFromPoint skips elements the pointer passes through.
+      element.style.pointerEvents = 'auto'
+      const box = element.getBoundingClientRect()
+      return [[box.left + 4, box.top + 4], [box.right - 4, box.bottom - 4]]
+        .every(([x, y]) => element.contains(document.elementFromPoint(x!, y!)))
+    })).toBe(true)
+    await page.mouse.move(0, 0)
+    await expect.poll(() => preview.count()).toBe(0)
+
     // In the edit box, Esc closes the picker and keeps editing; a second Esc cancels the edit.
     await section.getByRole('button', { name: 'Edit comment by Project Owner' }).click()
     const editor = section.getByRole('textbox', { name: 'Edit comment' })
