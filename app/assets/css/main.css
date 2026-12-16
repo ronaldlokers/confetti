@@ -85,8 +85,8 @@ a:has(> .card-ref-key):hover .card-ref-title {
 
 .card-ref-icon {
   flex: none;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   color: var(--ui-text-muted);
 }
 
@@ -94,7 +94,7 @@ a:has(> .card-ref-key):hover .card-ref-title {
   display: inline;
   margin-right: 4px;
   color: inherit;
-  vertical-align: -1px;
+  vertical-align: -2px;
 }
 
 .card-ref-status {
