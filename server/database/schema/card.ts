@@ -36,7 +36,7 @@ export const card = pgTable(
       .$type<CardStatus>()
       .default('todo')
       .notNull(),
-    // Set on an archived issue and its tasks (epics later, CF-79): hidden from lists, read-only until restored.
+    // Set on an archived issue and its tasks, or an archived epic: hidden from lists, read-only until restored.
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })

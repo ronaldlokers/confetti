@@ -219,9 +219,10 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
         </span>
         <span class="flex-1" />
         <CardArchive
-          v-if="currentCard.type === 'issue' && !archived"
+          v-if="currentCard.type !== 'task' && !archived"
           :card-key="currentCard.key"
           :title="currentCard.title"
+          :open-issues="openIssues(currentCard)"
         />
         <CardDelete
           v-if="currentCard.type !== 'task'"
@@ -265,7 +266,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
             ? $t('cards.detail.archive.archivedBy', { date: formatDate(currentCard.archivedAt, locale, timeZone), name: currentCard.archivedBy.name })
             : $t('cards.detail.archive.archived', { date: formatDate(currentCard.archivedAt, locale, timeZone) }) }}</b>
           <br>
-          <span class="text-muted">{{ $t('cards.detail.archive.readOnly') }}</span>
+          <span class="text-muted">{{ $t(currentCard.type === 'epic' ? 'cards.detail.archive.readOnlyEpic' : 'cards.detail.archive.readOnly') }}</span>
         </span>
         <UButton
           icon="i-tabler-restore"
@@ -552,6 +553,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           :project-id="currentCard.project.id"
           :epic-key="currentCard.key"
           :issues="currentCard.issues"
+          :read-only="archived"
         />
       </fieldset>
       <CardTimeline

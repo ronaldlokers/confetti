@@ -346,6 +346,8 @@
       "optional": "optional",
       "createOption": "Create epic “{title}”",
       "created": "Created {key} {title}",
+      "showArchived": "Show archived",
+      "archivedBadge": "Archived",
       "empty": "No epics yet. Use “New epic” to group related issues under one goal.",
       "summary": "No epics | 1 epic | {count} epics",
       "linkedIssues": "No linked issues | 1 linked issue | {count} linked issues",
@@ -623,6 +625,11 @@
         "archivedBy": "Archived {date} by {name}",
         "archived": "Archived {date}",
         "readOnly": "Hidden from the backlog and board, and read-only until you restore it.",
+        "readOnlyEpic": "Hidden from the epics list and the epic menu, and read-only until you restore it. Its issues keep their link.",
+        "confirm": {
+          "title": "Archive {key} {title}?",
+          "description": "1 issue in this epic is not done yet. It keeps its status and its link to the epic. | {count} issues in this epic are not done yet. They keep their status and their link to the epic."
+        },
         "done": "Archived {key} {title}",
         "restored": "Restored {key} {title}",
         "error": {

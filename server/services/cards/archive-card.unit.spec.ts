@@ -54,7 +54,7 @@ const eventsOf = (tx: Tx, aggregateId: string, type: string) => tx.select().from
   .where(and(eq(domainEvent.aggregateId, aggregateId), eq(domainEvent.type, type)))
 const archivedOf = async (tx: Tx, id: string) => (await tx.select({ archivedAt: card.archivedAt }).from(card).where(eq(card.id, id)))[0]!.archivedAt
 
-test('archiving an issue archives its tasks once, records who did it and leaves epics and tasks alone', () => inProject(async (tx, ownerId, projectId) => {
+test('archiving an issue archives its tasks once, records who did it and leaves tasks alone', () => inProject(async (tx, ownerId, projectId) => {
   const issue = await createCard(tx, ownerId, projectId, { title: 'Old', description: null, backlogSection: 'refined' })
   const first = await createTask(tx, ownerId, issue.key, { title: 'One' })
   const second = await createTask(tx, ownerId, issue.key, { title: 'Two' })
@@ -70,8 +70,6 @@ test('archiving an issue archives its tasks once, records who did it and leaves 
   expect(events[0]).toMatchObject({ actorId: ownerId, payload: { key: issue.key, taskKeys: [first.key, second.key] } })
   expect(await getCard(tx, issue.key, ownerId)).toMatchObject({ archivedAt: expect.any(Date), archivedBy: { name: 'Owner' } })
 
-  const epic = await createEpic(tx, ownerId, projectId, { title: 'Epic', description: null })
-  await expect(setCardArchived(tx, ownerId, epic.key, true)).rejects.toBeInstanceOf(CardNotArchivableError)
   await expect(setCardArchived(tx, ownerId, first.key, false)).rejects.toBeInstanceOf(CardNotArchivableError)
 }))
 
@@ -141,4 +139,28 @@ test('an unfinished issue archived in a sprint that was completed is restored to
 
   expect(await setCardArchived(tx, ownerId, open.key, false)).toMatchObject({ backlogSection: 'inbox' })
   expect(await setCardArchived(tx, ownerId, done.key, false)).toMatchObject({ backlogSection: 'ready' })
+}))
+
+test('an archived epic leaves the epics list, keeps its issues, refuses new links and edits, and restores', () => inProject(async (tx, ownerId, projectId) => {
+  const epic = await createEpic(tx, ownerId, projectId, { title: 'Epic', description: null })
+  const linked = await createCard(tx, ownerId, projectId, { title: 'Linked', description: null, backlogSection: 'ready', epicKey: epic.key })
+  const other = await createCard(tx, ownerId, projectId, { title: 'Other', description: null, backlogSection: 'ready' })
+
+  await setCardArchived(tx, ownerId, epic.key, true)
+  await setCardArchived(tx, ownerId, epic.key, true)
+
+  expect(await eventsOf(tx, epic.id, 'card.archived')).toHaveLength(1)
+  expect(await listEpics(tx, projectId, ownerId)).toEqual([])
+  expect((await listEpics(tx, projectId, ownerId, true))!.map(item => item.key)).toEqual([epic.key])
+  expect(await getCard(tx, linked.key, ownerId)).toMatchObject({ status: 'todo', backlogSection: 'ready', rank: linked.rank, epic: { key: epic.key } })
+  await expect(updateCardEpic(tx, ownerId, other.key, { epicKey: epic.key })).rejects.toMatchObject({ message: 'Epic is archived' })
+  await expect(createCard(tx, ownerId, projectId, { title: 'New', description: null, backlogSection: 'inbox', epicKey: epic.key })).rejects.toMatchObject({ message: 'Epic is archived' })
+  await expect(updateCardEpic(tx, ownerId, linked.key, { epicKey: epic.key })).resolves.toMatchObject({ epic: { key: epic.key } })
+  await expect(updateCard(tx, ownerId, epic.key, { title: 'Changed' })).rejects.toBeInstanceOf(ArchivedCardError)
+
+  await setCardArchived(tx, ownerId, epic.key, false)
+
+  expect((await listEpics(tx, projectId, ownerId))!.map(item => item.key)).toEqual([epic.key])
+  expect(await eventsOf(tx, epic.id, 'card.restored')).toHaveLength(1)
+  await expect(updateCardEpic(tx, ownerId, other.key, { epicKey: epic.key })).resolves.toMatchObject({ epic: { key: epic.key } })
 }))

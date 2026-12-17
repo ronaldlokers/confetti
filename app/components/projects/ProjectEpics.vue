@@ -6,10 +6,14 @@ const props = defineProps<{ projectId: string }>()
 const epicLink = useContextualCardLink()
 const route = useRoute()
 const store = useProjectStore()
+const archive = useCardArchive()
 const uid = useId()
 const { t } = useI18n()
+const showArchived = ref(false)
 const endpoint = computed(() => `/api/v1/projects/${props.projectId}/epics`)
-const { data: epics, status, error, refresh } = useLazyFetch<EpicSummaryResponse[]>(endpoint)
+const { data: epics, status, error, refresh } = useLazyFetch<EpicSummaryResponse[]>(endpoint, { query: computed(() => showArchived.value ? { archived: true } : {}) })
+// Archiving or restoring an epic (here or on its page) changes which epics the list shows.
+watch(() => store.activityVersion, () => void refresh())
 watch(() => route.query.card, (_key, previousKey) => {
   if (previousKey) void refresh()
 })
@@ -79,6 +83,11 @@ const panelId = (epic: EpicSummaryResponse) => `${uid}-${epic.id}-panel`
           data-epics-summary
         >· {{ $t('projects.epics.linkedIssues', totalIssues) }}</span>
       </h2>
+      <USwitch
+        v-model="showArchived"
+        :label="$t('projects.epics.showArchived')"
+        data-epics-show-archived
+      />
     </div>
     <p
       class="sr-only"
@@ -124,6 +133,13 @@ const panelId = (epic: EpicSummaryResponse) => `${uid}-${epic.id}-panel`
             />
             <CardKey :card-key="epic.key" />
             <span class="min-w-0 break-words">{{ epic.title }}</span>
+            <UBadge
+              v-if="epic.archivedAt"
+              color="neutral"
+              variant="subtle"
+              size="sm"
+              data-epic-archived
+            >{{ $t('projects.epics.archivedBadge') }}</UBadge>
             <span
               v-if="progress(epic).inProgressCount"
               class="shrink-0 text-xs font-medium text-progress"
@@ -180,8 +196,28 @@ const panelId = (epic: EpicSummaryResponse) => `${uid}-${epic.id}-panel`
               :epic-key="epic.key"
               :issues="store.details[epic.key]!.issues"
               embedded
+              :read-only="Boolean(epic.archivedAt)"
             >
               <template #actions>
+                <UButton
+                  v-if="epic.archivedAt"
+                  icon="i-tabler-restore"
+                  color="neutral"
+                  variant="outline"
+                  class="h-[30px] rounded-lg px-3 text-[13px] font-medium text-highlighted"
+                  :loading="archive.pending.value"
+                  :aria-label="$t('cards.detail.archive.restoreLabel', { key: epic.key })"
+                  data-epic-restore
+                  @click="archive.setArchived(epic.key, epic.title, false)"
+                >
+                  {{ $t('cards.detail.archive.restore') }}
+                </UButton>
+                <CardArchive
+                  v-else
+                  :card-key="epic.key"
+                  :title="epic.title"
+                  :open-issues="progress(epic).issueCount - progress(epic).doneCount"
+                />
                 <UButton
                   :to="epicLink(epic.key)"
                   color="neutral"

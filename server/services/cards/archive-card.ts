@@ -21,7 +21,7 @@ export class ArchivedCardError extends Error {
 
 export class CardNotArchivableError extends Error {
   constructor() {
-    super('Only issues can be archived')
+    super('Only issues and epics can be archived')
     this.name = 'CardNotArchivableError'
   }
 }
@@ -32,7 +32,7 @@ export function assertNotArchived(found: { archivedAt: Date | null }) {
 }
 
 /**
- * Archives (on) or restores an issue with its tasks, under the project lock, with a card.archived or card.restored
+ * Archives (on) or restores an issue with its tasks, or an epic (its issues stay as they are), under the project lock, with a card.archived or card.restored
  * event; a card already in that state is returned unchanged. An archived card keeps its section and rank, so a
  * restore puts it back where it was. When that section is gone (a completed sprint), it goes to the end of the
  * Inbox, except a done card, which stays in its past sprint like any other done card there.
@@ -56,7 +56,7 @@ export async function setCardArchived(database: Pick<Database, 'transaction'>, a
       .limit(1)
       .for('update')
     if (!existing) throw new CardNotFoundError()
-    if (existing.type !== 'issue') throw new CardNotArchivableError()
+    if (existing.type === 'task') throw new CardNotArchivableError()
     if ((existing.archivedAt !== null) === on) return { ...existing, key }
 
     const now = new Date()
@@ -72,6 +72,14 @@ export async function setCardArchived(database: Pick<Database, 'transaction'>, a
       const taskKeys = tasks.map(task => task.number).sort((a, b) => a - b).map(value => `${prefix}-${value}`)
       await transaction.insert(domainEvent).values(cardArchivedEventSchema.parse({
         ...base, type: 'card.archived', payload: { key, ...(taskKeys.length ? { taskKeys } : {}) }
+      }))
+      return { ...updated!, key }
+    }
+
+    // An epic is not in a section, and its issues stay where they are.
+    if (existing.type === 'epic') {
+      await transaction.insert(domainEvent).values(cardRestoredEventSchema.parse({
+        ...base, type: 'card.restored', payload: { key, backlogSection: existing.backlogSection }
       }))
       return { ...updated!, key }
     }

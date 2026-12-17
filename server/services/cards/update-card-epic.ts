@@ -24,11 +24,12 @@ export async function resolveEpicId(
   transaction: Pick<Database, 'select'>,
   projectId: string,
   prefix: string,
-  epicKey: string
+  epicKey: string,
+  currentEpicId: string | null = null
 ) {
   const epicSeparator = epicKey.lastIndexOf('-')
   const [epic] = epicKey.slice(0, epicSeparator) === prefix
-    ? await transaction.select({ id: card.id }).from(card).where(and(
+    ? await transaction.select({ id: card.id, archivedAt: card.archivedAt }).from(card).where(and(
         eq(card.projectId, projectId),
         eq(card.type, 'epic'),
         eq(card.number, Number(epicKey.slice(epicSeparator + 1)))
@@ -36,6 +37,8 @@ export async function resolveEpicId(
     : []
 
   if (!epic) throw new CardEpicValidationError('Epic not found in this project')
+  // An issue already linked keeps its archived epic; no one can link to one.
+  if (epic.archivedAt && epic.id !== currentEpicId) throw new CardEpicValidationError('Epic is archived')
   return epic.id
 }
 
@@ -66,7 +69,7 @@ export async function updateCardEpic(database: Pick<Database, 'transaction'>, ac
       throw new CardEpicValidationError('Only issues can be assigned to an epic')
     }
 
-    const epicId = epicKey === null ? null : await resolveEpicId(transaction, existing.projectId, prefix, epicKey)
+    const epicId = epicKey === null ? null : await resolveEpicId(transaction, existing.projectId, prefix, epicKey, existing.epicId)
 
     if (existing.epicId !== epicId) {
       let previousEpicKey = null

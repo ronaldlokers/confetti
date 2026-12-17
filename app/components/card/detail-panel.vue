@@ -69,9 +69,10 @@ watch(() => props.cardKey, loadCard, { immediate: true })
         />
       </NuxtLink>
       <CardArchive
-        v-if="card?.type === 'issue' && !card.archivedAt"
+        v-if="card && card.type !== 'task' && !card.archivedAt"
         :card-key="card.key"
         :title="card.title"
+        :open-issues="openIssues(card)"
         panel
       />
       <CardDelete
