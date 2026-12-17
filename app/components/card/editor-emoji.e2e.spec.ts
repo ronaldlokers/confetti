@@ -42,6 +42,17 @@ describe('emoji in the editor', async () => {
     await section.getByRole('button', { name: 'Comments' }).click()
     const input = section.getByRole('textbox', { name: 'Add a comment' })
 
+    // Shortcodes that start with the typed text come before keyword matches: ❤️‍🔥 (`heart_on_fire`) only has `fire` as a keyword.
+    await input.fill('')
+    await input.pressSequentially(':fir')
+    const firstOption = page.getByRole('listbox').getByRole('option').first()
+    await expect.poll(() => firstOption.innerText()).toContain('🔥')
+    const topThree = await page.getByRole('listbox').getByRole('option').evaluateAll(
+      options => options.slice(0, 3).map(option => option.textContent)
+    )
+    expect(topThree.join(' ')).not.toContain('❤')
+    await input.press('Escape')
+
     // The menu opens after a space, not inside a word or a URL.
     await input.fill('Done ')
     await input.pressSequentially(':tad')

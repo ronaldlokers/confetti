@@ -256,6 +256,7 @@ const toolbarItems = [[
         <UEditorEmojiMenu
           :editor="editor"
           :items="EDITOR_EMOJIS"
+          :filter-fields="['shortcodes', 'tags']"
         />
       </template>
     </UEditor>
