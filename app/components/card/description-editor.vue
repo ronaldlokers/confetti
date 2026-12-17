@@ -30,9 +30,10 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const { t } = useI18n()
 
-const editorExtensions = [TableKit]
+const editorExtensions = [TableKit, EditorEmoji]
 // ProseMirror owns the editable element's attributes, so they go through the editor, not the DOM.
 const linkPopover = useTemplateRef('linkPopover')
+const emojiPopover = useTemplateRef('emojiPopover')
 const attributes = computed(() => ({
   ...props.label
     ? {
@@ -186,6 +187,12 @@ const toolbarItems = [[
     'tooltip': { text: t('cards.create.editor.link') },
     'aria-label': t('cards.create.editor.link'),
     'onClick': () => linkPopover.value?.openFromToolbar()
+  },
+  {
+    'icon': 'i-tabler-mood-smile',
+    'tooltip': { text: t('cards.create.editor.emoji') },
+    'aria-label': t('cards.create.editor.emoji'),
+    'onClick': () => emojiPopover.value?.openFromToolbar()
   }
 ], [
   {
@@ -241,6 +248,15 @@ const toolbarItems = [[
           :editor="editor"
           :project-id="props.projectId"
           :card-key="props.cardKey"
+        />
+        <CardEmojiPopover
+          ref="emojiPopover"
+          :editor="editor"
+        />
+        <UEditorEmojiMenu
+          :editor="editor"
+          :items="EDITOR_EMOJIS"
+          :filter-fields="['shortcodes', 'tags']"
         />
       </template>
     </UEditor>

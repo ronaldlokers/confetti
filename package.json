@@ -23,6 +23,8 @@
     "@iconify-json/tabler": "^1.2.45",
     "@nuxt/ui": "~4.12.2",
     "@nuxtjs/i18n": "10.6.0",
+    "@tiptap/core": "3.33.0",
+    "@tiptap/extension-emoji": "3.33.0",
     "@tiptap/extension-table": "3.33.0",
     "@tiptap/pm": "3.33.0",
     "@tiptap/suggestion": "3.33.0",
