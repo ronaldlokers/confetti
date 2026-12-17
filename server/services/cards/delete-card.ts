@@ -7,6 +7,7 @@ import { card } from '#server/database/schema/card'
 import { cardComment } from '#server/database/schema/comment'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { cardKeySchema } from '#shared/contracts/card'
 import { cardDeletedEventSchema, cardUpdatedEventSchema } from '#shared/events/card'
 import { assertNotArchived } from './archive-card'
@@ -33,6 +34,7 @@ export async function deleteCard(database: Pick<Database, 'transaction'>, actorI
     if (!ownedProject) throw new CardNotFoundError()
 
     await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${ownedProject.id}))`)
+    await assertProjectNotArchived(transaction, ownedProject.id)
 
     const [existing] = await transaction.select().from(card)
       .where(and(eq(card.projectId, ownedProject.id), eq(card.number, number)))

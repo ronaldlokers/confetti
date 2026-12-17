@@ -87,7 +87,10 @@ useSeoMeta({ title: () => `${t('projects.detail.settings')} · ${currentProject.
           {{ entry.label }}
         </NuxtLink>
       </nav>
-      <div class="flex min-w-0 flex-[999_1_480px] flex-col gap-6">
+      <fieldset
+        :disabled="!!project?.archivedAt"
+        class="flex min-w-0 flex-[999_1_480px] flex-col gap-6"
+      >
         <template v-if="tab === 'general'">
           <div class="flex flex-col gap-1">
             <h1 class="text-[22px] font-semibold">
@@ -155,6 +158,10 @@ useSeoMeta({ title: () => `${t('projects.detail.settings')} · ${currentProject.
               </UButton>
             </div>
           </form>
+          <ProjectsProjectArchive
+            v-if="!project?.archivedAt"
+            :project="currentProject"
+          />
         </template>
         <template v-else-if="tab === 'board'">
           <div class="flex flex-col gap-1">
@@ -178,7 +185,7 @@ useSeoMeta({ title: () => `${t('projects.detail.settings')} · ${currentProject.
           </div>
           <ProjectsProjectLabelSettings :project-id="currentProject.id" />
         </template>
-      </div>
+      </fieldset>
     </div>
   </AppPage>
 </template>

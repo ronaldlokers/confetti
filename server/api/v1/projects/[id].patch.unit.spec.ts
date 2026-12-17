@@ -44,6 +44,7 @@ test('renames the project and answers its detail', async () => {
   expect(renameProject).toHaveBeenCalledWith(database, authenticatedUser.id, projectId, { name: 'Sprinkles' })
   expect(result).toEqual({
     id: projectId, name: 'Sprinkles', prefix: 'CF', boardSectionKey: 'ready', mode: 'kanban',
+    archivedAt: null,
     createdAt: '2026-12-03T10:00:00.000Z', updatedAt: '2026-12-04T10:00:00.000Z',
     openIssues: 2, inProgressIssues: 1, doneIssues: 3
   })

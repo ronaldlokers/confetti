@@ -5,6 +5,10 @@ import type { BreadcrumbItem, ButtonProps } from '@nuxt/ui'
 defineProps<{ breadcrumb: BreadcrumbItem[], prefix?: string }>()
 const { t } = useI18n()
 // Nuxt UI forwards attrs to the toggle button, but its prop type does not list aria-label.
+const archived = useArchivedProject()
+const { locale } = useI18n()
+const timeZone = useTimeZone()
+const { pending, setArchived } = useProjectArchive()
 const toggle = { 'aria-label': t('navigation.open') } as ButtonProps
 </script>
 
@@ -35,6 +39,31 @@ const toggle = { 'aria-label': t('navigation.open') } as ButtonProps
       </UDashboardNavbar>
     </template>
     <template #body>
+      <div
+        v-if="archived?.archivedAt"
+        role="status"
+        class="flex flex-wrap items-center gap-3 border-b border-default bg-elevated px-4 py-3 text-[13px] sm:px-8"
+        data-project-archived
+      >
+        <UIcon
+          name="i-tabler-archive"
+          class="size-4 text-dimmed"
+          aria-hidden="true"
+        />
+        <span class="min-w-0 flex-1">
+          <b class="font-semibold text-highlighted">{{ $t('projects.archive.banner.title') }}</b>
+          <span class="text-muted"> {{ $t('projects.archive.banner.description', { date: formatDate(archived.archivedAt, locale, timeZone) }) }}</span>
+        </span>
+        <UButton
+          color="neutral"
+          variant="outline"
+          :loading="pending"
+          data-project-restore
+          @click="setArchived(archived, false)"
+        >
+          {{ $t('projects.archive.banner.restore') }}
+        </UButton>
+      </div>
       <slot />
     </template>
   </UDashboardPanel>

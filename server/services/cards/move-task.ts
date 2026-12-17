@@ -6,6 +6,7 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import type { MoveTaskInput } from '#shared/contracts/card'
 import { moveTaskSchema } from '#shared/contracts/card'
 import { cardMovedEventSchema } from '#shared/events/card'
@@ -52,6 +53,7 @@ export async function moveTask(
       .limit(1)
     if (!existing?.parentId) throw new TaskNotFoundError()
     assertNotArchived(existing)
+    await assertProjectNotArchived(transaction, existing.projectId)
 
     await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${existing.projectId}))`)
 

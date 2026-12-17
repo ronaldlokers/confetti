@@ -6,6 +6,7 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import type { MoveCardInput } from '#shared/contracts/card'
 import { moveCardSchema } from '#shared/contracts/card'
 import { cardMovedEventSchema, cardUpdatedEventSchema } from '#shared/events/card'
@@ -57,6 +58,7 @@ export async function moveCard(
     }
 
     assertNotArchived(existing.card)
+    await assertProjectNotArchived(transaction, existing.card.projectId)
 
     await transaction.execute(
       sql`select pg_advisory_xact_lock(hashtext(${existing.card.projectId}))`

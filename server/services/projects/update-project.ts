@@ -5,6 +5,7 @@ import { and, eq } from 'drizzle-orm'
 import type { Database } from '#server/database'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { ArchivedProjectError } from '#server/services/projects/archive-project'
 import { updateProjectSchema, type UpdateProjectInput } from '#shared/contracts/project'
 import { projectRenamedEventSchema } from '#shared/events/project'
 
@@ -17,10 +18,11 @@ export async function renameProject(database: Pick<Database, 'transaction'>, act
 
   return database.transaction(async (transaction) => {
     // Row lock: two renames in a row keep their previousName chain intact.
-    const [current] = await transaction.select({ name: project.name }).from(project)
+    const [current] = await transaction.select({ name: project.name, archivedAt: project.archivedAt }).from(project)
       .where(and(eq(project.id, projectId), eq(project.ownerId, actorId)))
       .for('update')
     if (!current) return false
+    if (current.archivedAt) throw new ArchivedProjectError()
     if (current.name === name) return true
 
     await transaction.update(project).set({ name }).where(and(eq(project.id, projectId), eq(project.ownerId, actorId)))

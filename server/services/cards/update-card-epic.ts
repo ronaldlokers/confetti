@@ -6,6 +6,7 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { cardKeySchema, updateCardEpicSchema, type UpdateCardEpicInput } from '#shared/contracts/card'
 import { cardUpdatedEventSchema } from '#shared/events/card'
 import { getCard } from './get-card'
@@ -65,6 +66,7 @@ export async function updateCardEpic(database: Pick<Database, 'transaction'>, ac
 
     if (!existing) throw new CardNotFoundError()
     assertNotArchived(existing)
+    await assertProjectNotArchived(transaction, existing.projectId)
     if (existing.type !== 'issue') {
       throw new CardEpicValidationError('Only issues can be assigned to an epic')
     }

@@ -6,6 +6,7 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import type { MoveBacklogCardsInput } from '#shared/contracts/card'
 import { moveBacklogCardsSchema } from '#shared/contracts/card'
 import { cardMovedEventSchema } from '#shared/events/card'
@@ -47,6 +48,7 @@ export async function moveBacklogCards(
     }
 
     await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${projectId}))`)
+    await assertProjectNotArchived(transaction, projectId)
 
     // Section order is the stored position, whatever the number of sections.
     const positions = await sectionPositions(transaction, projectId, values.fromSection, values.toSection)

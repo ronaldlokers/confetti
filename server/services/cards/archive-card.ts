@@ -6,6 +6,7 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { cardKeySchema } from '#shared/contracts/card'
 import { cardArchivedEventSchema, cardRestoredEventSchema } from '#shared/events/card'
 import { sectionPositions } from '../projects/sections'
@@ -50,6 +51,7 @@ export async function setCardArchived(database: Pick<Database, 'transaction'>, a
     if (!ownedProject) throw new CardNotFoundError()
 
     await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${ownedProject.id}))`)
+    await assertProjectNotArchived(transaction, ownedProject.id)
 
     const [existing] = await transaction.select().from(card)
       .where(and(eq(card.projectId, ownedProject.id), eq(card.number, number)))

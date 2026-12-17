@@ -57,6 +57,7 @@ test('defines the project summary with real counts', () => {
     prefix: 'CF',
     boardSectionKey: 'ready',
     mode: 'kanban',
+    archivedAt: null,
     createdAt: '2026-11-19T12:00:00.000Z',
     updatedAt: '2026-11-19T12:00:00.000Z',
     openIssues: 4,

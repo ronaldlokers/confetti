@@ -6,6 +6,7 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import type { CreateTaskInput } from '#shared/contracts/card'
 import { createTaskSchema } from '#shared/contracts/card'
 import { cardCreatedEventSchema } from '#shared/events/card'
@@ -47,6 +48,7 @@ export async function createTask(
 
     if (!parent) throw new TaskParentNotFoundError()
     assertNotArchived(parent.card)
+    await assertProjectNotArchived(transaction, parent.card.projectId)
 
     const allocation = await allocateCardNumberAndRank(transaction, parent.card.projectId)
 

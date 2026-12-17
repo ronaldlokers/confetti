@@ -6,6 +6,19 @@ const { data: projects, error } = await useFetch<ProjectSummaryResponse[]>('/api
   default: () => []
 })
 
+// Same key as the layout, so archiving or restoring elsewhere updates this list.
+const { data: archived } = await useFetch<ProjectSummaryResponse[]>('/api/v1/projects', {
+  key: 'archived-projects',
+  query: { archived: true },
+  default: () => []
+})
+const showArchived = ref(false)
+const { pending: restoring, setArchived } = useProjectArchive()
+// Restoring the last archived project removes the toggle.
+watch(() => archived.value.length, (count) => {
+  if (!count) showArchived.value = false
+})
+
 // Ignored while typing and with modifiers; each page decides what C does.
 const shortcuts = useCharacterShortcut('c', () => {
   void navigateTo('/projects/new')
@@ -27,9 +40,20 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
 <template>
   <AppPage :breadcrumb="[{ label: $t('projects.list.title') }]">
     <template
-      v-if="projects.length"
+      v-if="projects.length || archived.length"
       #actions
     >
+      <UButton
+        v-if="archived.length"
+        color="neutral"
+        variant="outline"
+        icon="i-tabler-archive"
+        :aria-pressed="showArchived"
+        data-show-archived
+        @click="showArchived = !showArchived"
+      >
+        {{ $t(showArchived ? 'projects.archive.hide' : 'projects.archive.show') }}
+      </UButton>
       <UButton
         to="/projects/new"
         icon="i-tabler-plus"
@@ -241,7 +265,7 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
       </template>
 
       <div
-        v-else
+        v-else-if="!archived.length"
         class="flex flex-col items-center gap-1 rounded-xl border border-default bg-elevated px-6 py-14 text-center"
       >
         <div
@@ -268,6 +292,59 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
           {{ $t('projects.create.submit') }}
         </UButton>
       </div>
+
+      <section
+        v-if="showArchived && archived.length"
+        class="flex flex-col gap-3"
+        data-archived-projects
+      >
+        <h2 class="text-[13px] font-medium text-muted">
+          {{ $t('projects.archive.section', archived.length) }}
+        </h2>
+        <ul class="flex flex-col gap-3">
+          <li
+            v-for="project in archived"
+            :key="project.id"
+            class="flex flex-wrap items-center gap-4 rounded-xl border border-dashed border-default px-5 py-4"
+            :data-project="project.prefix"
+          >
+            <div
+              aria-hidden="true"
+              class="grid size-11 shrink-0 place-items-center rounded-[10px] bg-accented font-bold text-muted"
+              :class="tileSize(project.prefix)"
+            >
+              {{ project.prefix }}
+            </div>
+            <div class="flex min-w-0 flex-[1_1_15rem] flex-col gap-0.5">
+              <NuxtLink
+                :to="`/projects/${project.id}`"
+                class="w-fit text-[17px] font-semibold text-highlighted"
+              >
+                {{ project.name }}
+                <span class="sr-only">{{ project.prefix }}</span>
+              </NuxtLink>
+              <span class="text-[13px] text-muted">
+                {{ $t('projects.list.issues', issueTotal(project)) }} · {{ $t('projects.archive.archivedOn', { date: formatDate(project.archivedAt!, locale, timeZone) }) }}
+              </span>
+            </div>
+            <UButton
+              color="neutral"
+              variant="outline"
+              :class="outlineClass"
+              :ui="buttonUi"
+              :loading="restoring"
+              :aria-label="$t('projects.archive.restoreOf', { name: project.name })"
+              data-restore-project
+              @click="setArchived(project, false)"
+            >
+              {{ $t('projects.archive.restore') }}
+            </UButton>
+          </li>
+        </ul>
+        <p class="text-[13px] text-dimmed">
+          {{ $t('projects.archive.footnote') }}
+        </p>
+      </section>
     </div>
   </AppPage>
 </template>

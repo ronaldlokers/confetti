@@ -28,6 +28,8 @@ export const projectDetailResponseSchema = projectResponseSchema.extend({
   boardSectionKey: z.string().min(1).max(36),
   // Kanban (the default) or sprints.
   mode: z.enum(PROJECT_MODES),
+  // When the project was archived; null while it is active.
+  archivedAt: z.iso.datetime().nullable(),
   openIssues: count,
   inProgressIssues: count,
   doneIssues: count

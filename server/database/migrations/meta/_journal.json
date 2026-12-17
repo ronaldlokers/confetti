@@ -169,6 +169,13 @@
       "when": 1797440638184,
       "tag": "0023_card_archived_at",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797533404228,
+      "tag": "0024_project_archived_at",
+      "breakpoints": true
     }
   ]
 }

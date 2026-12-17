@@ -7,6 +7,7 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { ArchivedProjectError } from '#server/services/projects/archive-project'
 import { section } from '#server/database/schema/section'
 import type { ProjectMode } from '#shared/constants/project'
 import type { BoardSectionInput, ProjectModeInput } from '#shared/contracts/project'
@@ -131,18 +132,20 @@ async function lockOwnedProject(transaction: Pick<Database, 'select' | 'execute'
   // Read the mode and board key only after any pending settings change commits.
   await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${projectId}))`)
   const [owned] = await transaction
-    .select({ boardSectionKey: project.boardSectionKey, mode: project.mode })
+    .select({ boardSectionKey: project.boardSectionKey, mode: project.mode, archivedAt: project.archivedAt })
     .from(project)
     .where(and(eq(project.id, projectId), eq(project.ownerId, ownerId)))
     .limit(1)
   if (!owned) return undefined
+  if (owned.archivedAt) throw new ArchivedProjectError()
 
-  if (owned.mode === 'kanban') return { ...owned, feedKey: owned.boardSectionKey as string | null }
+  const { archivedAt: _archivedAt, ...settings } = owned
+  if (owned.mode === 'kanban') return { ...settings, feedKey: owned.boardSectionKey as string | null }
 
   const [active] = await transaction.select({ key: section.key }).from(section)
     .where(and(eq(section.projectId, projectId), openSection, eq(section.sprintState, 'active')))
     .limit(1)
-  return { ...owned, feedKey: active?.key ?? null }
+  return { ...settings, feedKey: active?.key ?? null }
 }
 
 /**

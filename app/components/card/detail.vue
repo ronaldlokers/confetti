@@ -18,7 +18,10 @@ const updating = ref(false)
 const allTasksDone = computed(() => currentCard.value.tasks.length > 0
   && currentCard.value.tasks.every(task => task.status === 'done'))
 // Archived cards are read-only except Restore and Delete: the fieldsets below disable every control in them.
-const archived = computed(() => !!currentCard.value.archivedAt)
+// An archived project makes all its cards read-only, with nothing to restore or delete here.
+const archivedProject = useArchivedProject()
+const projectArchived = computed(() => !!archivedProject.value)
+const archived = computed(() => !!currentCard.value.archivedAt || projectArchived.value)
 const archive = useCardArchive()
 
 function cardLink(key: string) {
@@ -225,7 +228,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           :open-issues="openIssues(currentCard)"
         />
         <CardDelete
-          v-if="currentCard.type !== 'task'"
+          v-if="currentCard.type !== 'task' && !projectArchived"
           :card-key="currentCard.key"
           :title="currentCard.title"
           :type="currentCard.type"
@@ -269,6 +272,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           <span class="text-muted">{{ $t(currentCard.type === 'epic' ? 'cards.detail.archive.readOnlyEpic' : 'cards.detail.archive.readOnly') }}</span>
         </span>
         <UButton
+          v-if="!projectArchived"
           icon="i-tabler-restore"
           size="sm"
           :loading="archive.pending.value"

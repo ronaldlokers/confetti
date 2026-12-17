@@ -26,6 +26,7 @@ export default defineEventHandler(async (event) => {
 
   return projectDetailResponseSchema.parse({
     ...project,
+    archivedAt: project!.archivedAt?.toISOString() ?? null,
     createdAt: project!.createdAt.toISOString(),
     updatedAt: project!.updatedAt.toISOString()
   })

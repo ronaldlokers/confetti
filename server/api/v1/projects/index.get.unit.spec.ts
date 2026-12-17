@@ -48,6 +48,7 @@ test('lists projects for the authenticated user', async () => {
     boardSectionKey: 'ready',
     mode: 'kanban',
     lastCardNumber: 0,
+    archivedAt: null,
     createdAt,
     updatedAt,
     openIssues: 4,
@@ -64,6 +65,7 @@ test('lists projects for the authenticated user', async () => {
     prefix: 'CF',
     boardSectionKey: 'ready',
     mode: 'kanban',
+    archivedAt: null,
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
     openIssues: 4,
@@ -73,7 +75,7 @@ test('lists projects for the authenticated user', async () => {
     lastActivityAt: '2026-12-04T09:00:00.000Z',
     inProgressCard: { key: 'CF-7', title: 'Query card events' }
   }])
-  expect(listProjects).toHaveBeenCalledWith(database, authenticatedUser.id, undefined)
+  expect(listProjects).toHaveBeenCalledWith(database, authenticatedUser.id, undefined, false)
 })
 
 test('rejects anonymous requests before listing projects', async () => {

@@ -20,6 +20,8 @@ export const project = pgTable(
     mode: varchar('mode', { length: 10 }).notNull().default(DEFAULT_PROJECT_MODE),
     // Highest card number ever handed out; keeps numbers unique across deletes so an old key never points at another card.
     lastCardNumber: integer('last_card_number').notNull().default(0),
+    // Set while the project is archived: readable, but every change except restore is rejected. The prefix stays reserved.
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

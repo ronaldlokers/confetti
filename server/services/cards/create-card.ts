@@ -6,6 +6,7 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import type { CreateCardInput, CreateEpicInput } from '#shared/contracts/card'
 import { createCardSchema, createEpicSchema } from '#shared/contracts/card'
 import { cardCreatedEventSchema } from '#shared/events/card'
@@ -53,6 +54,7 @@ async function createProjectCard(
     if (!ownedProject) {
       throw new CardProjectNotFoundError()
     }
+    await assertProjectNotArchived(transaction, projectId)
 
     const epicId = epicKey ? await resolveEpicId(transaction, projectId, ownedProject.prefix, epicKey) : undefined
     const allocation = await allocateCardNumberAndRank(transaction, projectId)
