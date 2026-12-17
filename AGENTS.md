@@ -36,10 +36,10 @@ The work is tracked on the production board at https://confetti.ronaldlokers.nl,
   `token=$(pass-cli item view --vault-name Agents --item-title "Confetti API token (production)" --output json | jq -r '.item.content.content.Custom.sections[0].section_fields[0].content.Hidden')`
   In a devcontainer, set `PROTON_PASS_SESSION_DIR=/tmp/pass-agent PROTON_PASS_KEY_PROVIDER=fs` first and give `PROTON_PASS_AGENT_REASON`.
 - Endpoints: `GET /api/v1/projects/<id>/board/cards` (active sprint), `GET /api/v1/projects/<id>/cards`, `PATCH /api/v1/cards/CF-N {"status":"done"}`. Tasks are cards too. If an endpoint is missing, say so; do not fall back to SQL.
-- **"next"**: branch from fresh main, set the top open card of the active sprint to `in_progress`, and pick it up. If the sprint has no open cards left, ask before completing it or starting another. Do not pull post-V1 cards in without asking.
+- **"next"**: branch from fresh main, set the top open card of the active sprint to `in_progress`, and pick it up. If the sprint has no open cards left, ask before completing it or starting another.
 - **"go"**: the PR for the current card is open. Wait for CI, `gh pr merge N --squash` once green (pass `--subject`/`--body` without attribution), set the card and its tasks to `done`, then stop and tell the owner to start a fresh session and say `next`. Do not start another card.
 - One session per card. Ask before completing or starting a sprint.
-- V1 is released (v1.0.0, v1.1.0 since). Release tags are annotated: `git tag -m`.
+- Release tags are annotated: `git tag -m`.
 
 ## UI rules
 
