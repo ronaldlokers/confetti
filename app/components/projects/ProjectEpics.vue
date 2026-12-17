@@ -214,6 +214,7 @@ const panelId = (epic: EpicSummaryResponse) => `${uid}-${epic.id}-panel`
                 </UButton>
                 <CardArchive
                   v-else
+                  outline
                   :card-key="epic.key"
                   :title="epic.title"
                   :open-issues="progress(epic).issueCount - progress(epic).doneCount"
