@@ -25,7 +25,7 @@ async function archive() {
       color="neutral"
       variant="ghost"
       size="sm"
-      :class="panel ? 'size-7 justify-center p-0 text-dimmed' : 'text-muted'"
+      :class="panel ? 'size-7 justify-center p-0 text-dimmed hover:bg-accented hover:text-highlighted' : 'text-muted hover:bg-accented hover:text-highlighted'"
       data-card-archive
     >
       <template v-if="!panel">
@@ -61,7 +61,7 @@ async function archive() {
     variant="ghost"
     size="sm"
     :loading="pending"
-    :class="panel ? 'size-7 justify-center p-0 text-dimmed' : 'text-muted'"
+    :class="panel ? 'size-7 justify-center p-0 text-dimmed hover:bg-accented hover:text-highlighted' : 'text-muted hover:bg-accented hover:text-highlighted'"
     data-card-archive
     @click="setArchived(props.cardKey, props.title, true)"
   >
