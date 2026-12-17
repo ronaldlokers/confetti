@@ -10,6 +10,7 @@ import type { MoveCardInput } from '#shared/contracts/card'
 import { moveCardSchema } from '#shared/contracts/card'
 import { cardMovedEventSchema, cardUpdatedEventSchema } from '#shared/events/card'
 import { SectionNotFoundError, sectionPositions } from '../projects/sections'
+import { assertNotArchived } from './archive-card'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -54,6 +55,8 @@ export async function moveCard(
     if (!existing) {
       throw new CardNotFoundError()
     }
+
+    assertNotArchived(existing.card)
 
     await transaction.execute(
       sql`select pg_advisory_xact_lock(hashtext(${existing.card.projectId}))`

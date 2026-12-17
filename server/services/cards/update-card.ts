@@ -7,6 +7,7 @@ import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { section } from '#server/database/schema/section'
+import { assertNotArchived } from './archive-card'
 import { moveCard } from './move-card'
 import type { UpdateCardInput } from '#shared/contracts/card'
 import { updateCardSchema } from '#shared/contracts/card'
@@ -57,6 +58,8 @@ export async function updateCard(
     if (!existing) {
       throw new CardNotFoundError()
     }
+
+    assertNotArchived(existing)
 
     if (existing.type === 'epic' && values.status !== undefined) {
       throw new EpicStatusUpdateError()

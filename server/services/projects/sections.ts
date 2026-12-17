@@ -373,7 +373,7 @@ async function closeSection(database: Pick<Database, 'transaction'>, actorId: st
 
     const [prefixRow] = await transaction.select({ prefix: project.prefix }).from(project).where(eq(project.id, projectId)).limit(1)
     const cards = await transaction.select().from(card).where(eq(card.projectId, projectId)).orderBy(asc(card.rank))
-    const held = cards.filter(item => item.backlogSection === key && (!completing || (item.type === 'issue' && item.status !== 'done')))
+    const held = cards.filter(item => item.backlogSection === key && (!completing || (item.type === 'issue' && item.status !== 'done' && item.archivedAt === null)))
     const destination = destinationKey === undefined ? undefined : sections.find(item => item.key === destinationKey)
 
     if (held.length && destinationKey === undefined) throw new SectionDestinationError('Choose a section to move the cards to')

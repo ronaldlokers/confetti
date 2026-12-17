@@ -5,6 +5,7 @@ import {
 } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
+import { ArchivedCardError } from '#server/services/cards/archive-card'
 import { CardNotFoundError, EpicStatusUpdateError, updateCard } from '#server/services/cards/update-card'
 import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
@@ -32,6 +33,7 @@ export default defineEventHandler(async (event) => {
       throw apiError(422, error.message)
     }
 
+    if (error instanceof ArchivedCardError) throw apiError(409, error.message)
     throw error
   }
 

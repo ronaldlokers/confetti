@@ -1,6 +1,7 @@
 import { defineEventHandler, getRouterParam, readValidatedBody } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
+import { ArchivedCardError } from '#server/services/cards/archive-card'
 import {
   moveTask,
   TaskNotFoundError,
@@ -37,6 +38,7 @@ export default defineEventHandler(async (event) => {
     if (error instanceof TaskPositionTargetNotFoundError) {
       throw apiError(422, error.message)
     }
+    if (error instanceof ArchivedCardError) throw apiError(409, error.message)
     throw error
   }
 })

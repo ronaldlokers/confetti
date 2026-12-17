@@ -4,9 +4,10 @@ import type { CardStatus } from '#shared/constants/card'
 // "Showing 7 of 60 with any of [a11y ×] [api ×] [Epic: Sprints ×] · Clear filters", under the toolbar while filters
 // narrow the cards.
 const props = defineProps<{ projectId: string, shown: number, total: number }>()
-const { selected, selectedEpics, statuses, toggle, toggleEpic, toggleStatus, clear } = useCardFilters(props.projectId)
+const { selected, selectedEpics, statuses, archived, toggle, toggleEpic, toggleStatus, toggleArchived, clear } = useCardFilters(props.projectId)
 const { t } = useI18n()
 const chips = computed(() => [
+  ...archived.value ? [{ key: 'archived', name: t('cards.filters.archivedCards'), remove: () => toggleArchived() }] : [],
   ...selectedEpics.value.map(epic => ({ key: `epic-${epic.key}`, name: t('cards.filters.epicChip', { title: epic.title }), remove: () => toggleEpic(epic.key) })),
   ...statuses.value.map(value => ({
     key: `status-${value}`,
@@ -24,7 +25,7 @@ const chips = computed(() => [
     <span
       role="status"
       data-filter-showing
-    >{{ $t('cards.filters.showing', { shown, total }) }}</span>
+    >{{ archived ? $t('cards.filters.showingArchived', { shown }, shown) : $t('cards.filters.showing', { shown, total }) }}</span>
     <span v-if="selected.length">{{ $t('cards.filters.withAnyOf', selected.length) }}</span>
     <span
       v-for="label in selected"

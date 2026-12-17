@@ -17,6 +17,9 @@ const descriptionDraft = ref('')
 const updating = ref(false)
 const allTasksDone = computed(() => currentCard.value.tasks.length > 0
   && currentCard.value.tasks.every(task => task.status === 'done'))
+// Archived cards are read-only except Restore and Delete: the fieldsets below disable every control in them.
+const archived = computed(() => !!currentCard.value.archivedAt)
+const archive = useCardArchive()
 
 function cardLink(key: string) {
   if (!route.path.startsWith('/projects/')) return `/cards/${key}`
@@ -27,6 +30,7 @@ function cardLink(key: string) {
 }
 
 function startTitleEditing() {
+  if (archived.value) return
   titleDraft.value = currentCard.value.title
   editingTitle.value = true
 }
@@ -41,6 +45,7 @@ function cancelTitleEditing() {
 }
 
 function startDescriptionEditing() {
+  if (archived.value) return
   descriptionDraft.value = currentCard.value.description ?? ''
   editingDescription.value = true
 }
@@ -213,16 +218,22 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           <span>{{ $t(`cards.detail.type.${currentCard.type}`) }}</span>
         </span>
         <span class="flex-1" />
+        <CardArchive
+          v-if="currentCard.type === 'issue' && !archived"
+          :card-key="currentCard.key"
+          :title="currentCard.title"
+        />
         <CardDelete
           v-if="currentCard.type !== 'task'"
           :card-key="currentCard.key"
           :title="currentCard.title"
           :type="currentCard.type"
           :count="currentCard.type === 'epic' ? currentCard.issues.length : currentCard.tasks.length"
+          :archivable="offersArchive(currentCard)"
           @deleted="navigateTo(`/projects/${currentCard.project.id}/backlog`)"
         />
         <button
-          v-if="currentCard.status === 'done'"
+          v-if="currentCard.status === 'done' && !archived"
           type="button"
           class="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-default bg-elevated px-3 text-[13px] font-medium whitespace-nowrap text-highlighted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60 md:h-[34px]"
           :disabled="updating"
@@ -236,6 +247,36 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           />
           {{ $t('cards.detail.reopen') }}
         </button>
+      </div>
+      <div
+        v-if="currentCard.archivedAt"
+        role="status"
+        class="flex flex-wrap items-center gap-3 rounded-xl border border-default bg-elevated px-3.5 py-3 text-[13px]"
+        :class="panel && 'mb-[18px]'"
+        data-card-archived
+      >
+        <UIcon
+          name="i-tabler-archive"
+          class="size-4 text-dimmed"
+          aria-hidden="true"
+        />
+        <span class="min-w-0 flex-[1_1_200px]">
+          <b class="font-semibold text-highlighted">{{ currentCard.archivedBy
+            ? $t('cards.detail.archive.archivedBy', { date: formatDate(currentCard.archivedAt, locale, timeZone), name: currentCard.archivedBy.name })
+            : $t('cards.detail.archive.archived', { date: formatDate(currentCard.archivedAt, locale, timeZone) }) }}</b>
+          <br>
+          <span class="text-muted">{{ $t('cards.detail.archive.readOnly') }}</span>
+        </span>
+        <UButton
+          icon="i-tabler-restore"
+          size="sm"
+          :loading="archive.pending.value"
+          :aria-label="$t('cards.detail.archive.restoreLabel', { key: currentCard.key })"
+          data-card-restore
+          @click="archive.setArchived(currentCard.key, currentCard.title, false)"
+        >
+          {{ $t('cards.detail.archive.restore') }}
+        </UButton>
       </div>
       <div class="flex items-start gap-2">
         <div
@@ -272,9 +313,9 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
         <template v-else>
           <h1
             ref="titleHeading"
-            class="min-w-0 flex-1 cursor-text font-semibold text-balance"
-            :class="panel ? 'text-xl/7' : 'text-[22px]/7 tracking-[-0.01em] md:text-[28px]/9 md:tracking-[-0.02em]'"
-            tabindex="0"
+            class="min-w-0 flex-1 font-semibold text-balance"
+            :class="[panel ? 'text-xl/7' : 'text-[22px]/7 tracking-[-0.01em] md:text-[28px]/9 md:tracking-[-0.02em]', !archived && 'cursor-text']"
+            :tabindex="archived ? undefined : 0"
             @click="startTitleEditing"
             @keydown.enter.prevent="startTitleEditing"
             @keydown.space.prevent="startTitleEditing"
@@ -310,63 +351,38 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
       </p>
     </header>
 
-    <dl
-      class="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-y-2.5 text-[13px]"
-      :class="!panel && 'md:col-start-2 md:row-span-2 md:row-start-1 md:grid-cols-1 md:items-stretch md:gap-y-0 md:self-start md:rounded-xl md:border md:border-default md:bg-elevated md:p-4 md:pb-0.5 md:[&_dd]:mb-3.5 md:[&_dt]:text-xs/[18px]'"
-      data-card-fields
+    <fieldset
+      class="contents"
+      :disabled="archived"
     >
-      <dt class="text-dimmed">
-        {{ $t('cards.detail.statusLabel') }}
-      </dt>
-      <dd>
-        <UDropdownMenu :items="statusItems">
-          <button
-            type="button"
-            :aria-label="$t('cards.detail.changeStatus', { key: currentCard.key, status: $t(`cards.detail.status.${currentCard.status}`) })"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-default bg-elevated pe-1.5 focus-visible:outline-2 focus-visible:outline-primary"
-            :class="panel ? 'h-7 ps-1' : 'h-11 ps-1.5 md:h-[30px]'"
-            data-status-button
-          >
-            <span
-              class="inline-flex h-[22px] items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap"
-              :class="STATUS_PILL[currentCard.status]"
-              :data-status-pill="currentCard.status"
-            >
-              <CardStatusIcon
-                :status="currentCard.status"
-                class="!size-3"
-              />
-              {{ $t(`cards.detail.status.${currentCard.status}`) }}
-            </span>
-            <UIcon
-              name="i-tabler-chevron-down"
-              class="size-3 text-dimmed"
-              aria-hidden="true"
-            />
-          </button>
-        </UDropdownMenu>
-      </dd>
-      <template v-if="currentCard.type !== 'epic'">
+      <dl
+        class="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-y-2.5 text-[13px]"
+        :class="!panel && 'md:col-start-2 md:row-span-2 md:row-start-1 md:grid-cols-1 md:items-stretch md:gap-y-0 md:self-start md:rounded-xl md:border md:border-default md:bg-elevated md:p-4 md:pb-0.5 md:[&_dd]:mb-3.5 md:[&_dt]:text-xs/[18px]'"
+        data-card-fields
+      >
         <dt class="text-dimmed">
-          <template v-if="panel">
-            {{ $t('cards.detail.sectionLabel') }}
-          </template>
-          <template v-else>
-            <span class="md:hidden">{{ $t('cards.detail.sectionLabel') }}</span>
-            <span class="max-md:hidden">{{ $t('cards.detail.backlogSectionLabel') }}</span>
-          </template>
+          {{ $t('cards.detail.statusLabel') }}
         </dt>
-        <dd class="flex items-center gap-1.5">
-          <UDropdownMenu
-            v-if="currentCard.status !== 'done'"
-            :items="backlogSectionItems"
-          >
+        <dd>
+          <UDropdownMenu :items="statusItems">
             <button
               type="button"
-              :aria-label="$t('cards.detail.changeBacklogSection', { key: currentCard.key, section: projectStore.sectionName(currentCard.backlogSection) })"
-              class="inline-flex cursor-pointer items-center gap-1 rounded focus-visible:outline-2 focus-visible:outline-primary"
+              :aria-label="$t('cards.detail.changeStatus', { key: currentCard.key, status: $t(`cards.detail.status.${currentCard.status}`) })"
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-default bg-elevated pe-1.5 focus-visible:outline-2 focus-visible:outline-primary"
+              :class="panel ? 'h-7 ps-1' : 'h-11 ps-1.5 md:h-[30px]'"
+              data-status-button
             >
-              {{ projectStore.sectionName(currentCard.backlogSection) }}
+              <span
+                class="inline-flex h-[22px] items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap"
+                :class="STATUS_PILL[currentCard.status]"
+                :data-status-pill="currentCard.status"
+              >
+                <CardStatusIcon
+                  :status="currentCard.status"
+                  class="!size-3"
+                />
+                {{ $t(`cards.detail.status.${currentCard.status}`) }}
+              </span>
               <UIcon
                 name="i-tabler-chevron-down"
                 class="size-3 text-dimmed"
@@ -374,139 +390,176 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
               />
             </button>
           </UDropdownMenu>
-          <span v-else>{{ projectStore.sectionName(currentCard.backlogSection) }}</span>
-          <UDropdownMenu
-            v-if="currentCard.type === 'issue' && currentCard.status !== 'done'"
-            :items="moveItems"
-          >
-            <UButton
-              :aria-label="$t('cards.detail.move', { key: currentCard.key })"
-              icon="i-tabler-arrows-sort"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              class="size-6 p-1 text-dimmed"
-              data-card-move
-            />
-          </UDropdownMenu>
         </dd>
-      </template>
-      <CardEpicPicker
-        v-if="currentCard.type === 'issue'"
-        :key="currentCard.id"
-        :card="currentCard"
-      />
-      <CardLabelPicker
-        :key="currentCard.id"
-        :card="currentCard"
-      />
-      <template v-if="!panel">
-        <dt class="text-dimmed max-md:hidden">
-          {{ $t('cards.detail.createdLabel') }}
-        </dt>
-        <dd class="max-md:hidden">
-          <time :datetime="currentCard.createdAt">{{ formatDate(currentCard.createdAt, locale, timeZone) }}</time>
-          <template v-if="currentCard.createdBy">
-            {{ ' ' + $t('cards.detail.createdBy', { name: currentCard.createdBy.name }) }}
-          </template>
-        </dd>
-        <dt class="text-dimmed max-md:hidden">
-          {{ $t('cards.detail.updatedLabel') }}
-        </dt>
-        <dd class="max-md:hidden">
-          <time :datetime="currentCard.updatedAt">{{ formatDate(currentCard.updatedAt, locale, timeZone) }}</time>
-        </dd>
-      </template>
-    </dl>
+        <template v-if="currentCard.type !== 'epic'">
+          <dt class="text-dimmed">
+            <template v-if="panel">
+              {{ $t('cards.detail.sectionLabel') }}
+            </template>
+            <template v-else>
+              <span class="md:hidden">{{ $t('cards.detail.sectionLabel') }}</span>
+              <span class="max-md:hidden">{{ $t('cards.detail.backlogSectionLabel') }}</span>
+            </template>
+          </dt>
+          <dd class="flex items-center gap-1.5">
+            <UDropdownMenu
+              v-if="currentCard.status !== 'done'"
+              :items="backlogSectionItems"
+            >
+              <button
+                type="button"
+                :aria-label="$t('cards.detail.changeBacklogSection', { key: currentCard.key, section: projectStore.sectionName(currentCard.backlogSection) })"
+                class="inline-flex cursor-pointer items-center gap-1 rounded focus-visible:outline-2 focus-visible:outline-primary"
+              >
+                {{ projectStore.sectionName(currentCard.backlogSection) }}
+                <UIcon
+                  name="i-tabler-chevron-down"
+                  class="size-3 text-dimmed"
+                  aria-hidden="true"
+                />
+              </button>
+            </UDropdownMenu>
+            <span v-else>{{ projectStore.sectionName(currentCard.backlogSection) }}</span>
+            <UDropdownMenu
+              v-if="currentCard.type === 'issue' && currentCard.status !== 'done'"
+              :items="moveItems"
+            >
+              <UButton
+                :aria-label="$t('cards.detail.move', { key: currentCard.key })"
+                icon="i-tabler-arrows-sort"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                class="size-6 p-1 text-dimmed"
+                data-card-move
+              />
+            </UDropdownMenu>
+          </dd>
+        </template>
+        <CardEpicPicker
+          v-if="currentCard.type === 'issue'"
+          :key="currentCard.id"
+          :card="currentCard"
+        />
+        <CardLabelPicker
+          :key="currentCard.id"
+          :card="currentCard"
+        />
+        <template v-if="!panel">
+          <dt class="text-dimmed max-md:hidden">
+            {{ $t('cards.detail.createdLabel') }}
+          </dt>
+          <dd class="max-md:hidden">
+            <time :datetime="currentCard.createdAt">{{ formatDate(currentCard.createdAt, locale, timeZone) }}</time>
+            <template v-if="currentCard.createdBy">
+              {{ ' ' + $t('cards.detail.createdBy', { name: currentCard.createdBy.name }) }}
+            </template>
+          </dd>
+          <dt class="text-dimmed max-md:hidden">
+            {{ $t('cards.detail.updatedLabel') }}
+          </dt>
+          <dd class="max-md:hidden">
+            <time :datetime="currentCard.updatedAt">{{ formatDate(currentCard.updatedAt, locale, timeZone) }}</time>
+          </dd>
+        </template>
+      </dl>
+    </fieldset>
 
     <div
       class="flex min-w-0 flex-col"
       :class="panel ? 'gap-[18px]' : 'gap-7'"
     >
-      <section
-        class="min-w-0"
-        aria-labelledby="card-description-heading"
-        @click="!editingDescription && startDescriptionEditing()"
+      <fieldset
+        class="contents"
+        :disabled="archived"
       >
-        <div
-          class="flex items-center justify-between"
-          :class="panel ? 'mb-2' : 'mb-2.5'"
+        <section
+          class="min-w-0"
+          aria-labelledby="card-description-heading"
+          @click="!editingDescription && startDescriptionEditing()"
         >
-          <h2
-            id="card-description-heading"
-            class="text-xs/[18px] font-semibold tracking-[0.06em] text-dimmed uppercase"
+          <div
+            class="flex items-center justify-between"
+            :class="panel ? 'mb-2' : 'mb-2.5'"
           >
-            {{ $t('cards.create.cardDescription') }}
-          </h2>
-          <button
-            v-if="!editingDescription"
-            ref="descriptionButton"
-            :class="{ 'sr-only focus:not-sr-only': panel }"
-            type="button"
-            class="inline-flex h-7 cursor-pointer items-center rounded-lg border border-default bg-elevated px-3 text-xs font-medium text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
-            data-description-edit
-          >
-            {{ $t('cards.detail.editDescription') }}
-          </button>
-        </div>
-        <template v-if="editingDescription">
-          <div @click.stop>
-            <CardDescriptionEditor
-              v-model="descriptionDraft"
-              :placeholder="$t('cards.create.descriptionPlaceholder')"
-              :project-id="currentCard.project.id"
-              :card-key="currentCard.key"
-            />
-            <div class="mt-2 flex justify-end gap-2">
-              <UButton
-                color="neutral"
-                variant="ghost"
-                @click="cancelDescriptionEditing"
-              >
-                {{ $t('cards.detail.cancelDescriptionEditing') }}
-              </UButton>
-              <UButton
-                icon="i-tabler-check"
-                @click="saveDescription"
-              >
-                {{ $t('cards.detail.confirmDescription') }}
-              </UButton>
-            </div>
+            <h2
+              id="card-description-heading"
+              class="text-xs/[18px] font-semibold tracking-[0.06em] text-dimmed uppercase"
+            >
+              {{ $t('cards.create.cardDescription') }}
+            </h2>
+            <button
+              v-if="!editingDescription"
+              ref="descriptionButton"
+              :class="{ 'sr-only focus:not-sr-only': panel }"
+              type="button"
+              class="inline-flex h-7 cursor-pointer items-center rounded-lg border border-default bg-elevated px-3 text-xs font-medium text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
+              data-description-edit
+            >
+              {{ $t('cards.detail.editDescription') }}
+            </button>
           </div>
-        </template>
-        <template v-else>
-          <CardDescription
-            v-if="currentCard.description"
-            :markdown="currentCard.description"
-          />
-          <button
-            v-else
-            type="button"
-            class="w-full cursor-text rounded-lg border border-dashed border-default p-3 text-start text-[13px] text-dimmed focus-visible:outline-2 focus-visible:outline-primary"
-            data-description-empty
-          >
-            {{ $t('cards.detail.descriptionPlaceholder') }}
-          </button>
-        </template>
-      </section>
+          <template v-if="editingDescription">
+            <div @click.stop>
+              <CardDescriptionEditor
+                v-model="descriptionDraft"
+                :placeholder="$t('cards.create.descriptionPlaceholder')"
+                :project-id="currentCard.project.id"
+                :card-key="currentCard.key"
+              />
+              <div class="mt-2 flex justify-end gap-2">
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  @click="cancelDescriptionEditing"
+                >
+                  {{ $t('cards.detail.cancelDescriptionEditing') }}
+                </UButton>
+                <UButton
+                  icon="i-tabler-check"
+                  @click="saveDescription"
+                >
+                  {{ $t('cards.detail.confirmDescription') }}
+                </UButton>
+              </div>
+            </div>
+          </template>
+          <template v-else>
+            <CardDescription
+              v-if="currentCard.description"
+              :markdown="currentCard.description"
+            />
+            <button
+              v-else
+              type="button"
+              class="w-full cursor-text rounded-lg border border-dashed border-default p-3 text-start text-[13px] text-dimmed focus-visible:outline-2 focus-visible:outline-primary"
+              data-description-empty
+            >
+              {{ $t('cards.detail.descriptionPlaceholder') }}
+            </button>
+          </template>
+        </section>
 
-      <CardTasks
-        v-if="currentCard.type === 'issue'"
-        :project-id="currentCard.project.id"
-        :parent-card-key="currentCard.key"
-        :tasks="currentCard.tasks"
-      />
-      <CardEpicIssues
-        v-else-if="currentCard.type === 'epic'"
-        :project-id="currentCard.project.id"
-        :epic-key="currentCard.key"
-        :issues="currentCard.issues"
-      />
+        <CardTasks
+          v-if="currentCard.type === 'issue'"
+          :project-id="currentCard.project.id"
+          :parent-card-key="currentCard.key"
+          :tasks="currentCard.tasks"
+          :read-only="archived"
+        />
+        <CardEpicIssues
+          v-else-if="currentCard.type === 'epic'"
+          :project-id="currentCard.project.id"
+          :epic-key="currentCard.key"
+          :issues="currentCard.issues"
+        />
+      </fieldset>
       <CardTimeline
         :card-key="currentCard.key"
         :project-id="currentCard.project.id"
         :subject="currentCard.type"
         :panel="panel"
+        :read-only="archived"
       />
     </div>
   </article>

@@ -838,6 +838,23 @@ export const useProjectStore = defineStore('project', () => {
     activityVersion.value++
   }
 
+  /** Archives (on) or restores an issue with its tasks: it leaves or rejoins the loaded lists, and its detail shows the new state. */
+  async function setArchived(key: string, on: boolean) {
+    const card = await apiFetch<CardDetailResponse>(`/api/v1/cards/${encodeURIComponent(key)}/${on ? 'archive' : 'restore'}`, { method: 'POST' })
+    details.value = { ...details.value, [key]: card }
+    if (on) {
+      cards.value = cards.value.filter(item => item.id !== card.id)
+      boardCards.value = boardCards.value.filter(item => item.id !== card.id)
+      details.value = Object.fromEntries(Object.entries(details.value).map(([detailKey, detail]) =>
+        [detailKey, { ...detail, issues: detail.issues.filter(issue => issue.id !== card.id) }]))
+    } else {
+      upsertCard(card)
+      syncEpicIssues(card)
+    }
+    activityVersion.value++
+    return card
+  }
+
   async function moveBoundary(nextProjectId: string, input: {
     fromSection: string
     toSection: string
@@ -944,6 +961,7 @@ export const useProjectStore = defineStore('project', () => {
     moveTask,
     deleteTask,
     deleteCard,
+    setArchived,
     moveBoundary,
     cardByKey,
     cardDetailByKey,

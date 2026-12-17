@@ -3,7 +3,7 @@ import type { CardStatus } from '#shared/constants/card'
 
 // `statuses`: the status filter, on the backlog only (it holds no done cards; the board's columns are statuses).
 const props = defineProps<{ projectId: string, statuses?: CardStatus[] }>()
-const { ids, epicKeys, statuses: selectedStatuses, count, labels, epics, status, refresh, toggle, toggleEpic, toggleStatus } = useCardFilters(props.projectId)
+const { ids, epicKeys, statuses: selectedStatuses, archived, count, labels, epics, status, refresh, toggle, toggleEpic, toggleStatus, toggleArchived } = useCardFilters(props.projectId)
 // Archived labels only while still assigned (or selected): an unused one filters nothing.
 const options = computed(() => labels.value.filter(label => !label.archived || label.cardCount > 0 || ids.value.includes(label.id)))
 const open = ref(false)
@@ -162,6 +162,25 @@ watch(open, (isOpen) => {
           </label>
         </fieldset>
       </details>
+      <!-- Backlog only, with the status filter: the archived issues in place of the sections. -->
+      <label
+        v-if="props.statuses"
+        class="mt-1 flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md border-t border-default px-2 pt-1 text-[13px] text-highlighted hover:bg-tint has-focus-visible:outline-2 has-focus-visible:outline-primary"
+        data-archived-filter
+      >
+        <input
+          type="checkbox"
+          class="size-3.5 accent-(--ui-primary)"
+          :checked="archived"
+          @change="toggleArchived()"
+        >
+        <UIcon
+          name="i-tabler-archive"
+          class="size-3.5 text-dimmed"
+          aria-hidden="true"
+        />
+        <span class="min-w-0 flex-1 truncate">{{ $t('cards.filters.archivedCards') }}</span>
+      </label>
     </template>
   </UPopover>
 </template>

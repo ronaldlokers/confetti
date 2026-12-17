@@ -1,4 +1,4 @@
-import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
@@ -7,7 +7,7 @@ import { project } from '#server/database/schema/project'
 type ProjectDatabase = Pick<Database, 'select' | 'selectDistinctOn'>
 
 const issueCount = (condition: ReturnType<typeof sql>) =>
-  sql<number>`count(*) filter (where ${card.type} = 'issue' and ${condition})`.mapWith(Number)
+  sql<number>`count(*) filter (where ${card.type} = 'issue' and ${card.archivedAt} is null and ${condition})`.mapWith(Number)
 
 /** Issue counts per project; open is everything not done, so it includes in progress. */
 export const issueCounts = {
@@ -47,7 +47,8 @@ export async function listProjects(database: ProjectDatabase, ownerId: string, r
     .where(and(
       inArray(card.projectId, projects.map(({ id }) => id)),
       eq(card.type, 'issue'),
-      eq(card.status, 'in_progress')
+      eq(card.status, 'in_progress'),
+      isNull(card.archivedAt)
     ))
     .orderBy(card.projectId, sql`${card.updatedAt} desc`)
 

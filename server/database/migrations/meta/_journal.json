@@ -162,6 +162,13 @@
       "when": 1797438083282,
       "tag": "0022_comment_reactions",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797440638184,
+      "tag": "0023_card_archived_at",
+      "breakpoints": true
     }
   ]
 }

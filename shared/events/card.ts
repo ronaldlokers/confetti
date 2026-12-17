@@ -112,3 +112,14 @@ export const cardLabelAddedEventSchema = z.strictObject({
 })
 
 export const cardLabelRemovedEventSchema = cardLabelAddedEventSchema.extend({ type: z.literal('card.label.removed') })
+
+// An issue archived with its tasks (taskKeys), or restored; backlogSection is where the restore put it.
+export const cardArchivedEventSchema = cardLabelAddedEventSchema.extend({
+  type: z.literal('card.archived'),
+  payload: z.strictObject({ key: cardResponseSchema.shape.key, taskKeys: z.array(cardResponseSchema.shape.key).optional() })
+})
+
+export const cardRestoredEventSchema = cardLabelAddedEventSchema.extend({
+  type: z.literal('card.restored'),
+  payload: z.strictObject({ key: cardResponseSchema.shape.key, backlogSection: cardResponseSchema.shape.backlogSection })
+})

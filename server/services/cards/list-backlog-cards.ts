@@ -1,4 +1,4 @@
-import { and, asc, eq, getTableColumns, ne, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, getTableColumns, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
 import type { Database } from '#server/database'
@@ -12,7 +12,7 @@ export async function listBacklogCards(
   database: CardDatabase,
   projectId: string,
   ownerId: string,
-  filters: CardFilters = {}
+  filters: CardFilters & { archived?: boolean } = {}
 ) {
   const [ownedProject] = await database
     .select({ prefix: project.prefix })
@@ -37,9 +37,10 @@ export async function listBacklogCards(
     })
     .from(card)
     .leftJoin(epic, and(eq(epic.id, card.epicId), eq(epic.projectId, card.projectId), eq(epic.type, 'epic')))
-    .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), ne(card.status, 'done'),
+    .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'),
+      filters.archived ? isNotNull(card.archivedAt) : and(isNull(card.archivedAt), ne(card.status, 'done')),
       cardFilters(filters, ownedProject.prefix, epic.number)))
-    .orderBy(asc(card.rank))
+    .orderBy(...filters.archived ? [desc(card.archivedAt), asc(card.rank)] : [asc(card.rank)])
 
   return cards.map(({ epic, ...card }) => ({
     ...card,

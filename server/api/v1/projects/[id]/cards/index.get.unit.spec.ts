@@ -56,6 +56,7 @@ test('lists compact backlog cards for an owned project', async () => {
     parentCardId: null,
     hasSubtasks: true,
     epicId: null,
+    archivedAt: null,
     epic: { key: 'CF-2', title: 'Board workflow' },
     labels: [{ id: labelId, name: 'api', color: 'orange', archived: false }],
     number: 1,
@@ -83,9 +84,10 @@ test('lists compact backlog cards for an owned project', async () => {
     backlogSection: 'ready',
     status: 'in_progress',
     createdAt: createdAt.toISOString(),
-    updatedAt: updatedAt.toISOString()
+    updatedAt: updatedAt.toISOString(),
+    archivedAt: null
   }])
-  expect(listBacklogCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, { label: [], epic: [], status: [] })
+  expect(listBacklogCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, { label: [], epic: [], status: [], archived: false })
 })
 
 test('returns an empty list for an owned project without unfinished cards', async () => {
@@ -100,22 +102,24 @@ test.each(['not-a-project-id', projectId])(
     await expect(handler(createEvent(id))).rejects.toMatchObject({ statusCode: 404 })
 
     if (id === projectId) {
-      expect(listBacklogCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, { label: [], epic: [], status: [] })
+      expect(listBacklogCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, { label: [], epic: [], status: [], archived: false })
     } else {
       expect(listBacklogCards).not.toHaveBeenCalled()
     }
   }
 )
 
-test('passes one or several labels, epics and statuses on to the service', async () => {
+test('passes one or several labels, epics and statuses, and the archived switch, on to the service', async () => {
   vi.mocked(listBacklogCards).mockResolvedValue([])
 
   await handler(createEvent(projectId, `?label=${labelId}`))
-  expect(listBacklogCards).toHaveBeenLastCalledWith(database, projectId, authenticatedUser.id, { label: [labelId], epic: [], status: [] })
+  expect(listBacklogCards).toHaveBeenLastCalledWith(database, projectId, authenticatedUser.id, { label: [labelId], epic: [], status: [], archived: false })
   await handler(createEvent(projectId, `?label=${labelId}&label=${otherLabelId}&epic=CF-12&status=todo&status=in_progress`))
   expect(listBacklogCards).toHaveBeenLastCalledWith(database, projectId, authenticatedUser.id, {
-    label: [labelId, otherLabelId], epic: ['CF-12'], status: ['todo', 'in_progress']
+    label: [labelId, otherLabelId], epic: ['CF-12'], status: ['todo', 'in_progress'], archived: false
   })
+  await handler(createEvent(projectId, '?archived=true'))
+  expect(listBacklogCards).toHaveBeenLastCalledWith(database, projectId, authenticatedUser.id, { label: [], epic: [], status: [], archived: true })
 })
 
 test.each(['?label=not-a-uuid', '?epic=12', '?status=open', '?sort=title'])('rejects the query %s', async (query) => {

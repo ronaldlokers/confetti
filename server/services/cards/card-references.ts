@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm'
+import { and, desc, eq, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
 import type { Database } from '#server/database'
@@ -51,6 +51,7 @@ export async function searchCardReferences(database: Query, ownerId: string, pro
       eq(project.ownerId, ownerId),
       eq(project.id, projectId),
       excludeKey ? ne(key, excludeKey) : undefined,
+      isNull(card.archivedAt),
       term ? or(ilike(card.title, pattern), ilike(key, pattern)) : undefined
     ))
     .orderBy(desc(sql`upper(${key}) = upper(${term})`), desc(card.updatedAt))

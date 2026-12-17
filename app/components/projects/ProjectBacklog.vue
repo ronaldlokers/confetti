@@ -384,7 +384,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
       <ProjectsProjectSectionAdd :project-id="props.projectId" />
     </div>
     <ProjectsProjectFilterSummary
-      v-if="cardFilter.active.value && !backlogLoading && !backlogError"
+      v-if="cardFilter.active.value && !cardFilter.archived.value && !backlogLoading && !backlogError"
       :project-id="projectId"
       :shown="matchCount"
       :total="totalCount"
@@ -396,6 +396,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
       role="alert"
     />
 
+    <ProjectsProjectArchivedCards
+      v-else-if="cardFilter.archived.value"
+      :project-id="projectId"
+      :query="query"
+    />
     <div
       v-else-if="filtering && !matchCount && !backlogLoading"
       class="flex flex-col items-center gap-3 py-8 text-center text-sm text-muted"

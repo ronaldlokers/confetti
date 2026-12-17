@@ -11,6 +11,7 @@ import { cardKeySchema } from '#shared/contracts/card'
 import { cardLabelAddedEventSchema, cardLabelRemovedEventSchema } from '#shared/events/card'
 import { getCard } from './get-card'
 import { CardNotFoundError } from './update-card'
+import { assertNotArchived } from './archive-card'
 
 export class LabelNotFoundError extends Error {
   constructor() {
@@ -39,12 +40,13 @@ export async function setCardLabel(database: Pick<Database, 'transaction'>, acto
   const number = Number(key.slice(separator + 1))
 
   return database.transaction(async (transaction) => {
-    const [owned] = await transaction.select({ id: card.id, projectId: card.projectId }).from(card)
+    const [owned] = await transaction.select({ id: card.id, projectId: card.projectId, archivedAt: card.archivedAt }).from(card)
       .innerJoin(project, eq(card.projectId, project.id))
       .where(and(eq(project.ownerId, actorId), eq(project.prefix, prefix), eq(card.number, number)))
       .limit(1)
       .for('update', { of: card })
     if (!owned) throw new CardNotFoundError()
+    assertNotArchived(owned)
 
     // A share lock keeps the label from being archived between this check and the insert.
     const [found] = await transaction.select({ archivedAt: label.archivedAt }).from(label)

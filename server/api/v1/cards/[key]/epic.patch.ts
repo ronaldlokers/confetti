@@ -1,6 +1,7 @@
 import { defineEventHandler, getRouterParam, readValidatedBody } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
+import { ArchivedCardError } from '#server/services/cards/archive-card'
 import { CardEpicValidationError, updateCardEpic } from '#server/services/cards/update-card-epic'
 import { CardNotFoundError } from '#server/services/cards/update-card'
 import { apiError } from '#server/utils/api-error'
@@ -23,6 +24,7 @@ export default defineEventHandler(async (event) => {
     if (error instanceof CardEpicValidationError) {
       throw apiError(422, error.message)
     }
+    if (error instanceof ArchivedCardError) throw apiError(409, error.message)
     throw error
   }
 })

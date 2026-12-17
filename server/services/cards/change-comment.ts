@@ -6,6 +6,7 @@ import type { Database } from '#server/database'
 import { cardComment, cardCommentVersion } from '#server/database/schema/comment'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { commentDeletedEventSchema, commentUpdatedEventSchema } from '#shared/events/comment'
+import { assertNotArchived } from './archive-card'
 import { findOwnedCard, selectComments, toCommentResponse } from './list-comments'
 
 export class CommentNotFoundError extends Error {
@@ -35,6 +36,7 @@ export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
 export async function lockComment(transaction: Transaction, actorId: string, key: string, commentId: string) {
   const owned = await findOwnedCard(transaction, actorId, key)
   if (!owned) throw new CommentNotFoundError()
+  assertNotArchived(owned)
   const [found] = await transaction.select({
     authorId: cardComment.authorId,
     latestVersion: cardComment.latestVersion,

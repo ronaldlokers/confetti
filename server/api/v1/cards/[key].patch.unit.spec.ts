@@ -48,6 +48,7 @@ test('preserves the epic type when updating a card', async () => {
     type: 'epic',
     parentCardId: null,
     epicId: null,
+    archivedAt: null,
     number: 1,
     rank: 2,
     key: 'CF-1',
