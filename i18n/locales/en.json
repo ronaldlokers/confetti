@@ -682,6 +682,7 @@
         "italic": "Italic",
         "inlineCode": "Inline code",
         "link": "Link",
+        "emoji": "Emoji",
         "table": "Table",
         "insertTable": "Insert table",
         "addTableRow": "Add row below",
