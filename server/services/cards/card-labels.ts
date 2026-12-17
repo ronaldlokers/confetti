@@ -7,6 +7,7 @@ import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { cardLabel, label } from '#server/database/schema/label'
 import { project } from '#server/database/schema/project'
+import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { cardKeySchema } from '#shared/contracts/card'
 import { cardLabelAddedEventSchema, cardLabelRemovedEventSchema } from '#shared/events/card'
 import { getCard } from './get-card'
@@ -47,6 +48,7 @@ export async function setCardLabel(database: Pick<Database, 'transaction'>, acto
       .for('update', { of: card })
     if (!owned) throw new CardNotFoundError()
     assertNotArchived(owned)
+    await assertProjectNotArchived(transaction, owned.projectId)
 
     // A share lock keeps the label from being archived between this check and the insert.
     const [found] = await transaction.select({ archivedAt: label.archivedAt }).from(label)

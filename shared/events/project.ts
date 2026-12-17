@@ -56,4 +56,18 @@ export const projectRenamedEventSchema = z.strictObject({
   occurredAt: z.date()
 })
 
+const projectArchiveEventFields = {
+  id: z.uuid(),
+  version: z.literal(1),
+  actorId: z.string().min(1),
+  projectId: z.uuid(),
+  aggregateType: z.literal('project'),
+  aggregateId: z.uuid(),
+  payload: z.strictObject({}),
+  occurredAt: z.date()
+}
+
+export const projectArchivedEventSchema = z.strictObject({ ...projectArchiveEventFields, type: z.literal('project.archived') })
+export const projectRestoredEventSchema = z.strictObject({ ...projectArchiveEventFields, type: z.literal('project.restored') })
+
 export type ProjectCreatedEvent = z.output<typeof projectCreatedEventSchema>

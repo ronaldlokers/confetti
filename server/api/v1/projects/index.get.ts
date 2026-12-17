@@ -1,4 +1,4 @@
-import { defineEventHandler } from 'nuxt/server'
+import { defineEventHandler, getQuery } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
 import { listProjects } from '#server/services/projects/list-projects'
@@ -7,7 +7,7 @@ import { projectListResponseSchema } from '#shared/contracts/project'
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event, 'project-list')
-  const projects = await listProjects(useDatabase(), user.id, user.readableProjectIds)
+  const projects = await listProjects(useDatabase(), user.id, user.readableProjectIds, getQuery(event).archived === 'true')
 
   return projectListResponseSchema.parse(projects.map(project => ({
     id: project.id,
@@ -15,6 +15,7 @@ export default defineEventHandler(async (event) => {
     prefix: project.prefix,
     boardSectionKey: project.boardSectionKey,
     mode: project.mode,
+    archivedAt: project.archivedAt?.toISOString() ?? null,
     createdAt: project.createdAt.toISOString(),
     updatedAt: project.updatedAt.toISOString(),
     openIssues: project.openIssues,

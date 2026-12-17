@@ -1,4 +1,4 @@
-import { and, asc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
@@ -16,8 +16,8 @@ export const issueCounts = {
   doneIssues: issueCount(sql`${card.status} = 'done'`)
 }
 
-/** Owned projects with their issue and epic counts, computed in one grouped query. */
-export async function listProjects(database: ProjectDatabase, ownerId: string, readableProjectIds?: string[]) {
+/** Owned active projects (or, with `archived`, only the archived ones) with their issue and epic counts, computed in one grouped query. */
+export async function listProjects(database: ProjectDatabase, ownerId: string, readableProjectIds?: string[], archived = false) {
   const projects = await database
     .select({
       ...getTableColumns(project),
@@ -29,6 +29,7 @@ export async function listProjects(database: ProjectDatabase, ownerId: string, r
     .leftJoin(card, eq(card.projectId, project.id))
     .where(and(
       eq(project.ownerId, ownerId),
+      archived ? isNotNull(project.archivedAt) : isNull(project.archivedAt),
       readableProjectIds && inArray(project.id, readableProjectIds)
     ))
     .groupBy(project.id)

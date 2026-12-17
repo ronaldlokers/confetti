@@ -4,6 +4,7 @@ import { storeToRefs } from 'pinia'
 import { CARD_STATUSES, type CardStatus } from '#shared/constants/card'
 import { useProjectStore } from '~/stores/project'
 
+const archivedProject = useArchivedProject()
 const props = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ select: [cardKey: string] }>()
 const store = useProjectStore()
@@ -270,6 +271,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
         </span>
         <ProjectsProjectSprintProgress class="max-md:order-3 max-md:w-full" />
         <ProjectsProjectSprintComplete
+          v-if="!archivedProject"
           :project-id="projectId"
           :section-key="store.activeSprint.key"
         />
@@ -435,7 +437,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
             <NuxtLink
               :to="`/cards/${card.key}`"
               :data-board-card="card.key"
-              :draggable="true"
+              :draggable="!archivedProject"
               class="relative flex cursor-grab flex-col gap-2 rounded-[10px] border border-muted bg-accented p-3 transition hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:cursor-grabbing"
               :class="{ 'opacity-50': draggingCardKey === card.key, 'border-primary shadow-lg ring-2 ring-primary': keyboardMove?.key === card.key }"
               :aria-describedby="keyboardMove ? undefined : 'board-move-hint'"

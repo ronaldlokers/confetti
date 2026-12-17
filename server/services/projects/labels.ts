@@ -6,6 +6,7 @@ import type { Database } from '#server/database'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { cardLabel, label } from '#server/database/schema/label'
 import { project } from '#server/database/schema/project'
+import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { DEFAULT_LABEL_COLOR } from '#shared/constants/project'
 import { labelCreateInputSchema, labelUpdateInputSchema, type LabelCreateInput, type LabelResponse, type LabelUpdateInput } from '#shared/contracts/label'
 import { labelArchivedEventSchema, labelCreatedEventSchema, labelRestoredEventSchema, labelUpdatedEventSchema } from '#shared/events/label'
@@ -73,6 +74,7 @@ export async function createLabel(database: Pick<Database, 'transaction'>, actor
 
   return database.transaction(async (transaction) => {
     if (!await ownsProject(transaction, projectId, actorId)) return undefined
+    await assertProjectNotArchived(transaction, projectId)
 
     const [created] = await rethrowConflict(transaction.insert(label).values({ projectId, name, color }).returning({ id: label.id }))
     await transaction.insert(domainEvent).values(labelCreatedEventSchema.parse({
@@ -101,6 +103,7 @@ export async function updateLabel(database: Pick<Database, 'transaction'>, actor
 
   return database.transaction(async (transaction) => {
     if (!await ownsProject(transaction, projectId, actorId)) return undefined
+    await assertProjectNotArchived(transaction, projectId)
 
     const [existing] = await transaction.select().from(label)
       .where(and(eq(label.projectId, projectId), eq(label.id, labelId)))

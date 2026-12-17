@@ -5,6 +5,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { Database } from '#server/database'
 import { cardComment, cardCommentVersion } from '#server/database/schema/comment'
 import { domainEvent } from '#server/database/schema/domain-event'
+import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { commentDeletedEventSchema, commentUpdatedEventSchema } from '#shared/events/comment'
 import { assertNotArchived } from './archive-card'
 import { findOwnedCard, selectComments, toCommentResponse } from './list-comments'
@@ -37,6 +38,7 @@ export async function lockComment(transaction: Transaction, actorId: string, key
   const owned = await findOwnedCard(transaction, actorId, key)
   if (!owned) throw new CommentNotFoundError()
   assertNotArchived(owned)
+  await assertProjectNotArchived(transaction, owned.projectId)
   const [found] = await transaction.select({
     authorId: cardComment.authorId,
     latestVersion: cardComment.latestVersion,

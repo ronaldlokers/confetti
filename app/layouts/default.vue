@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import type { ButtonProps, CommandPaletteGroup, CommandPaletteItem, DropdownMenuItem, NavigationMenuItem } from '@nuxt/ui'
 import { authClient } from '~~/lib/auth-client'
-import type { ProjectResponse } from '~~/shared/contracts/project'
+import type { ProjectSummaryResponse } from '~~/shared/contracts/project'
 
 const { t } = useI18n()
 const route = useRoute()
 const session = await authClient.useSession(useFetch)
-const { data: projects, refresh } = await useFetch<ProjectResponse[]>('/api/v1/projects', {
+const { data: projects, refresh } = await useFetch<ProjectSummaryResponse[]>('/api/v1/projects', {
   key: 'sidebar-projects',
+  default: () => []
+})
+// Archived projects stay out of the lists; the sidebar shows the one that is open.
+const { data: archivedProjects, refresh: refreshArchived } = await useFetch<ProjectSummaryResponse[]>('/api/v1/projects', {
+  key: 'archived-projects',
+  query: { archived: true },
   default: () => []
 })
 
@@ -27,16 +33,24 @@ const shortcuts = useCharacterShortcut('j', () => {
 const projectId = computed(() => {
   if (route.path.startsWith('/cards/')) {
     const prefix = String(route.params.key).replace(/-\d+$/, '')
-    return projects.value.find(project => project.prefix === prefix)?.id
+    return [...projects.value, ...archivedProjects.value].find(project => project.prefix === prefix)?.id
   }
   const id = route.path.match(/^\/projects\/([^/]+)/)?.[1]
   return id === 'new' ? undefined : id
 })
 const currentProject = computed(() => projects.value.find(project => project.id === projectId.value))
+const openArchived = computed(() => archivedProjects.value.find(project => project.id === projectId.value) ?? null)
+const archivedState = useArchivedProject()
+watch(openArchived, (project) => {
+  archivedState.value = project
+}, { immediate: true })
 
-// A project created in this session is not in the list yet.
+// A project created in this session is not in the list yet; one archived or restored in this session is in the other.
 watch(projectId, (id) => {
-  if (id && !currentProject.value) refresh()
+  if (id && !currentProject.value && !openArchived.value) {
+    refresh()
+    refreshArchived()
+  }
 })
 
 const userName = computed(() => session.data.value?.user.name ?? '')
@@ -65,8 +79,8 @@ const prefixOf = (item: unknown) => (item as { prefix?: string }).prefix ?? ''
 
 const navigation = computed<NavigationMenuItem[]>(() => [
   { label: t('projects.list.title'), type: 'label' },
-  ...projects.value.map(project => project.id === projectId.value
-    ? { label: project.name, prefix: project.prefix, slot: 'project' as const, defaultOpen: true, children: pages.value }
+  ...[...projects.value, ...(openArchived.value ? [openArchived.value] : [])].map(project => project.id === projectId.value
+    ? { label: project.name, prefix: project.prefix, slot: 'project' as const, defaultOpen: true, children: pages.value, ...(project.archivedAt ? { trailingIcon: 'i-tabler-archive' } : {}) }
     : { label: project.name, prefix: project.prefix, slot: 'project' as const, to: `/projects/${project.id}` }),
   { label: t('navigation.newProject'), icon: 'i-tabler-plus', to: '/projects/new' }
 ])

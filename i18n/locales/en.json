@@ -415,6 +415,41 @@
       "previewMore": "…and so on",
       "cancel": "Cancel",
       "prefixesInUse": "Prefixes in use: {prefixes}"
+    },
+    "archive": {
+      "banner": {
+        "title": "This project is archived",
+        "description": "Archived {date}. Everything is kept, but nothing can be changed until you restore it.",
+        "restore": "Restore project"
+      },
+      "heading": "Archive this project",
+      "description": "For projects you no longer work on. Cards and history are kept, and you can restore it any time.",
+      "button": "Archive project",
+      "blocked": "Complete {sprint} before you archive this project.",
+      "dialog": {
+        "title": "Archive {name}?",
+        "body": "It leaves your projects, the sidebar and search. Its cards are kept, but can't be changed until you restore it.",
+        "prefix": "The {prefix} prefix stays reserved, so links and card keys keep working.",
+        "cancel": "Cancel"
+      },
+      "done": "Archived {name}",
+      "restored": "Restored {name}",
+      "error": {
+        "title": "Project not archived",
+        "description": "Try again."
+      },
+      "restoreError": {
+        "title": "Project not restored",
+        "description": "Try again."
+      },
+      "show": "Show archived",
+      "hide": "Hide archived",
+      "section": "No archived projects | Archived · 1 project | Archived · {count} projects",
+      "archivedOn": "archived {date}",
+      "restore": "Restore",
+      "footnote": "You can still open an archived project, but not change it. Its prefix stays reserved.",
+      "loadError": "We couldn't load your archived projects.",
+      "restoreOf": "Restore {name}"
     }
   },
   "cards": {

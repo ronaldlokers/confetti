@@ -7,6 +7,7 @@ import { card } from '#server/database/schema/card'
 import { cardComment } from '#server/database/schema/comment'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { cardDeletedEventSchema } from '#shared/events/card'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
@@ -55,6 +56,7 @@ export async function deleteTask(
     if (!ownedProject) throw new TaskNotFoundError()
 
     await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${ownedProject.id}))`)
+    await assertProjectNotArchived(transaction, ownedProject.id)
     await removeTask(transaction, actorId, key, ownedProject.id, number)
   })
 }
