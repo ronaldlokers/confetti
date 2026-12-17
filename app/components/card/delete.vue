@@ -61,7 +61,7 @@ async function confirm() {
       color="neutral"
       variant="ghost"
       size="sm"
-      :class="panel ? 'size-7 justify-center p-0 text-dimmed' : 'text-muted'"
+      :class="panel ? 'size-7 justify-center p-0 text-dimmed hover:bg-accented hover:text-highlighted' : 'text-muted hover:bg-accented hover:text-highlighted'"
       data-card-delete
     >
       <template v-if="!panel">

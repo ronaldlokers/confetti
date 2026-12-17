@@ -8,6 +8,8 @@ const props = defineProps<{
   issues: CardSummaryResponse[]
   /** Inside an expanded epic row of the epics page: no heading or progress, the add control becomes a labelled button below the list. */
   embedded?: boolean
+  /** An archived epic takes no new issues: the add control is hidden. */
+  readOnly?: boolean
 }>()
 
 const MAX_OPTIONS = 8
@@ -166,6 +168,7 @@ function onKeydown(event: KeyboardEvent) {
         </span>
       </template>
       <UPopover
+        v-if="!readOnly"
         v-model:open="adding"
         :content="{ align: 'end', side: 'bottom', sideOffset: 6, collisionPadding: 12, onCloseAutoFocus }"
         :ui="{ content: 'w-80 max-w-[calc(100vw-1.5rem)] p-1 bg-elevated rounded-[10px] shadow-md' }"

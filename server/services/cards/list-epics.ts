@@ -4,7 +4,7 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 
-export async function listEpics(database: Pick<Database, 'select'>, projectId: string, ownerId: string) {
+export async function listEpics(database: Pick<Database, 'select'>, projectId: string, ownerId: string, includeArchived = false) {
   const [ownedProject] = await database
     .select({ prefix: project.prefix })
     .from(project)
@@ -14,7 +14,7 @@ export async function listEpics(database: Pick<Database, 'select'>, projectId: s
   if (!ownedProject) return
 
   const epics = await database.select().from(card)
-    .where(and(eq(card.projectId, projectId), eq(card.type, 'epic')))
+    .where(and(eq(card.projectId, projectId), eq(card.type, 'epic'), includeArchived ? undefined : isNull(card.archivedAt)))
     .orderBy(asc(card.rank))
 
   // One grouped query for every epic's linked-issue progress (no per-epic lookups).

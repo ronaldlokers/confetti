@@ -838,10 +838,15 @@ export const useProjectStore = defineStore('project', () => {
     activityVersion.value++
   }
 
-  /** Archives (on) or restores an issue with its tasks: it leaves or rejoins the loaded lists, and its detail shows the new state. */
+  /** Archives (on) or restores an issue with its tasks, or an epic: it leaves or rejoins the loaded lists, and its detail shows the new state. */
   async function setArchived(key: string, on: boolean) {
     const card = await apiFetch<CardDetailResponse>(`/api/v1/cards/${encodeURIComponent(key)}/${on ? 'archive' : 'restore'}`, { method: 'POST' })
     details.value = { ...details.value, [key]: card }
+    // An epic is in no list and its issues stay as they are.
+    if (card.type === 'epic') {
+      activityVersion.value++
+      return card
+    }
     if (on) {
       cards.value = cards.value.filter(item => item.id !== card.id)
       boardCards.value = boardCards.value.filter(item => item.id !== card.id)
