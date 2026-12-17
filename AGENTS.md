@@ -1,0 +1,61 @@
+# Confetti agent guide
+
+Confetti is a self-hosted project-management app ("Bring order to the party"). Nuxt 4, Nuxt UI, Drizzle on PostgreSQL, better-auth, Pinia, i18n. Read `docs/project-decisions.md` for the product model and `docs/roadmap.md` for what is planned.
+
+## Commands
+
+Tooling is pinned in `mise.toml`; use `mise exec -- <cmd>` if `node`/`pnpm` are not on the PATH.
+
+- `pnpm dev`: dev server on :3000
+- `pnpm lint`, `pnpm typecheck`
+- `pnpm test:unit`, `pnpm test:e2e`, `pnpm test` (both)
+- `pnpm db:generate`: new migration after a schema change
+
+Run lint, typecheck and the affected tests yourself before calling work done.
+
+## Databases
+
+- `confetti` is the dev DB and holds only the owner's real data. Never seed, screenshot or smoke-test against it. Use the e2e flow or a throwaway database.
+- `confetti_test` is the e2e DB (`.env.test`). Only one agent may run e2e at a time.
+- Migrate the test DB with `runMigrations`, never `drizzle-kit migrate` (its config loads `.env` and hits the dev DB):
+  `url=$(grep '^CONFETTI_DATABASE_URL' .env.test | cut -d= -f2-); node --input-type=module -e "import { runMigrations } from './server/database/migrate.ts'; await runMigrations(process.argv[1])" "$url"`
+
+## Git workflow
+
+- Never commit to `main`. Branch from a freshly pulled main: `git switch main && git pull --ff-only && git switch -c feat/<topic>` (or `fix/<topic>`). Never stack on another open PR branch; PRs are squash-merged.
+- Commit subjects: conventional commits, lowercase, imperative (`feat: ...`, `fix: ...`).
+- PR title ends with the production card key: `feat: connect sign-in methods (CF-127)`. Open PRs with `gh pr create`, body passed inline (no `--body-file`/`-F`).
+- Never put links to Claude (session links, `Claude-Session:` trailers) in commits or PRs. Never mention the owner's local data (dev DB contents, migrations or backfills it needs) there either.
+- Never merge a PR without the owner's "go".
+
+## Board and workflow words
+
+The work is tracked on the production board at https://confetti.ronaldlokers.nl, project "Confetti App" (id `37dd63f5-8ded-48a9-a75f-10e82e95ac26`, prefix CF). Change the board through the API only, never SQL.
+
+- Token: Proton Pass vault `Agents`, item "Confetti API token (production)", hidden custom field "API token". Read it inside the command that needs it; never print or store it.
+  `token=$(pass-cli item view --vault-name Agents --item-title "Confetti API token (production)" --output json | jq -r '.item.content.content.Custom.sections[0].section_fields[0].content.Hidden')`
+  In a devcontainer, set `PROTON_PASS_SESSION_DIR=/tmp/pass-agent PROTON_PASS_KEY_PROVIDER=fs` first and give `PROTON_PASS_AGENT_REASON`.
+- Endpoints: `GET /api/v1/projects/<id>/board/cards` (active sprint), `GET /api/v1/projects/<id>/cards`, `PATCH /api/v1/cards/CF-N {"status":"done"}`. Tasks are cards too. If an endpoint is missing, say so; do not fall back to SQL.
+- **"next"**: branch from fresh main, set the top open card of the active sprint to `in_progress`, and pick it up. If the sprint has no open cards left, ask before completing it or starting another. Do not pull post-V1 cards in without asking.
+- **"go"**: the PR for the current card is open. Wait for CI, `gh pr merge N --squash` once green (pass `--subject`/`--body` without attribution), set the card and its tasks to `done`, then stop and tell the owner to start a fresh session and say `next`. Do not start another card.
+- One session per card. Ask before completing or starting a sprint.
+- V1 is released (v1.0.0, v1.1.0 since). Release tags are annotated: `git tag -m`.
+
+## UI rules
+
+- Read the matching page on the mockup canvas before writing UI (claude-artifacts artifact `3f08c965-c7eb-4e9d-b2b8-2fc88ad85a6e`, files `project/<Page>.dc.html`; navigation is a left sidebar). If you cannot read it, ask the owner. Match layout, copy and keycaps; solid buttons use `UKbd variant="onPrimary"`.
+- Any Markdown input (descriptions, comments) uses the WYSIWYG `CardDescriptionEditor`, never a plain textarea.
+- The card timeline is newest first, comment box on top.
+- Icons are Tabler (`i-tabler-*`), never `i-lucide-*`. Check the name in `node_modules/@iconify-json/tabler/icons.json`.
+
+## E2E rules
+
+Every e2e page comes from `openPage()` in `test/helpers/page.ts` (waits for hydration and in-flight `/api` requests); lint forbids `createPage`/`waitForHydration` imports, `page.reload()` and `page.keyboard.type()` in specs. Use `reloadPage()`, `waitForIdle()`.
+
+- The e2e project delays every `/api` response by `E2E_API_DELAY` (default 300 ms). To hunt a flake, rerun the spec with `E2E_API_DELAY=800`. Fix flakes at the cause, never with retries or longer timeouts.
+- Closing a Nuxt UI popover restores focus to its trigger asynchronously; wait for it to close before focusing something else.
+- `locator.press()` does not wait for the element to be enabled (`click()` does). Wait with `expect.poll(() => el.isEnabled())` first.
+- Resolve theme tokens at assertion time, not up front. `innerText` includes `sr-only` text. Elements with `transition` fade after a dark/light toggle, so poll contrast checks.
+- A `useLazyFetch` under the backlog or board needs `server: false`, or SSR causes a hydration mismatch.
+- Nuxt UI toasts duplicate text into a hidden aria-live region: match with `{ exact: true }` or a role-scoped locator.
+- Mutation-test risky tests (wiring, absence checks, counts, polls, persistence) in a scratch copy, never in the working tree (the owner's dev server runs from it with HMR): copy `git ls-files`, `.env`, `.env.test`, symlink `node_modules`, run `node_modules/.bin/nuxt prepare`, then `node_modules/.bin/vitest`.
