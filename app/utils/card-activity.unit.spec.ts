@@ -36,6 +36,20 @@ describe('buildActivity', () => {
     expect(feed(event('card.created', { ...created, type: 'epic' }))[0]?.key).toBe('createdEpic')
   })
 
+  test('describes initial, changed and cleared estimates', () => {
+    const created = { key: 'CF-1', title: 'T', description: null, backlogSection: 'inbox', status: 'todo', rank: 1, estimate: 3 }
+    const entries = feed(
+      event('card.created', created),
+      event('card.updated', { key: 'CF-1', previous: { estimate: 3 }, changes: { estimate: 5 } }),
+      event('card.updated', { key: 'CF-1', previous: { estimate: 5 }, changes: { estimate: null } })
+    )
+    expect(entries.slice(1)).toMatchObject([
+      { key: 'estimateSet', params: { points: 3 } },
+      { key: 'estimateChanged', params: { from: 3, points: 5 } },
+      { key: 'estimateCleared', params: { from: 5 } }
+    ])
+  })
+
   test('shows a cleared task priority in the parent history', () => {
     const entries = feed(task('updated', 'CF-2', { previous: { priority: 'low' }, changes: { priority: null } }))
     expect(entries[0]).toMatchObject({

@@ -46,6 +46,7 @@ test('preserves the epic type when updating a card', async () => {
     id: cardId,
     projectId: '1a8c4cb2-bcaa-45e9-930b-81a46cc86319',
     type: 'epic',
+    estimate: null,
     dueDate: null,
     priority: null,
     issueKind: null,
@@ -82,6 +83,7 @@ test('preserves the epic type when updating a card', async () => {
 test.each([
   { key: 'invalid', body: { status: 'in_progress' }, statusCode: 404 },
   { key: 'CF-1', body: { status: 'invalid' }, statusCode: 400 },
+  ...[0, -1, 1.5, '5', 2_147_483_648].map(estimate => ({ key: 'CF-1', body: { estimate }, statusCode: 400 })),
   { key: 'CF-1', body: { dueDate: '2027-02-29' }, statusCode: 400 },
   { key: 'CF-1', body: { dueDate: '2027-02-28T00:00:00Z' }, statusCode: 400 },
   { key: 'CF-1', body: { priority: 'critical' }, statusCode: 400 },

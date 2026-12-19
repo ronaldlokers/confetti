@@ -27,6 +27,7 @@ const completion = computed(() => props.issues.length ? completed.value / props.
 const adding = ref(false)
 const query = ref('')
 const active = ref(-1)
+const estimate = ref<number | null>(null)
 const dueDate = ref<string | null>(null)
 const priority = ref<CardPriority>(null)
 const issueKind = ref<IssueKind>(null)
@@ -54,6 +55,7 @@ watch(query, () => {
 watch(adding, async (open) => {
   if (!open) {
     issueKind.value = null
+    estimate.value = null
     dueDate.value = null
     priority.value = null
     query.value = ''
@@ -116,10 +118,12 @@ async function create() {
       backlogSection: 'inbox',
       epicKey: props.epicKey,
       issueKind: issueKind.value,
+      estimate: estimate.value,
       dueDate: dueDate.value,
       priority: priority.value
     })
     issueKind.value = null
+    estimate.value = null
     dueDate.value = null
     priority.value = null
     query.value = ''
@@ -247,6 +251,10 @@ function onKeydown(event: KeyboardEvent) {
               <CardPriorityPicker
                 v-model="priority"
                 compact
+                :disabled="pending"
+              />
+              <CardEstimatePicker
+                v-model="estimate"
                 :disabled="pending"
               />
               <CardDuePicker

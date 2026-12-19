@@ -29,6 +29,12 @@ export class InvalidPriorityError extends Error {
   }
 }
 
+export class InvalidEstimateError extends Error {
+  constructor() {
+    super('Only issues can have an estimate')
+  }
+}
+
 export class InvalidIssueKindError extends Error {
   constructor() {
     super('Only issues can have a kind')
@@ -79,6 +85,10 @@ export async function updateCard(
       throw new EpicStatusUpdateError()
     }
 
+    if (existing.type !== 'issue' && values.estimate !== undefined) {
+      throw new InvalidEstimateError()
+    }
+
     if (existing.type !== 'issue' && values.issueKind !== undefined) {
       throw new InvalidIssueKindError()
     }
@@ -87,7 +97,7 @@ export async function updateCard(
       throw new InvalidPriorityError()
     }
 
-    const fields = (['dueDate', 'priority', 'issueKind', 'title', 'description', 'status'] as const)
+    const fields = (['estimate', 'dueDate', 'priority', 'issueKind', 'title', 'description', 'status'] as const)
       .filter(field => values[field] !== undefined && values[field] !== existing[field])
 
     if (!fields.length) {

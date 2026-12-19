@@ -473,6 +473,12 @@ void store.loadBoard(props.projectId).catch(() => undefined)
                 :labels="card.labels"
                 data-board-card-labels
               />
+              <span
+                v-if="card.estimate"
+                class="shrink-0 rounded bg-elevated px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-muted tabular-nums"
+              >
+                {{ $t('cards.estimate.points', { points: card.estimate }) }}
+              </span>
               <CardDueDate
                 v-if="card.dueDate"
                 :date="card.dueDate"

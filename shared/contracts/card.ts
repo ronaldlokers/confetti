@@ -11,6 +11,7 @@ const cardBacklogSectionSchema = z.string().min(1).max(36)
 export const cardStatusSchema = z.enum(CARD_STATUSES)
 export const dueDateSchema = z.iso.date().refine(value => !value.startsWith('0000')).nullable()
 export const prioritySchema = z.enum(CARD_PRIORITIES).nullable()
+export const estimateSchema = z.int32().positive().nullable()
 export const issueKindSchema = z.enum(ISSUE_KINDS).nullable()
 export const cardTypeSchema = z.enum(CARD_TYPES)
 export const cardKeySchema = z.string().refine((value) => {
@@ -32,6 +33,7 @@ export const createEpicSchema = z.strictObject({
 
 export const createCardSchema = createEpicSchema.extend({
   priority: prioritySchema.optional(),
+  estimate: estimateSchema.optional(),
   issueKind: issueKindSchema.optional(),
   backlogSection: cardBacklogSectionSchema.default('inbox'),
   epicKey: cardKeySchema.nullable().optional()
@@ -82,6 +84,7 @@ export const moveCardSchema = z.strictObject({
 export const updateCardSchema = z.strictObject({
   dueDate: dueDateSchema.optional(),
   priority: prioritySchema.optional(),
+  estimate: estimateSchema.optional(),
   issueKind: issueKindSchema.optional(),
   title: cardTitleSchema.optional(),
   description: z.preprocess(
@@ -103,6 +106,7 @@ export const cardResponseSchema = z.object({
   key: cardKeySchema,
   type: cardTypeSchema.default('issue'),
   priority: prioritySchema.optional(),
+  estimate: estimateSchema.optional(),
   issueKind: issueKindSchema.optional(),
   parentCardId: z.uuid().nullable().default(null),
   parentCardKey: cardKeySchema.nullable().default(null),

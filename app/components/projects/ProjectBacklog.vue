@@ -71,6 +71,11 @@ function toggleSection(section: string) {
 const { t, locale } = useI18n()
 const toast = useToast()
 const projectStore = useProjectStore()
+// Neither the open backlog nor the recent board includes every completed issue.
+const { data: estimates } = useLazyFetch(() => `/api/v1/projects/${props.projectId}/estimates`, {
+  server: false,
+  watch: [() => projectStore.activityVersion, () => projectStore.cards.length]
+})
 // Sprint controls exist only in sprint mode; a kanban project sees none of them, whatever type its sections have.
 const sprintMode = computed(() => projectStore.mode === 'sprints')
 const nextSprint = computed(() => projectStore.activeSprint && projectStore.sections.find(item => item.sprintState === 'planned')?.key)
@@ -568,6 +573,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 </template>
               </span>
               <span
+                v-if="estimates"
+                class="text-xs font-normal text-muted tabular-nums"
+              >
+                {{ $t('cards.estimate.total', estimates[section] ?? { points: 0, unestimated: 0 }) }}
+              </span>
+              <span
                 v-if="isPinnedSection(section) && !sprintMode"
                 class="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-primary bg-primary/10 px-2 text-xs font-medium text-highlighted"
                 data-board-tag
@@ -814,6 +825,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                               >
                                 {{ row.original.title }}
                               </a>
+                              <span
+                                v-if="row.original.estimate"
+                                class="shrink-0 rounded bg-elevated px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-muted tabular-nums"
+                              >
+                                {{ $t('cards.estimate.points', { points: row.original.estimate }) }}
+                              </span>
                               <CardDueDate
                                 v-if="row.original.dueDate"
                                 :date="row.original.dueDate"
