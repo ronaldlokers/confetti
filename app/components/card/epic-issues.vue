@@ -109,7 +109,10 @@ async function remove(issue: CardSummaryResponse) {
   }
 }
 
+const estimatePicker = useTemplateRef('estimatePicker')
+
 async function create() {
+  if (estimatePicker.value?.invalid) return
   if (pending.value || !title.value) return
   pending.value = true
   try {
@@ -254,6 +257,7 @@ function onKeydown(event: KeyboardEvent) {
                 :disabled="pending"
               />
               <CardEstimatePicker
+                ref="estimatePicker"
                 v-model="estimate"
                 :disabled="pending"
               />

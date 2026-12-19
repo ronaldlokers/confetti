@@ -98,7 +98,10 @@ async function submitWithShortcut() {
   }
 }
 
+const estimatePicker = useTemplateRef('estimatePicker')
+
 async function createCard(event: FormSubmitEvent<Schema>) {
+  if (estimatePicker.value?.invalid) return
   pending.value = true
   error.value = ''
 
@@ -189,6 +192,7 @@ async function createCard(event: FormSubmitEvent<Schema>) {
           </UFormField>
           <UFormField :label="$t('cards.estimate.label')">
             <CardEstimatePicker
+              ref="estimatePicker"
               v-model="state.estimate"
               :disabled="pending"
             />

@@ -8,6 +8,7 @@ const archivedProject = useArchivedProject()
 const props = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ select: [cardKey: string] }>()
 const store = useProjectStore()
+const estimates = useProjectEstimates(() => props.projectId)
 const { boardCards, boardDone, boardError, boardLoaded, boardLoading, mode, pinnedSectionKey } = storeToRefs(store)
 // Sprint mode without an active sprint: nothing feeds the board.
 const noSprint = computed(() => boardLoaded.value && mode.value === 'sprints' && !pinnedSectionKey.value)
@@ -269,6 +270,11 @@ void store.loadBoard(props.projectId).catch(() => undefined)
           />
           {{ formatDate(store.activeSprint.startDate, locale) }} – {{ formatDate(store.activeSprint.endDate, locale) }}
         </span>
+        <ProjectsProjectEstimateTotal
+          v-if="estimates"
+          :total="estimates[store.activeSprint.key]"
+          class="ms-auto md:hidden"
+        />
         <ProjectsProjectSprintProgress class="max-md:order-3 max-md:w-full" />
         <ProjectsProjectSprintComplete
           v-if="!archivedProject"
@@ -474,21 +480,29 @@ void store.loadBoard(props.projectId).catch(() => undefined)
                 data-board-card-labels
               />
               <span
-                v-if="card.estimate"
-                class="shrink-0 rounded bg-elevated px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-muted tabular-nums"
+                v-if="card.epic || card.dueDate || card.estimate"
+                class="flex flex-wrap items-center justify-between gap-2"
               >
-                {{ $t('cards.estimate.points', { points: card.estimate }) }}
+                <CardEpicLabel
+                  v-if="card.epic"
+                  :epic="card.epic"
+                  data-card-epic
+                />
+                <span
+                  v-if="card.dueDate || card.estimate"
+                  class="ms-auto flex items-center gap-2"
+                >
+                  <CardDueDate
+                    v-if="card.dueDate"
+                    :date="card.dueDate"
+                    :done="card.status === 'done'"
+                  />
+                  <CardEstimate
+                    v-if="card.estimate"
+                    :points="card.estimate"
+                  />
+                </span>
               </span>
-              <CardDueDate
-                v-if="card.dueDate"
-                :date="card.dueDate"
-                :done="card.status === 'done'"
-              />
-              <CardEpicLabel
-                v-if="card.epic"
-                :epic="card.epic"
-                data-card-epic
-              />
             </NuxtLink>
           </template>
           <div

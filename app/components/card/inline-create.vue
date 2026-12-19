@@ -52,7 +52,10 @@ function onFocusOut(event: FocusEvent) {
   cancel()
 }
 
+const estimatePicker = useTemplateRef('estimatePicker')
+
 async function create() {
+  if (estimatePicker.value?.invalid) return
   const value = title.value.trim()
   if (!value || value.length > 200) {
     error.value = value ? t('cards.create.titleTooLong') : t('cards.create.titleRequired')
@@ -134,6 +137,7 @@ async function create() {
           :disabled="pending"
         />
         <CardEstimatePicker
+          ref="estimatePicker"
           v-model="estimate"
           v-model:open="estimateOpen"
           :disabled="pending"

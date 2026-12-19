@@ -71,11 +71,7 @@ function toggleSection(section: string) {
 const { t, locale } = useI18n()
 const toast = useToast()
 const projectStore = useProjectStore()
-// Neither the open backlog nor the recent board includes every completed issue.
-const { data: estimates } = useLazyFetch(() => `/api/v1/projects/${props.projectId}/estimates`, {
-  server: false,
-  watch: [() => projectStore.activityVersion, () => projectStore.cards.length]
-})
+const estimates = useProjectEstimates(() => props.projectId)
 // Sprint controls exist only in sprint mode; a kanban project sees none of them, whatever type its sections have.
 const sprintMode = computed(() => projectStore.mode === 'sprints')
 const nextSprint = computed(() => projectStore.activeSprint && projectStore.sections.find(item => item.sprintState === 'planned')?.key)
@@ -480,7 +476,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
           <div
             class="flex items-center"
             :class="[
-              sprintMode ? 'min-h-12 gap-x-2 px-4 max-md:flex-wrap md:min-h-[52px] md:px-2.5' : 'gap-1',
+              sprintMode ? 'min-h-12 gap-x-2 px-4 max-md:flex-wrap md:min-h-[52px] md:px-2.5' : 'gap-1 max-md:flex-wrap',
               { 'opacity-50': draggedSectionKey === section }
             ]"
             data-section-header
@@ -573,12 +569,6 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 </template>
               </span>
               <span
-                v-if="estimates"
-                class="text-xs font-normal text-muted tabular-nums"
-              >
-                {{ $t('cards.estimate.total', estimates[section] ?? { points: 0, unestimated: 0 }) }}
-              </span>
-              <span
                 v-if="isPinnedSection(section) && !sprintMode"
                 class="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-primary bg-primary/10 px-2 text-xs font-medium text-highlighted"
                 data-board-tag
@@ -605,7 +595,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
             <template v-if="projectStore.activeSprint?.key === section">
               <span
                 v-if="projectStore.activeSprint.endDate"
-                class="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted max-md:order-2 max-md:mb-2.5 max-md:w-full md:me-auto"
+                class="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted max-md:order-2 max-md:mb-2.5 md:me-auto"
               >
                 <UIcon
                   name="i-tabler-calendar"
@@ -613,6 +603,16 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 />
                 {{ $t('sprint.endsOn', { date: formatDate(projectStore.activeSprint.endDate, locale) }) }}
               </span>
+            </template>
+            <ProjectsProjectEstimateTotal
+              v-if="estimates && renamingKey !== section"
+              :total="estimates[section]"
+              class="ms-auto"
+              :class="projectStore.activeSprint?.key === section
+                ? 'max-md:order-2 max-md:mb-2.5'
+                : 'md:me-2 max-md:order-last max-md:mb-2 max-md:w-full max-md:ps-9'"
+            />
+            <template v-if="projectStore.activeSprint?.key === section">
               <ProjectsProjectSprintProgress
                 compact
                 class="max-md:order-1 max-md:mb-2.5 max-md:w-full"
@@ -808,7 +808,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                             </div>
                             <div
                               v-else
-                              class="flex w-full min-w-0 items-center gap-2"
+                              class="flex w-full min-w-0 items-center gap-2 max-md:flex-wrap max-md:gap-y-1"
                             >
                               <!-- A plain link: the router would otherwise follow it even when a click only starts editing. -->
                               <a
@@ -817,7 +817,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                                 :data-drop-before="row.original.key"
                                 :title="row.original.title"
                                 :aria-label="`${row.original.key}: ${row.original.title}, ${$t(`cards.detail.status.${row.original.status}`)}`"
-                                class="block w-0 min-w-0 flex-1 truncate py-1 text-sm text-highlighted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+                                class="block w-0 min-w-0 flex-1 truncate py-1 max-md:flex-[1_0_100%] text-sm text-highlighted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
                                 @click.stop.prevent="openCardKey === row.original.key ? startTitleEditing(row.original) : openCard(row.original.key)"
                                 @dragenter.prevent="showDropTarget(section, row.original.key)"
                                 @dragover.prevent="showDropTarget(section, row.original.key)"
@@ -825,21 +825,22 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                               >
                                 {{ row.original.title }}
                               </a>
-                              <span
-                                v-if="row.original.estimate"
-                                class="shrink-0 rounded bg-elevated px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-muted tabular-nums"
-                              >
-                                {{ $t('cards.estimate.points', { points: row.original.estimate }) }}
-                              </span>
                               <CardDueDate
                                 v-if="row.original.dueDate"
                                 :date="row.original.dueDate"
+                                class="max-md:order-2"
                                 :done="row.original.status === 'done'"
                               />
                               <CardPriorityIcon
                                 v-if="row.original.priority"
                                 :priority="row.original.priority"
+                                class="max-md:order-1"
                                 named
+                              />
+                              <CardEstimate
+                                v-if="row.original.estimate"
+                                :points="row.original.estimate"
+                                class="max-md:order-3"
                               />
                             </div>
                           </div>

@@ -479,8 +479,10 @@
     "estimate": {
       "label": "Estimate",
       "add": "Add estimate",
-      "change": "Estimate: {points} pts, change",
-      "save": "Save",
+      "change": "Estimate: {points} points",
+      "input": "Estimate in points",
+      "title": "{count} point | {count} points",
+      "summary": "Estimate {points} points, {unestimated} cards without an estimate",
       "clear": "Clear estimate",
       "unit": "pts",
       "points": "{points} pts",
