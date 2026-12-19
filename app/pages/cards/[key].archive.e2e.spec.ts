@@ -120,4 +120,21 @@ describe('archiving and restoring issues', async () => {
     const refined = page.locator('[data-backlog-section="refined"]')
     await expect.poll(() => refined.innerText()).toContain('Put away')
   })
+
+  test('Undo in the archive toast restores the issue with its status, section and rank', { timeout: 60_000 }, async () => {
+    const { page, projectId } = await seed()
+    await database.insert(card).values({ projectId, number: 1, rank: 7, title: 'Slip', status: 'in_progress', backlogSection: 'refined' })
+    await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
+
+    await page.getByRole('button', { name: `Archive ${prefix}-1`, exact: true }).click()
+    await page.locator('[data-card-archived]').waitFor()
+    expect(await archivedAt(projectId, 1)).toBeInstanceOf(Date)
+
+    const undo = page.getByRole('button', { name: 'Undo' })
+    await expect.poll(() => undo.count()).toBe(1)
+    await undo.click()
+    await expect.poll(() => archivedAt(projectId, 1)).toBeNull()
+    const [row] = await database.select().from(card).where(and(eq(card.projectId, projectId), eq(card.number, 1)))
+    expect([row!.status, row!.backlogSection, row!.rank]).toEqual(['in_progress', 'refined', 7])
+  })
 })

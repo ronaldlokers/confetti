@@ -12,7 +12,12 @@ export function useCardArchive() {
     pending.value = true
     try {
       await store.setArchived(key, on)
-      toast.add({ title: t(`cards.detail.archive.${on ? 'done' : 'restored'}`, { key, title }), color: 'success' })
+      // Undo restores through the same path, so the item comes back exactly as it was.
+      toast.add({
+        title: t(`cards.detail.archive.${on ? 'done' : 'restored'}`, { key, title }),
+        color: 'success',
+        ...(on && archiveToast(t('cards.detail.archive.undo'), () => void setArchived(key, title, false)))
+      })
       return true
     } catch {
       const error = on ? 'error' : 'restoreError'

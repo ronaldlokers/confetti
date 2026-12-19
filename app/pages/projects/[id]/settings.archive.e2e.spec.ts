@@ -75,4 +75,20 @@ describe('archiving a project', { timeout: 120_000 }, async () => {
     expect(await page.locator('[data-project-archive-open]').isDisabled()).toBe(true)
     expect(await archivedAt(projectId)).toBeNull()
   })
+
+  test('Undo in the archive toast restores the project', async () => {
+    const { page, projectId } = await seedCardPage(created => (rows = created), { prefix: uniquePrefix() })
+    await page.goto(new URL(`/projects/${projectId}/settings`, page.url()).href, { waitUntil: 'hydration' })
+
+    await page.locator('[data-project-archive-open]').click()
+    await page.locator('[data-confirm-project-archive]').click()
+    await page.locator('[data-project-archived]').waitFor()
+    expect(await archivedAt(projectId)).not.toBeNull()
+
+    const undo = page.getByRole('button', { name: 'Undo' })
+    await expect.poll(() => undo.count()).toBe(1)
+    await undo.click()
+    await expect.poll(() => archivedAt(projectId)).toBeNull()
+    await page.locator('[data-project-archived]').waitFor({ state: 'detached' })
+  })
 })
