@@ -1,4 +1,4 @@
-import { setupE2e } from '~~/test/e2e'
+import { setupE2e, themeColor } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
 
@@ -30,7 +30,11 @@ describe('archiving a project', { timeout: 120_000 }, async () => {
     await database.insert(card).values({ projectId, number: 1, rank: 1, title: 'Keep me', backlogSection: 'ready' })
     await page.goto(new URL(`/projects/${projectId}/settings`, page.url()).href, { waitUntil: 'hydration' })
 
-    await page.locator('[data-project-archive-open]').click()
+    const archive = page.locator('[data-project-archive-open]')
+    const background = () => archive.evaluate(button => getComputedStyle(button).backgroundColor)
+    await archive.hover()
+    await expect.poll(background).toBe(await themeColor(page, '--cf-tint'))
+    await archive.click()
     await page.getByRole('dialog').getByText('Archive Confetti?').waitFor()
     expect(await archivedAt(projectId)).toBeNull()
     await page.locator('[data-confirm-project-archive]').click()
