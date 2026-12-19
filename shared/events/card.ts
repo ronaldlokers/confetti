@@ -46,6 +46,7 @@ export const cardMovedEventSchema = z.strictObject({
 })
 
 const cardUpdatedChangesSchema = z.strictObject({
+  issueKind: cardResponseSchema.shape.issueKind,
   title: cardResponseSchema.shape.title.optional(),
   description: cardResponseSchema.shape.description.optional(),
   status: cardResponseSchema.shape.status.optional(),

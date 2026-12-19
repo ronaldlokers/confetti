@@ -1,0 +1,2 @@
+ALTER TABLE "card" ADD COLUMN "issue_kind" varchar(20);--> statement-breakpoint
+ALTER TABLE "card" ADD CONSTRAINT "card_issue_kind_check" CHECK ("card"."issue_kind" IS NULL OR ("card"."type" = 'issue' AND "card"."issue_kind" IN ('story', 'bug')));

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { IssueKind } from '#shared/constants/card'
 import type { CardResponse } from '#shared/contracts/card'
 import { useProjectStore } from '~/stores/project'
 
@@ -14,6 +15,8 @@ const { t } = useI18n()
 const projectStore = useProjectStore()
 const title = ref('')
 const open = ref(false)
+const kindOpen = ref(false)
+const issueKind = ref<IssueKind>(null)
 const pending = ref(false)
 const error = ref('')
 
@@ -27,9 +30,17 @@ async function begin() {
 }
 
 function cancel() {
+  issueKind.value = null
   title.value = ''
   error.value = ''
   open.value = false
+}
+
+function onFocusOut(event: FocusEvent) {
+  // The kind menu is portalled outside the form.
+  if (kindOpen.value || title.value.trim() || issueKind.value) return
+  if (event.relatedTarget instanceof Node && (event.currentTarget as HTMLElement).contains(event.relatedTarget)) return
+  cancel()
 }
 
 async function create() {
@@ -43,7 +54,7 @@ async function create() {
   error.value = ''
 
   try {
-    const card = await projectStore.createCard(props.projectId, value, props.backlogSection)
+    const card = await projectStore.createCard(props.projectId, value, props.backlogSection, undefined, issueKind.value)
     emit('created', card)
     cancel()
   } catch {
@@ -59,11 +70,12 @@ async function create() {
   <div data-inline-create>
     <form
       v-if="open"
-      class="mt-1.5"
+      class="flex flex-col gap-1.5 border-t border-default py-1 pe-2.5 ps-1 pb-3"
       @submit.prevent="create"
+      @focusout="onFocusOut"
     >
-      <label
-        class="flex h-10 items-center gap-2.5 rounded-[10px] border border-default bg-elevated ps-[13px] pe-2.5 text-sm focus-within:border-primary"
+      <div
+        class="flex h-10 items-center gap-2.5 ps-[22px] text-sm"
         data-inline-create-field
       >
         <UIcon
@@ -74,12 +86,11 @@ async function create() {
         <input
           ref="input"
           v-model="title"
-          class="min-w-0 flex-1 bg-transparent text-highlighted outline-none placeholder:text-dimmed"
+          class="h-8 min-w-0 flex-1 rounded-md border border-default bg-default px-2 text-highlighted outline-none placeholder:text-dimmed focus:border-primary focus:ring-3 focus:ring-primary/10"
           :placeholder="$t('cards.create.inlineCreate.placeholder')"
           :aria-label="$t('cards.create.cardTitle')"
           :disabled="pending"
           @keydown.esc.prevent="cancel"
-          @blur="!title.trim() && cancel()"
         >
         <span
           class="hidden shrink-0 items-center gap-1.5 text-[11.5px] whitespace-nowrap text-dimmed sm:inline-flex"
@@ -88,7 +99,20 @@ async function create() {
           <UKbd value="Enter" />{{ $t('cards.create.inlineCreate.add') }}
           <UKbd value="Esc" />{{ $t('cards.create.cancel').toLowerCase() }}
         </span>
-      </label>
+      </div>
+      <div
+        role="group"
+        :aria-label="$t('cards.kind.optional')"
+        class="flex flex-wrap items-center gap-1.5 md:ps-[46px]"
+      >
+        <CardKindPicker
+          v-model="issueKind"
+          v-model:open="kindOpen"
+          compact
+          :disabled="pending"
+        />
+        <span class="ms-1 hidden text-xs text-dimmed md:inline">{{ $t(issueKind ? 'cards.kind.chosen' : 'cards.kind.defaults') }}</span>
+      </div>
       <p
         v-if="error"
         class="mt-1 px-1 text-sm text-error"

@@ -6,6 +6,7 @@ import {
   CARD_STATUSES,
   CARD_TYPES,
   type CardStatus,
+  type IssueKind,
   type CardType
 } from '../../../shared/constants/card'
 import { project } from './project'
@@ -22,6 +23,7 @@ export const card = pgTable(
       .$type<CardType>()
       .default('issue')
       .notNull(),
+    issueKind: varchar('issue_kind', { length: 20 }).$type<NonNullable<IssueKind>>(),
     parentCardId: uuid('parent_card_id')
       .references((): AnyPgColumn => card.id, { onDelete: 'restrict' }),
     epicId: uuid('epic_id'),
@@ -45,6 +47,7 @@ export const card = pgTable(
       .notNull()
   },
   table => [
+    check('card_issue_kind_check', sql`${table.issueKind} IS NULL OR (${table.type} = 'issue' AND ${table.issueKind} IN ('story', 'bug'))`),
     uniqueIndex('card_project_id_number_unique').on(table.projectId, table.number),
     uniqueIndex('card_project_id_rank_unique').on(table.projectId, table.rank),
     unique('card_project_id_id_unique').on(table.projectId, table.id),

@@ -61,6 +61,7 @@ test('creates a card in an owned project', async () => {
     id: cardId,
     projectId,
     type: 'issue',
+    issueKind: 'bug',
     parentCardId: null,
     number: 1,
     epicId: null,
@@ -75,12 +76,13 @@ test('creates a card in an owned project', async () => {
     updatedAt
   })
 
-  const event = createEvent({ title: ' Create a card ' })
+  const event = createEvent({ title: ' Create a card ', issueKind: 'bug' })
 
   await expect(handler(event)).resolves.toEqual({
     id: cardId,
     key: 'CF-1',
     type: 'issue',
+    issueKind: 'bug',
     parentCardId: null,
     parentCardKey: null,
     title: 'Create a card',
@@ -93,6 +95,7 @@ test('creates a card in an owned project', async () => {
   })
   expect(event.res.status).toBe(201)
   expect(createCard).toHaveBeenCalledWith(database, authenticatedUser.id, projectId, {
+    issueKind: 'bug',
     title: 'Create a card',
     description: null,
     backlogSection: 'inbox'

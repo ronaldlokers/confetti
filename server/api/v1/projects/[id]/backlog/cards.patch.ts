@@ -52,6 +52,7 @@ export default defineEventHandler(async (event) => {
     cards: movedCards.map(card => ({
       id: card.id,
       key: card.key,
+      issueKind: card.issueKind,
       title: card.title,
       backlogSection: card.backlogSection,
       status: card.status,

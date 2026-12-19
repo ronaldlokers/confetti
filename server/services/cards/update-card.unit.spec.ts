@@ -10,7 +10,7 @@ import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
-import { updateCard } from './update-card'
+import { InvalidIssueKindError, updateCard } from './update-card'
 import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
@@ -38,6 +38,13 @@ test('records persisted before and after values only for fields that change', as
       previous: { title: 'Original', description: 'Details' },
       changes: { title: 'Edited', description: null }
     })
+    await tx.insert(card).values([
+      { projectId: ownedProject!.id, number: 2, rank: 2, title: 'Epic', type: 'epic' },
+      { projectId: ownedProject!.id, number: 3, rank: 3, title: 'Task', type: 'task', parentCardId: issue!.id }
+    ])
+    for (const key of ['AU-2', 'AU-3']) {
+      await expect(updateCard(tx, actorId, key, { issueKind: 'bug' })).rejects.toBeInstanceOf(InvalidIssueKindError)
+    }
     tx.rollback()
   })).rejects.toBeInstanceOf(TransactionRollbackError)
 })

@@ -47,7 +47,7 @@ describe('backlog drag and drop', async () => {
       .returning()
     if (!epic) throw new Error('Epic was not returned')
     await database.insert(card).values([
-      { projectId, number: 1, rank: 1, title: 'With epic', backlogSection: 'ready', epicId: epic.id },
+      { projectId, number: 1, rank: 1, title: 'With epic', issueKind: 'story', backlogSection: 'ready', epicId: epic.id },
       { projectId, number: 2, rank: 2, title: 'Without epic', backlogSection: 'ready', status: 'in_progress' },
       { projectId, number: 3, rank: 3, title: 'Refined one', backlogSection: 'refined' },
       { projectId, number: 4, rank: 4, title: 'Refined two', backlogSection: 'refined' },
@@ -88,7 +88,7 @@ describe('backlog drag and drop', async () => {
     ).toBe('in_progress')
     expect(await withoutEpic.locator('[data-card-epic]').count()).toBe(0)
 
-    // Geometry from the design: 45px rows (44 + hairline), title 10px after the key, 8px around dividers.
+    // Geometry from the design: 45px rows (44 + hairline), 10px gaps around the kind icon, 8px around dividers.
     const rowBox = (await withEpic.boundingBox())!
     expect(Math.round(rowBox.height)).toBe(45)
     // The status pill keeps the design's 10px inset from the row's right edge.
@@ -96,7 +96,9 @@ describe('backlog drag and drop', async () => {
     expect(Math.round(rowBox.x + rowBox.width - (pillBox.x + pillBox.width))).toBe(10)
     const titleBox = (await withEpic.locator('a[data-card-key]').boundingBox())!
     const keyBox = (await withEpic.locator('[data-key-prefix]').locator('xpath=..').boundingBox())!
-    expect(Math.round(titleBox.x - (keyBox.x + keyBox.width))).toBe(10)
+    const kindBox = (await withEpic.locator('[data-card-kind-icon]').boundingBox())!
+    expect(Math.round(kindBox.x - (keyBox.x + keyBox.width))).toBe(10)
+    expect(Math.round(titleBox.x - (kindBox.x + kindBox.width))).toBe(10)
     const sectionBox = (await backlog.locator('[data-backlog-section="ready"]').boundingBox())!
     const dividerBox = (await backlog.locator('[data-backlog-boundary="ready-refined"]').boundingBox())!
     expect(Math.round(dividerBox.y - (sectionBox.y + sectionBox.height))).toBe(8)

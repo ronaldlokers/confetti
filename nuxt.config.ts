@@ -61,5 +61,11 @@ export default defineNuxtConfig({
   i18n: {
     defaultLocale: 'en',
     locales: [{ code: 'en', language: 'en', file: 'en.json' }]
+  },
+
+  icon: {
+    clientBundle: {
+      icons: ['tabler:circle-dashed', 'tabler:bookmark', 'tabler:bug', 'tabler:check']
+    }
   }
 })
