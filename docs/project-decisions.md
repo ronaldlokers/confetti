@@ -14,17 +14,17 @@ Confetti helps people organise work without turning project management into a jo
 
 ### Core model
 
-This describes the intended product model. The first release deliberately implements only the subset listed below.
+This describes the intended product model. The current scope is listed below.
 
 - A project is the private collaboration boundary and represents the team workspace.
-- Each project owns one ordered backlog, shared statuses and cards. Later releases can add labels and multiple boards.
+- Each project owns one ordered backlog, shared statuses, labels and cards.
 - Cards belong to projects, not boards. Boards are filtered views of project cards.
 - A card has one canonical status and one project-wide rank, so changes appear consistently on every board.
 - Backlog sections are configurable. A section is a list or a sprint, and a card is in exactly one section. In kanban mode one section feeds the board; in sprint mode the active sprint does.
 - Project prefixes and project-local card numbers produce keys such as `CF-42`. Prefixes are unique per installation and immutable in V1, and card numbers are never reused. Moving a card to another project later assigns a new key while every previous key remains a permanent alias.
-- `Done` and `Archived` are distinct lifecycle states. Archiving is recoverable; deleting is permanent. Deleting a card removes it and its tasks, while the project history keeps its key and title, and the key is never reused. Once archiving exists, deleting a card that has work in it offers archiving first.
+- `Done` and `Archived` are distinct lifecycle states. Archiving is recoverable; deleting is permanent. Deleting a card removes it and its tasks, while the project history keeps its key and title, and the key is never reused. Archiving an issue includes its tasks. Archiving an epic preserves its issue links. Projects with an active sprint cannot be archived.
 - A sprint is a backlog section that is planned, active or completed. A project has at most one active sprint, and unfinished work requires an explicit destination when the sprint completes.
-- Card types initially are Story, Bug and Task. Cards also support labels, multiple assignees, priority, an optional positive-integer estimate, a due date, ordered checklist tasks and card relationships.
+- Epics group issues and issues have ordered tasks. Planned fields include multiple assignees, priority, a positive-integer estimate and a due date.
 - Descriptions and comments use sanitized Markdown. File attachments are deferred.
 - Projects start private. Project roles are Owner, Member and Viewer, as described under [Members and roles](#members-and-roles). Administrator is an installation-wide role that gives no access to other people's projects.
 
@@ -40,7 +40,7 @@ Members come after the first release, apart from installation-wide unique prefix
 - AI agents are members of one project, with the Member or Viewer role and their own API token. They cannot sign in to the web UI, and the history marks their work as done by an agent.
 - Membership lives in Confetti's own table, with fixed roles in code and one shared permission check. Better Auth organizations were rejected because they are built around email invitations and would still need separate work for agents and reusable links. Permissions that each project can configure were rejected as needless complexity for now.
 
-### First release
+### Current scope (v1.2.0)
 
 - V1 delivers the core workflow defined in [the roadmap](roadmap.md).
 - Each project has one implicit board showing active cards in the fixed `To Do`, `In Progress` and `Done` statuses.
@@ -48,17 +48,17 @@ Members come after the first release, apart from installation-wide unique prefix
 - Boards are not stored or configurable yet. A board entity becomes relevant when multiple saved views are introduced.
 - English is the only locale, while Nuxt i18n remains in place.
 - A small authenticated, versioned REST API uses the same application services as the web UI.
-- Typed domain events are stored transactionally and power the card activity timeline.
+- Typed domain events are stored transactionally and appear alongside editable comments and emoji reactions in the card timeline. Descriptions and comments support inline card references.
 - The application and PostgreSQL have a reproducible deployment path.
 
-### Deferred from the first release
+### Planned work
 
 - Project memberships beyond the initial owner, groups and scoped permissions.
 - Multiple boards, saved board filters, board templates and configurable statuses.
 - MCP, complete OpenAPI coverage and persistent idempotency infrastructure.
-- Cross-project transfers, historical key aliases, card relationships and extended lifecycle management.
+- Cross-project transfers, historical key aliases, structured card relationships.
 - Administrator bootstrap, administrative MFA and recovery codes.
-- Comments, multiple assignees, watchers, mentions and notifications.
+- Multiple assignees, watchers, mentions and notifications.
 - Releases, analytics, public extensions and embedded AI.
 - File attachments, custom card types, custom estimation schemes and arbitrary board query languages.
 
@@ -94,7 +94,7 @@ Shared application services support both the web application and versioned REST 
 
 Current state lives in ordinary relational tables. Small, typed and versioned domain events are appended in the same transaction as each completed business operation. Events are immutable and power activity timelines, internal reactions and later integrations; Confetti is not event sourced. Consumers use at-least-once delivery and deduplicate with stable event IDs.
 
-The first release board is an implicit view of the cards in the section that feeds it, grouped by canonical status. It has no table or filters. When multiple boards are needed, add saved filtered views without changing card ownership or status.
+The board is an implicit view of the cards in the section that feeds it, grouped by canonical status. Users can filter by label without storing a separate board. When multiple boards are needed, add saved filtered views without changing card ownership or status.
 
 One explicit project-wide card rank defines ordering. Its implementation only changes if concurrent real-world usage shows it is insufficient.
 

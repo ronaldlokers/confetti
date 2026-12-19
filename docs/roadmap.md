@@ -8,17 +8,21 @@ V1 delivers one end-to-end workflow: a user creates a private project with a pre
 
 The same core operations are available through a small authenticated REST API. The release includes focused authorization, application-service and browser tests, CI, a reproducible deployment and user and operator documentation. Backlog sections are user-defined, starting with `Inbox`, `Refined` and `Ready`. A project works in kanban mode, where one section feeds the board, or in sprints, where planned sections are started one at a time and completed with an explicit destination for unfinished work. The board statuses stay fixed: `To Do`, `In Progress` and `Done`.
 
-V1 should be usable without including every planned capability.
+## Available in v1.2.0
+
+Projects have labels, epics, backlog sorting and filters on the backlog and board. The card timeline combines Markdown comments, emoji reactions and activity. Descriptions and comments support card references and emoji shortcuts.
+
+Issues, epics and projects can be archived and restored. Undo is available for six seconds after archiving.
 
 ## After V1 — Organize expansion
 
-After V1, statuses become configurable, with labels, planning fields, richer lifecycle management, card relationships, multiple saved boards and reusable board templates.
+Planned additions include configurable statuses, planning fields, structured card relationships, multiple saved boards and reusable board templates.
 
 This expansion also brings cross-project transfers with historical key aliases, a broader REST API, OpenAPI documentation, persistent idempotency and MCP access to the same application services. Self-hosting hardening, administrator bootstrap, MFA and recovery follow when their operational cost is justified.
 
 ## Phase 2 — Collaborate & Deliver
 
-Collaboration adds project membership for people and AI agents, invite links, fixed project roles, groups, resource-scoped permission policies, multiple assignees, Markdown comments, mixed activity timelines, watchers, mentions and in-app notifications.
+Collaboration adds project membership for people and AI agents, invite links, fixed project roles, groups, resource-scoped permission policies, multiple assignees, watchers, mentions and in-app notifications.
 
 Releases and milestones remain independent of board and sprint membership. An internal integration SDK prototype uses real application services and events.
 
