@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { IssueKind } from '#shared/constants/card'
+import type { CardPriority, IssueKind } from '#shared/constants/card'
 import type { CardResponse } from '#shared/contracts/card'
 import { useProjectStore } from '~/stores/project'
 
@@ -15,7 +15,9 @@ const { t } = useI18n()
 const projectStore = useProjectStore()
 const title = ref('')
 const open = ref(false)
+const priorityOpen = ref(false)
 const kindOpen = ref(false)
+const priority = ref<CardPriority>(null)
 const issueKind = ref<IssueKind>(null)
 const pending = ref(false)
 const error = ref('')
@@ -31,14 +33,15 @@ async function begin() {
 
 function cancel() {
   issueKind.value = null
+  priority.value = null
   title.value = ''
   error.value = ''
   open.value = false
 }
 
 function onFocusOut(event: FocusEvent) {
-  // The kind menu is portalled outside the form.
-  if (kindOpen.value || title.value.trim() || issueKind.value) return
+  // Both menus are portalled outside the form.
+  if (kindOpen.value || priorityOpen.value || title.value.trim() || issueKind.value || priority.value) return
   if (event.relatedTarget instanceof Node && (event.currentTarget as HTMLElement).contains(event.relatedTarget)) return
   cancel()
 }
@@ -54,7 +57,12 @@ async function create() {
   error.value = ''
 
   try {
-    const card = await projectStore.createCard(props.projectId, value, props.backlogSection, undefined, issueKind.value)
+    const card = await projectStore.createCard(props.projectId, {
+      title: value,
+      backlogSection: props.backlogSection,
+      issueKind: issueKind.value,
+      priority: priority.value
+    })
     emit('created', card)
     cancel()
   } catch {
@@ -111,7 +119,13 @@ async function create() {
           compact
           :disabled="pending"
         />
-        <span class="ms-1 hidden text-xs text-dimmed md:inline">{{ $t(issueKind ? 'cards.kind.chosen' : 'cards.kind.defaults') }}</span>
+        <CardPriorityPicker
+          v-model="priority"
+          v-model:open="priorityOpen"
+          compact
+          :disabled="pending"
+        />
+        <span class="ms-1 hidden text-xs text-dimmed md:inline">{{ $t(issueKind || priority ? 'cards.kind.chosen' : 'cards.kind.defaults') }}</span>
       </div>
       <p
         v-if="error"

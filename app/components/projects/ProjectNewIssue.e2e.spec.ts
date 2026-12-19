@@ -95,6 +95,13 @@ async function chooseKind(page: TestPage, kind: string) {
   await item.waitFor({ state: 'detached' })
 }
 
+async function choosePriority(page: TestPage, priority: string) {
+  await page.getByRole('button', { name: /^Priority(?:$|:)/ }).click()
+  const item = page.getByRole('menuitemradio', { name: priority, exact: true })
+  await item.click()
+  await item.waitFor({ state: 'detached' })
+}
+
 async function expectClosed(page: TestPage) {
   await page.getByRole('dialog').waitFor({ state: 'detached' })
 }
@@ -135,10 +142,33 @@ describe('new issue button and shortcut', async () => {
     const page = await openProject('backlog')
     await page.getByRole('button', { name: 'Add issue to Inbox' }).click()
     await chooseKind(page, 'Bug')
+    await choosePriority(page, 'High')
     const title = page.getByPlaceholder('What needs to be done?')
     await title.fill('Inline bug')
     await title.press('Enter')
-    await page.locator('[data-backlog-section="inbox"]').getByRole('img', { name: 'Bug' }).waitFor()
+    const inbox = page.locator('[data-backlog-section="inbox"]')
+    await inbox.getByRole('img', { name: 'Bug' }).waitFor()
+    await inbox.getByRole('img', { name: 'Priority: High' }).waitFor()
+  })
+
+  test('issue priority persists on the board and clearing it records both values', { timeout: 60_000 }, async () => {
+    const page = await openProject('board')
+    await page.setViewportSize({ width: 1700, height: 900 })
+    const link = page.locator(`[data-board-card="${prefix}-1"]`)
+    await link.click()
+    await page.getByRole('button', { name: 'Priority: None' }).waitFor()
+    await choosePriority(page, 'Urgent')
+    const icon = link.getByRole('img', { name: 'Priority: Urgent' })
+    await icon.waitFor()
+    await reloadPage(page)
+    await icon.waitFor()
+    if (!await page.locator('[data-card-panel-docked]').isVisible()) await link.click()
+    await page.locator('[data-timeline-view="activity"]').click()
+    await page.getByText(/from None to Urgent/).waitFor()
+    await choosePriority(page, 'None')
+    await page.getByText(/from Urgent to None/).waitFor()
+    await link.waitFor()
+    expect(await link.locator('[data-card-priority-icon]').count()).toBe(0)
   })
 
   test('an existing issue can change kind and records both values', { timeout: 60_000 }, async () => {
@@ -234,12 +264,14 @@ describe('new issue button and shortcut', async () => {
       (window as unknown as { __marker: boolean }).__marker = true
     })
     await page.keyboard.press('c')
-    await chooseKind(page, 'Story')
     await page.getByRole('dialog').getByRole('textbox', { name: 'Title' }).fill('From the backlog')
+    await chooseKind(page, 'Story')
+    await choosePriority(page, 'Low')
     await page.getByRole('button', { name: 'Create card' }).click()
     await expectClosed(page)
     await expect.poll(() => page.locator('[data-backlog-section="inbox"]').getByText('From the backlog').count()).toBe(1)
     await page.locator('[data-backlog-section="inbox"]').getByRole('img', { name: 'Story' }).waitFor()
+    await page.locator('[data-backlog-section="inbox"]').getByRole('img', { name: 'Priority: Low' }).waitFor()
     expect(await page.evaluate(() => (window as unknown as { __marker?: boolean }).__marker)).toBe(true)
   })
 

@@ -458,6 +458,12 @@ void store.loadBoard(props.projectId).catch(() => undefined)
                   :kind="card.issueKind"
                   named
                 />
+                <CardPriorityIcon
+                  v-if="card.priority"
+                  :priority="card.priority"
+                  class="ms-auto"
+                  named
+                />
               </span>
               <span class="text-sm/5 text-highlighted">
                 {{ card.title }}

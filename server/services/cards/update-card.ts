@@ -23,6 +23,12 @@ export class CardNotFoundError extends Error {
   }
 }
 
+export class InvalidPriorityError extends Error {
+  constructor() {
+    super('Only issues and tasks can have a priority')
+  }
+}
+
 export class InvalidIssueKindError extends Error {
   constructor() {
     super('Only issues can have a kind')
@@ -77,7 +83,11 @@ export async function updateCard(
       throw new InvalidIssueKindError()
     }
 
-    const fields = (['issueKind', 'title', 'description', 'status'] as const)
+    if (existing.type === 'epic' && values.priority !== undefined) {
+      throw new InvalidPriorityError()
+    }
+
+    const fields = (['priority', 'issueKind', 'title', 'description', 'status'] as const)
       .filter(field => values[field] !== undefined && values[field] !== existing[field])
 
     if (!fields.length) {

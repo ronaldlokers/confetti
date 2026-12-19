@@ -28,7 +28,17 @@ describe('buildActivity', () => {
   test('describes card creation, with and without an epic type', () => {
     const created = { key: 'CF-1', title: 'T', description: null, backlogSection: 'inbox', status: 'todo', rank: 1 }
     expect(lines(feed(event('card.created', created)))).toEqual([{ key: 'created', params: { subject: 'issue', section: 'inbox' }, count: undefined }])
+    expect(feed(event('card.created', { ...created, priority: 'urgent' }))[0]).toMatchObject({
+      key: 'createdWithPriority', params: { toPriority: 'urgent' }
+    })
     expect(feed(event('card.created', { ...created, type: 'epic' }))[0]?.key).toBe('createdEpic')
+  })
+
+  test('shows a cleared task priority in the parent history', () => {
+    const entries = feed(task('updated', 'CF-2', { previous: { priority: 'low' }, changes: { priority: null } }))
+    expect(entries[0]).toMatchObject({
+      key: 'taskPriorityChanged', params: { task: 'CF-2 Title CF-2', fromPriority: 'low', toPriority: 'none' }
+    })
   })
 
   test('describes status changes, completion and reopening', () => {

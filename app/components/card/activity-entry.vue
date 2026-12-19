@@ -27,6 +27,9 @@ const plain = computed(() => {
   for (const key of ['fromKind', 'toKind']) {
     if (props.params[key]) named[key] = t(`cards.kind.${props.params[key]}`)
   }
+  for (const key of ['fromPriority', 'toPriority']) {
+    if (props.params[key]) named[key] = t(`cards.priority.${props.params[key]}`)
+  }
   if (props.params.subject) named.subject = t(`cards.activity.subject.${props.params.subject}`)
   if (props.params.section) named.section = projectStore.sectionName(String(props.params.section))
   return named
