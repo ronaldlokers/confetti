@@ -43,7 +43,7 @@ async function archive() {
         icon="i-tabler-archive"
         color="neutral"
         variant="outline"
-        class="w-fit enabled:hover:bg-tint enabled:hover:ring-primary"
+        class="w-fit"
         :disabled="!!running"
         data-project-archive-open
       >

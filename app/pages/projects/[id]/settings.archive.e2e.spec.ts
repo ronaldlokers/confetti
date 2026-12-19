@@ -33,6 +33,7 @@ describe('archiving a project', { timeout: 120_000 }, async () => {
     const archive = page.locator('[data-project-archive-open]')
     const background = () => archive.evaluate(button => getComputedStyle(button).backgroundColor)
     await archive.hover()
+    expect(await archive.evaluate(button => getComputedStyle(button).cursor)).toBe('pointer')
     await expect.poll(background).toBe(await themeColor(page, '--cf-tint'))
     await archive.click()
     await page.getByRole('dialog').getByText('Archive Confetti?').waitFor()
@@ -76,7 +77,9 @@ describe('archiving a project', { timeout: 120_000 }, async () => {
     await page.goto(new URL(`/projects/${projectId}/settings`, page.url()).href, { waitUntil: 'hydration' })
 
     await page.getByText('Complete Sprint 12 before you archive this project.').waitFor()
-    expect(await page.locator('[data-project-archive-open]').isDisabled()).toBe(true)
+    const archive = page.locator('[data-project-archive-open]')
+    expect(await archive.isDisabled()).toBe(true)
+    expect(await archive.evaluate(button => getComputedStyle(button).cursor)).toBe('not-allowed')
     expect(await archivedAt(projectId)).toBeNull()
   })
 

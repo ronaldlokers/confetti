@@ -34,8 +34,8 @@ async function submit() {
 
 <template>
   <UButton
-    class="h-11 shrink-0 justify-center rounded-[9px] px-3 text-[13px] enabled:cursor-pointer md:h-[34px]"
-    :class="primary ? 'max-md:flex-1' : 'ms-auto bg-muted enabled:hover:bg-tint enabled:hover:ring-primary'"
+    class="h-11 shrink-0 justify-center rounded-[9px] px-3 text-[13px] md:h-[34px]"
+    :class="primary ? 'max-md:flex-1' : 'ms-auto bg-muted'"
     :color="primary ? 'primary' : 'neutral'"
     :variant="primary ? 'solid' : 'outline'"
     :disabled="!store.boardLoaded"

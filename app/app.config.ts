@@ -5,6 +5,10 @@ export default defineAppConfig({
         color: 'primary',
         variant: 'solid',
         class: 'bg-button text-on-solid hover:bg-button-hover active:bg-button-active disabled:bg-button aria-disabled:bg-button'
+      }, {
+        color: 'neutral',
+        variant: 'outline',
+        class: 'enabled:hover:bg-tint enabled:hover:ring-primary'
       }]
     },
     // The design's kbd: 11px/1, 3px 5px padding, 1px border, raised background, no uppercase.
