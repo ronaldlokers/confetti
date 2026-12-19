@@ -86,7 +86,10 @@ async function openProject(path: 'backlog' | 'board' | 'epics') {
 type TestPage = Awaited<ReturnType<typeof openProject>>
 
 async function chooseKind(page: TestPage, kind: string) {
-  await page.getByRole('button', { name: /^Kind(?:$|:)/ }).click()
+  const trigger = page.getByRole('button', { name: /^Kind(?:$|:)/ })
+  await trigger.locator('[data-card-kind-icon]').waitFor()
+  await trigger.click()
+  await page.getByRole('menuitemradio', { name: 'Unspecified' }).locator('[data-card-kind-icon]').waitFor()
   const item = page.getByRole('menuitemradio', { name: kind })
   await item.click()
   await item.waitFor({ state: 'detached' })
@@ -142,7 +145,9 @@ describe('new issue button and shortcut', async () => {
     const page = await openProject('board')
     await page.setViewportSize({ width: 1700, height: 900 })
     const link = page.locator(`[data-board-card="${prefix}-1"]`)
-    await link.getByRole('img', { name: 'Unspecified' }).click()
+    await link.waitFor()
+    expect(await link.locator('[data-card-kind-icon]').count()).toBe(0)
+    await link.click()
     await chooseKind(page, 'Bug')
     await link.getByRole('img', { name: 'Bug' }).waitFor()
     await reloadPage(page)
@@ -151,7 +156,11 @@ describe('new issue button and shortcut', async () => {
     await page.locator('[data-timeline-view="activity"]').click()
     await page.getByText(/from Unspecified to Bug/).waitFor()
     await chooseKind(page, 'Unspecified')
-    await link.getByRole('img', { name: 'Unspecified' }).waitFor()
+    await page.getByText(/from Bug to Unspecified/).waitFor()
+    await link.waitFor()
+    expect(await link.locator('[data-card-kind-icon]').count()).toBe(0)
+    const cleared = page.getByRole('button', { name: 'Kind: Unspecified' })
+    await cleared.locator('[data-card-kind-icon]').waitFor()
   })
 
   test('closing a docked issue returns focus to the board card', async () => {

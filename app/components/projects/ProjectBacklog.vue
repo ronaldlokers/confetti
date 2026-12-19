@@ -750,10 +750,13 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                                 class="col-start-1 row-start-1"
                               />
                             </span>
-                            <CardKindIcon
-                              :kind="row.original.issueKind"
-                              named
-                            />
+                            <span class="size-4">
+                              <CardKindIcon
+                                v-if="row.original.issueKind"
+                                :kind="row.original.issueKind"
+                                named
+                              />
+                            </span>
                           </span>
                           <div class="relative min-h-7 w-full min-w-0 flex-1 self-stretch max-md:col-span-4 max-md:col-start-2 max-md:row-start-2">
                             <div

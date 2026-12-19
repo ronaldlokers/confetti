@@ -454,6 +454,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
                   data-card-key
                 />
                 <CardKindIcon
+                  v-if="card.issueKind"
                   :kind="card.issueKind"
                   named
                 />

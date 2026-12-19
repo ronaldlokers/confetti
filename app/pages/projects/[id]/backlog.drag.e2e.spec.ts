@@ -47,7 +47,7 @@ describe('backlog drag and drop', async () => {
       .returning()
     if (!epic) throw new Error('Epic was not returned')
     await database.insert(card).values([
-      { projectId, number: 1, rank: 1, title: 'With epic', backlogSection: 'ready', epicId: epic.id },
+      { projectId, number: 1, rank: 1, title: 'With epic', issueKind: 'story', backlogSection: 'ready', epicId: epic.id },
       { projectId, number: 2, rank: 2, title: 'Without epic', backlogSection: 'ready', status: 'in_progress' },
       { projectId, number: 3, rank: 3, title: 'Refined one', backlogSection: 'refined' },
       { projectId, number: 4, rank: 4, title: 'Refined two', backlogSection: 'refined' },
