@@ -61,6 +61,7 @@ test('creates a card in an owned project', async () => {
     id: cardId,
     projectId,
     type: 'issue',
+    dueDate: '2028-02-29',
     priority: 'high',
     issueKind: 'bug',
     parentCardId: null,
@@ -77,12 +78,13 @@ test('creates a card in an owned project', async () => {
     updatedAt
   })
 
-  const event = createEvent({ title: ' Create a card ', priority: 'high', issueKind: 'bug' })
+  const event = createEvent({ title: ' Create a card ', dueDate: '2028-02-29', priority: 'high', issueKind: 'bug' })
 
   await expect(handler(event)).resolves.toEqual({
     id: cardId,
     key: 'CF-1',
     type: 'issue',
+    dueDate: '2028-02-29',
     priority: 'high',
     issueKind: 'bug',
     parentCardId: null,
@@ -97,6 +99,7 @@ test('creates a card in an owned project', async () => {
   })
   expect(event.res.status).toBe(201)
   expect(createCard).toHaveBeenCalledWith(database, authenticatedUser.id, projectId, {
+    dueDate: '2028-02-29',
     priority: 'high',
     issueKind: 'bug',
     title: 'Create a card',

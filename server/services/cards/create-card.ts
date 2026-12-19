@@ -81,6 +81,7 @@ async function createProjectCard(
       payload: {
         key,
         ...(type === 'epic' ? { type } : {}),
+        ...(created.dueDate ? { dueDate: created.dueDate } : {}),
         ...(created.priority ? { priority: created.priority } : {}),
         title: created.title,
         description: created.description,

@@ -15,6 +15,7 @@ const { t } = useI18n()
 const route = useRoute()
 const toast = useToast()
 const store = useProjectStore()
+const dueDate = ref<string | null>(null)
 const priority = ref<CardPriority>(null)
 const title = ref('')
 const editingKey = ref<string>()
@@ -54,7 +55,8 @@ async function create() {
   if (!value || pending.value || moving.value) return
   pending.value = true
   try {
-    await store.createTask(props.parentCardKey, value, priority.value)
+    await store.createTask(props.parentCardKey, value, priority.value, dueDate.value)
+    dueDate.value = null
     priority.value = null
     title.value = ''
     adding.value = false
@@ -349,7 +351,7 @@ async function remove(task: CardSummaryResponse) {
         :class="{ 'mt-1 border-t border-default': tasks.length }"
       >
         <form
-          class="flex min-h-[38px] items-center gap-2.5 px-2"
+          class="flex min-h-[38px] flex-wrap items-center gap-2.5 px-2"
           @submit.prevent="create"
         >
           <UIcon
@@ -361,7 +363,7 @@ async function remove(task: CardSummaryResponse) {
             ref="addInput"
             v-model="title"
             type="text"
-            class="min-w-0 flex-1 bg-transparent text-sm text-highlighted outline-none placeholder:text-dimmed"
+            class="min-w-24 flex-1 bg-transparent text-sm text-highlighted outline-none placeholder:text-dimmed"
             :placeholder="$t('cards.detail.tasks.placeholder')"
             :aria-label="$t('cards.detail.tasks.placeholder')"
             @keydown.esc.prevent="adding = false"
@@ -369,6 +371,10 @@ async function remove(task: CardSummaryResponse) {
           <CardPriorityPicker
             v-model="priority"
             compact
+            :disabled="pending"
+          />
+          <CardDuePicker
+            v-model="dueDate"
             :disabled="pending"
           />
           <UButton

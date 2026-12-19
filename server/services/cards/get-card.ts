@@ -27,6 +27,7 @@ export async function getCard(
       type: card.type,
       parentCardId: card.parentCardId,
       epicId: card.epicId,
+      dueDate: card.dueDate,
       priority: card.priority,
       issueKind: card.issueKind,
       title: card.title,

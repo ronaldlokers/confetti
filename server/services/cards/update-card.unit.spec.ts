@@ -42,6 +42,10 @@ test('records persisted before and after values only for fields that change', as
       { projectId: ownedProject!.id, number: 2, rank: 2, title: 'Epic', type: 'epic' },
       { projectId: ownedProject!.id, number: 3, rank: 3, title: 'Task', type: 'task', parentCardId: issue!.id }
     ])
+    for (const key of ['AU-1', 'AU-2', 'AU-3']) {
+      expect(await updateCard(tx, actorId, key, { dueDate: '2028-02-29' })).toMatchObject({ dueDate: '2028-02-29' })
+      expect(await updateCard(tx, actorId, key, { dueDate: null })).toMatchObject({ dueDate: null })
+    }
     for (const key of ['AU-2', 'AU-3']) {
       await expect(updateCard(tx, actorId, key, { issueKind: 'bug' })).rejects.toBeInstanceOf(InvalidIssueKindError)
     }

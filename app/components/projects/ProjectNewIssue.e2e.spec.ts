@@ -95,6 +95,15 @@ async function chooseKind(page: TestPage, kind: string) {
   await item.waitFor({ state: 'detached' })
 }
 
+async function choosePastDate(page: TestPage) {
+  const calendar = page.locator('[data-due-calendar]')
+  await calendar.waitFor()
+  expect(await calendar.locator('th').allTextContents()).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+  await calendar.getByRole('button', { name: 'Previous month' }).click()
+  await calendar.getByText('15', { exact: true }).click()
+  await calendar.waitFor({ state: 'hidden' })
+}
+
 async function choosePriority(page: TestPage, priority: string) {
   await page.getByRole('button', { name: /^Priority(?:$|:)/ }).click()
   const menu = page.getByRole('menu', { name: 'Priority' })
@@ -146,12 +155,34 @@ describe('new issue button and shortcut', async () => {
     await page.getByRole('button', { name: 'Add issue to Inbox' }).click()
     await chooseKind(page, 'Bug')
     await choosePriority(page, 'High')
+    await page.getByRole('button', { name: 'Due date', exact: true }).click()
+    await choosePastDate(page)
     const title = page.getByPlaceholder('What needs to be done?')
     await title.fill('Inline bug')
     await title.press('Enter')
     const inbox = page.locator('[data-backlog-section="inbox"]')
     await inbox.getByRole('img', { name: 'Bug' }).waitFor()
     await inbox.getByRole('img', { name: 'Priority: High' }).waitFor()
+    await inbox.getByText(/Overdue · \w+ 15/).waitFor()
+  })
+
+  test('due dates persist on the board and can be cleared', { timeout: 60_000 }, async () => {
+    const page = await openProject('board')
+    await page.setViewportSize({ width: 1700, height: 900 })
+    const link = page.locator(`[data-board-card="${prefix}-1"]`)
+    await link.click()
+    await page.getByRole('button', { name: 'Set due date' }).click()
+    await choosePastDate(page)
+    const late = link.getByText(/Overdue · \w+ 15/)
+    await late.waitFor()
+    await reloadPage(page)
+    await late.waitFor()
+    if (!await page.locator('[data-card-panel-docked]').isVisible()) await link.click()
+    await page.getByRole('button', { name: /Due date: \w+ 15/ }).click()
+    await page.getByRole('button', { name: 'Clear due date' }).click()
+    await page.locator('[data-timeline-view="activity"]').click()
+    await page.getByText(/from \w+ 15(, \d{4})? to None/).waitFor()
+    expect(await late.count()).toBe(0)
   })
 
   test('issue priority persists on the board and clearing it records both values', { timeout: 60_000 }, async () => {
