@@ -87,7 +87,7 @@ export async function updateCard(
       throw new InvalidPriorityError()
     }
 
-    const fields = (['priority', 'issueKind', 'title', 'description', 'status'] as const)
+    const fields = (['dueDate', 'priority', 'issueKind', 'title', 'description', 'status'] as const)
       .filter(field => values[field] !== undefined && values[field] !== existing[field])
 
     if (!fields.length) {

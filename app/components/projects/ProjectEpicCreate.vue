@@ -5,6 +5,7 @@ const props = defineProps<{ projectId: string }>()
 const created = useState<{ key: string, title: string, seq: number } | null>('project-epic-created', () => null)
 
 const open = ref(false)
+const dueDate = ref<string | null>(null)
 const title = ref('')
 const description = ref('')
 const describing = ref(false)
@@ -27,6 +28,7 @@ const shortcuts = useCharacterShortcut('c', () => {
 
 watch(open, (isOpen) => {
   if (isOpen) return
+  dueDate.value = null
   title.value = ''
   description.value = ''
   describing.value = false
@@ -46,7 +48,7 @@ async function create() {
   try {
     const epic = await $fetch<CardResponse>(`/api/v1/projects/${props.projectId}/epics`, {
       method: 'POST',
-      body: { title: trimmedTitle.value, ...(description.value.trim() ? { description: description.value.trim() } : {}) }
+      body: { dueDate: dueDate.value, title: trimmedTitle.value, ...(description.value.trim() ? { description: description.value.trim() } : {}) }
     })
     created.value = { key: epic.key, title: epic.title, seq: (created.value?.seq ?? 0) + 1 }
     open.value = false
@@ -113,6 +115,10 @@ function onDescriptionKeydown(event: KeyboardEvent) {
           >
         </div>
         <div class="border-t border-default px-1 py-1.5">
+          <CardDuePicker
+            v-model="dueDate"
+            :disabled="pending"
+          />
           <button
             v-if="!describing"
             type="button"

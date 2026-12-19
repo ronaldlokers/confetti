@@ -1,5 +1,5 @@
 import { relations, sql } from 'drizzle-orm'
-import { check, foreignKey, index, integer, pgTable, text, timestamp, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
+import { check, date, foreignKey, index, integer, pgTable, text, timestamp, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 
 import {
@@ -24,6 +24,7 @@ export const card = pgTable(
       .$type<CardType>()
       .default('issue')
       .notNull(),
+    dueDate: date('due_date'),
     priority: varchar('priority', { length: 10 }).$type<NonNullable<CardPriority>>(),
     issueKind: varchar('issue_kind', { length: 20 }).$type<NonNullable<IssueKind>>(),
     parentCardId: uuid('parent_card_id')

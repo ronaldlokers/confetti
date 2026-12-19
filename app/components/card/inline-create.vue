@@ -17,6 +17,7 @@ const title = ref('')
 const open = ref(false)
 const priorityOpen = ref(false)
 const kindOpen = ref(false)
+const dueDate = ref<string | null>(null)
 const priority = ref<CardPriority>(null)
 const issueKind = ref<IssueKind>(null)
 const pending = ref(false)
@@ -33,6 +34,7 @@ async function begin() {
 
 function cancel() {
   issueKind.value = null
+  dueDate.value = null
   priority.value = null
   title.value = ''
   error.value = ''
@@ -41,7 +43,7 @@ function cancel() {
 
 function onFocusOut(event: FocusEvent) {
   // Both menus are portalled outside the form.
-  if (kindOpen.value || priorityOpen.value || title.value.trim() || issueKind.value || priority.value) return
+  if (kindOpen.value || priorityOpen.value || title.value.trim() || issueKind.value || priority.value || dueDate.value) return
   if (event.relatedTarget instanceof Node && (event.currentTarget as HTMLElement).contains(event.relatedTarget)) return
   cancel()
 }
@@ -61,6 +63,7 @@ async function create() {
       title: value,
       backlogSection: props.backlogSection,
       issueKind: issueKind.value,
+      dueDate: dueDate.value,
       priority: priority.value
     })
     emit('created', card)
@@ -125,7 +128,11 @@ async function create() {
           compact
           :disabled="pending"
         />
-        <span class="ms-1 hidden text-xs text-dimmed md:inline">{{ $t(issueKind || priority ? 'cards.kind.chosen' : 'cards.kind.defaults') }}</span>
+        <CardDuePicker
+          v-model="dueDate"
+          :disabled="pending"
+        />
+        <span class="ms-1 hidden text-xs text-dimmed md:inline">{{ $t(issueKind || priority || dueDate ? 'cards.kind.chosen' : 'cards.kind.defaults') }}</span>
       </div>
       <p
         v-if="error"

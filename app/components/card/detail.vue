@@ -420,6 +420,20 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
               @update:model-value="updateCard({ priority: $event })"
             />
           </dd>
+        </template>
+        <dt class="text-dimmed">
+          {{ $t('cards.due.label') }}
+        </dt>
+        <dd>
+          <CardDuePicker
+            :model-value="currentCard.dueDate ?? null"
+            :disabled="archived || updating"
+            :done="currentCard.status === 'done'"
+            detail
+            @update:model-value="updateCard({ dueDate: $event })"
+          />
+        </dd>
+        <template v-if="currentCard.type !== 'epic'">
           <dt class="text-dimmed">
             <template v-if="panel">
               {{ $t('cards.detail.sectionLabel') }}

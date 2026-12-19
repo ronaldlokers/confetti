@@ -7,3 +7,8 @@ export const TIME_ZONE_COOKIE = 'tz'
 export function useTimeZone() {
   return useState<string>('time-zone', () => resolveTimeZone(useCookie(TIME_ZONE_COOKIE).value))
 }
+
+export function useCalendarDay() {
+  const zone = useTimeZone()
+  return useState('calendar-day', () => dayKey(new Date().toISOString(), zone.value))
+}

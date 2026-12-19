@@ -45,12 +45,17 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
   const entry = parsed.data
 
   if (entry.type === 'card.created') {
-    if (entry.payload.priority) {
-      return [{ key: 'createdWithPriority', icon: 'i-tabler-plus', params: { subject, section: entry.payload.backlogSection, toPriority: entry.payload.priority } }]
+    const { priority, backlogSection: section, dueDate, type } = entry.payload
+    const drafts: Draft[] = []
+    if (priority) {
+      drafts.push({ key: 'createdWithPriority', icon: 'i-tabler-plus', params: { subject, section, toPriority: priority } })
+    } else if (type === 'epic') {
+      drafts.push({ key: 'createdEpic', icon: 'i-tabler-plus', params: { subject } })
+    } else {
+      drafts.push({ key: 'created', icon: 'i-tabler-plus', params: { subject, section } })
     }
-    return entry.payload.type === 'epic'
-      ? [{ key: 'createdEpic', icon: 'i-tabler-plus', params: { subject } }]
-      : [{ key: 'created', icon: 'i-tabler-plus', params: { subject, section: entry.payload.backlogSection } }]
+    if (dueDate) drafts.push({ key: 'dueSet', icon: 'i-tabler-calendar', params: { subject, toDate: dueDate } })
+    return drafts
   }
 
   if (entry.type === 'card.moved') {
@@ -66,6 +71,9 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
   if (entry.type === 'card.updated') {
     const { changes, previous } = entry.payload
     const drafts: Draft[] = []
+    if (changes.dueDate !== undefined) {
+      drafts.push({ key: 'dueChanged', icon: 'i-tabler-calendar', params: { subject, fromDate: previous?.dueDate ?? 'none', toDate: changes.dueDate ?? 'none' } })
+    }
     if (changes.priority !== undefined) {
       drafts.push({ key: 'priorityChanged', icon: 'i-tabler-pencil', params: { subject, fromPriority: previous?.priority ?? 'none', toPriority: changes.priority ?? 'none' } })
     }
@@ -99,6 +107,9 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
   if (action === 'moved') return [{ key: 'taskReordered', icon: 'i-tabler-arrows-sort', params: { task } }]
 
   const drafts: Draft[] = []
+  if (changes?.dueDate !== undefined) {
+    drafts.push({ key: 'taskDueChanged', icon: 'i-tabler-calendar', params: { task, fromDate: previous?.dueDate ?? 'none', toDate: changes.dueDate ?? 'none' } })
+  }
   if (changes?.priority !== undefined) {
     drafts.push({ key: 'taskPriorityChanged', icon: 'i-tabler-pencil', params: { task, fromPriority: previous?.priority ?? 'none', toPriority: changes.priority ?? 'none' } })
   }

@@ -49,6 +49,7 @@ export default defineEventHandler(async (event) => {
   return cardResponseSchema.parse({
     id: moved.id,
     key: moved.key,
+    dueDate: moved.dueDate,
     priority: moved.priority,
     issueKind: moved.issueKind,
     title: moved.title,

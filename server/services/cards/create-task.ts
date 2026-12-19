@@ -59,6 +59,7 @@ export async function createTask(
         type: 'task',
         parentCardId: parent.card.id,
         title: values.title,
+        dueDate: values.dueDate,
         priority: values.priority,
         ...allocation
       })
@@ -79,6 +80,7 @@ export async function createTask(
       payload: {
         key,
         parentCardId: parent.card.id,
+        ...(created.dueDate ? { dueDate: created.dueDate } : {}),
         ...(created.priority ? { priority: created.priority } : {}),
         title: created.title,
         description: created.description,

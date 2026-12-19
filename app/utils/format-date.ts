@@ -33,3 +33,9 @@ export function formatTime(iso: string, locale: string, timeZone?: string | null
 export function dayKey(iso: string, timeZone?: string | null) {
   return new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: resolveTimeZone(timeZone) }).format(new Date(iso))
 }
+
+/** Both dates are ISO calendar days. Comparing them directly avoids shifting the due date across zones. */
+export function dueDateState(date: string, today: string, done: boolean) {
+  if (date === today) return 'today'
+  return !done && date < today ? 'late' : 'on'
+}

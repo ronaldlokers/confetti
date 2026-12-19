@@ -31,6 +31,8 @@ describe('buildActivity', () => {
     expect(feed(event('card.created', { ...created, priority: 'urgent' }))[0]).toMatchObject({
       key: 'createdWithPriority', params: { toPriority: 'urgent' }
     })
+    expect(feed(event('card.created', { ...created, dueDate: '2028-02-29', priority: 'high' })).map(line => line.key))
+      .toEqual(['createdWithPriority', 'dueSet'])
     expect(feed(event('card.created', { ...created, type: 'epic' }))[0]?.key).toBe('createdEpic')
   })
 
