@@ -15,6 +15,7 @@ const { t } = useI18n()
 const projectStore = useProjectStore()
 const title = ref('')
 const open = ref(false)
+const dueOpen = ref(false)
 const priorityOpen = ref(false)
 const kindOpen = ref(false)
 const dueDate = ref<string | null>(null)
@@ -42,8 +43,8 @@ function cancel() {
 }
 
 function onFocusOut(event: FocusEvent) {
-  // Both menus are portalled outside the form.
-  if (kindOpen.value || priorityOpen.value || title.value.trim() || issueKind.value || priority.value || dueDate.value) return
+  // The menus and calendar are portalled outside the form.
+  if (dueOpen.value || kindOpen.value || priorityOpen.value || title.value.trim() || issueKind.value || priority.value || dueDate.value) return
   if (event.relatedTarget instanceof Node && (event.currentTarget as HTMLElement).contains(event.relatedTarget)) return
   cancel()
 }
@@ -130,6 +131,7 @@ async function create() {
         />
         <CardDuePicker
           v-model="dueDate"
+          v-model:open="dueOpen"
           :disabled="pending"
         />
         <span class="ms-1 hidden text-xs text-dimmed md:inline">{{ $t(issueKind || priority || dueDate ? 'cards.kind.chosen' : 'cards.kind.defaults') }}</span>

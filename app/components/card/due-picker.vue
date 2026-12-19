@@ -1,85 +1,68 @@
 <script setup lang="ts">
+import { parseDate } from '@internationalized/date'
+
 const props = defineProps<{ modelValue: string | null, disabled?: boolean, detail?: boolean, done?: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string | null] }>()
-const { locale } = useI18n()
-const editing = ref(false)
-const input = useTemplateRef('input')
+const open = defineModel<boolean>('open', { default: false })
+const { locale, t } = useI18n()
+const date = computed(() => props.modelValue ? parseDate(props.modelValue) : undefined)
+const label = computed(() => props.modelValue
+  ? formatDate(props.modelValue, locale.value, 'UTC')
+  : t(props.detail ? 'cards.due.set' : 'cards.due.label'))
 
-async function edit() {
-  editing.value = true
-  await nextTick()
-  input.value?.focus()
-}
-
-function onFocusOut(event: FocusEvent) {
-  if (!props.detail || !editing.value) return
-  if (event.relatedTarget instanceof Node && (event.currentTarget as HTMLElement).contains(event.relatedTarget)) return
-  save()
-}
-
-function clear() {
-  editing.value = false
-  emit('update:modelValue', null)
-}
-
-function save() {
-  const field = input.value
-  if (!field || !field.reportValidity()) return
-  editing.value = false
-  const value = field.value || null
+function select(value: string | null) {
+  open.value = false
   if (value !== props.modelValue) emit('update:modelValue', value)
 }
 </script>
 
 <template>
-  <div
-    class="flex flex-wrap items-center gap-1.5"
-    @focusout="onFocusOut"
-  >
-    <template v-if="detail && !editing">
+  <div class="flex flex-wrap items-center gap-1.5">
+    <UPopover v-model:open="open">
       <UButton
         color="neutral"
         variant="outline"
         size="sm"
         icon="i-tabler-calendar"
         :disabled="disabled"
-        :aria-label="modelValue ? $t('cards.due.change', { date: formatDate(modelValue, locale, 'UTC') }) : $t('cards.due.set')"
-        @click="edit"
+        :aria-label="modelValue ? $t('cards.due.change', { date: label }) : label"
       >
-        {{ modelValue ? formatDate(modelValue, locale, 'UTC') : $t('cards.due.set') }}
+        {{ label }}
       </UButton>
-      <CardDueDate
-        v-if="modelValue"
-        :date="modelValue"
-        :done="!!done"
-        detail
-      />
-    </template>
-    <template v-else>
-      <input
-        ref="input"
-        type="date"
-        min="0001-01-01"
-        max="9999-12-31"
-        class="h-7 rounded-md bg-default px-2 text-sm text-default ring ring-inset ring-accented focus-visible:outline-primary"
-        :aria-label="$t('cards.due.label')"
-        :value="modelValue ?? ''"
-        :disabled="disabled"
-        @change="!detail && save()"
-        @keydown.enter.stop.prevent="save"
-        @keydown.esc.stop="editing = false"
-      >
-      <UButton
-        v-if="detail && modelValue"
-        size="xs"
-        color="neutral"
-        variant="ghost"
-        :disabled="disabled"
-        @mousedown.prevent
-        @click="clear"
-      >
-        {{ $t('cards.due.clear') }}
-      </UButton>
-    </template>
+      <template #content>
+        <div
+          class="p-2"
+          data-due-calendar
+        >
+          <UCalendar
+            :model-value="date"
+            :week-starts-on="1"
+            weekday-format="short"
+            prev-month-icon="i-tabler-chevron-left"
+            next-month-icon="i-tabler-chevron-right"
+            prev-year-icon="i-tabler-chevrons-left"
+            next-year-icon="i-tabler-chevrons-right"
+            :disabled="disabled"
+            prevent-deselect
+            @update:model-value="select($event?.toString() ?? null)"
+          />
+          <UButton
+            v-if="modelValue"
+            color="neutral"
+            variant="ghost"
+            :disabled="disabled"
+            @click="select(null)"
+          >
+            {{ $t('cards.due.clear') }}
+          </UButton>
+        </div>
+      </template>
+    </UPopover>
+    <CardDueDate
+      v-if="detail && modelValue"
+      :date="modelValue"
+      :done="!!done"
+      detail
+    />
   </div>
 </template>
