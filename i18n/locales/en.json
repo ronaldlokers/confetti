@@ -432,7 +432,8 @@
         "prefix": "The {prefix} prefix stays reserved, so links and card keys keep working.",
         "cancel": "Cancel"
       },
-      "done": "Archived {name}",
+      "done": "Archived {prefix} {name}",
+      "undo": "Undo",
       "restored": "Restored {name}",
       "error": {
         "title": "Project not archived",
@@ -666,6 +667,7 @@
           "description": "1 issue in this epic is not done yet. It keeps its status and its link to the epic. | {count} issues in this epic are not done yet. They keep their status and their link to the epic."
         },
         "done": "Archived {key} {title}",
+        "undo": "Undo",
         "restored": "Restored {key} {title}",
         "error": {
           "title": "Card not archived",

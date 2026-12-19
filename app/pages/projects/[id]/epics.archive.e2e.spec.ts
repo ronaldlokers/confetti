@@ -62,6 +62,27 @@ describe('archiving and restoring epics', async () => {
     expect(await timeline.innerText()).toContain('archived this epic')
   })
 
+  test('the archive announcement offers keyboard Undo and preserves epic links', { timeout: 60_000 }, async () => {
+    const { page, projectId } = await seed()
+    const [epic] = await database.insert(card).values({ projectId, number: 1, rank: 1, title: 'Big goal', type: 'epic' }).returning()
+    await database.insert(card).values({ projectId, number: 2, rank: 2, title: 'Part one', epicId: epic!.id, status: 'done' })
+    await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
+
+    await page.getByRole('button', { name: `Archive ${prefix}-1`, exact: true }).click()
+    const announcement = page.locator('[role="alert"][aria-live]').filter({ hasText: `Archived ${prefix}-1 Big goal` })
+    await expect.poll(() => announcement.textContent()).toContain('Undo')
+    expect((await rowOf(projectId, 1)).archivedAt).toBeInstanceOf(Date)
+
+    const undo = page.getByRole('button', { name: 'Undo', exact: true })
+    await page.keyboard.press('F8')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
+    expect(await undo.evaluate(button => button === document.activeElement)).toBe(true)
+    await page.keyboard.press('Enter')
+    await expect.poll(async () => (await rowOf(projectId, 1)).archivedAt).toBeNull()
+    expect((await rowOf(projectId, 2)).epicId).toBe(epic!.id)
+  })
+
   test('the epics page hides archived epics until Show archived, and an archived epic is not offered to issues', { timeout: 60_000 }, async () => {
     const { page, projectId } = await seed()
     const [live, gone] = await database.insert(card).values([

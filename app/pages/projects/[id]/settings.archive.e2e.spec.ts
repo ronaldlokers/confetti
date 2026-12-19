@@ -1,4 +1,4 @@
-import { setupE2e } from '~~/test/e2e'
+import { setupE2e, themeColor } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
 
@@ -30,7 +30,12 @@ describe('archiving a project', { timeout: 120_000 }, async () => {
     await database.insert(card).values({ projectId, number: 1, rank: 1, title: 'Keep me', backlogSection: 'ready' })
     await page.goto(new URL(`/projects/${projectId}/settings`, page.url()).href, { waitUntil: 'hydration' })
 
-    await page.locator('[data-project-archive-open]').click()
+    const archive = page.locator('[data-project-archive-open]')
+    const background = () => archive.evaluate(button => getComputedStyle(button).backgroundColor)
+    await archive.hover()
+    expect(await archive.evaluate(button => getComputedStyle(button).cursor)).toBe('pointer')
+    await expect.poll(background).toBe(await themeColor(page, '--cf-tint'))
+    await archive.click()
     await page.getByRole('dialog').getByText('Archive Confetti?').waitFor()
     expect(await archivedAt(projectId)).toBeNull()
     await page.locator('[data-confirm-project-archive]').click()
@@ -54,9 +59,10 @@ describe('archiving a project', { timeout: 120_000 }, async () => {
     await page.goto(new URL('/', page.url()).href, { waitUntil: 'hydration' })
     expect(await page.locator(`[data-project="${prefix}"]`).count()).toBe(0)
     await page.locator('[data-show-archived]').click()
-    await page.locator(`[data-archived-projects] [data-project="${prefix}"]`).waitFor()
-    await page.locator('[data-restore-project]').click()
-    await waitForIdle(page)
+    const archivedRow = page.locator(`[data-archived-projects] [data-project="${prefix}"]`)
+    await archivedRow.waitFor()
+    await archivedRow.locator('[data-restore-project]').click()
+    await archivedRow.waitFor({ state: 'detached' })
     await page.locator(`[data-project="${prefix}"]`).waitFor()
     expect(await archivedAt(projectId)).toBeNull()
     expect(await page.locator('[data-show-archived]').count()).toBe(0)
@@ -72,7 +78,25 @@ describe('archiving a project', { timeout: 120_000 }, async () => {
     await page.goto(new URL(`/projects/${projectId}/settings`, page.url()).href, { waitUntil: 'hydration' })
 
     await page.getByText('Complete Sprint 12 before you archive this project.').waitFor()
-    expect(await page.locator('[data-project-archive-open]').isDisabled()).toBe(true)
+    const archive = page.locator('[data-project-archive-open]')
+    expect(await archive.isDisabled()).toBe(true)
+    expect(await archive.evaluate(button => getComputedStyle(button).cursor)).toBe('not-allowed')
     expect(await archivedAt(projectId)).toBeNull()
+  })
+
+  test('Undo in the archive toast restores the project', async () => {
+    const { page, projectId } = await seedCardPage(created => (rows = created), { prefix: uniquePrefix() })
+    await page.goto(new URL(`/projects/${projectId}/settings`, page.url()).href, { waitUntil: 'hydration' })
+
+    await page.locator('[data-project-archive-open]').click()
+    await page.locator('[data-confirm-project-archive]').click()
+    await page.locator('[data-project-archived]').waitFor()
+    expect(await archivedAt(projectId)).not.toBeNull()
+
+    const undo = page.getByRole('button', { name: 'Undo' })
+    await expect.poll(() => undo.count()).toBe(1)
+    await undo.click()
+    await expect.poll(() => archivedAt(projectId)).toBeNull()
+    await page.locator('[data-project-archived]').waitFor({ state: 'detached' })
   })
 })
