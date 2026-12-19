@@ -15,7 +15,9 @@ Confetti is an open source project-management application for small teams and so
 - **An ordered backlog.** Cards sit in sections you add, rename and reorder, starting with Inbox, Refined and Ready. Drag them or move them with the keyboard, and search as you type.
 - **Kanban or sprints.** Let one section feed the board, or plan sprints, start one at a time and choose where unfinished work goes when a sprint completes.
 - **A focused board.** To Do, In Progress and Done, for the cards that are in play right now.
-- **Cards that hold the work.** Markdown descriptions, ordered tasks, epics that group issues, and an activity timeline of everything that happened to a card.
+- **Cards that hold the work.** Markdown descriptions, ordered tasks, epics that group issues, and a timeline that shows comments and activity together, newest first. Edit or delete your comments and react with emoji.
+- **Editor shortcuts.** Type `#` in a description or comment to link an issue or epic. Type `:` followed by a name to find an emoji.
+- **Archiving.** Archive an issue with its tasks, an epic without moving its issues, or a project with no active sprint. Choose **Undo** within six seconds or restore it later from the backlog’s **Archived** filter or **Show archived** on the epics or projects page.
 - **Labels, filters and sorting.** Colour-coded project labels on the card page and the board. Filter the backlog and the board by label, and the backlog also by epic and status; sort the backlog by key, status or most recently updated. Filters and sort live in the URL, so a view can be bookmarked or shared.
 - **Keyboard first.** Shortcuts for the common actions, visible focus everywhere, and light and dark themes that meet WCAG 2.2 AA contrast.
 - **A REST API.** Personal access tokens scoped to read or write per project, with stable JSON errors.
@@ -35,14 +37,13 @@ The screenshots follow your GitHub theme: switch between light and dark to see b
 
 ## Known limitations
 
-V1 is usable on its own, but these are not part of it yet. None of them puts your data at risk; most are planned on [the roadmap](docs/roadmap.md).
+See the [roadmap](docs/roadmap.md) for planned improvements.
 
 - **Projects belong to one person.** There are no project members, roles or invite links, so you cannot share a project with someone else. Each person who registers gets their own private projects.
 - **No password reset or change.** Confetti sends no email. Someone who forgets their password cannot reset it, and a signed-in person cannot change it; sign in with OpenID Connect if your team needs recovery through its identity provider.
 - **No administrator.** Registration is open or closed for everyone through `CONFETTI_ALLOW_REGISTRATION`; there is no administrator role, user list or way to remove an account from the web UI.
 - **Fixed statuses.** The board always has To Do, In Progress and Done.
-- **No comments.** A card has a description, tasks and an activity timeline, but no discussion.
-- **Deleting is permanent.** A deleted card or epic cannot be restored or undone; restore a [backup](#back-up-and-restore) if you delete one by mistake. Archive an issue instead to keep it out of the way: the backlog's Archived filter lists it, and you can restore it. Epics and projects cannot be archived yet, and projects cannot be deleted.
+- **Deleting is permanent.** Only archiving offers Undo. Recovering a deleted issue or epic requires a [backup](#back-up-and-restore). Projects cannot be deleted.
 - **Pages do not update live.** Changes from another tab or through the API show up when you reload the page.
 - **Large backlogs load at once.** The backlog is not paginated, so a project with thousands of cards loads slowly.
 - **Text-only descriptions.** Markdown descriptions cannot hold images.
@@ -86,6 +87,8 @@ The database starts first; Confetti waits until it is healthy, applies its migra
 By default anyone who can open Confetti can create an account. Once your own account exists, set `CONFETTI_ALLOW_REGISTRATION=false` and restart: the server then refuses new accounts through every sign-in method, including a first OpenID Connect sign-in, while existing people still log in. The register page says registration is closed, and the login page no longer links to it. On an empty installation the first account can still be created, so you can set it before the first start. To add someone later, turn registration on for as long as they need to register.
 
 ### Upgrade
+
+For v1.2.0, set `CONFETTI_VERSION=1.2.0`. The upgrade from v1.1.0 adds comment and reaction tables and archive timestamps for cards and projects. It requires no new configuration.
 
 Change `CONFETTI_VERSION` in `.env` and run `docker compose up -d`. The new version migrates the database on start. Read the release notes first; back up before a major version.
 

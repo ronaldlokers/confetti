@@ -15,15 +15,15 @@ Work through this list before tagging a release. Most checks run in CI on every 
 
 ## Tagging
 
-1. Tag the release on `main` with a semantic version and push the tag:
+1. Create an annotated tag on the verified green `main` commit and push it. Substitute the release version throughout:
 
    ```sh
    git switch main && git pull --ff-only
-   git tag v1.0.0
-   git push origin v1.0.0
+   git tag -a v1.2.0 -m "Release v1.2.0"
+   git push origin v1.2.0
    ```
 
-2. The `release` workflow builds the image for amd64 and arm64, pushes it to `ghcr.io/ronaldlokers/confetti` as `1.0.0`, `1.0` and `latest`, and creates a GitHub release with generated notes.
+2. The `release` workflow builds the image for amd64 and arm64, pushes it to `ghcr.io/ronaldlokers/confetti` as `1.2.0`, `1.2` and `latest`, and creates a GitHub release with generated notes.
 
 ## After tagging
 

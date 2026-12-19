@@ -40,13 +40,13 @@ The work is tracked on the production board at https://confetti.ronaldlokers.nl,
 - **"go"**: the PR for the current card is open. Wait for CI, `gh pr merge N --squash` once green (pass `--subject`/`--body` without attribution), set the card and its tasks to `done`, then stop and tell the owner to start a fresh session and say `next`. Do not start another card.
 - Before building a card, ask the owner questions until you are sure what to build: scope, behaviour, edge cases, anything the card leaves open. Do not guess. When the work is done, ask whether the owner still has questions for you.
 - One session per card. Ask before completing or starting a sprint.
-- Release tags are annotated: `git tag -m`.
+- Follow the [release checklist](docs/release-checklist.md). Release tags are annotated with `git tag -m`.
 
 ## UI rules
 
 - Read the matching page on the mockup canvas before writing UI (claude-artifacts artifact `3f08c965-c7eb-4e9d-b2b8-2fc88ad85a6e`, files `project/<Page>.dc.html`; navigation is a left sidebar). If you cannot read it, ask the owner. Match layout, copy and keycaps; solid buttons use `UKbd variant="onPrimary"`.
 - Any Markdown input (descriptions, comments) uses the WYSIWYG `CardDescriptionEditor`, never a plain textarea.
-- The card timeline is newest first, comment box on top.
+- The card timeline shows comments and activity newest first, with the comment box on top. Preserve the `#` reference and `:` emoji pickers when editing Markdown.
 - Icons are Tabler (`i-tabler-*`), never `i-lucide-*`. Check the name in `node_modules/@iconify-json/tabler/icons.json`.
 
 ## E2E rules
