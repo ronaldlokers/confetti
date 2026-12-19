@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CardSummaryResponse } from '#shared/contracts/card'
-import { CARD_STATUSES, type CardStatus } from '#shared/constants/card'
+import { CARD_STATUSES, type CardPriority, type CardStatus } from '#shared/constants/card'
 import { useProjectStore } from '~/stores/project'
 
 const props = defineProps<{
@@ -15,6 +15,7 @@ const { t } = useI18n()
 const route = useRoute()
 const toast = useToast()
 const store = useProjectStore()
+const priority = ref<CardPriority>(null)
 const title = ref('')
 const editingKey = ref<string>()
 const editingTitle = ref('')
@@ -53,7 +54,8 @@ async function create() {
   if (!value || pending.value || moving.value) return
   pending.value = true
   try {
-    await store.createTask(props.parentCardKey, value)
+    await store.createTask(props.parentCardKey, value, priority.value)
+    priority.value = null
     title.value = ''
     adding.value = false
   } catch {
@@ -292,6 +294,11 @@ async function remove(task: CardSummaryResponse) {
           class="shrink-0 rounded text-xs font-medium tabular-nums text-dimmed hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
           data-task-key
         >{{ task.key }}</NuxtLink>
+        <CardPriorityIcon
+          v-if="task.priority"
+          :priority="task.priority"
+          named
+        />
         <UInput
           v-if="editingKey === task.key"
           v-model="editingTitle"
@@ -359,6 +366,11 @@ async function remove(task: CardSummaryResponse) {
             :aria-label="$t('cards.detail.tasks.placeholder')"
             @keydown.esc.prevent="adding = false"
           >
+          <CardPriorityPicker
+            v-model="priority"
+            compact
+            :disabled="pending"
+          />
           <UButton
             type="submit"
             size="xs"

@@ -183,6 +183,13 @@
       "when": 1797685305699,
       "tag": "0025_curved_franklin_storm",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797687615462,
+      "tag": "0026_open_giant_man",
+      "breakpoints": true
     }
   ]
 }

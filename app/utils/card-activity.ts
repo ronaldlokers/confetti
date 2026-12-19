@@ -45,6 +45,9 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
   const entry = parsed.data
 
   if (entry.type === 'card.created') {
+    if (entry.payload.priority) {
+      return [{ key: 'createdWithPriority', icon: 'i-tabler-plus', params: { subject, section: entry.payload.backlogSection, toPriority: entry.payload.priority } }]
+    }
     return entry.payload.type === 'epic'
       ? [{ key: 'createdEpic', icon: 'i-tabler-plus', params: { subject } }]
       : [{ key: 'created', icon: 'i-tabler-plus', params: { subject, section: entry.payload.backlogSection } }]
@@ -63,6 +66,9 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
   if (entry.type === 'card.updated') {
     const { changes, previous } = entry.payload
     const drafts: Draft[] = []
+    if (changes.priority !== undefined) {
+      drafts.push({ key: 'priorityChanged', icon: 'i-tabler-pencil', params: { subject, fromPriority: previous?.priority ?? 'none', toPriority: changes.priority ?? 'none' } })
+    }
     if (changes.issueKind !== undefined) {
       drafts.push({ key: 'kindChanged', icon: 'i-tabler-pencil', params: { subject, fromKind: previous?.issueKind ?? 'unspecified', toKind: changes.issueKind ?? 'unspecified' } })
     }
@@ -93,6 +99,9 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
   if (action === 'moved') return [{ key: 'taskReordered', icon: 'i-tabler-arrows-sort', params: { task } }]
 
   const drafts: Draft[] = []
+  if (changes?.priority !== undefined) {
+    drafts.push({ key: 'taskPriorityChanged', icon: 'i-tabler-pencil', params: { task, fromPriority: previous?.priority ?? 'none', toPriority: changes.priority ?? 'none' } })
+  }
   if (changes?.title !== undefined) drafts.push({ key: 'taskRenamed', icon: 'i-tabler-pencil', params: { task: taskKey, title: changes.title } })
   if (changes?.description !== undefined) drafts.push({ key: 'taskDescriptionChanged', icon: 'i-tabler-pencil', params: { task } })
   if (changes?.status !== undefined) {

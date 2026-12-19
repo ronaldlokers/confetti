@@ -411,6 +411,16 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
         </template>
         <template v-if="currentCard.type !== 'epic'">
           <dt class="text-dimmed">
+            {{ $t('cards.priority.label') }}
+          </dt>
+          <dd>
+            <CardPriorityPicker
+              :model-value="currentCard.priority ?? null"
+              :disabled="archived || updating"
+              @update:model-value="updateCard({ priority: $event })"
+            />
+          </dd>
+          <dt class="text-dimmed">
             <template v-if="panel">
               {{ $t('cards.detail.sectionLabel') }}
             </template>

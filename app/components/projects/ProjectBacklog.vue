@@ -814,6 +814,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                               >
                                 {{ row.original.title }}
                               </a>
+                              <CardPriorityIcon
+                                v-if="row.original.priority"
+                                :priority="row.original.priority"
+                                named
+                              />
                             </div>
                           </div>
                         </div>

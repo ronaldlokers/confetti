@@ -188,7 +188,7 @@ describe('card details', async () => {
 
     await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
     await page.locator('[data-card-fields]').waitFor()
-    expect((await labels()).map(label => label.trim())).toEqual(['Status', 'Kind', 'Backlog section', 'Epic', 'Labels', 'Created', 'Updated'])
+    expect((await labels()).map(label => label.trim())).toEqual(['Status', 'Kind', 'Priority', 'Backlog section', 'Epic', 'Labels', 'Created', 'Updated'])
     await expect.poll(() => page.locator('[data-card-type]').textContent()).toBe('Issue')
     await expect.poll(() => page.locator('[data-card-fields] time').count()).toBe(2)
     expect(await page.locator('select').count()).toBe(0)
@@ -225,9 +225,14 @@ describe('card details', async () => {
     expect(await tasks.locator('ol').evaluate(el => getComputedStyle(el).borderTopLeftRadius)).toBe('12px')
 
     await tasks.getByRole('button', { name: 'Add subtask' }).click()
+    await tasks.getByRole('button', { name: 'Priority' }).click()
+    const medium = page.getByRole('menuitemradio', { name: 'Medium' })
+    await medium.click()
+    await medium.waitFor({ state: 'detached' })
     await tasks.getByPlaceholder('Add a task').fill('Brand new task')
     await tasks.getByPlaceholder('Add a task').press('Enter')
     await expect.poll(() => tasks.getByText('Brand new task', { exact: true }).isVisible()).toBe(true)
+    await tasks.getByRole('img', { name: 'Priority: Medium' }).waitFor()
     await expect.poll(() => tasks.getByText('1 of 3', { exact: true }).isVisible()).toBe(true)
 
     // Empty description: the dashed box opens the editor.

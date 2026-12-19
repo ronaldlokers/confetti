@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { IssueKind } from '#shared/constants/card'
+import type { CardPriority, IssueKind } from '#shared/constants/card'
 import type { CardSummaryResponse } from '#shared/contracts/card'
 import { useProjectStore } from '~/stores/project'
 
@@ -27,6 +27,7 @@ const completion = computed(() => props.issues.length ? completed.value / props.
 const adding = ref(false)
 const query = ref('')
 const active = ref(-1)
+const priority = ref<CardPriority>(null)
 const issueKind = ref<IssueKind>(null)
 const pending = ref(false)
 const input = ref<HTMLInputElement>()
@@ -52,6 +53,7 @@ watch(query, () => {
 watch(adding, async (open) => {
   if (!open) {
     issueKind.value = null
+    priority.value = null
     query.value = ''
     active.value = -1
     return
@@ -107,8 +109,15 @@ async function create() {
   if (pending.value || !title.value) return
   pending.value = true
   try {
-    await store.createCard(props.projectId, title.value, 'inbox', props.epicKey, issueKind.value)
+    await store.createCard(props.projectId, {
+      title: title.value,
+      backlogSection: 'inbox',
+      epicKey: props.epicKey,
+      issueKind: issueKind.value,
+      priority: priority.value
+    })
     issueKind.value = null
+    priority.value = null
     query.value = ''
   } catch {
     showError('create')
@@ -224,10 +233,15 @@ function onKeydown(event: KeyboardEvent) {
                 @keydown="onKeydown"
               >
             </div>
-            <div class="flex items-center justify-between gap-2 px-2 py-1 text-xs text-muted">
+            <div class="flex flex-wrap items-center gap-2 px-2 py-1 text-xs text-muted">
               {{ $t('cards.kind.newIssue') }}
               <CardKindPicker
                 v-model="issueKind"
+                compact
+                :disabled="pending"
+              />
+              <CardPriorityPicker
+                v-model="priority"
                 compact
                 :disabled="pending"
               />

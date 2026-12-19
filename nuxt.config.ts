@@ -65,7 +65,10 @@ export default defineNuxtConfig({
 
   icon: {
     clientBundle: {
-      icons: ['tabler:circle-dashed', 'tabler:bookmark', 'tabler:bug', 'tabler:check']
+      icons: [
+        'tabler:circle-dashed', 'tabler:bookmark', 'tabler:bug', 'tabler:check',
+        'tabler:minus', 'tabler:chevrons-down', 'tabler:chevron-down', 'tabler:chevron-up', 'tabler:chevrons-up'
+      ]
     }
   }
 })

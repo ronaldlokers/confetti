@@ -2,7 +2,7 @@
 import type { Form, FormSubmitEvent } from '@nuxt/ui'
 import { z } from 'zod'
 
-import { issueKindSchema } from '#shared/contracts/card'
+import { issueKindSchema, prioritySchema } from '#shared/contracts/card'
 import type { CardResponse } from '#shared/contracts/card'
 
 const props = defineProps<{
@@ -19,6 +19,7 @@ const { t } = useI18n()
 const toast = useToast()
 
 const schema = z.object({
+  priority: prioritySchema,
   issueKind: issueKindSchema,
   title: z
     .string()
@@ -33,6 +34,7 @@ const schema = z.object({
 type Schema = z.output<typeof schema>
 
 const state = reactive<Schema>({
+  priority: null,
   issueKind: null,
   title: '',
   description: ''
@@ -42,9 +44,10 @@ const form = useTemplateRef<Form<typeof schema>>('form')
 const discardOpen = ref(false)
 const pending = ref(false)
 const error = ref('')
-const dirty = computed(() => state.issueKind !== null || state.title.length > 0 || state.description.length > 0)
+const dirty = computed(() => state.priority !== null || state.issueKind !== null || state.title.length > 0 || state.description.length > 0)
 
 function resetForm() {
+  state.priority = null
   state.issueKind = null
   state.title = ''
   state.description = ''
@@ -158,12 +161,21 @@ async function createCard(event: FormSubmitEvent<Schema>) {
           />
         </UFormField>
 
-        <UFormField :label="$t('cards.kind.label')">
-          <CardKindPicker
-            v-model="state.issueKind"
-            :disabled="pending"
-          />
-        </UFormField>
+        <div class="flex flex-wrap gap-5">
+          <UFormField :label="$t('cards.kind.label')">
+            <CardKindPicker
+              v-model="state.issueKind"
+              :disabled="pending"
+            />
+          </UFormField>
+
+          <UFormField :label="$t('cards.priority.label')">
+            <CardPriorityPicker
+              v-model="state.priority"
+              :disabled="pending"
+            />
+          </UFormField>
+        </div>
 
         <UFormField name="description">
           <template #label>

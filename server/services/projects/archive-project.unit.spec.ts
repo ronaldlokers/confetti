@@ -64,17 +64,22 @@ test('archives and restores a project, one event each, and repeating does nothin
   await inRollbackTransaction(async (transaction) => {
     const { ownerId, projectId } = await seed(transaction)
 
+    const eventTypes = async () => (await events(transaction, projectId)).map(({ type }) => type).sort()
+
     await expect(setProjectArchived(transaction as never, ownerId, projectId, true)).resolves.toBe(true)
+    expect(await eventTypes()).toEqual(['project.archived'])
     await expect(setProjectArchived(transaction as never, ownerId, projectId, true)).resolves.toBe(true)
     const [archived] = await transaction.select().from(project).where(eq(project.id, projectId))
     expect(archived!.archivedAt).toBeInstanceOf(Date)
+    expect(await eventTypes()).toEqual(['project.archived'])
 
     await expect(setProjectArchived(transaction as never, ownerId, projectId, false)).resolves.toBe(true)
+    expect(await eventTypes()).toEqual(['project.archived', 'project.restored'])
     await expect(setProjectArchived(transaction as never, ownerId, projectId, false)).resolves.toBe(true)
     const [restored] = await transaction.select().from(project).where(eq(project.id, projectId))
     expect(restored!.archivedAt).toBeNull()
 
-    expect((await events(transaction, projectId)).map(({ type }) => type)).toEqual(['project.archived', 'project.restored'])
+    expect(await eventTypes()).toEqual(['project.archived', 'project.restored'])
   })
 })
 

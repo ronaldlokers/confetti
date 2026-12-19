@@ -1,0 +1,2 @@
+ALTER TABLE "card" ADD COLUMN "priority" varchar(10);--> statement-breakpoint
+ALTER TABLE "card" ADD CONSTRAINT "card_priority_check" CHECK ("card"."priority" IS NULL OR ("card"."type" IN ('issue', 'task') AND "card"."priority" IN ('low', 'medium', 'high', 'urgent')));

@@ -2,6 +2,9 @@ export const CARD_STATUSES = ['todo', 'in_progress', 'done'] as const
 
 export type CardStatus = (typeof CARD_STATUSES)[number]
 
+export const CARD_PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const
+export type CardPriority = (typeof CARD_PRIORITIES)[number] | null
+
 export const ISSUE_KINDS = ['story', 'bug'] as const
 export type IssueKind = (typeof ISSUE_KINDS)[number] | null
 

@@ -1,12 +1,13 @@
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 
-import { DEFAULT_BOARD_SECTION_KEY, type CardStatus, type IssueKind } from '#shared/constants/card'
+import { DEFAULT_BOARD_SECTION_KEY, type CardPriority, type CardStatus } from '#shared/constants/card'
 import type {
   BoardDoneFilter,
   CardDetailResponse,
   CardResponse,
   CardSummaryResponse,
+  CreateCardInput,
   MoveCardInput,
   UpdateCardInput
 } from '#shared/contracts/card'
@@ -174,6 +175,7 @@ export const useProjectStore = defineStore('project', () => {
       id: card.id,
       key: card.key,
       type: card.type,
+      priority: card.priority,
       issueKind: card.issueKind,
       parentCardId: card.parentCardId,
       parentCardKey: card.parentCardKey,
@@ -579,16 +581,14 @@ export const useProjectStore = defineStore('project', () => {
 
   async function createCard(
     nextProjectId: string,
-    title: string,
-    backlogSection: string,
-    epicKey?: string,
-    issueKind: IssueKind = null
+    input: Pick<CreateCardInput, 'title' | 'backlogSection' | 'epicKey' | 'issueKind' | 'priority'>
   ) {
+    const { epicKey } = input
     cancelRequest()
     reset(nextProjectId)
     const card = await apiFetch<CardResponse>(`/api/v1/projects/${nextProjectId}/cards`, {
       method: 'POST',
-      body: { title, backlogSection, issueKind, ...(epicKey ? { epicKey } : {}) }
+      body: input
     })
     upsertCard(card)
     if (epicKey) {
@@ -764,10 +764,10 @@ export const useProjectStore = defineStore('project', () => {
       : card)
   }
 
-  async function createTask(parentKey: string, title: string) {
+  async function createTask(parentKey: string, title: string, priority: CardPriority = null) {
     const task = await apiFetch<CardResponse>(`/api/v1/cards/${encodeURIComponent(parentKey)}/tasks`, {
       method: 'POST',
-      body: { title }
+      body: { title, priority }
     })
     const parent = details.value[parentKey]
     if (parent) setParentTasks(parentKey, parent, [...parent.tasks, task])

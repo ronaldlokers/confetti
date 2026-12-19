@@ -20,6 +20,7 @@ export default defineEventHandler(async (event) => {
       key: task.key,
       type: task.type,
       parentCardId: task.parentCardId,
+      priority: task.priority,
       title: task.title,
       description: task.description,
       backlogSection: task.backlogSection,
