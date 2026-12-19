@@ -16,7 +16,13 @@ Issues, epics and projects can be archived and restored. Undo is available for s
 
 ## After V1 — Organize expansion
 
-Planned additions include configurable statuses, planning fields, structured card relationships, multiple saved boards and reusable board templates.
+### Custom fields MVP (CF-564)
+
+Track job applications using existing issues. The [scope and design decisions](custom-fields.md) cover project field settings, issue values, REST access, activity history and selected values on board cards.
+
+### Follow-up work
+
+Prioritise configurable statuses, date reminders, custom field filtering and a table view. Later work includes custom card types, structured relationships, multiple saved boards, calendar and timeline views, a personal Today page and reusable project templates. Explore dashboards, automations, calculated fields and custom terminology separately.
 
 This expansion also brings cross-project transfers with historical key aliases, a broader REST API, OpenAPI documentation, persistent idempotency and MCP access to the same application services. Self-hosting hardening, administrator bootstrap, MFA and recovery follow when their operational cost is justified.
 

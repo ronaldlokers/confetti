@@ -12,6 +12,8 @@ The product's tagline is **Bring order to the party.**
 
 Confetti helps people organise work without turning project management into a job of its own.
 
+See [custom fields and future workflow decisions](custom-fields.md) for the planned extension to this model.
+
 ### Core model
 
 This describes the intended product model. The current scope is listed below.
