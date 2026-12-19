@@ -5,10 +5,10 @@ const props = defineProps<{ priority?: CardPriority, named?: boolean }>()
 const { t } = useI18n()
 const icons = {
   none: { name: 'i-tabler-minus', color: 'text-muted' },
-  low: { name: 'i-tabler-antenna-bars-3', color: 'text-dimmed' },
-  medium: { name: 'i-tabler-antenna-bars-4', color: 'text-muted' },
-  high: { name: 'i-tabler-antenna-bars-5', color: 'text-warning' },
-  urgent: { name: 'i-tabler-alert-square-filled', color: 'text-error' }
+  low: { name: 'i-tabler-chevrons-down', color: 'text-dimmed' },
+  medium: { name: 'i-tabler-chevron-down', color: 'text-muted' },
+  high: { name: 'i-tabler-chevron-up', color: 'text-warning' },
+  urgent: { name: 'i-tabler-chevrons-up', color: 'text-error' }
 }
 const value = computed(() => props.priority ?? 'none')
 const label = computed(() => props.named ? t('cards.priority.current', { selection: t(`cards.priority.${value.value}`) }) : undefined)
