@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { dayKey, formatDate, formatTime, resolveTimeZone } from './format-date'
+import { dayKey, dueDateState, formatDate, formatTime, resolveTimeZone } from './format-date'
 
 afterEach(() => vi.useRealTimers())
 
@@ -59,4 +59,15 @@ describe('resolveTimeZone', () => {
     expect(resolveTimeZone('+01:00')).toBe('UTC')
     expect(resolveTimeZone('-05:00')).toBe('UTC')
   })
+})
+
+test('a due date expires at local midnight and completed cards never become overdue', () => {
+  const instant = '2026-03-09T07:00:00Z'
+  const due = '2026-03-08'
+  const zone = 'America/Los_Angeles'
+  expect(dueDateState(due, dayKey('2026-03-09T06:59:59Z', zone), false)).toBe('today')
+  expect(dueDateState(due, dayKey(instant, zone), false)).toBe('late')
+  expect(dueDateState(due, dayKey(instant, zone), true)).toBe('on')
+  expect(dueDateState(due, dayKey(instant, 'Pacific/Honolulu'), false)).toBe('today')
+  expect(dueDateState('2026-03-10', dayKey(instant, zone), false)).toBe('on')
 })

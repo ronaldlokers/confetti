@@ -473,6 +473,11 @@ void store.loadBoard(props.projectId).catch(() => undefined)
                 :labels="card.labels"
                 data-board-card-labels
               />
+              <CardDueDate
+                v-if="card.dueDate"
+                :date="card.dueDate"
+                :done="card.status === 'done'"
+              />
               <CardEpicLabel
                 v-if="card.epic"
                 :epic="card.epic"

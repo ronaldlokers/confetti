@@ -9,6 +9,7 @@ export const cardDescriptionSchema = z.string().max(10_000)
 // A section key of the project: inbox, refined, ready or a uuid; the services check it exists in the project.
 const cardBacklogSectionSchema = z.string().min(1).max(36)
 export const cardStatusSchema = z.enum(CARD_STATUSES)
+export const dueDateSchema = z.iso.date().refine(value => !value.startsWith('0000')).nullable()
 export const prioritySchema = z.enum(CARD_PRIORITIES).nullable()
 export const issueKindSchema = z.enum(ISSUE_KINDS).nullable()
 export const cardTypeSchema = z.enum(CARD_TYPES)
@@ -21,6 +22,7 @@ export const cardKeySchema = z.string().refine((value) => {
 })
 
 export const createEpicSchema = z.strictObject({
+  dueDate: dueDateSchema.optional(),
   title: cardTitleSchema,
   description: cardDescriptionSchema
     .nullable()
@@ -40,6 +42,7 @@ export const updateCardEpicSchema = z.strictObject({
 })
 
 export const createTaskSchema = z.strictObject({
+  dueDate: dueDateSchema.optional(),
   priority: prioritySchema.optional(),
   title: cardTitleSchema
 })
@@ -77,6 +80,7 @@ export const moveCardSchema = z.strictObject({
 })
 
 export const updateCardSchema = z.strictObject({
+  dueDate: dueDateSchema.optional(),
   priority: prioritySchema.optional(),
   issueKind: issueKindSchema.optional(),
   title: cardTitleSchema.optional(),
@@ -94,6 +98,7 @@ export const moveBacklogCardsSchema = z.strictObject({
 })
 
 export const cardResponseSchema = z.object({
+  dueDate: dueDateSchema.optional(),
   id: z.uuid(),
   key: cardKeySchema,
   type: cardTypeSchema.default('issue'),

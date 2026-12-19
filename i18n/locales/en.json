@@ -454,6 +454,17 @@
     }
   },
   "cards": {
+    "due": {
+      "label": "Due date",
+      "set": "Set due date",
+      "change": "Due date: {date}",
+      "clear": "Clear due date",
+      "overdue": "Overdue",
+      "late": "Overdue · {date}",
+      "today": "Due today",
+      "on": "Due {date}",
+      "none": "None"
+    },
     "priority": {
       "label": "Priority",
       "clear": "Clear priority",
@@ -773,6 +784,9 @@
       "createdEpic": "created {subject}",
       "titleChanged": "renamed {subject} to “{title}”",
       "createdWithPriority": "created {subject} in {section} with {toPriority} priority",
+      "dueSet": "set the due date of {subject} to {toDate}",
+      "dueChanged": "changed the due date of {subject} from {fromDate} to {toDate}",
+      "taskDueChanged": "changed the due date of task {task} from {fromDate} to {toDate}",
       "priorityChanged": "changed the priority of {subject} from {fromPriority} to {toPriority}",
       "taskPriorityChanged": "changed the priority of task {task} from {fromPriority} to {toPriority}",
       "kindChanged": "changed the kind of {subject} from {fromKind} to {toKind}",

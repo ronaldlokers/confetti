@@ -175,6 +175,7 @@ export const useProjectStore = defineStore('project', () => {
       id: card.id,
       key: card.key,
       type: card.type,
+      dueDate: card.dueDate,
       priority: card.priority,
       issueKind: card.issueKind,
       parentCardId: card.parentCardId,
@@ -581,7 +582,7 @@ export const useProjectStore = defineStore('project', () => {
 
   async function createCard(
     nextProjectId: string,
-    input: Pick<CreateCardInput, 'title' | 'backlogSection' | 'epicKey' | 'issueKind' | 'priority'>
+    input: Pick<CreateCardInput, 'title' | 'backlogSection' | 'epicKey' | 'issueKind' | 'priority' | 'dueDate'>
   ) {
     const { epicKey } = input
     cancelRequest()
@@ -764,10 +765,10 @@ export const useProjectStore = defineStore('project', () => {
       : card)
   }
 
-  async function createTask(parentKey: string, title: string, priority: CardPriority = null) {
+  async function createTask(parentKey: string, title: string, priority: CardPriority = null, dueDate: string | null = null) {
     const task = await apiFetch<CardResponse>(`/api/v1/cards/${encodeURIComponent(parentKey)}/tasks`, {
       method: 'POST',
-      body: { title, priority }
+      body: { title, priority, dueDate }
     })
     const parent = details.value[parentKey]
     if (parent) setParentTasks(parentKey, parent, [...parent.tasks, task])

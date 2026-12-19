@@ -15,7 +15,7 @@ const props = defineProps<{
   time: string
 }>()
 const slots = useSlots()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const projectStore = useProjectStore()
 
 const statuses = ['fromStatus', 'toStatus'] as const
@@ -29,6 +29,10 @@ const plain = computed(() => {
   }
   for (const key of ['fromPriority', 'toPriority']) {
     if (props.params[key]) named[key] = t(`cards.priority.${props.params[key]}`)
+  }
+  for (const key of ['fromDate', 'toDate']) {
+    const date = props.params[key]
+    if (typeof date === 'string') named[key] = date === 'none' ? t('cards.due.none') : formatDate(date, locale.value, 'UTC')
   }
   if (props.params.subject) named.subject = t(`cards.activity.subject.${props.params.subject}`)
   if (props.params.section) named.section = projectStore.sectionName(String(props.params.section))

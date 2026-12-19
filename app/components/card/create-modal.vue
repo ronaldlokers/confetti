@@ -2,7 +2,7 @@
 import type { Form, FormSubmitEvent } from '@nuxt/ui'
 import { z } from 'zod'
 
-import { issueKindSchema, prioritySchema } from '#shared/contracts/card'
+import { dueDateSchema, issueKindSchema, prioritySchema } from '#shared/contracts/card'
 import type { CardResponse } from '#shared/contracts/card'
 
 const props = defineProps<{
@@ -19,6 +19,7 @@ const { t } = useI18n()
 const toast = useToast()
 
 const schema = z.object({
+  dueDate: dueDateSchema,
   priority: prioritySchema,
   issueKind: issueKindSchema,
   title: z
@@ -34,6 +35,7 @@ const schema = z.object({
 type Schema = z.output<typeof schema>
 
 const state = reactive<Schema>({
+  dueDate: null,
   priority: null,
   issueKind: null,
   title: '',
@@ -44,9 +46,10 @@ const form = useTemplateRef<Form<typeof schema>>('form')
 const discardOpen = ref(false)
 const pending = ref(false)
 const error = ref('')
-const dirty = computed(() => state.priority !== null || state.issueKind !== null || state.title.length > 0 || state.description.length > 0)
+const dirty = computed(() => state.dueDate !== null || state.priority !== null || state.issueKind !== null || state.title.length > 0 || state.description.length > 0)
 
 function resetForm() {
+  state.dueDate = null
   state.priority = null
   state.issueKind = null
   state.title = ''
@@ -172,6 +175,12 @@ async function createCard(event: FormSubmitEvent<Schema>) {
           <UFormField :label="$t('cards.priority.label')">
             <CardPriorityPicker
               v-model="state.priority"
+              :disabled="pending"
+            />
+          </UFormField>
+          <UFormField :label="$t('cards.due.label')">
+            <CardDuePicker
+              v-model="state.dueDate"
               :disabled="pending"
             />
           </UFormField>

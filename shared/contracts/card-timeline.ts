@@ -9,7 +9,7 @@ const eventFields = {
   actor: z.object({ id: z.string().min(1), name: z.string() })
 }
 
-const changesSchema = cardResponseSchema.pick({ priority: true, issueKind: true, title: true, description: true, status: true })
+const changesSchema = cardResponseSchema.pick({ dueDate: true, priority: true, issueKind: true, title: true, description: true, status: true })
   .extend({ epicKey: cardResponseSchema.shape.key.nullable() }).partial()
 
 const subtaskChangesSchema = changesSchema.omit({ issueKind: true, epicKey: true })
@@ -18,7 +18,7 @@ export const cardTimelineEventSchema = z.discriminatedUnion('type', [
   z.object({
     ...eventFields,
     type: z.literal('card.created'),
-    payload: cardResponseSchema.pick({ key: true, priority: true, title: true, description: true, backlogSection: true, status: true, rank: true })
+    payload: cardResponseSchema.pick({ key: true, dueDate: true, priority: true, title: true, description: true, backlogSection: true, status: true, rank: true })
       .extend({ type: z.literal('epic').optional() })
   }),
   z.object({
