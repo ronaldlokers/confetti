@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CARD_STATUSES, type CardStatus } from '#shared/constants/card'
-import type { CardDetailResponse } from '#shared/contracts/card'
+import type { CardDetailResponse, UpdateCardInput } from '#shared/contracts/card'
 import { useProjectStore } from '~/stores/project'
 
 const props = defineProps<{ card: CardDetailResponse, panel?: boolean }>()
@@ -59,7 +59,7 @@ function cancelDescriptionEditing() {
   void nextTick(() => descriptionButton.value?.focus())
 }
 
-async function updateCard(input: { title?: string, description?: string | null, status?: CardStatus }) {
+async function updateCard(input: UpdateCardInput) {
   if (updating.value) return
 
   updating.value = true
@@ -215,6 +215,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           data-card-type
         >
           <CardTypeIcon
+            v-if="currentCard.type !== 'issue'"
             :type="currentCard.type"
             class="size-3.5"
           />
@@ -396,6 +397,18 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
             </button>
           </UDropdownMenu>
         </dd>
+        <template v-if="currentCard.type === 'issue'">
+          <dt class="text-dimmed">
+            {{ $t('cards.kind.label') }}
+          </dt>
+          <dd>
+            <CardKindPicker
+              :model-value="currentCard.issueKind ?? null"
+              :disabled="archived || updating"
+              @update:model-value="updateCard({ issueKind: $event })"
+            />
+          </dd>
+        </template>
         <template v-if="currentCard.type !== 'epic'">
           <dt class="text-dimmed">
             <template v-if="panel">

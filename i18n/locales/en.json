@@ -454,6 +454,19 @@
     }
   },
   "cards": {
+    "kind": {
+      "label": "Kind",
+      "clear": "Clear kind",
+      "current": "Kind: {kind}",
+      "change": "Kind: {kind}, change",
+      "optional": "Optional fields",
+      "defaults": "Optional. Enter creates the card with the defaults.",
+      "chosen": "Enter creates the card with these fields.",
+      "newIssue": "New issue kind",
+      "unspecified": "Unspecified",
+      "story": "Story",
+      "bug": "Bug"
+    },
     "backlog": {
       "cardLabel": "Card",
       "hasSubtasks": "Has subtasks",
@@ -690,7 +703,7 @@
         "label": "Add issue",
         "ariaLabel": "Add issue to {section}",
         "placeholder": "What needs to be done?",
-        "add": "add"
+        "add": "create"
       },
       "cancel": "Cancel",
       "shortcut": {
@@ -748,6 +761,7 @@
       "created": "created {subject} in {section}",
       "createdEpic": "created {subject}",
       "titleChanged": "renamed {subject} to “{title}”",
+      "kindChanged": "changed the kind of {subject} from {fromKind} to {toKind}",
       "descriptionChanged": "changed the description of {subject}",
       "completed": "completed {subject}",
       "reopened": "reopened {subject}",

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 
-import { DEFAULT_BOARD_SECTION_KEY, type CardStatus } from '#shared/constants/card'
+import { DEFAULT_BOARD_SECTION_KEY, type CardStatus, type IssueKind } from '#shared/constants/card'
 import type {
   BoardDoneFilter,
   CardDetailResponse,
@@ -174,6 +174,7 @@ export const useProjectStore = defineStore('project', () => {
       id: card.id,
       key: card.key,
       type: card.type,
+      issueKind: card.issueKind,
       parentCardId: card.parentCardId,
       parentCardKey: card.parentCardKey,
       title: card.title,
@@ -580,13 +581,14 @@ export const useProjectStore = defineStore('project', () => {
     nextProjectId: string,
     title: string,
     backlogSection: string,
-    epicKey?: string
+    epicKey?: string,
+    issueKind: IssueKind = null
   ) {
     cancelRequest()
     reset(nextProjectId)
     const card = await apiFetch<CardResponse>(`/api/v1/projects/${nextProjectId}/cards`, {
       method: 'POST',
-      body: { title, backlogSection, ...(epicKey ? { epicKey } : {}) }
+      body: { title, backlogSection, issueKind, ...(epicKey ? { epicKey } : {}) }
     })
     upsertCard(card)
     if (epicKey) {

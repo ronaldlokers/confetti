@@ -736,11 +736,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                               aria-hidden="true"
                             />
                           </button>
-                          <span class="flex shrink-0 items-center gap-1.5 max-md:col-start-2 max-md:row-start-1">
-                            <CardTypeIcon
-                              :type="row.original.type"
-                              :label="$t(`cards.detail.type.${row.original.type}`)"
-                            />
+                          <span class="flex shrink-0 items-center gap-2.5 max-md:col-start-2 max-md:row-start-1">
                             <span class="grid">
                               <!-- Holds the width: the longest key, styled as CardKey, drawn by CSS so it is not text on the page. -->
                               <span
@@ -754,6 +750,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                                 class="col-start-1 row-start-1"
                               />
                             </span>
+                            <CardKindIcon
+                              :kind="row.original.issueKind"
+                              named
+                            />
                           </span>
                           <div class="relative min-h-7 w-full min-w-0 flex-1 self-stretch max-md:col-span-4 max-md:col-start-2 max-md:row-start-2">
                             <div

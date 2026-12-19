@@ -448,10 +448,16 @@ void store.loadBoard(props.projectId).catch(() => undefined)
               @dragstart="startDragging($event, card.key)"
               @dragend="stopDragging"
             >
-              <CardKey
-                :card-key="card.key"
-                data-card-key
-              />
+              <span class="flex items-center gap-1.5">
+                <CardKey
+                  :card-key="card.key"
+                  data-card-key
+                />
+                <CardKindIcon
+                  :kind="card.issueKind"
+                  named
+                />
+              </span>
               <span class="text-sm/5 text-highlighted">
                 {{ card.title }}
               </span>

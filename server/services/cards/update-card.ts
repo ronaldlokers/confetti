@@ -23,6 +23,12 @@ export class CardNotFoundError extends Error {
   }
 }
 
+export class InvalidIssueKindError extends Error {
+  constructor() {
+    super('Only issues can have a kind')
+  }
+}
+
 export class EpicStatusUpdateError extends Error {
   constructor() {
     super('Epic status cannot be set directly')
@@ -67,7 +73,11 @@ export async function updateCard(
       throw new EpicStatusUpdateError()
     }
 
-    const fields = (['title', 'description', 'status'] as const)
+    if (existing.type !== 'issue' && values.issueKind !== undefined) {
+      throw new InvalidIssueKindError()
+    }
+
+    const fields = (['issueKind', 'title', 'description', 'status'] as const)
       .filter(field => values[field] !== undefined && values[field] !== existing[field])
 
     if (!fields.length) {

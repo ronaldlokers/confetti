@@ -52,6 +52,7 @@ watch(() => props.cardKey, loadCard, { immediate: true })
         data-card-type
       >
         <CardTypeIcon
+          v-if="card.type !== 'issue'"
           :type="card.type"
           class="size-3.5"
         />

@@ -74,7 +74,7 @@ describe('backlog panel', async () => {
     await expect.poll(() => icon.count()).toBe(0)
   })
 
-  test('shows the type icon before each key and lines titles up whatever the key length', { timeout: 60_000 }, async () => {
+  test('shows the kind icon after each key and lines titles up whatever the key length', { timeout: 60_000 }, async () => {
     const page = await openPage('/login')
     const account = await createTestAccount()
     email = account.email
@@ -98,13 +98,15 @@ describe('backlog panel', async () => {
     const long = page.locator(`[data-card-key="${prefix}-1234"]`)
     await long.waitFor()
     const row = page.locator(`[data-card-row="${prefix}-1"]`)
-    expect(await row.locator('[data-card-type-icon]').getAttribute('aria-label')).toBe('Issue')
+    expect(await row.locator('[data-card-kind-icon]').getAttribute('aria-label')).toBe('Unspecified')
     // In different sections too, titles start at the same place, after the longest key.
     const [shortBox, longBox] = [await short.boundingBox(), await long.boundingBox()]
     expect(shortBox!.x).toBe(longBox!.x)
     const longKey = page.locator(`[data-card-row="${prefix}-1234"] [data-key-prefix]`)
     const keyBox = (await longKey.locator('xpath=..').boundingBox())!
-    expect(keyBox.x + keyBox.width).toBeLessThanOrEqual(longBox!.x)
+    const icon = (await page.locator(`[data-card-row="${prefix}-1234"] [data-card-kind-icon]`).boundingBox())!
+    expect(keyBox.x + keyBox.width).toBeLessThanOrEqual(icon.x)
+    expect(icon.x + icon.width).toBeLessThanOrEqual(longBox!.x)
   })
 
   test('opens the card in a slideover over the full-width backlog and keeps status labels on one line', { timeout: 60_000 }, async () => {

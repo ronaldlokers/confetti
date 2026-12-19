@@ -63,6 +63,9 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
   if (entry.type === 'card.updated') {
     const { changes, previous } = entry.payload
     const drafts: Draft[] = []
+    if (changes.issueKind !== undefined) {
+      drafts.push({ key: 'kindChanged', icon: 'i-tabler-pencil', params: { subject, fromKind: previous?.issueKind ?? 'unspecified', toKind: changes.issueKind ?? 'unspecified' } })
+    }
     if (changes.title !== undefined) drafts.push({ key: 'titleChanged', icon: 'i-tabler-pencil', params: { subject, title: changes.title } })
     if (changes.description !== undefined) drafts.push({ key: 'descriptionChanged', icon: 'i-tabler-pencil', params: { subject } })
     if (changes.status !== undefined) {

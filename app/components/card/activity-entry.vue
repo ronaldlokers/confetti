@@ -24,6 +24,9 @@ const statuses = ['fromStatus', 'toStatus'] as const
 const plain = computed(() => {
   const { fromStatus: _from, toStatus: _to, ...rest } = props.params
   const named: Record<string, string | number | undefined> = { ...rest, count: props.count ?? 1 }
+  for (const key of ['fromKind', 'toKind']) {
+    if (props.params[key]) named[key] = t(`cards.kind.${props.params[key]}`)
+  }
   if (props.params.subject) named.subject = t(`cards.activity.subject.${props.params.subject}`)
   if (props.params.section) named.section = projectStore.sectionName(String(props.params.section))
   return named

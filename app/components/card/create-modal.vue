@@ -2,6 +2,7 @@
 import type { Form, FormSubmitEvent } from '@nuxt/ui'
 import { z } from 'zod'
 
+import { issueKindSchema } from '#shared/contracts/card'
 import type { CardResponse } from '#shared/contracts/card'
 
 const props = defineProps<{
@@ -18,6 +19,7 @@ const { t } = useI18n()
 const toast = useToast()
 
 const schema = z.object({
+  issueKind: issueKindSchema,
   title: z
     .string()
     .trim()
@@ -31,6 +33,7 @@ const schema = z.object({
 type Schema = z.output<typeof schema>
 
 const state = reactive<Schema>({
+  issueKind: null,
   title: '',
   description: ''
 })
@@ -39,9 +42,10 @@ const form = useTemplateRef<Form<typeof schema>>('form')
 const discardOpen = ref(false)
 const pending = ref(false)
 const error = ref('')
-const dirty = computed(() => state.title.length > 0 || state.description.length > 0)
+const dirty = computed(() => state.issueKind !== null || state.title.length > 0 || state.description.length > 0)
 
 function resetForm() {
+  state.issueKind = null
   state.title = ''
   state.description = ''
   error.value = ''
@@ -151,6 +155,13 @@ async function createCard(event: FormSubmitEvent<Schema>) {
             v-model="state.title"
             autofocus
             class="w-full"
+          />
+        </UFormField>
+
+        <UFormField :label="$t('cards.kind.label')">
+          <CardKindPicker
+            v-model="state.issueKind"
+            :disabled="pending"
           />
         </UFormField>
 

@@ -6,7 +6,7 @@ import {
 
 import { useDatabase } from '#server/database'
 import { ArchivedCardError } from '#server/services/cards/archive-card'
-import { CardNotFoundError, EpicStatusUpdateError, updateCard } from '#server/services/cards/update-card'
+import { CardNotFoundError, EpicStatusUpdateError, InvalidIssueKindError, updateCard } from '#server/services/cards/update-card'
 import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
 import { cardKeySchema, cardResponseSchema, updateCardSchema } from '#shared/contracts/card'
@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
       throw apiError(404, error.message)
     }
 
-    if (error instanceof EpicStatusUpdateError) {
+    if (error instanceof EpicStatusUpdateError || error instanceof InvalidIssueKindError) {
       throw apiError(422, error.message)
     }
 

@@ -24,7 +24,7 @@ This describes the intended product model. The current scope is listed below.
 - Project prefixes and project-local card numbers produce keys such as `CF-42`. Prefixes are unique per installation and immutable in V1, and card numbers are never reused. Moving a card to another project later assigns a new key while every previous key remains a permanent alias.
 - `Done` and `Archived` are distinct lifecycle states. Archiving is recoverable; deleting is permanent. Deleting a card removes it and its tasks, while the project history keeps its key and title, and the key is never reused. Archiving an issue includes its tasks. Archiving an epic preserves its issue links. Projects with an active sprint cannot be archived.
 - A sprint is a backlog section that is planned, active or completed. A project has at most one active sprint, and unfinished work requires an explicit destination when the sprint completes.
-- Epics group issues and issues have ordered tasks. Planned fields include multiple assignees, priority, a positive-integer estimate and a due date.
+- Epics group issues and issues have ordered tasks. An issue can be a story, a bug or unspecified. The API accepts `issueKind` on issue creation and update, with values `story`, `bug` or `null` to clear the kind. Planned fields include multiple assignees, priority, a positive-integer estimate and a due date.
 - Descriptions and comments use sanitized Markdown. File attachments are deferred.
 - Projects start private. Project roles are Owner, Member and Viewer, as described under [Members and roles](#members-and-roles). Administrator is an installation-wide role that gives no access to other people's projects.
 

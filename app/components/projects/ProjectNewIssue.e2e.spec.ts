@@ -85,6 +85,13 @@ async function openProject(path: 'backlog' | 'board' | 'epics') {
 
 type TestPage = Awaited<ReturnType<typeof openProject>>
 
+async function chooseKind(page: TestPage, kind: string) {
+  await page.getByRole('button', { name: /^Kind(?:$|:)/ }).click()
+  const item = page.getByRole('menuitemradio', { name: kind })
+  await item.click()
+  await item.waitFor({ state: 'detached' })
+}
+
 async function expectClosed(page: TestPage) {
   await page.getByRole('dialog').waitFor({ state: 'detached' })
 }
@@ -119,6 +126,32 @@ describe('new issue button and shortcut', async () => {
     await expect.poll(() => hint.count()).toBe(1)
     await page.keyboard.press('c')
     await page.getByRole('dialog', { name: 'Create a card' }).waitFor()
+  })
+
+  test('inline creation keeps the chosen kind when focus moves to the title', { timeout: 60_000 }, async () => {
+    const page = await openProject('backlog')
+    await page.getByRole('button', { name: 'Add issue to Inbox' }).click()
+    await chooseKind(page, 'Bug')
+    const title = page.getByPlaceholder('What needs to be done?')
+    await title.fill('Inline bug')
+    await title.press('Enter')
+    await page.locator('[data-backlog-section="inbox"]').getByRole('img', { name: 'Bug' }).waitFor()
+  })
+
+  test('an existing issue can change kind and records both values', { timeout: 60_000 }, async () => {
+    const page = await openProject('board')
+    await page.setViewportSize({ width: 1700, height: 900 })
+    const link = page.locator(`[data-board-card="${prefix}-1"]`)
+    await link.getByRole('img', { name: 'Unspecified' }).click()
+    await chooseKind(page, 'Bug')
+    await link.getByRole('img', { name: 'Bug' }).waitFor()
+    await reloadPage(page)
+    await link.getByRole('img', { name: 'Bug' }).waitFor()
+    if (!await page.locator('[data-card-panel-docked]').isVisible()) await link.click()
+    await page.locator('[data-timeline-view="activity"]').click()
+    await page.getByText(/from Unspecified to Bug/).waitFor()
+    await chooseKind(page, 'Unspecified')
+    await link.getByRole('img', { name: 'Unspecified' }).waitFor()
   })
 
   test('closing a docked issue returns focus to the board card', async () => {
@@ -192,10 +225,12 @@ describe('new issue button and shortcut', async () => {
       (window as unknown as { __marker: boolean }).__marker = true
     })
     await page.keyboard.press('c')
+    await chooseKind(page, 'Story')
     await page.getByRole('dialog').getByRole('textbox', { name: 'Title' }).fill('From the backlog')
     await page.getByRole('button', { name: 'Create card' }).click()
     await expectClosed(page)
     await expect.poll(() => page.locator('[data-backlog-section="inbox"]').getByText('From the backlog').count()).toBe(1)
+    await page.locator('[data-backlog-section="inbox"]').getByRole('img', { name: 'Story' }).waitFor()
     expect(await page.evaluate(() => (window as unknown as { __marker?: boolean }).__marker)).toBe(true)
   })
 

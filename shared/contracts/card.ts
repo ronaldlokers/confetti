@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { CARD_STATUSES, CARD_TYPES } from '../constants/card'
+import { CARD_STATUSES, CARD_TYPES, ISSUE_KINDS } from '../constants/card'
 import { PROJECT_PREFIX_REGEX } from '../constants/project'
 import { labelResponseSchema } from './label'
 
@@ -9,6 +9,7 @@ export const cardDescriptionSchema = z.string().max(10_000)
 // A section key of the project: inbox, refined, ready or a uuid; the services check it exists in the project.
 const cardBacklogSectionSchema = z.string().min(1).max(36)
 export const cardStatusSchema = z.enum(CARD_STATUSES)
+export const issueKindSchema = z.enum(ISSUE_KINDS).nullable()
 export const cardTypeSchema = z.enum(CARD_TYPES)
 export const cardKeySchema = z.string().refine((value) => {
   const separator = value.lastIndexOf('-')
@@ -27,6 +28,7 @@ export const createEpicSchema = z.strictObject({
 })
 
 export const createCardSchema = createEpicSchema.extend({
+  issueKind: issueKindSchema.optional(),
   backlogSection: cardBacklogSectionSchema.default('inbox'),
   epicKey: cardKeySchema.nullable().optional()
 })
@@ -72,6 +74,7 @@ export const moveCardSchema = z.strictObject({
 })
 
 export const updateCardSchema = z.strictObject({
+  issueKind: issueKindSchema.optional(),
   title: cardTitleSchema.optional(),
   description: z.preprocess(
     value => value === '' ? null : value,
@@ -90,6 +93,7 @@ export const cardResponseSchema = z.object({
   id: z.uuid(),
   key: cardKeySchema,
   type: cardTypeSchema.default('issue'),
+  issueKind: issueKindSchema.optional(),
   parentCardId: z.uuid().nullable().default(null),
   parentCardKey: cardKeySchema.nullable().default(null),
   title: cardTitleSchema,
