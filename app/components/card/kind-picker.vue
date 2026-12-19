@@ -12,7 +12,7 @@ defineProps<{ disabled?: boolean, compact?: boolean }>()
     v-model:open="open"
     field="kind"
     empty="unspecified"
-    :values="ISSUE_KINDS"
+    :values="[null, ...ISSUE_KINDS]"
     :disabled="disabled"
     :compact="compact"
   >

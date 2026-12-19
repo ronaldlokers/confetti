@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CARD_PRIORITIES, type CardPriority } from '#shared/constants/card'
 
+const options = [null, ...CARD_PRIORITIES].reverse()
 const open = defineModel<boolean>('open', { default: false })
 const priority = defineModel<CardPriority>({ required: true })
 defineProps<{ disabled?: boolean, compact?: boolean }>()
@@ -12,7 +13,7 @@ defineProps<{ disabled?: boolean, compact?: boolean }>()
     v-model:open="open"
     field="priority"
     empty="none"
-    :values="CARD_PRIORITIES"
+    :values="options"
     :disabled="disabled"
     :compact="compact"
   >

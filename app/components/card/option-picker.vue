@@ -3,9 +3,8 @@ import { DropdownMenu } from 'reka-ui/namespaced'
 
 const open = defineModel<boolean>('open', { default: false })
 const selection = defineModel<T | null>({ required: true })
-const props = defineProps<{ field: string, empty: string, values: readonly T[], disabled?: boolean, compact?: boolean }>()
+const props = defineProps<{ field: string, empty: string, values: readonly (T | null)[], disabled?: boolean, compact?: boolean }>()
 const { t } = useI18n()
-const options = [null, ...props.values]
 const label = computed(() => t(`cards.${props.field}.${selection.value ?? props.empty}`))
 </script>
 
@@ -44,7 +43,7 @@ const label = computed(() => t(`cards.${props.field}.${selection.value ?? props.
         >
           <DropdownMenu.RadioGroup :model-value="selection ?? empty">
             <DropdownMenu.RadioItem
-              v-for="value in options"
+              v-for="value in values"
               :key="value ?? empty"
               :value="value ?? empty"
               class="flex h-11 cursor-pointer items-center gap-1.5 rounded-md px-2 text-[13px] text-highlighted outline-none data-[highlighted]:bg-accented data-[state=checked]:bg-primary/10 md:h-8"

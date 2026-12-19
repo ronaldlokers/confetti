@@ -97,6 +97,9 @@ async function chooseKind(page: TestPage, kind: string) {
 
 async function choosePriority(page: TestPage, priority: string) {
   await page.getByRole('button', { name: /^Priority(?:$|:)/ }).click()
+  const menu = page.getByRole('menu', { name: 'Priority' })
+  await menu.waitFor()
+  expect(await menu.getByRole('menuitemradio').allInnerTexts()).toEqual(['Urgent', 'High', 'Medium', 'Low', 'None'])
   const item = page.getByRole('menuitemradio', { name: priority, exact: true })
   await item.click()
   await item.waitFor({ state: 'detached' })
