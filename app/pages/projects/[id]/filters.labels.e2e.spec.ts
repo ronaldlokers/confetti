@@ -54,7 +54,7 @@ const backlogKeys = (page: Page) => page.locator('[data-card-row]').evaluateAll(
 const boardKeys = (page: Page) => page.locator('[data-board-card]').evaluateAll(found => found.map(item => item.getAttribute('data-board-card')))
 const labelParams = (page: Page) => new URL(page.url()).searchParams.getAll('label')
 const sectionCount = (page: Page, section: string) =>
-  page.locator(`[data-backlog-section="${section}"] [data-section-header] span.tabular-nums`).innerText()
+  page.locator(`[data-backlog-section="${section}"] [data-section-card-count]`).innerText()
 
 describe('filter cards by label', { timeout: 60_000 }, async () => {
   await setupE2e()

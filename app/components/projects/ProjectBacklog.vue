@@ -560,6 +560,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
               <span
                 v-else-if="projectStore.activeSprint?.key !== section"
                 class="text-xs font-normal tabular-nums text-dimmed"
+                data-section-card-count
               >
                 <template v-if="cardFilter.active.value">
                   {{ $t(sprintMode ? 'cards.filters.sectionCardCount' : 'cards.filters.sectionCount', { shown: visibleCards[section]!.length, total: cardsBySection[section]!.length }) }}

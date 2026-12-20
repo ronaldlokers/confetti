@@ -471,7 +471,10 @@ void store.loadBoard(props.projectId).catch(() => undefined)
                   named
                 />
               </span>
-              <span class="text-sm/5 text-highlighted">
+              <span
+                class="text-sm/5 text-highlighted"
+                data-board-card-title
+              >
                 {{ card.title }}
               </span>
               <CardLabelChips
