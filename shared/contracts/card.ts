@@ -196,6 +196,7 @@ export const cardSearchQuerySchema = z.strictObject({
 /** A card a Markdown link points at: what its reference chip and hover preview show. */
 export const cardReferenceResponseSchema = cardResponseSchema.pick({ key: true, type: true, title: true, status: true }).extend({
   epic: epicReferenceSchema,
+  issueKind: issueKindSchema.optional(),
   taskCount: z.int().nonnegative(),
   doneTaskCount: z.int().nonnegative()
 })

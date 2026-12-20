@@ -456,6 +456,9 @@
   "cards": {
     "relationships": {
       "heading": "Links",
+      "type": "Link type",
+      "shortLinked": "Linked",
+      "dismiss": "Close",
       "add": "Link a card",
       "remove": "Remove link: {relationship} {key}",
       "sheet": "Link {key} to a card",
@@ -849,8 +852,8 @@
       "epicUnlinked": "removed {subject} from epic {epic}",
       "epicUnlinkedAny": "removed {subject} from its epic",
       "deleted": "deleted {subject}",
-      "linked": "linked {otherKey} {title} ({relationship})",
-      "unlinked": "removed the link to {otherKey} {title} ({relationship})",
+      "linked": "linked {otherKey}: {relationship}",
+      "unlinked": "removed the link to {otherKey}: {relationship}",
       "archived": "archived {subject}",
       "restored": "restored {subject}",
       "taskCreated": "added task {task} | added {count} tasks",

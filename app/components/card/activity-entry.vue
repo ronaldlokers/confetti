@@ -19,8 +19,8 @@ const { t, locale } = useI18n()
 const projectStore = useProjectStore()
 
 const references = useCardReferences()
-const cardLink = useContextualCardLink()
 const linkedKey = computed(() => typeof props.params.otherKey === 'string' ? props.params.otherKey : undefined)
+const linkedCard = computed(() => linkedKey.value && references.get(linkedKey.value))
 onMounted(() => {
   if (linkedKey.value) references.load([linkedKey.value])
 })
@@ -101,13 +101,13 @@ const badgeTone = {
             v-if="slots[name]"
             :name="name"
           />
-          <NuxtLink
-            v-else-if="name === 'otherKey' && linkedKey && references.get(linkedKey)"
-            :to="cardLink(linkedKey)"
-            class="inline-flex items-center gap-1 rounded bg-elevated px-1 align-middle hover:underline"
-          >
-            <CardKey :card-key="linkedKey" />
-          </NuxtLink>
+          <CardReferenceChip
+            v-else-if="name === 'otherKey' && linkedCard"
+            :card="linkedCard"
+          />
+          <template v-else-if="name === 'otherKey'">
+            {{ plain.otherKey }} {{ plain.title }}
+          </template>
           <template v-else>
             {{ plain[name] }}
           </template>

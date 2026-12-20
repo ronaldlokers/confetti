@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { UDrawer, UPopover } from '#components'
 import type { CardDetailResponse, CardLink, CardReference, CreateLink } from '#shared/contracts/card'
 import { useProjectStore } from '~/stores/project'
 
@@ -31,13 +30,26 @@ const saving = ref(false)
 const failure = ref('')
 const listId = useId()
 const search = useTemplateRef('search')
+const trigger = useTemplateRef('trigger')
+const optionLabel = computed(() => t('cards.relationships.search', { project: props.card.project.name }))
+
+function highlight(title: string) {
+  const term = query.value.trim()
+  const at = term ? title.toLowerCase().indexOf(term.toLowerCase()) : -1
+  return at < 0 ? [title, '', ''] : [title.slice(0, at), title.slice(at, at + term.length), title.slice(at + term.length)]
+}
+
 const options = computed(() => results.value.map(item => ({
   ...item,
+  parts: highlight(item.title),
   reason: item.key === props.card.key ? 'self' : links.value?.some(link => link.key === item.key && link.relationship === kind.value) ? 'linked' : ''
 })))
 
 watch(open, (value) => {
-  if (!value) {
+  if (value) {
+    nextTick(() => search.value?.focus())
+  } else {
+    trigger.value?.focus()
     query.value = ''
     kind.value = 'blocks'
     failure.value = ''
@@ -45,7 +57,7 @@ watch(open, (value) => {
 })
 watch(kind, () => {
   failure.value = ''
-  selected.value = 0
+  selected.value = Math.max(0, options.value.findIndex(item => !item.reason))
 })
 watch([open, query], ([visible, q], _, cleanup) => {
   results.value = []
@@ -125,139 +137,199 @@ async function change(item?: CardLink) {
 
 <template>
   <section
-    class="space-y-2"
+    class="flex min-w-0 flex-col gap-2 md:gap-2.5"
     data-card-links
   >
     <div class="flex items-center justify-between">
-      <h2 class="text-sm font-semibold text-highlighted">
+      <h2 class="text-xs/[18px] font-semibold tracking-[0.06em] text-dimmed uppercase">
         {{ t('cards.relationships.heading') }}
       </h2>
-      <component
-        :is="mobile ? UDrawer : UPopover"
+      <button
         v-if="!readOnly"
-        v-model:open="open"
-        :title="t('cards.relationships.add')"
+        ref="trigger"
+        type="button"
+        class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border bg-elevated px-2.5 text-[13px] font-medium text-highlighted md:h-[30px] md:rounded-lg md:px-3"
+        :class="open ? 'border-primary' : 'border-default hover:border-accented'"
+        :aria-expanded="open"
+        :disabled="saving"
+        @click="open = !open"
       >
-        <UButton
-          icon="i-tabler-link"
-          color="neutral"
-          variant="outline"
-          size="sm"
-          :disabled="saving"
+        <UIcon
+          name="i-tabler-link"
+          class="size-3.5"
+        />
+        {{ t('cards.relationships.add') }}
+      </button>
+    </div>
+    <CardRelationshipDialog
+      v-if="!readOnly"
+      v-model:open="open"
+      :mobile="mobile"
+    >
+      <div
+        class="flex max-h-[82dvh] flex-col max-md:px-3 max-md:pb-4"
+        @keydown.esc.stop.prevent="open = false"
+      >
+        <div
+          v-if="mobile"
+          class="flex h-11 shrink-0 items-center justify-between ps-2"
         >
-          {{ t('cards.relationships.add') }}
-        </UButton>
-        <template #content>
+          <h3 class="text-base font-semibold text-highlighted">
+            {{ t('cards.relationships.sheet', { key: card.key }) }}
+          </h3>
+          <UButton
+            icon="i-tabler-x"
+            color="neutral"
+            variant="ghost"
+            class="size-11 justify-center"
+            :aria-label="t('cards.relationships.dismiss')"
+            @click="open = false"
+          />
+        </div>
+        <div class="flex shrink-0 flex-col gap-2 px-1 pt-1 pb-1 md:px-2.5 md:pt-2.5 md:pb-1.5">
           <div
-            class="w-full space-y-3 p-3 md:w-[420px]"
-            @keydown.esc="open = false"
+            role="group"
+            :aria-label="t('cards.relationships.type')"
+            class="flex gap-0.5 rounded-[10px] bg-accented p-[3px] md:w-fit md:rounded-lg"
           >
-            <h3
-              v-if="mobile"
-              class="text-base font-semibold text-highlighted"
+            <button
+              v-for="value in kinds"
+              :key="value"
+              type="button"
+              class="h-9 grow cursor-pointer rounded-lg px-1 text-xs font-medium md:h-7 md:rounded-md md:px-3"
+              :aria-pressed="kind === value"
+              :class="kind === value ? 'bg-elevated text-highlighted ring ring-default' : 'text-muted'"
+              @click="kind = value; search?.focus()"
             >
-              {{ t('cards.relationships.sheet', { key: card.key }) }}
-            </h3>
-            <div class="flex rounded-lg bg-elevated p-1 md:w-fit">
-              <button
-                v-for="value in kinds"
-                :key="value"
-                type="button"
-                class="grow cursor-pointer rounded-md px-2.5 py-2 text-[13px] font-medium md:py-1"
-                :aria-pressed="kind === value"
-                :class="kind === value ? 'bg-default text-highlighted shadow-sm' : 'text-muted'"
-                @click="kind = value; search?.focus()"
-              >
-                {{ t(`cards.relationships.${value}`) }}
-              </button>
-            </div>
-            <label class="block text-xs font-medium text-muted">
-              {{ t('cards.relationships.search', { project: card.project.name }) }}
+              {{ t(`cards.relationships.${value}`) }}
+            </button>
+          </div>
+          <label class="flex flex-col gap-1 text-[11px] font-medium text-dimmed">
+            <span class="max-md:sr-only">{{ optionLabel }}</span>
+            <span
+              class="flex h-11 items-center gap-2 rounded-[10px] border bg-default px-3 md:h-8 md:rounded-md md:px-2"
+              :class="failure ? 'border-error ring-[3px] ring-error/15' : 'border-default focus-within:border-primary focus-within:ring-[3px] focus-within:ring-primary/15'"
+            >
+              <UIcon
+                v-if="mobile"
+                name="i-tabler-search"
+                class="size-4"
+              />
               <input
                 ref="search"
                 v-model="query"
                 autofocus
-                type="text"
+                type="search"
                 role="combobox"
                 aria-expanded="true"
                 :aria-controls="listId"
+                :aria-invalid="!!failure"
+                :aria-describedby="failure ? listId + '-error' : undefined"
                 :aria-activedescendant="options.length ? `${listId}-${selected}` : undefined"
                 :placeholder="t('cards.relationships.placeholder')"
                 maxlength="200"
-                class="mt-1 block w-full rounded-lg border border-default bg-default px-3 py-2 text-base text-highlighted focus:outline-2 focus:outline-primary md:text-sm"
+                class="min-w-0 flex-1 bg-transparent text-base font-normal text-highlighted outline-none md:text-[13px]"
                 @keydown.down.prevent="move(1)"
                 @keydown.up.prevent="move(-1)"
                 @keydown.enter.prevent="change()"
               >
-            </label>
-            <ul
-              :id="listId"
-              role="listbox"
-              class="max-h-[34dvh] overflow-y-auto"
-            >
-              <li
-                v-for="(item, index) in options"
-                :id="`${listId}-${index}`"
-                :key="item.key"
-                role="option"
-                :aria-selected="index === selected"
-                :aria-disabled="!!item.reason"
-                class="flex items-center gap-2 rounded-md p-2 text-[13px]"
-                :class="item.reason ? 'opacity-60' : index === selected ? 'cursor-pointer bg-primary/10' : 'cursor-pointer'"
-                @pointermove="!mobile && !item.reason && (selected = index)"
-                @click="choose(index)"
-              >
-                <CardKey :card-key="item.key" />
-                <CardTypeIcon :type="item.type" />
-                <span class="min-w-0 flex-1 truncate">{{ item.title }}</span>
-                <span class="text-xs text-muted">{{ item.reason ? t(`cards.relationships.${item.reason}`) : t(`cards.detail.status.${item.status}`) }}</span>
-              </li>
-            </ul>
-            <p
-              v-if="failure"
-              role="alert"
-              class="text-sm text-error"
-            >
-              {{ failure }}
-            </p>
-            <p
-              v-else-if="!options.length"
-              class="text-sm text-muted"
-            >
-              {{ t(searching ? 'cards.relationships.loading' : 'cards.relationships.none') }}
-            </p>
-            <footer
+            </span>
+          </label>
+        </div>
+        <ul
+          :id="listId"
+          role="listbox"
+          :aria-label="optionLabel"
+          class="min-h-0 overflow-y-auto px-1 md:py-1"
+        >
+          <li
+            v-for="(item, index) in options"
+            :id="`${listId}-${index}`"
+            :key="item.key"
+            role="option"
+            :aria-selected="index === selected && !item.reason"
+            :aria-disabled="!!item.reason"
+            class="flex min-h-12 items-center gap-2.5 rounded-lg px-2 text-sm text-highlighted md:grid md:min-h-9 md:grid-cols-[minmax(44px,max-content)_52px_minmax(0,1fr)_auto] md:gap-2 md:text-[13px]"
+            :class="item.reason ? 'opacity-55' : index === selected ? 'cursor-pointer bg-primary/15' : 'cursor-pointer'"
+            @pointermove="!mobile && !item.reason && (selected = index)"
+            @click="choose(index)"
+          >
+            <CardKey :card-key="item.key" />
+            <CardKindIcon
+              v-if="item.type === 'issue'"
+              :kind="item.issueKind"
+              named
+            />
+            <CardTypeIcon
+              v-else
+              :type="item.type"
+            />
+            <span
               v-if="mobile"
-              class="flex items-center justify-end gap-2 border-t border-default pt-3 pb-[env(safe-area-inset-bottom)]"
+              class="min-w-0 flex-1 truncate"
+            >{{ item.title }}</span>
+            <span
+              v-else
+              class="truncate"
+            >{{ item.parts[0] }}<mark class="bg-transparent font-bold text-inherit underline underline-offset-2">{{ item.parts[1] }}</mark>{{ item.parts[2] }}</span>
+            <span
+              v-if="item.reason || !mobile"
+              class="text-xs whitespace-nowrap text-dimmed"
+              :class="{ capitalize: !item.reason }"
             >
-              <UButton
-                color="neutral"
-                variant="outline"
-                @click="open = false"
-              >
-                {{ t('cards.relationships.cancel') }}
-              </UButton>
-              <UButton
-                :loading="saving"
-                :disabled="!options[selected] || !!options[selected]?.reason"
-                @click="change()"
-              >
-                {{ t('cards.relationships.confirm', { key: options[selected]?.key ?? '' }) }}
-              </UButton>
-            </footer>
-            <footer class="hidden items-center gap-1 border-t border-default pt-2 text-xs text-muted md:flex">
-              <UKbd>↑</UKbd><UKbd>↓</UKbd>{{ t('cards.relationships.move') }}
-              <UKbd class="ms-2">
-                ↵
-              </UKbd>{{ t('cards.relationships.link') }}
-              <UKbd class="ms-2">
-                Esc
-              </UKbd>{{ t('cards.relationships.close') }}
-            </footer>
-          </div>
-        </template>
-      </component>
-    </div>
+              {{ item.reason ? t(`cards.relationships.${mobile && item.reason === 'linked' ? 'shortLinked' : item.reason}`) : t(`cards.detail.status.${item.status}`) }}
+            </span>
+          </li>
+        </ul>
+        <p
+          v-if="failure"
+          :id="listId + '-error'"
+          role="alert"
+          class="flex items-center gap-1.5 px-2.5 py-1.5 text-[13px] text-error"
+        >
+          <UIcon
+            name="i-tabler-alert-circle"
+            class="size-4 shrink-0"
+          />
+          {{ failure }}
+        </p>
+        <p
+          v-else-if="!options.length"
+          class="px-3 py-2 text-sm text-muted"
+        >
+          {{ t(searching ? 'cards.relationships.loading' : 'cards.relationships.none') }}
+        </p>
+        <footer
+          v-if="mobile"
+          class="mt-1 flex shrink-0 gap-2 border-t border-default px-1 pt-3 pb-[env(safe-area-inset-bottom)]"
+        >
+          <UButton
+            color="neutral"
+            variant="outline"
+            class="h-12 flex-1 justify-center rounded-xl text-sm font-semibold"
+            @click="open = false"
+          >
+            {{ t('cards.relationships.cancel') }}
+          </UButton>
+          <UButton
+            class="h-12 flex-2 justify-center rounded-xl text-sm font-semibold"
+            :loading="saving"
+            :disabled="!options[selected] || !!options[selected]?.reason"
+            @click="change()"
+          >
+            {{ t('cards.relationships.confirm', { key: options[selected]?.key ?? '' }) }}
+          </UButton>
+        </footer>
+        <footer
+          v-else
+          class="flex shrink-0 flex-wrap items-center gap-3 border-t border-default bg-accented px-3 py-2 text-[11px] text-dimmed"
+        >
+          <span><UKbd>↑</UKbd> <UKbd>↓</UKbd> {{ t('cards.relationships.move') }}</span>
+          <span><UKbd>↵</UKbd> {{ t('cards.relationships.link') }}</span>
+          <span><UKbd>Esc</UKbd> {{ t('cards.relationships.close') }}</span>
+        </footer>
+      </div>
+    </CardRelationshipDialog>
     <p
       v-if="error || (!open && failure)"
       role="alert"
@@ -267,33 +339,41 @@ async function change(item?: CardLink) {
     </p>
     <ul
       v-if="links?.length"
-      class="divide-y divide-default rounded-xl border border-default"
+      class="divide-y divide-default rounded-xl border border-default bg-elevated"
     >
       <li
         v-for="link in links"
         :key="link.id"
-        class="flex items-center gap-1 px-2 py-1 text-[13px]"
+        class="flex min-h-[68px] items-center gap-2 py-1.5 ps-3 pe-1 md:min-h-12 md:gap-2.5 md:py-1 md:pe-1.5"
       >
+        <template v-if="!mobile">
+          <span class="w-[120px] shrink-0 text-xs text-muted">{{ t(`cards.relationships.${link.relationship}`) }}</span>
+          <span class="flex min-w-0 flex-1"><CardReferenceChip :card="link" /></span>
+        </template>
         <NuxtLink
+          v-else
           :to="cardLink(link.key)"
-          class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 rounded-md p-1.5 hover:bg-elevated"
+          class="flex min-w-0 flex-1 flex-col gap-0.5 text-[13px] text-highlighted"
         >
-          <span class="w-full text-xs text-muted md:w-28">{{ t(`cards.relationships.${link.relationship}`) }}</span>
-          <CardKey :card-key="link.key" />
-          <span class="min-w-0 flex-1 truncate text-highlighted">{{ link.title }}</span>
-          <span class="inline-flex items-center gap-1 text-xs text-muted">
-            <CardStatusIcon
-              v-if="!link.archived"
-              :status="link.status"
-            />
-            {{ link.archived ? t('cards.relationships.archived') : t(`cards.detail.status.${link.status}`) }}
+          <span class="flex flex-wrap items-center gap-1 text-xs text-muted">
+            <span>{{ t(`cards.relationships.${link.relationship}`) }}</span>
+            <CardKey :card-key="link.key" />
+            <span
+              class="inline-flex h-[18px] items-center rounded-full px-2 text-[11px] font-medium capitalize"
+              :class="link.archived ? 'text-muted' : STATUS_PILL[link.status]"
+            >
+              {{ link.archived ? t('cards.relationships.archived') : t(`cards.detail.status.${link.status}`) }}
+            </span>
           </span>
+          <span class="truncate">{{ link.title }}</span>
         </NuxtLink>
         <UButton
           v-if="!readOnly"
           color="neutral"
           variant="ghost"
-          icon="i-tabler-unlink"
+          icon="i-tabler-link-off"
+          class="size-11 shrink-0 justify-center p-0 text-dimmed md:size-7"
+          :ui="{ leadingIcon: 'size-4 md:size-3.5' }"
           :aria-label="t('cards.relationships.remove', { key: link.key, relationship: t(`cards.relationships.${link.relationship}`).toLowerCase() })"
           :disabled="saving"
           @click="change(link)"

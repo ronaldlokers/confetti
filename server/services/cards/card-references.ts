@@ -11,10 +11,11 @@ type Query = Pick<Database, 'select'>
 const epic = alias(card, 'epic')
 const key = sql<string>`${project.prefix} || '-' || ${card.number}`
 
-function selectReferences(database: Query) {
+function selectReferences(database: Query, links = false) {
   return database.select({
     key,
     type: card.type,
+    ...(links && { issueKind: card.issueKind }),
     title: card.title,
     status: card.status,
     epic: sql<{ key: string, title: string } | null>`case when ${epic.id} is null then null
@@ -46,7 +47,7 @@ export async function searchCardReferences(database: Query, ownerId: string, pro
   const term = query.trim()
   const pattern = `%${term.replace(/[\\%_]/g, '\\$&')}%`
 
-  return selectReferences(database)
+  return selectReferences(database, links)
     .where(and(
       eq(project.ownerId, ownerId),
       eq(project.id, projectId),

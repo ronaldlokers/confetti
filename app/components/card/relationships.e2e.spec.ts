@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { card } from '~~/server/database/schema/card'
 import { setupE2e } from '~~/test/e2e'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
-import { seedCardPage } from '~~/test/helpers/card-page'
+import { box, seedCardPage } from '~~/test/helpers/card-page'
 import { waitForIdle } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 
@@ -18,18 +18,24 @@ describe('card relationships', async () => {
     const { page, projectId } = await seedCardPage(tracked => (rows = tracked), { prefix })
     await database.insert(card).values([
       { projectId, number: 1, rank: 1, title: 'Source', backlogSection: 'ready' },
-      { projectId, number: 2, rank: 2, title: 'Target', backlogSection: 'ready' }
+      { projectId, number: 2, rank: 2, title: 'Target', issueKind: 'story', backlogSection: 'ready' }
     ])
     const visit = (path: string) => page.goto(new URL(path, page.url()).href, { waitUntil: 'hydration' })
     await visit(`/cards/${prefix}-1`)
+    const links = page.locator('[data-card-links]')
     const add = page.getByRole('button', { name: 'Link a card' })
     await add.click()
     const search = page.getByRole('combobox', { name: 'Search cards in Confetti' })
     await search.fill('Target')
-    await page.getByRole('option', { name: /Target/ }).waitFor()
+    const result = page.getByRole('option', { name: /Target/ })
+    await result.waitFor()
+    const picker = links.getByRole('dialog', { name: 'Link a card' })
+    expect((await box(picker)).width).toBeCloseTo((await box(links)).width, 0)
+    expect(await result.locator('mark').textContent()).toBe('Target')
+    await result.getByRole('img', { name: 'Story' }).waitFor()
     await expect.poll(() => search.isEnabled()).toBe(true)
     await search.press('Enter')
-    const links = page.locator('[data-card-links]')
+    await links.locator('a.card-ref .card-ref-status').waitFor()
     await links.getByText('Blocks', { exact: true }).waitFor()
     await waitForIdle(page)
     const target = new URL(`/api/v1/cards/${prefix}-2`, page.url()).href
@@ -43,7 +49,10 @@ describe('card relationships', async () => {
     }
     await page.setViewportSize({ width: 390, height: 844 })
     await visit(`/cards/${prefix}-2`)
-    await links.getByText('Is blocked by').waitFor()
+    const relation = links.getByText('Is blocked by')
+    await relation.waitFor()
+    const firstLine = await box(relation)
+    expect((await box(links.getByText('Source', { exact: true }))).y).toBeGreaterThan(firstLine.y + firstLine.height)
     await page.locator(`header a[data-card-ref="${prefix}-1"]`).waitFor()
     await page.locator('[data-status-button]').click()
     const done = page.getByRole('menuitemcheckbox', { name: 'Done' })
