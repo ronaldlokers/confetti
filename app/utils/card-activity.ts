@@ -54,6 +54,7 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
     } else {
       drafts.push({ key: 'created', icon: 'i-tabler-plus', params: { subject, section } })
     }
+    if (entry.payload.estimate) drafts.push({ key: 'estimateSet', icon: 'i-tabler-pencil', params: { subject, points: entry.payload.estimate } })
     if (dueDate) drafts.push({ key: 'dueSet', icon: 'i-tabler-calendar', params: { subject, toDate: dueDate } })
     return drafts
   }
@@ -71,6 +72,11 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
   if (entry.type === 'card.updated') {
     const { changes, previous } = entry.payload
     const drafts: Draft[] = []
+    if (changes.estimate !== undefined) {
+      const from = previous?.estimate ?? undefined
+      const points = changes.estimate ?? undefined
+      drafts.push({ key: points ? (from ? 'estimateChanged' : 'estimateSet') : 'estimateCleared', icon: 'i-tabler-pencil', params: { subject, from, points } })
+    }
     if (changes.dueDate !== undefined) {
       drafts.push({ key: 'dueChanged', icon: 'i-tabler-calendar', params: { subject, fromDate: previous?.dueDate ?? 'none', toDate: changes.dueDate ?? 'none' } })
     }

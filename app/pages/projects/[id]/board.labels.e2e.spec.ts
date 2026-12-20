@@ -82,9 +82,12 @@ describe('labels on board cards', { timeout: 60_000 }, async () => {
     expect(await more.textContent()).toContain(`2 more labels: ${LONG}, ui`)
 
     // Title, then labels, then epic.
-    const order = await boardCard(page, 1).evaluate(el => [...el.children].map(child =>
-      child.hasAttribute('data-board-card-labels') ? 'labels' : child.hasAttribute('data-card-epic') ? 'epic' : child.hasAttribute('data-card-key') ? 'key' : 'title'))
-    expect(order).toEqual(['key', 'title', 'labels', 'epic'])
+    const markers = ['data-card-key', 'data-board-card-title', 'data-board-card-labels', 'data-card-epic']
+    const order = await boardCard(page, 1).evaluate((el, attrs) => {
+      const selector = attrs.map(attr => `[${attr}]`).join(',')
+      return [...el.querySelectorAll(selector)].map(child => attrs.find(attr => child.hasAttribute(attr)))
+    }, markers)
+    expect(order).toEqual(markers)
     expect(await boardCard(page, 1).locator('[data-board-card-labels]').textContent()).toContain('Labels:')
 
     expect(await boardCard(page, 2).locator('[data-board-card-labels]').count()).toBe(0)

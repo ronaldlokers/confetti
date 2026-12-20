@@ -71,6 +71,7 @@ function toggleSection(section: string) {
 const { t, locale } = useI18n()
 const toast = useToast()
 const projectStore = useProjectStore()
+const estimates = useProjectEstimates(() => props.projectId)
 // Sprint controls exist only in sprint mode; a kanban project sees none of them, whatever type its sections have.
 const sprintMode = computed(() => projectStore.mode === 'sprints')
 const nextSprint = computed(() => projectStore.activeSprint && projectStore.sections.find(item => item.sprintState === 'planned')?.key)
@@ -475,7 +476,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
           <div
             class="flex items-center"
             :class="[
-              sprintMode ? 'min-h-12 gap-x-2 px-4 max-md:flex-wrap md:min-h-[52px] md:px-2.5' : 'gap-1',
+              sprintMode ? 'min-h-12 gap-x-2 px-4 max-md:flex-wrap md:min-h-[52px] md:px-2.5' : 'gap-1 max-md:flex-wrap',
               { 'opacity-50': draggedSectionKey === section }
             ]"
             data-section-header
@@ -559,6 +560,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
               <span
                 v-else-if="projectStore.activeSprint?.key !== section"
                 class="text-xs font-normal tabular-nums text-dimmed"
+                data-section-card-count
               >
                 <template v-if="cardFilter.active.value">
                   {{ $t(sprintMode ? 'cards.filters.sectionCardCount' : 'cards.filters.sectionCount', { shown: visibleCards[section]!.length, total: cardsBySection[section]!.length }) }}
@@ -594,7 +596,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
             <template v-if="projectStore.activeSprint?.key === section">
               <span
                 v-if="projectStore.activeSprint.endDate"
-                class="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted max-md:order-2 max-md:mb-2.5 max-md:w-full md:me-auto"
+                class="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted max-md:order-2 max-md:mb-2.5 md:me-auto"
               >
                 <UIcon
                   name="i-tabler-calendar"
@@ -602,6 +604,16 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 />
                 {{ $t('sprint.endsOn', { date: formatDate(projectStore.activeSprint.endDate, locale) }) }}
               </span>
+            </template>
+            <ProjectsProjectEstimateTotal
+              v-if="estimates && renamingKey !== section"
+              :total="estimates[section]"
+              class="ms-auto"
+              :class="projectStore.activeSprint?.key === section
+                ? 'max-md:order-2 max-md:mb-2.5'
+                : 'md:me-2 max-md:order-last max-md:mb-2 max-md:w-full max-md:ps-9'"
+            />
+            <template v-if="projectStore.activeSprint?.key === section">
               <ProjectsProjectSprintProgress
                 compact
                 class="max-md:order-1 max-md:mb-2.5 max-md:w-full"
@@ -797,7 +809,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                             </div>
                             <div
                               v-else
-                              class="flex w-full min-w-0 items-center gap-2"
+                              class="flex w-full min-w-0 items-center gap-2 max-md:flex-wrap max-md:gap-y-1"
                             >
                               <!-- A plain link: the router would otherwise follow it even when a click only starts editing. -->
                               <a
@@ -806,7 +818,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                                 :data-drop-before="row.original.key"
                                 :title="row.original.title"
                                 :aria-label="`${row.original.key}: ${row.original.title}, ${$t(`cards.detail.status.${row.original.status}`)}`"
-                                class="block w-0 min-w-0 flex-1 truncate py-1 text-sm text-highlighted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+                                class="block w-0 min-w-0 flex-1 truncate py-1 max-md:flex-[1_0_100%] text-sm text-highlighted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
                                 @click.stop.prevent="openCardKey === row.original.key ? startTitleEditing(row.original) : openCard(row.original.key)"
                                 @dragenter.prevent="showDropTarget(section, row.original.key)"
                                 @dragover.prevent="showDropTarget(section, row.original.key)"
@@ -817,12 +829,19 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                               <CardDueDate
                                 v-if="row.original.dueDate"
                                 :date="row.original.dueDate"
+                                class="max-md:order-2"
                                 :done="row.original.status === 'done'"
                               />
                               <CardPriorityIcon
                                 v-if="row.original.priority"
                                 :priority="row.original.priority"
+                                class="max-md:order-1"
                                 named
+                              />
+                              <CardEstimate
+                                v-if="row.original.estimate"
+                                :points="row.original.estimate"
+                                class="max-md:order-3"
                               />
                             </div>
                           </div>

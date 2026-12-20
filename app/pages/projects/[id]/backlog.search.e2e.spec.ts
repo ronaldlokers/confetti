@@ -53,7 +53,7 @@ describe('backlog search', async () => {
     await search.fill('crossing')
     await expect.poll(() => visibleKeys(page)).toEqual([`${prefix}-1`])
     const counts = await page.locator('[data-backlog-section]').evaluateAll(items =>
-      items.map(item => item.querySelector('[data-section-header] span.tabular-nums')?.textContent?.trim()))
+      items.map(item => item.querySelector('[data-section-card-count]')?.textContent?.trim()))
     expect(counts).toEqual(['1', '0', '0'])
     await expect.poll(() => page.locator('[data-search-announcer]').innerText()).toBe('1 matching issue')
   })

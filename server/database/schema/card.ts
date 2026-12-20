@@ -24,6 +24,7 @@ export const card = pgTable(
       .$type<CardType>()
       .default('issue')
       .notNull(),
+    estimate: integer('estimate'),
     dueDate: date('due_date'),
     priority: varchar('priority', { length: 10 }).$type<NonNullable<CardPriority>>(),
     issueKind: varchar('issue_kind', { length: 20 }).$type<NonNullable<IssueKind>>(),
@@ -50,6 +51,7 @@ export const card = pgTable(
       .notNull()
   },
   table => [
+    check('card_estimate_check', sql`${table.estimate} IS NULL OR (${table.type} = 'issue' AND ${table.estimate} > 0)`),
     check('card_priority_check', sql`${table.priority} IS NULL OR (${table.type} IN ('issue', 'task') AND ${table.priority} IN ('low', 'medium', 'high', 'urgent'))`),
     check('card_issue_kind_check', sql`${table.issueKind} IS NULL OR (${table.type} = 'issue' AND ${table.issueKind} IN ('story', 'bug'))`),
     uniqueIndex('card_project_id_number_unique').on(table.projectId, table.number),

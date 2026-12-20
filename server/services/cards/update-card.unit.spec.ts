@@ -10,7 +10,7 @@ import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
-import { InvalidIssueKindError, InvalidPriorityError, updateCard } from './update-card'
+import { InvalidEstimateError, InvalidIssueKindError, InvalidPriorityError, updateCard } from './update-card'
 import { createDefaultSections } from '#server/services/projects/sections'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
@@ -47,6 +47,7 @@ test('records persisted before and after values only for fields that change', as
       expect(await updateCard(tx, actorId, key, { dueDate: null })).toMatchObject({ dueDate: null })
     }
     for (const key of ['AU-2', 'AU-3']) {
+      await expect(updateCard(tx, actorId, key, { estimate: 1 })).rejects.toBeInstanceOf(InvalidEstimateError)
       await expect(updateCard(tx, actorId, key, { issueKind: 'bug' })).rejects.toBeInstanceOf(InvalidIssueKindError)
     }
     await expect(updateCard(tx, actorId, 'AU-2', { priority: 'high' })).rejects.toBeInstanceOf(InvalidPriorityError)

@@ -14,6 +14,7 @@ export const cardCreatedEventSchema = z.strictObject({
     key: cardResponseSchema.shape.key,
     type: z.literal('epic').optional(),
     parentCardId: z.uuid().optional(),
+    estimate: cardResponseSchema.shape.estimate,
     dueDate: cardResponseSchema.shape.dueDate,
     priority: cardResponseSchema.shape.priority,
     title: cardResponseSchema.shape.title,
@@ -48,6 +49,7 @@ export const cardMovedEventSchema = z.strictObject({
 })
 
 const cardUpdatedChangesSchema = z.strictObject({
+  estimate: cardResponseSchema.shape.estimate,
   dueDate: cardResponseSchema.shape.dueDate,
   priority: cardResponseSchema.shape.priority,
   issueKind: cardResponseSchema.shape.issueKind,

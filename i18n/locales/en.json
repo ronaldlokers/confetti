@@ -476,6 +476,19 @@
       "high": "High",
       "urgent": "Urgent"
     },
+    "estimate": {
+      "label": "Estimate",
+      "add": "Add estimate",
+      "change": "Estimate: {points} points",
+      "input": "Estimate in points",
+      "title": "{count} point | {count} points",
+      "summary": "Estimate {points} points, {unestimated} cards without an estimate",
+      "clear": "Clear estimate",
+      "unit": "pts",
+      "points": "{points} pts",
+      "total": "{points} pts · {unestimated} unestimated",
+      "invalid": "Use a whole number of points, 1 or more."
+    },
     "kind": {
       "label": "Kind",
       "clear": "Clear kind",
@@ -784,6 +797,9 @@
       "createdEpic": "created {subject}",
       "titleChanged": "renamed {subject} to “{title}”",
       "createdWithPriority": "created {subject} in {section} with {toPriority} priority",
+      "estimateSet": "set the estimate of {subject} to {points} pts",
+      "estimateChanged": "changed the estimate of {subject} from {from} to {points} pts",
+      "estimateCleared": "cleared the estimate of {subject} ({from} pts)",
       "dueSet": "set the due date of {subject} to {toDate}",
       "dueChanged": "changed the due date of {subject} from {fromDate} to {toDate}",
       "taskDueChanged": "changed the due date of task {task} from {fromDate} to {toDate}",

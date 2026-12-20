@@ -1,0 +1,2 @@
+ALTER TABLE "card" ADD COLUMN "estimate" integer;--> statement-breakpoint
+ALTER TABLE "card" ADD CONSTRAINT "card_estimate_check" CHECK ("card"."estimate" IS NULL OR ("card"."type" = 'issue' AND "card"."estimate" > 0));

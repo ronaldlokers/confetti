@@ -175,6 +175,7 @@ export const useProjectStore = defineStore('project', () => {
       id: card.id,
       key: card.key,
       type: card.type,
+      estimate: card.estimate,
       dueDate: card.dueDate,
       priority: card.priority,
       issueKind: card.issueKind,
@@ -582,7 +583,7 @@ export const useProjectStore = defineStore('project', () => {
 
   async function createCard(
     nextProjectId: string,
-    input: Pick<CreateCardInput, 'title' | 'backlogSection' | 'epicKey' | 'issueKind' | 'priority' | 'dueDate'>
+    input: Pick<CreateCardInput, 'title' | 'backlogSection' | 'epicKey' | 'estimate' | 'issueKind' | 'priority' | 'dueDate'>
   ) {
     const { epicKey } = input
     cancelRequest()

@@ -2,7 +2,7 @@
 import type { Form, FormSubmitEvent } from '@nuxt/ui'
 import { z } from 'zod'
 
-import { dueDateSchema, issueKindSchema, prioritySchema } from '#shared/contracts/card'
+import { estimateSchema, dueDateSchema, issueKindSchema, prioritySchema } from '#shared/contracts/card'
 import type { CardResponse } from '#shared/contracts/card'
 
 const props = defineProps<{
@@ -19,6 +19,7 @@ const { t } = useI18n()
 const toast = useToast()
 
 const schema = z.object({
+  estimate: estimateSchema,
   dueDate: dueDateSchema,
   priority: prioritySchema,
   issueKind: issueKindSchema,
@@ -35,6 +36,7 @@ const schema = z.object({
 type Schema = z.output<typeof schema>
 
 const state = reactive<Schema>({
+  estimate: null,
   dueDate: null,
   priority: null,
   issueKind: null,
@@ -46,9 +48,10 @@ const form = useTemplateRef<Form<typeof schema>>('form')
 const discardOpen = ref(false)
 const pending = ref(false)
 const error = ref('')
-const dirty = computed(() => state.dueDate !== null || state.priority !== null || state.issueKind !== null || state.title.length > 0 || state.description.length > 0)
+const dirty = computed(() => state.estimate !== null || state.dueDate !== null || state.priority !== null || state.issueKind !== null || state.title.length > 0 || state.description.length > 0)
 
 function resetForm() {
+  state.estimate = null
   state.dueDate = null
   state.priority = null
   state.issueKind = null
@@ -95,7 +98,10 @@ async function submitWithShortcut() {
   }
 }
 
+const estimatePicker = useTemplateRef('estimatePicker')
+
 async function createCard(event: FormSubmitEvent<Schema>) {
+  if (estimatePicker.value?.invalid) return
   pending.value = true
   error.value = ''
 
@@ -181,6 +187,13 @@ async function createCard(event: FormSubmitEvent<Schema>) {
           <UFormField :label="$t('cards.due.label')">
             <CardDuePicker
               v-model="state.dueDate"
+              :disabled="pending"
+            />
+          </UFormField>
+          <UFormField :label="$t('cards.estimate.label')">
+            <CardEstimatePicker
+              ref="estimatePicker"
+              v-model="state.estimate"
               :disabled="pending"
             />
           </UFormField>
