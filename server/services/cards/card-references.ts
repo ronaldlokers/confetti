@@ -42,7 +42,7 @@ export async function resolveCardReferences(database: Query, ownerId: string, ke
 }
 
 /** At most 8 cards of a project matching a key or title, for the link picker: an exact key first, then the latest changed. */
-export async function searchCardReferences(database: Query, ownerId: string, projectId: string, query: string, excludeKey?: string) {
+export async function searchCardReferences(database: Query, ownerId: string, projectId: string, query: string, excludeKey?: string, links = false) {
   const term = query.trim()
   const pattern = `%${term.replace(/[\\%_]/g, '\\$&')}%`
 
@@ -52,6 +52,7 @@ export async function searchCardReferences(database: Query, ownerId: string, pro
       eq(project.id, projectId),
       excludeKey ? ne(key, excludeKey) : undefined,
       isNull(card.archivedAt),
+      links ? ne(card.type, 'epic') : undefined,
       term ? or(ilike(card.title, pattern), ilike(key, pattern)) : undefined
     ))
     .orderBy(desc(sql`upper(${key}) = upper(${term})`), desc(card.updatedAt))

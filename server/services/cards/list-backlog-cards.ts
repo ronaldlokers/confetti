@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, getTableColumns, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
+import { blockers } from './card-links'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
@@ -30,7 +31,7 @@ export async function listBacklogCards(
   ))
   const cards = await database
     .select({
-      ...getTableColumns(card),
+      ...getTableColumns(card), blockers,
       hasSubtasks: sql<boolean>`exists ${subtasks}`,
       labels: cardLabels(),
       epic: { number: epic.number, title: epic.title }

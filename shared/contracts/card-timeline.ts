@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { cardResponseSchema } from './card'
+import { cardResponseSchema, relationshipSchema } from './card'
 
 const eventFields = {
   id: z.uuid(),
@@ -68,6 +68,13 @@ export const cardTimelineEventSchema = z.discriminatedUnion('type', [
       previous: subtaskChangesSchema.optional(),
       previousPosition: z.int().positive().optional(),
       position: z.int().positive().optional()
+    })
+  }),
+  z.object({
+    ...eventFields,
+    type: z.literal('card.link.changed'),
+    payload: cardResponseSchema.pick({ key: true, title: true }).extend({
+      otherKey: cardResponseSchema.shape.key, relationship: relationshipSchema, removed: z.boolean()
     })
   })
 ])

@@ -18,6 +18,13 @@ const slots = useSlots()
 const { t, locale } = useI18n()
 const projectStore = useProjectStore()
 
+const references = useCardReferences()
+const cardLink = useContextualCardLink()
+const linkedKey = computed(() => typeof props.params.otherKey === 'string' ? props.params.otherKey : undefined)
+onMounted(() => {
+  if (linkedKey.value) references.load([linkedKey.value])
+})
+
 const statuses = ['fromStatus', 'toStatus'] as const
 
 // Status names render as pills in the template; everything else is translated to plain text here.
@@ -34,6 +41,7 @@ const plain = computed(() => {
     const date = props.params[key]
     if (typeof date === 'string') named[key] = date === 'none' ? t('cards.due.none') : formatDate(date, locale.value, 'UTC')
   }
+  if (props.params.relationship) named.relationship = t(`cards.relationships.${props.params.relationship}`).toLowerCase()
   if (props.params.subject) named.subject = t(`cards.activity.subject.${props.params.subject}`)
   if (props.params.section) named.section = projectStore.sectionName(String(props.params.section))
   return named
@@ -93,6 +101,13 @@ const badgeTone = {
             v-if="slots[name]"
             :name="name"
           />
+          <NuxtLink
+            v-else-if="name === 'otherKey' && linkedKey && references.get(linkedKey)"
+            :to="cardLink(linkedKey)"
+            class="inline-flex items-center gap-1 rounded bg-elevated px-1 align-middle hover:underline"
+          >
+            <CardKey :card-key="linkedKey" />
+          </NuxtLink>
           <template v-else>
             {{ plain[name] }}
           </template>

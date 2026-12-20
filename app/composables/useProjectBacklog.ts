@@ -137,7 +137,7 @@ export function useProjectBacklog(projectId: string) {
       type: 'checkbox' as const,
       checked: status === card.status,
       color: statusColor(status),
-      disabled: status === card.status || Boolean(updatingCardKey.value),
+      disabled: status === card.status || cannotStart(card, status) || Boolean(updatingCardKey.value),
       onSelect: () => updateCard(card, { status })
     }))]
   }

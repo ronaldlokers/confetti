@@ -1,0 +1,122 @@
+import { and, eq, ne, or, sql } from 'drizzle-orm'
+import type { Database } from '#server/database'
+import { card } from '#server/database/schema/card'
+import { cardLink } from '#server/database/schema/card-link'
+import { domainEvent } from '#server/database/schema/domain-event'
+import { project } from '#server/database/schema/project'
+import { assertProjectNotArchived } from '#server/services/projects/archive-project'
+import type { CardLink, CreateLink } from '#shared/contracts/card'
+
+export const blockers = sql<{ key: string, active: boolean }[]>`coalesce((
+  select json_agg(json_build_object('key', p.prefix || '-' || b.number,
+    'active', b.status <> 'done' and b.archived_at is null) order by b.number)
+  from card_link l join card b on b.id = l.source join project p on p.id = b.project_id
+  where l.target = card.id and l.kind = 'blocks'
+), '[]'::json)`
+
+const blocked = sql<boolean>`exists (
+  select 1 from card_link l join card b on b.id = l.source
+  where l.target = card.id and l.kind = 'blocks' and b.status <> 'done' and b.archived_at is null
+)`
+
+export class LinkError extends Error {
+  constructor(public status: 404 | 409 | 422, message: string) {
+    super(message)
+  }
+}
+
+export async function assertUnblocked(db: Query, current: { id: string, status: string }, status?: string) {
+  if (!status || status === 'todo' || status === current.status) return
+  const [result] = await db.select({ blocked }).from(card).where(eq(card.id, current.id))
+  if (result?.blocked) {
+    throw new LinkError(409, 'Resolve unfinished blockers before changing status')
+  }
+}
+
+type Query = Pick<Database, 'select'>
+async function endpoint(db: Query, actorId: string, key: string) {
+  const [found] = await db.select({
+    id: card.id, title: card.title, projectId: project.id, prefix: project.prefix,
+    archivedAt: card.archivedAt
+  }).from(card).innerJoin(project, eq(project.id, card.projectId))
+    .where(and(eq(project.ownerId, actorId), eq(project.prefix, key.split('-')[0]!),
+      eq(card.number, Number(key.split('-')[1])), ne(card.type, 'epic')))
+  if (!found) throw new LinkError(404, 'Card not found')
+  return { ...found, key }
+}
+
+const reverse = {
+  blocks: 'blocked_by', blocked_by: 'blocks',
+  duplicates: 'duplicated_by', duplicated_by: 'duplicates',
+  relates_to: 'relates_to'
+} as const
+
+async function linksFor(db: Query, current: Awaited<ReturnType<typeof endpoint>>): Promise<CardLink[]> {
+  const rows = await db.select({
+    id: cardLink.id, source: cardLink.source, kind: cardLink.kind, number: card.number,
+    type: card.type, title: card.title, status: card.status, archivedAt: card.archivedAt
+  }).from(cardLink).innerJoin(card, or(
+    and(eq(cardLink.source, current.id), eq(cardLink.target, card.id)),
+    and(eq(cardLink.target, current.id), eq(cardLink.source, card.id))
+  )).orderBy(card.number, cardLink.kind)
+  return rows.map(({ number, source, kind, archivedAt, ...row }) => ({
+    ...row, key: `${current.prefix}-${number}`, archived: !!archivedAt,
+    relationship: source === current.id ? kind : reverse[kind]
+  }))
+}
+
+export async function listLinks(db: Query, actorId: string, key: string) {
+  return linksFor(db, await endpoint(db, actorId, key))
+}
+
+export async function changeLink(db: Pick<Database, 'transaction'>, actorId: string, key: string, input: CreateLink | { remove: string }) {
+  return db.transaction(async (tx) => {
+    const { projectId } = await endpoint(tx, actorId, key)
+    // Serialise graph changes with status updates, including during cycle detection.
+    await assertProjectNotArchived(tx, projectId)
+    const current = await endpoint(tx, actorId, key)
+    if (current.archivedAt) throw new LinkError(409, 'Card is archived')
+    let other
+    let relationship: CardLink['relationship']
+    let inverse: CardLink['relationship']
+    let id: string
+    if ('remove' in input) {
+      const link = (await linksFor(tx, current)).find(item => item.id === input.remove)
+      if (!link) throw new LinkError(404, 'Link not found')
+      other = await endpoint(tx, actorId, link.key)
+      id = link.id
+      relationship = link.relationship
+      inverse = reverse[relationship]
+      await tx.delete(cardLink).where(eq(cardLink.id, id))
+    } else {
+      if (!input.target.startsWith(current.prefix + '-')) throw new LinkError(422, 'Links must stay within a project')
+      other = await endpoint(tx, actorId, input.target)
+      if (other.id === current.id) throw new LinkError(422, 'Cannot link a card to itself')
+      if (other.archivedAt) throw new LinkError(409, 'Card is archived')
+      relationship = input.kind
+      inverse = reverse[input.kind]
+      if (input.kind === 'blocks') {
+        // Include archived cards so restoring one can never introduce a cycle.
+        const cycle = await tx.execute(sql`
+          with recursive reachable(id) as (
+            select ${other.id}::uuid union
+            select l.target from card_link l join reachable r on l.source = r.id where l.kind = 'blocks'
+          ) select 1 from reachable where id = ${current.id}::uuid limit 1`)
+        if (cycle.rows.length) throw new LinkError(409, 'This link would create a blocking cycle')
+      }
+      const swap = input.kind === 'relates_to' && current.id > other.id
+      const [created] = await tx.insert(cardLink).values({
+        projectId, kind: input.kind, source: swap ? other.id : current.id, target: swap ? current.id : other.id
+      }).onConflictDoNothing().returning()
+      if (!created) throw new LinkError(409, 'Already linked')
+      id = created.id
+    }
+    const event = (from: typeof current, to: typeof current, relation: CardLink['relationship']) => ({
+      actorId, projectId, aggregateId: from.id, aggregateType: 'card', version: 1,
+      type: 'card.link.changed',
+      payload: { key: from.key, otherKey: to.key, title: to.title, relationship: relation, removed: 'remove' in input }
+    })
+    await tx.insert(domainEvent).values([event(current, other, relationship), event(other, current, inverse)])
+    return { id }
+  })
+}

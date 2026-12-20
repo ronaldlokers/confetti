@@ -65,6 +65,10 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
       : [{ key: 'movedSection', icon: 'i-tabler-arrow-right', params: { subject, section: entry.payload.backlogSection } }]
   }
 
+  if (entry.type === 'card.link.changed') {
+    const { otherKey, title, relationship, removed } = entry.payload
+    return [{ key: removed ? 'unlinked' : 'linked', icon: removed ? 'i-tabler-unlink' : 'i-tabler-link', params: { otherKey, title, relationship } }]
+  }
   if (entry.type === 'card.deleted') return [{ key: 'deleted', icon: 'i-tabler-trash', params: { subject } }]
   if (entry.type === 'card.archived') return [{ key: 'archived', icon: 'i-tabler-archive', params: { subject } }]
   if (entry.type === 'card.restored') return [{ key: 'restored', icon: 'i-tabler-restore', params: { subject } }]

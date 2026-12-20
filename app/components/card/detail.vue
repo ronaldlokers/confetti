@@ -10,6 +10,7 @@ const toast = useToast()
 const projectStore = useProjectStore()
 const route = useRoute()
 const currentCard = computed(() => projectStore.cardDetailByKey(props.card.key) ?? props.card)
+const waitingOn = computed(() => currentCard.value.blockers?.filter(blocker => blocker.active) ?? [])
 const editingTitle = ref(false)
 const titleDraft = ref('')
 const editingDescription = ref(false)
@@ -139,7 +140,7 @@ const statusItems = computed(() => [CARD_STATUSES.map(status => ({
   type: 'checkbox' as const,
   checked: status === currentCard.value.status,
   color: statusColor(status),
-  disabled: updating.value,
+  disabled: updating.value || cannotStart(currentCard.value, status),
   onSelect: () => updateStatus(status)
 }))])
 
@@ -329,6 +330,18 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
             {{ currentCard.title }}
           </h1>
         </template>
+      </div>
+      <div
+        v-if="waitingOn.length"
+        class="flex flex-wrap items-center gap-2 text-[13px] text-muted"
+      >
+        <CardBlocked :card="currentCard" />
+        {{ $t('cards.relationships.waitingOn') }}
+        <CardDescription
+          v-for="blocker in waitingOn"
+          :key="blocker.key"
+          :markdown="`[${blocker.key}](/cards/${blocker.key})`"
+        />
       </div>
       <p
         v-if="!panel && currentCard.status === 'done'"
@@ -595,6 +608,12 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           </template>
         </section>
 
+        <CardRelationships
+          v-if="currentCard.type !== 'epic'"
+          :key="currentCard.key"
+          :card="currentCard"
+          :read-only="archived"
+        />
         <CardTasks
           v-if="currentCard.type === 'issue'"
           :project-id="currentCard.project.id"

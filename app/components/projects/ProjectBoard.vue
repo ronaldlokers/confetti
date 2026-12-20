@@ -87,10 +87,18 @@ function cancelKeyboardMoveOnBlur() {
   }, 0)
 }
 
+function blockedMove(key: string, status: CardStatus) {
+  const item = store.boardCards.find(item => item.key === key)
+  if (!item || !cannotStart(item, status)) return false
+  toast.add({ title: t('cards.relationships.restricted'), color: 'warning' })
+  return true
+}
+
 async function dropKeyboardMove(move: KeyboardMove) {
   const target = keyboardPosition(move)
   const beforeCardKey = othersIn(move.status, move.key)[move.index]?.key ?? null
   keyboardMove.value = undefined
+  if (blockedMove(move.key, move.status)) return
   // The store moves the card optimistically before its request goes out, so focus can follow it right away.
   const moving = move.status !== move.from || move.index !== move.fromIndex
     ? store.moveBoardCard(move.key, { status: move.status, beforeCardKey })
@@ -188,6 +196,7 @@ async function dropCard() {
   stopDragging()
   if (!key || !target || key === target.beforeCardKey) return
   const { status, beforeCardKey } = target
+  if (blockedMove(key, status)) return
 
   try {
     await store.moveBoardCard(key, { status, beforeCardKey })
@@ -463,6 +472,10 @@ void store.loadBoard(props.projectId).catch(() => undefined)
                   v-if="card.issueKind"
                   :kind="card.issueKind"
                   named
+                />
+                <CardBlocked
+                  :card="card"
+                  class="ms-auto"
                 />
                 <CardPriorityIcon
                   v-if="card.priority"
