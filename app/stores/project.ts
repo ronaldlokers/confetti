@@ -12,6 +12,7 @@ import type {
   UpdateCardInput
 } from '#shared/contracts/card'
 import type { ProjectMode, SectionType } from '#shared/constants/project'
+import type { ProjectStatusResponse } from '#shared/contracts/status'
 import type { SectionListResponse, SectionResponse, StartSprintInput } from '#shared/contracts/section'
 
 export type ProjectStoreError = {
@@ -39,7 +40,8 @@ type ProjectState = {
 }
 
 type BoardMoveInput = {
-  status: CardStatus
+  /** A status id of the project. */
+  status: string
   beforeCardKey: string | null
 }
 
@@ -83,6 +85,15 @@ export const useProjectStore = defineStore('project', () => {
   const boardLoaded = ref(false)
   /** `recent`: Done holds the last 14 days; `all` also the older cards. */
   const boardDone = ref<BoardDoneFilter>('recent')
+  /** Each project's statuses in board order; the board columns and the card status menu. */
+  const statusesByProject = ref<Record<string, ProjectStatusResponse[]>>({})
+  const statusesOf = (id?: string) => (id && statusesByProject.value[id]) || []
+  const findStatus = (value?: string) => Object.values(statusesByProject.value).flat().find(item => item.id === value)
+  async function loadStatuses(id: string) {
+    const { items } = await apiFetch<{ items: ProjectStatusResponse[] }>(`/api/v1/projects/${id}/statuses`)
+    statusesByProject.value = { ...statusesByProject.value, [id]: items }
+    return items
+  }
   const projectStates = new Map<string, ProjectState>()
   let requestVersion = 0
   let requestController: AbortController | undefined
@@ -623,6 +634,14 @@ export const useProjectStore = defineStore('project', () => {
     return card
   }
 
+  /** The status fields a card takes on when it moves to `value` (a status id, name or category). */
+  function statusFields(value: string): { status: CardStatus, statusId?: string, statusName?: string } {
+    const found = findStatus(value)
+    return found
+      ? { status: found.category, statusId: found.id, statusName: found.name }
+      : { status: value as CardStatus }
+  }
+
   async function updateCard(key: string, input: UpdateCardInput) {
     cancelRequest()
     const mutationVersion = (mutationVersions.get(key) ?? 0) + 1
@@ -630,29 +649,30 @@ export const useProjectStore = defineStore('project', () => {
     const previousCards = cards.value
     const previousDetails = details.value
     const previousBoard = boardCards.value
-    cards.value = input.status === 'done'
+    const target = input.status === undefined ? undefined : statusFields(input.status)
+    cards.value = target?.status === 'done'
       ? cards.value.filter(card => card.key !== key)
       : cards.value.map(card => card.key === key
           ? {
               ...card,
               ...(input.title === undefined ? {} : { title: input.title }),
-              ...(input.status === undefined ? {} : { status: input.status as CardStatus })
+              ...target
             }
           : card)
     boardCards.value = boardCards.value.map(card => card.key === key
       ? {
           ...card,
           ...(input.title === undefined ? {} : { title: input.title }),
-          ...(input.status === undefined ? {} : { status: input.status as CardStatus })
+          ...target
         }
       : card)
     // Done is ordered by completion, so a card finished here is the newest one.
-    if (input.status === 'done') {
+    if (target?.status === 'done') {
       const finished = boardCards.value.find(card => card.key === key)
       if (finished) boardCards.value = [finished, ...boardCards.value.filter(card => card !== finished)]
     }
     if (details.value[key]) {
-      details.value = { ...details.value, [key]: { ...details.value[key], ...input, status: (input.status ?? details.value[key].status) as CardStatus, ...(input.status && { completedAt: input.status === 'done' ? new Date().toISOString() : null }) } }
+      details.value = { ...details.value, [key]: { ...details.value[key], ...input, status: details.value[key].status, ...target, ...(target && { completedAt: target.status === 'done' ? new Date().toISOString() : null }) } }
     }
 
     try {
@@ -750,15 +770,16 @@ export const useProjectStore = defineStore('project', () => {
     const remainingCards = boardCards.value.filter(card => card.id !== currentCard.id)
     // Done is ordered by completion, not rank: a card already there has nowhere else to go, and one moved in
     // is the most recent, so it goes first.
-    if (currentCard.status === 'done' && input.status === 'done') return
-    const insertionIndex = input.status === 'done'
-      ? Math.max(remainingCards.findIndex(card => card.status === 'done'), 0)
+    const target = statusFields(input.status)
+    if (currentCard.statusId === input.status && target.status === 'done') return
+    const insertionIndex = target.status === 'done'
+      ? Math.max(remainingCards.findIndex(card => card.statusId === input.status), 0)
       : input.beforeCardKey
         ? remainingCards.findIndex(card => card.key === input.beforeCardKey)
-        : remainingCards.findLastIndex(card => card.status === input.status) + 1
+        : remainingCards.findLastIndex(card => card.statusId === input.status) + 1
     if (insertionIndex < 0) return
 
-    remainingCards.splice(insertionIndex, 0, { ...currentCard, status: input.status })
+    remainingCards.splice(insertionIndex, 0, { ...currentCard, ...target })
     boardCards.value = remainingCards
 
     const mutationVersion = (mutationVersions.get(key) ?? 0) + 1
@@ -957,6 +978,8 @@ export const useProjectStore = defineStore('project', () => {
 
   return {
     projectId,
+    statusesOf,
+    loadStatuses,
     sections,
     boardSectionKey,
     mode,

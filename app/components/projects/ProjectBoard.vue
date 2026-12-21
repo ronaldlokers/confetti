@@ -15,11 +15,23 @@ const noSprint = computed(() => boardLoaded.value && mode.value === 'sprints' &&
 const { t, locale } = useI18n()
 const toast = useToast()
 const draggingCardKey = ref<string>()
-const dropTarget = ref<{ status: CardStatus, beforeCardKey: string | null }>()
+const dropTarget = ref<{ status: string, beforeCardKey: string | null }>()
+
+// One column per status of the project, in board order. Until they are loaded the three default categories
+// stand in (the board skeleton), so the layout does not jump.
+const columns = computed<{ id: string, name: string, category: CardStatus }[]>(() => {
+  const statuses = store.statusesOf(props.projectId)
+  return statuses.length
+    ? statuses
+    : CARD_STATUSES.map(category => ({ id: category, name: t(`cards.detail.status.${category}`), category }))
+})
+const columnOf = (id: string) => columns.value.find(column => column.id === id)
+const isDone = (id: string) => columnOf(id)?.category === 'done'
+const firstDoneId = computed(() => columns.value.find(column => column.category === 'done')?.id)
 
 // Keyboard move: Space picks a card up, arrows move it (previewed locally), Space or Enter drops it with
 // one request, Escape or leaving the card puts it back. `index` counts among the column's other cards.
-type KeyboardMove = { key: string, from: CardStatus, fromIndex: number, status: CardStatus, index: number }
+type KeyboardMove = { key: string, from: string, fromIndex: number, status: string, index: number }
 const keyboardMove = ref<KeyboardMove>()
 const keyboardResult = ref<string>()
 let resultTimer: ReturnType<typeof setTimeout> | undefined
@@ -28,19 +40,19 @@ let resultTimer: ReturnType<typeof setTimeout> | undefined
 const cardFilter = useCardFilters(props.projectId)
 const shownCards = computed(() => boardCards.value.filter(cardFilter.matches))
 
-const othersIn = (status: CardStatus, key: string) => shownCards.value.filter(card => card.status === status && card.key !== key)
+const othersIn = (status: string, key: string) => shownCards.value.filter(card => card.statusId === status && card.key !== key)
 
 const cardsByStatus = computed(() => {
   const move = keyboardMove.value
-  const columns = Object.fromEntries(
-    CARD_STATUSES.map(status => [
-      status,
-      shownCards.value.filter(card => card.status === status && card.key !== move?.key)
+  const cardsInColumns = Object.fromEntries(
+    columns.value.map(column => [
+      column.id,
+      shownCards.value.filter(card => card.statusId === column.id && card.key !== move?.key)
     ])
-  ) as Record<CardStatus, typeof boardCards.value>
+  ) as Record<string, typeof boardCards.value>
   const held = move && shownCards.value.find(card => card.key === move.key)
-  if (move && held) columns[move.status].splice(move.index, 0, held)
-  return columns
+  if (move && held) cardsInColumns[move.status]?.splice(move.index, 0, held)
+  return cardsInColumns
 })
 
 // The held card's original slot, shown while it is somewhere else.
@@ -53,7 +65,7 @@ const keyboardOrigin = computed(() => {
 function keyboardPosition(move: KeyboardMove) {
   return {
     key: move.key,
-    status: t(`cards.detail.status.${move.status}`),
+    status: columnOf(move.status)?.name ?? '',
     position: move.index + 1,
     total: othersIn(move.status, move.key).length + 1
   }
@@ -87,9 +99,10 @@ function cancelKeyboardMoveOnBlur() {
   }, 0)
 }
 
-function blockedMove(key: string, status: CardStatus) {
+function blockedMove(key: string, status: string) {
   const item = store.boardCards.find(item => item.key === key)
-  if (!item || !cannotStart(item, status)) return false
+  const category = columnOf(status)?.category
+  if (!item || !category || !cannotStart(item, category)) return false
   toast.add({ title: t('cards.relationships.restricted'), color: 'warning' })
   return true
 }
@@ -115,24 +128,24 @@ async function dropKeyboardMove(move: KeyboardMove) {
 }
 
 function stepKeyboardMove(move: KeyboardMove, key: string) {
-  const column = CARD_STATUSES.indexOf(move.status)
-  const status = key === 'ArrowLeft' ? CARD_STATUSES[column - 1] : key === 'ArrowRight' ? CARD_STATUSES[column + 1] : move.status
+  const column = columns.value.findIndex(item => item.id === move.status)
+  const status = (key === 'ArrowLeft' ? columns.value[column - 1] : key === 'ArrowRight' ? columns.value[column + 1] : columns.value[column])?.id
   if (!status) return
   const total = othersIn(status, move.key).length
   // Done is ordered by completion: a card moved there is the most recent, and one already there stays put.
-  let index = status === 'done' ? (move.from === 'done' ? move.fromIndex : 0) : Math.min(move.index, total)
-  if (status === move.status && status !== 'done') index += key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0
+  let index = isDone(status) ? (move.from === status ? move.fromIndex : 0) : Math.min(move.index, total)
+  if (status === move.status && !isDone(status)) index += key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0
   if (index < 0 || index > total || (status === move.status && index === move.index)) return
   keyboardMove.value = { ...move, status, index }
   void focusCard(move.key)
 }
 
-function handleCardKeydown(event: KeyboardEvent, cardKey: string, status: CardStatus) {
+function handleCardKeydown(event: KeyboardEvent, cardKey: string, status: string) {
   const move = keyboardMove.value
   if (!move) {
     if (event.key !== ' ' || draggingCardKey.value) return
     event.preventDefault()
-    const fromIndex = cardsByStatus.value[status].findIndex(card => card.key === cardKey)
+    const fromIndex = (cardsByStatus.value[status] ?? []).findIndex(card => card.key === cardKey)
     clearTimeout(resultTimer)
     keyboardResult.value = undefined
     keyboardMove.value = { key: cardKey, from: status, fromIndex, status, index: fromIndex }
@@ -165,7 +178,7 @@ function startDragging(event: DragEvent, cardKey: string) {
 // The slot goes before the first card whose midpoint is below the pointer. Midpoints are measured as if the
 // slot weren't there (cards after it count without its height), so the answer depends only on the pointer:
 // the slot never flickers as it pushes cards down, and gaps or padding never fall back to "end of column".
-function dragOverColumn(event: DragEvent, status: CardStatus) {
+function dragOverColumn(event: DragEvent, status: string) {
   if (!draggingCardKey.value) return
   const column = event.currentTarget as HTMLElement
   const slot = column.querySelector<HTMLElement>('[data-board-drop-slot]')
@@ -179,7 +192,7 @@ function dragOverColumn(event: DragEvent, status: CardStatus) {
     })
   // Done is ordered by completion: a card dropped there is the most recent, so the slot is always on top.
   const firstCard = column.querySelector<HTMLElement>('[data-board-card]:not([data-board-card="' + draggingCardKey.value + '"])')
-  const beforeCardKey = (status === 'done' ? firstCard : next)?.dataset.boardCard ?? null
+  const beforeCardKey = (isDone(status) ? firstCard : next)?.dataset.boardCard ?? null
   if (dropTarget.value?.status === status && dropTarget.value.beforeCardKey === beforeCardKey) return
   dropTarget.value = { status, beforeCardKey }
 }
@@ -209,6 +222,7 @@ async function dropCard() {
   }
 }
 
+void store.loadStatuses(props.projectId).catch(() => undefined)
 void store.loadBoard(props.projectId).catch(() => undefined)
 </script>
 
@@ -362,7 +376,8 @@ void store.loadBoard(props.projectId).catch(() => undefined)
 
     <div
       v-if="!boardError && !noSprint"
-      class="grid grid-cols-1 items-start gap-4 overflow-x-auto p-1 focus-visible:outline-2 focus-visible:outline-primary md:min-h-0 md:flex-1 md:grid-cols-[repeat(3,minmax(280px,1fr))] md:grid-rows-[minmax(0,1fr)]"
+      class="grid grid-cols-1 items-start gap-4 overflow-x-auto p-1 focus-visible:outline-2 focus-visible:outline-primary md:min-h-0 md:flex-1 md:grid-cols-[repeat(var(--board-columns),minmax(280px,1fr))] md:grid-rows-[minmax(0,1fr)]"
+      :style="{ '--board-columns': columns.length }"
       role="region"
       tabindex="0"
       :aria-label="$t('projects.detail.boardColumns')"
@@ -370,21 +385,22 @@ void store.loadBoard(props.projectId).catch(() => undefined)
       data-board-scroll
     >
       <section
-        v-for="status in CARD_STATUSES"
-        :key="status"
+        v-for="column in columns"
+        :key="column.id"
         class="min-w-0 rounded-xl border border-default bg-elevated p-2.5 md:flex md:max-h-full md:min-h-0 md:flex-col"
-        :data-board-column="status"
-        :aria-labelledby="`board-${status}`"
-        @dragover.prevent="dragOverColumn($event, status)"
+        :data-board-column="column.category"
+        :data-board-status="column.id"
+        :aria-labelledby="`board-${column.id}`"
+        @dragover.prevent="dragOverColumn($event, column.id)"
         @drop.prevent="dropCard()"
       >
         <header class="flex h-8 items-center gap-2 px-1">
-          <CardStatusIcon :status="status" />
+          <CardStatusIcon :status="column.category" />
           <h2
-            :id="`board-${status}`"
+            :id="`board-${column.id}`"
             class="text-[13px] font-semibold text-highlighted"
           >
-            {{ $t(`cards.detail.status.${status}`) }}
+            {{ column.name }}
           </h2>
           <USkeleton
             v-if="boardLoading"
@@ -394,10 +410,10 @@ void store.loadBoard(props.projectId).catch(() => undefined)
             v-else
             class="text-xs tabular-nums text-dimmed"
           >
-            {{ cardsByStatus[status].length }}
+            {{ cardsByStatus[column.id]?.length ?? 0 }}
           </span>
           <span
-            v-if="status === 'done'"
+            v-if="column.category === 'done'"
             class="relative ms-1 h-4 w-7 shrink-0"
             data-done-confetti
             aria-hidden="true"
@@ -407,7 +423,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
             <span class="absolute left-5 top-3 h-0.5 w-1.5 rotate-30 bg-ribbon" />
           </span>
           <UButton
-            v-if="status === 'done' && mode === 'kanban' && !boardLoading"
+            v-if="column.id === firstDoneId && mode === 'kanban' && !boardLoading"
             class="ms-auto"
             size="xs"
             color="neutral"
@@ -430,11 +446,11 @@ void store.loadBoard(props.projectId).catch(() => undefined)
             />
           </template>
           <template
-            v-for="card in cardsByStatus[status]"
+            v-for="card in cardsByStatus[column.id]"
             :key="card.id"
           >
             <div
-              v-if="dropTarget?.status === status && dropTarget.beforeCardKey === card.key"
+              v-if="dropTarget?.status === column.id && dropTarget.beforeCardKey === card.key"
               class="flex h-16 shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-primary text-xs text-dimmed"
               data-board-drop-slot
               aria-hidden="true"
@@ -442,7 +458,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
               {{ $t('projects.detail.dropHere', { key: draggingCardKey }) }}
             </div>
             <div
-              v-if="keyboardOrigin?.status === status && keyboardOrigin.beforeCardKey === card.key"
+              v-if="keyboardOrigin?.status === column.id && keyboardOrigin.beforeCardKey === card.key"
               class="flex h-16 shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-muted text-xs text-dimmed"
               data-board-origin-slot
               aria-hidden="true"
@@ -458,7 +474,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
               :aria-describedby="keyboardMove ? undefined : 'board-move-hint'"
               :data-board-held="keyboardMove?.key === card.key || undefined"
               @click.prevent="openCard(card.key)"
-              @keydown="handleCardKeydown($event, card.key, status)"
+              @keydown="handleCardKeydown($event, card.key, column.id)"
               @blur="cancelKeyboardMoveOnBlur"
               @dragstart="startDragging($event, card.key)"
               @dragend="stopDragging"
@@ -522,7 +538,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
             </NuxtLink>
           </template>
           <div
-            v-if="dropTarget?.status === status && dropTarget.beforeCardKey === null"
+            v-if="dropTarget?.status === column.id && dropTarget.beforeCardKey === null"
             class="flex h-16 shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-primary text-xs text-dimmed"
             data-board-drop-slot
             aria-hidden="true"
@@ -530,7 +546,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
             {{ $t('projects.detail.dropHere', { key: draggingCardKey }) }}
           </div>
           <div
-            v-if="keyboardOrigin?.status === status && keyboardOrigin.beforeCardKey === null"
+            v-if="keyboardOrigin?.status === column.id && keyboardOrigin.beforeCardKey === null"
             class="flex h-16 shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-muted text-xs text-dimmed"
             data-board-origin-slot
             aria-hidden="true"
@@ -538,7 +554,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
             {{ $t('projects.detail.wasHere', { key: keyboardMove?.key }) }}
           </div>
           <p
-            v-if="!boardLoading && cardsByStatus[status].length === 0 && dropTarget?.status !== status && keyboardOrigin?.status !== status"
+            v-if="!boardLoading && (cardsByStatus[column.id]?.length ?? 0) === 0 && dropTarget?.status !== column.id && keyboardOrigin?.status !== column.id"
             class="px-2 py-4 text-sm text-muted"
           >
             {{ cardFilter.active.value ? $t('cards.filters.noMatchColumn') : $t('projects.detail.boardEmpty') }}

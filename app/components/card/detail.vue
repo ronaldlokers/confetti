@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { CARD_STATUSES, type CardStatus } from '#shared/constants/card'
 import type { CardDetailResponse, UpdateCardInput } from '#shared/contracts/card'
 import { useProjectStore } from '~/stores/project'
 
@@ -107,10 +106,14 @@ async function saveTitle() {
   }
 }
 
-async function updateStatus(status: CardStatus) {
-  if (status === currentCard.value.status) return
-  await updateCard({ status })
+async function updateStatus(statusId: string) {
+  if (statusId === currentCard.value.statusId) return
+  await updateCard({ status: statusId })
 }
+
+// The project's own statuses, in board order; the menu offers the same ones as the board columns.
+const statuses = computed(() => projectStore.statusesOf(currentCard.value.project.id))
+void projectStore.loadStatuses(currentCard.value.project.id).catch(() => undefined)
 
 async function updateBacklogSection(backlogSection: string) {
   if (currentCard.value.status === 'done'
@@ -135,13 +138,13 @@ async function updateBacklogSection(backlogSection: string) {
   }
 }
 
-const statusItems = computed(() => [CARD_STATUSES.map(status => ({
-  label: t(`cards.detail.status.${status}`),
+const statusItems = computed(() => [statuses.value.map(status => ({
+  label: status.name,
   type: 'checkbox' as const,
-  checked: status === currentCard.value.status,
-  color: statusColor(status),
-  disabled: updating.value || cannotStart(currentCard.value, status),
-  onSelect: () => updateStatus(status)
+  checked: status.id === currentCard.value.statusId,
+  color: statusColor(status.category),
+  disabled: updating.value || cannotStart(currentCard.value, status.category),
+  onSelect: () => updateStatus(status.id)
 }))])
 
 const MOVES = [
@@ -386,7 +389,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           <UDropdownMenu :items="statusItems">
             <button
               type="button"
-              :aria-label="$t('cards.detail.changeStatus', { key: currentCard.key, status: $t(`cards.detail.status.${currentCard.status}`) })"
+              :aria-label="$t('cards.detail.changeStatus', { key: currentCard.key, status: currentCard.statusName })"
               class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-default bg-elevated pe-1.5 focus-visible:outline-2 focus-visible:outline-primary"
               :class="panel ? 'h-7 ps-1' : 'h-11 ps-1.5 md:h-[30px]'"
               data-status-button
@@ -400,7 +403,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
                   :status="currentCard.status"
                   class="!size-3"
                 />
-                {{ $t(`cards.detail.status.${currentCard.status}`) }}
+                {{ currentCard.statusName }}
               </span>
               <UIcon
                 name="i-tabler-chevron-down"

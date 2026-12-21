@@ -11,6 +11,7 @@ import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { createDefaultSections, SectionNotFoundError } from '#server/services/projects/sections'
 import { project } from '#server/database/schema/project'
+import { projectStatus } from '#server/database/schema/project-status'
 import { insertSectionAt } from '~~/test/helpers/sections'
 import {
   CardNotFoundError,
@@ -164,6 +165,22 @@ test('changes status in the same transaction as a board move', async () => {
       previous: { status: 'todo', statusId: await statusIdOf(transaction, projectId, 'todo'), statusName: 'To Do' },
       changes: { status: 'done', statusId: await statusIdOf(transaction, projectId, 'done'), statusName: 'Done' }
     })
+  })
+})
+
+test('moves a card to a status by its id, even when the category has several', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId } = await createProjectCards(transaction)
+    const [shipped] = await transaction.insert(projectStatus)
+      .values({ projectId, name: 'Shipped', category: 'done', position: 99 }).returning()
+
+    const moved = await moveCard(transaction, ownerId, 'CF-1', {
+      backlogSection: 'ready',
+      beforeCardKey: null,
+      status: shipped!.id
+    })
+
+    expect(moved).toMatchObject({ status: 'done', statusId: shipped!.id, statusName: 'Shipped' })
   })
 })
 

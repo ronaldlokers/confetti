@@ -37,11 +37,12 @@ export async function defaultStatusId(db: StatusDatabase, projectId: string) {
   return found.id
 }
 
-/** A project's status by name (ignoring case), else the first one of that category: `done` finds Done or any done status. */
+/** A project's status by id or name (ignoring case), else the first one of that category: `done` finds Done or any done status. */
 export async function resolveStatus(db: StatusDatabase, projectId: string, value: string) {
   const statuses = await db.select().from(projectStatus)
     .where(eq(projectStatus.projectId, projectId)).orderBy(asc(projectStatus.position))
-  const found = statuses.find(status => status.name.toLowerCase() === value.toLowerCase())
+  const found = statuses.find(status => status.id === value)
+    ?? statuses.find(status => status.name.toLowerCase() === value.toLowerCase())
     ?? statuses.find(status => status.category === value)
   if (!found) throw new StatusNotFoundError()
   return found
