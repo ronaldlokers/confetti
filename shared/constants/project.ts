@@ -19,3 +19,11 @@ export const LABEL_COLORS = ['blue', 'orange', 'lime', 'purple', 'pink', 'teal',
 export type LabelColor = (typeof LABEL_COLORS)[number]
 export const DEFAULT_LABEL_COLOR: LabelColor = 'slate'
 export const LABEL_NAME_MAX_LENGTH = 50
+
+// A field's type is fixed once it exists. single_select picks one of the field's options.
+export const CUSTOM_FIELD_TYPES = ['text', 'number', 'url', 'currency', 'date', 'checkbox', 'single_select'] as const
+export type CustomFieldType = (typeof CUSTOM_FIELD_TYPES)[number]
+export const CUSTOM_FIELD_NAME_MAX_LENGTH = 40
+export const CUSTOM_FIELD_OPTION_NAME_MAX_LENGTH = 40
+// An ISO 4217 code; only currency fields have one.
+export const CURRENCY_CODE_REGEX = /^[A-Z]{3}$/
