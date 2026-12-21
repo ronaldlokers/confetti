@@ -9,6 +9,7 @@ import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
 import { cardLink } from '~~/server/database/schema/card-link'
 import { cardComment, cardCommentReaction, cardCommentVersion } from '~~/server/database/schema/comment'
+import { customField, customFieldOption } from '~~/server/database/schema/custom-field'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { cardLabel, label } from '~~/server/database/schema/label'
 import { project } from '~~/server/database/schema/project'
@@ -60,6 +61,9 @@ export function registerCleanup(take: () => CreatedRows) {
           await transaction.delete(cardLabel).where(eq(cardLabel.projectId, projectId))
           await transaction.delete(label).where(eq(label.projectId, projectId))
           await transaction.delete(card).where(eq(card.projectId, projectId))
+          const fields = transaction.select({ id: customField.id }).from(customField).where(eq(customField.projectId, projectId))
+          await transaction.delete(customFieldOption).where(inArray(customFieldOption.fieldId, fields))
+          await transaction.delete(customField).where(eq(customField.projectId, projectId))
           await transaction.delete(section).where(eq(section.projectId, projectId))
           await transaction.delete(project).where(eq(project.id, projectId))
         }

@@ -79,8 +79,6 @@ async function create() {
 }
 
 // Reordering: drag a row, or focus its handle, press Space, use the arrows, Space drops and Escape cancels.
-const lifted = ref<{ id: string, from: string[] }>()
-const dragging = ref<string>()
 const announcement = ref('')
 const nameOf = (id: string) => list.value?.items.find(item => item.id === id)?.name ?? ''
 
@@ -96,68 +94,13 @@ async function saveOrder(from: string[]) {
   order.value = list.value?.items.map(item => item.id) ?? order.value
 }
 
-function moveTo(id: string, index: number) {
-  const next = order.value.filter(other => other !== id)
-  next.splice(Math.min(Math.max(index, 0), next.length), 0, id)
-  order.value = next
-}
-
-function describe(key: 'lifted' | 'moved' | 'dropped', id: string) {
-  announcement.value = t(`projects.statuses.${key}`, { name: nameOf(id), position: order.value.indexOf(id) + 1, total: rowsTotal.value })
-}
-
-async function handleKey(event: KeyboardEvent, id: string) {
-  const current = lifted.value
-  if (event.key === ' ' || event.key === 'Enter') {
-    event.preventDefault()
-    if (!current) {
-      lifted.value = { id, from: [...order.value] }
-      describe('lifted', id)
-      return
-    }
-    lifted.value = undefined
-    describe('dropped', id)
-    await saveOrder(current.from)
-  } else if (current && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
-    event.preventDefault()
-    // Moving the row in the DOM blurs its handle; that blur is not the user leaving.
-    moving = true
-    moveTo(id, order.value.indexOf(id) + (event.key === 'ArrowUp' ? -1 : 1))
-    describe('moved', id)
-    await nextTick()
-    document.querySelector<HTMLElement>(`[data-status-row="${id}"] [data-status-grip]`)?.focus()
-    moving = false
-  } else if (current && event.key === 'Escape') {
-    event.preventDefault()
-    order.value = current.from
-    lifted.value = undefined
-    announcement.value = t('projects.statuses.cancelled', { name: nameOf(id) })
-  }
-}
-
-let moving = false
-function cancelLift() {
-  if (!lifted.value || moving) return
-  order.value = lifted.value.from
-  lifted.value = undefined
-}
-
-let dragFrom: string[] = []
-function dragStart(event: DragEvent, id: string) {
-  dragging.value = id
-  dragFrom = [...order.value]
-  event.dataTransfer?.setData('text/plain', id)
-}
-function dragOver(event: DragEvent, id: string) {
-  if (!dragging.value) return
-  event.preventDefault()
-  if (dragging.value !== id) moveTo(dragging.value, order.value.indexOf(id))
-}
-async function dragEnd() {
-  if (!dragging.value) return
-  dragging.value = undefined
-  await saveOrder(dragFrom)
-}
+const { lifted, dragging, handleKey, cancelLift, dragStart, dragOver, dragEnd } = useReorder(order, {
+  focusGrip: id => document.querySelector<HTMLElement>(`[data-status-row="${id}"] [data-status-grip]`)?.focus(),
+  drop: saveOrder,
+  announce: (step, id) => announcement.value = step === 'cancelled'
+    ? t('projects.statuses.cancelled', { name: nameOf(id) })
+    : t(`projects.statuses.${step}`, { name: nameOf(id), position: order.value.indexOf(id) + 1, total: rowsTotal.value })
+})
 
 // Deleting: a status in use asks where its cards go.
 const deleting = ref<ProjectStatusResponse>()

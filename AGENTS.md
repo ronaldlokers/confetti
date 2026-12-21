@@ -15,7 +15,7 @@ Run lint, typecheck and the affected tests yourself before calling work done.
 
 ## Databases
 
-- `confetti` is the dev DB and holds only the owner's real data. Never seed, screenshot or smoke-test against it. Use the e2e flow or a throwaway database.
+- `confetti` is the dev DB. It holds demo data only (the owner's real data lives in production), so seeding it, screenshotting it and smoke-testing against it are fine. Write to it through the app's services or API, not raw SQL, and never wipe it without asking.
 - `confetti_test` is the e2e DB (`.env.test`). Only one agent may run e2e at a time.
 - Migrate the test DB with `runMigrations`, never `drizzle-kit migrate` (its config loads `.env` and hits the dev DB):
   `url=$(grep '^CONFETTI_DATABASE_URL' .env.test | cut -d= -f2-); node --input-type=module -e "import { runMigrations } from './server/database/migrate.ts'; await runMigrations(process.argv[1])" "$url"`

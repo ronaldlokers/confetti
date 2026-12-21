@@ -56,6 +56,7 @@ const tabs = computed(() => [
   { value: 'general', label: t('projects.settings.general') },
   { value: 'board', label: t('projects.settings.board') },
   { value: 'statuses', label: t('projects.settings.statuses') },
+  { value: 'fields', label: t('projects.settings.fields') },
   { value: 'labels', label: t('projects.settings.labels') }
 ])
 const tab = computed(() => tabs.value.find(entry => entry.value === route.query.tab)?.value ?? tabs.value[0]!.value)
@@ -192,6 +193,24 @@ useSeoMeta({ title: () => `${t('projects.detail.settings')} · ${currentProject.
             </p>
           </div>
           <ProjectsProjectStatusSettings :project-id="currentProject.id" />
+        </template>
+        <template v-else-if="tab === 'fields'">
+          <div class="flex flex-col gap-1">
+            <h1 class="text-[22px] font-semibold">
+              {{ $t('projects.settings.fields') }}
+            </h1>
+            <p class="text-[13px] text-muted">
+              {{ $t('projects.settings.fieldsDescription') }}
+            </p>
+            <p class="flex items-center gap-1.5 text-xs text-dimmed">
+              <UIcon
+                name="i-tabler-lock"
+                class="size-3.5"
+              />
+              {{ $t('projects.settings.fieldsOwnerOnly') }}
+            </p>
+          </div>
+          <ProjectsProjectCustomFieldSettings :project-id="currentProject.id" />
         </template>
         <template v-else-if="tab === 'labels'">
           <div class="flex flex-col gap-1">
