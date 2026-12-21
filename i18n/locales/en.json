@@ -945,6 +945,8 @@
       "noEpics": "This project has no epics yet.",
       "epicChip": "Epic: {title}",
       "statusChip": "Status: {status}",
+      "kind": "Kind",
+      "kindChip": "Kind: {kind}",
       "showing": "Showing {shown} of {total}",
       "showingArchived": "No archived cards | Showing 1 archived card | Showing {shown} archived cards",
       "archivedCards": "Archived",
