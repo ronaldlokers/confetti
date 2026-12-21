@@ -69,7 +69,7 @@ describe('project overview timeline', { timeout: 90000 }, async () => {
 
   test('shows grouped, linked and merged activity, pages back to the start of the project', async () => {
     const { page, projectId } = await seed((base, ids) => [
-      cardEvent(base, 1, 'card.updated', { key: `${prefix}-5`, changes: { status: 'in_progress' }, previous: { status: 'todo' } }, at(1, 14, 0), ids[5]!),
+      cardEvent(base, 1, 'card.updated', { key: `${prefix}-5`, changes: { status: 'in_progress', statusName: 'Review' }, previous: { status: 'todo', statusName: 'Backlog' } }, at(1, 14, 0), ids[5]!),
       cardEvent(base, 2, 'card.updated', { key: `${prefix}-4`, changes: { status: 'done' }, previous: { status: 'in_progress' } }, at(1, 13, 40), ids[4]!),
       ...[1, 2, 3].map(number => cardEvent(base, 2 + number, 'card.created', { ...created, key: `${prefix}-${number}`, title: `T${number}`, type: 'epic' }, at(1, 10, number * 4), ids[number]!)),
       cardEvent(base, 6, 'card.moved', { key: `${prefix}-9`, previousBacklogSection: 'inbox', backlogSection: 'ready', previousRank: 1, rank: 2 }, at(2, 9, 0), goneId),
@@ -87,7 +87,7 @@ describe('project overview timeline', { timeout: 90000 }, async () => {
       dayHeading(at(1, 12)), dayHeading(at(2, 9)), dayHeading(at(10, 12))
     ])
     const text = async (index: number) => (await lines(page).nth(index).innerText()).replace(/\s+/g, ' ').trim()
-    expect(await text(0)).toBe(`PO Project Owner moved ${prefix}-5 Support images from To do to In progress 11:00 PM`)
+    expect(await text(0)).toBe(`PO Project Owner moved ${prefix}-5 Support images from Backlog to Review 11:00 PM`)
     expect(await text(1)).toBe(`PO Project Owner completed ${prefix}-4 Query card events 10:40 PM`)
     expect(await text(2)).toBe(`PO Project Owner created 3 epics: ${prefix}-1, ${prefix}-2, ${prefix}-3 7:12 PM`)
     expect(await text(3)).toBe(`PO Project Owner moved ${prefix}-9 to Ready 6:00 PM`)
@@ -100,7 +100,7 @@ describe('project overview timeline', { timeout: 90000 }, async () => {
       .toEqual([`/cards/${prefix}-1`, `/cards/${prefix}-2`, `/cards/${prefix}-3`])
     expect(await link(2, `${prefix}-1`).getAttribute('title')).toBe(`${prefix}-1 Board workflow`)
     expect(await lines(page).nth(3).getByRole('link').count()).toBe(0)
-    expect(await lines(page).nth(0).locator('[data-activity-status-pill]').allTextContents()).toEqual(['To do', 'In progress'])
+    expect(await lines(page).nth(0).locator('[data-activity-status-pill]').allTextContents()).toEqual(['Backlog', 'Review'])
     await link(0, `${prefix}-5 Support images`).click()
     await page.waitForURL(`**/cards/${prefix}-5`)
     await page.goBack()

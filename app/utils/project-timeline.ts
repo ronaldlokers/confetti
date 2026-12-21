@@ -151,7 +151,7 @@ export function buildProjectTimeline(events: readonly TimelineInput[], timeZone?
     for (const [index, draft] of draftsFor(event, event.card?.type === 'epic' ? 'epic' : 'issue').entries()) {
       const { params, key, icon, tone = 'neutral' } = draft
       // Same kind: same sentence with the same section or status change.
-      const kind = [key, params.section, params.fromStatus, params.toStatus].join('|')
+      const kind = [key, params.section, params.fromStatus, params.fromStatusName, params.toStatus, params.toStatusName].join('|')
       const entry: TimelineEntry = {
         id: index ? `${event.id}:${index}` : event.id,
         actor: event.actor.name,

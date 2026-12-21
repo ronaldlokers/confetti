@@ -884,6 +884,8 @@
       "descriptionChanged": "changed the description of {subject}",
       "completed": "completed {subject}",
       "reopened": "reopened {subject}",
+      "completedAs": "completed {subject} as {toStatus}",
+      "reopenedAs": "reopened {subject} as {toStatus}",
       "statusMoved": "moved {subject} from {fromStatus} to {toStatus}",
       "statusSet": "set the status of {subject} to {toStatus}",
       "movedSection": "moved {subject} to {section}",
