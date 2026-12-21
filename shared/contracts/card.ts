@@ -203,6 +203,8 @@ export const cardSearchQuerySchema = z.strictObject({
 export const cardReferenceResponseSchema = cardResponseSchema.pick({ key: true, type: true, title: true, status: true }).extend({
   epic: epicReferenceSchema,
   issueKind: issueKindSchema.optional(),
+  /** The project's name, when the link picker finds a card in another project. */
+  project: z.string().optional(),
   taskCount: z.int().nonnegative(),
   doneTaskCount: z.int().nonnegative()
 })
@@ -221,4 +223,6 @@ export type CardLink = Pick<CardReference, 'key' | 'type' | 'title' | 'status'> 
   id: string
   relationship: z.infer<typeof relationshipSchema>
   archived: boolean
+  /** The other card's project name, when it is not this card's project. */
+  project?: string
 }

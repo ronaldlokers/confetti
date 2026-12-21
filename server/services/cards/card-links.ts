@@ -37,7 +37,7 @@ export async function assertUnblocked(db: Query, current: { id: string, status: 
 type Query = Pick<Database, 'select'>
 async function endpoint(db: Query, actorId: string, key: string) {
   const [found] = await db.select({
-    id: card.id, title: card.title, projectId: project.id, prefix: project.prefix,
+    id: card.id, title: card.title, projectId: project.id, projectName: project.name,
     archivedAt: card.archivedAt
   }).from(card).innerJoin(project, eq(project.id, card.projectId))
     .where(and(eq(project.ownerId, actorId), eq(project.prefix, key.split('-')[0]!),
@@ -54,14 +54,17 @@ const reverse = {
 
 async function linksFor(db: Query, current: Awaited<ReturnType<typeof endpoint>>): Promise<CardLink[]> {
   const rows = await db.select({
-    id: cardLink.id, source: cardLink.source, kind: cardLink.kind, number: card.number,
+    id: cardLink.id, source: cardLink.source, kind: cardLink.kind, key: sql<string>`${project.prefix} || '-' || ${card.number}`,
+    projectId: card.projectId, projectName: project.name,
     type: card.type, title: card.title, status: cardCategory, archivedAt: card.archivedAt
   }).from(cardLink).innerJoin(card, or(
     and(eq(cardLink.source, current.id), eq(cardLink.target, card.id)),
     and(eq(cardLink.target, current.id), eq(cardLink.source, card.id))
-  )).orderBy(card.number, cardLink.kind)
-  return rows.map(({ number, source, kind, archivedAt, ...row }) => ({
-    ...row, key: `${current.prefix}-${number}`, archived: !!archivedAt,
+  )).innerJoin(project, eq(project.id, card.projectId))
+    .orderBy(sql`${card.projectId} <> ${current.projectId}`, project.prefix, card.number, cardLink.kind)
+  return rows.map(({ source, kind, archivedAt, projectId, projectName, ...row }) => ({
+    ...row, archived: !!archivedAt,
+    ...(projectId !== current.projectId && { project: projectName }),
     relationship: source === current.id ? kind : reverse[kind]
   }))
 }
@@ -73,7 +76,17 @@ export async function listLinks(db: Query, actorId: string, key: string) {
 export async function changeLink(db: Pick<Database, 'transaction'>, actorId: string, key: string, input: CreateLink | { remove: string }) {
   return db.transaction(async (tx) => {
     const { projectId } = await endpoint(tx, actorId, key)
-    // Serialise graph changes with status updates, including during cycle detection.
+    const peer = 'remove' in input
+      ? (await linksFor(tx, await endpoint(tx, actorId, key))).find(item => item.id === input.remove)?.key
+      : input.target
+    const peerProjectId = peer ? (await endpoint(tx, actorId, peer).catch(() => null))?.projectId : undefined
+    // Cycles can run through any of the owner's projects, so blocking-graph changes take one lock per owner first.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'card-links:' + actorId}))`)
+    // Then both project locks, in id order so two links between the same projects cannot deadlock. The target's lock
+    // serialises a new blocker with that card's status changes.
+    for (const id of [...new Set([projectId, peerProjectId ?? projectId])].sort()) {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${id}))`)
+    }
     await assertProjectNotArchived(tx, projectId)
     const current = await endpoint(tx, actorId, key)
     if (current.archivedAt) throw new LinkError(409, 'Card is archived')
@@ -90,10 +103,10 @@ export async function changeLink(db: Pick<Database, 'transaction'>, actorId: str
       inverse = reverse[relationship]
       await tx.delete(cardLink).where(eq(cardLink.id, id))
     } else {
-      if (!input.target.startsWith(current.prefix + '-')) throw new LinkError(422, 'Links must stay within a project')
       other = await endpoint(tx, actorId, input.target)
       if (other.id === current.id) throw new LinkError(422, 'Cannot link a card to itself')
       if (other.archivedAt) throw new LinkError(409, 'Card is archived')
+      await assertProjectNotArchived(tx, other.projectId)
       relationship = input.kind
       inverse = reverse[input.kind]
       if (input.kind === 'blocks') {
@@ -107,13 +120,13 @@ export async function changeLink(db: Pick<Database, 'transaction'>, actorId: str
       }
       const swap = input.kind === 'relates_to' && current.id > other.id
       const [created] = await tx.insert(cardLink).values({
-        projectId, kind: input.kind, source: swap ? other.id : current.id, target: swap ? current.id : other.id
+        kind: input.kind, source: swap ? other.id : current.id, target: swap ? current.id : other.id
       }).onConflictDoNothing().returning()
       if (!created) throw new LinkError(409, 'Already linked')
       id = created.id
     }
     const event = (from: typeof current, to: typeof current, relation: CardLink['relationship']) => ({
-      actorId, projectId, aggregateId: from.id, aggregateType: 'card', version: 1,
+      actorId, projectId: from.projectId, aggregateId: from.id, aggregateType: 'card', version: 1,
       type: 'card.link.changed',
       payload: { key: from.key, otherKey: to.key, title: to.title, relationship: relation, removed: 'remove' in input }
     })

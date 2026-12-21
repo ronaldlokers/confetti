@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
+import { eq } from 'drizzle-orm'
 import { TransactionRollbackError } from 'drizzle-orm/errors'
 import { afterAll, expect, test } from 'vitest'
 
 import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { project } from '#server/database/schema/project'
+import { ArchivedProjectError } from '#server/services/projects/archive-project'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { changeLink, listLinks } from './card-links'
 import { createCard, createEpic } from './create-card'
@@ -42,7 +44,7 @@ async function fixture(run: (tx: Tx, owner: string, projectId: string, a: string
 test('stores a symmetric link once and records both ends of each change', () => fixture(async (tx, owner, id, a, b, c) => {
   const change = (target: string) => changeLink(tx, owner, a, { kind: 'relates_to', target })
   await expect(change(a)).rejects.toMatchObject({ status: 422 })
-  await expect(change('ZZ-1')).rejects.toMatchObject({ status: 422 })
+  await expect(change('ZZ-1')).rejects.toMatchObject({ status: 404 })
   const epic = await createEpic(tx, owner, id, { title: 'Epic', description: null })
   await expect(change(epic.key)).rejects.toMatchObject({ status: 404 })
   await expect(listLinks(tx, randomUUID(), a)).rejects.toMatchObject({ status: 404 })
@@ -90,4 +92,33 @@ test('prevents direct and transitive cycles, including archived paths, and enfor
   await status(b, 'done')
   await status(a, 'todo')
   expect(await getCard(tx, b, owner)).toMatchObject({ status: 'done', blockers: [{ key: a, active: true }] })
+}))
+
+test('links across projects by full key, blocks and rejects cycles there, and respects archived projects', () => fixture(async (tx, owner, id, a, b) => {
+  const [other] = await tx.insert(project).values({ ownerId: owner, name: 'Other', prefix: 'OT' }).returning()
+  await createDefaultSections(tx, other!.id)
+  const x = (await createCard(tx, owner, other!.id, { title: 'Elsewhere', description: null, backlogSection: 'ready' })).key
+  const block = (key: string, target: string) => changeLink(tx, owner, key, { kind: 'blocks', target })
+
+  await block(a, x)
+  expect(await listLinks(tx, owner, a)).toEqual([expect.objectContaining({ key: x, project: 'Other', relationship: 'blocks' })])
+  expect(await listLinks(tx, owner, x)).toEqual([expect.objectContaining({ key: a, project: 'Links', relationship: 'blocked_by' })])
+  await expect(updateCard(tx, owner, x, { status: 'in_progress' })).rejects.toThrow(/blockers/)
+  expect(await getCard(tx, x, owner)).toMatchObject({ blockers: [{ key: a, active: true }] })
+  await block(x, b)
+  await expect(block(b, a)).rejects.toThrow(/cycle/)
+
+  await tx.update(project).set({ archivedAt: new Date() }).where(eq(project.id, other!.id))
+  await expect(changeLink(tx, owner, a, { kind: 'relates_to', target: x })).rejects.toBeInstanceOf(ArchivedProjectError)
+  const link = (await listLinks(tx, owner, a))[0]!
+  await changeLink(tx, owner, a, { remove: link.id })
+  expect(await listLinks(tx, owner, x)).toEqual([expect.objectContaining({ key: b, relationship: 'blocks' })])
+  // Each end's timeline holds every change to it, whichever project the change came from.
+  for (const [key, count] of [[a, 2], [x, 3]] as const) {
+    const events = (await listCardEvents(tx, key, owner))?.filter(event => event.type === 'card.link.changed')
+    expect(events).toHaveLength(count)
+  }
+
+  await deleteCard(tx, owner, b)
+  expect(await listLinks(tx, owner, x)).toEqual([])
 }))

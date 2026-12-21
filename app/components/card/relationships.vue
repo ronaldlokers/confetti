@@ -31,7 +31,7 @@ const failure = ref('')
 const listId = useId()
 const search = useTemplateRef('search')
 const trigger = useTemplateRef('trigger')
-const optionLabel = computed(() => t('cards.relationships.search', { project: props.card.project.name }))
+const optionLabel = t('cards.relationships.search')
 
 function highlight(title: string) {
   const term = query.value.trim()
@@ -267,11 +267,17 @@ async function change(item?: CardLink) {
             <span
               v-if="mobile"
               class="min-w-0 flex-1 truncate"
-            >{{ item.title }}</span>
+            >{{ item.title }}<span
+              v-if="item.project"
+              class="block text-xs text-dimmed"
+            >{{ item.project }}</span></span>
             <span
               v-else
               class="truncate"
-            >{{ item.parts[0] }}<mark class="bg-transparent font-bold text-inherit underline underline-offset-2">{{ item.parts[1] }}</mark>{{ item.parts[2] }}</span>
+            >{{ item.parts[0] }}<mark class="bg-transparent font-bold text-inherit underline underline-offset-2">{{ item.parts[1] }}</mark>{{ item.parts[2] }}<span
+              v-if="item.project"
+              class="ms-1.5 text-xs text-dimmed"
+            >{{ item.project }}</span></span>
             <span
               v-if="item.reason || !mobile"
               class="text-xs whitespace-nowrap text-dimmed"
@@ -349,6 +355,10 @@ async function change(item?: CardLink) {
         <span class="flex min-w-0 flex-1 items-center gap-2.5 max-md:hidden">
           <span class="w-[120px] shrink-0 text-xs text-muted">{{ t(`cards.relationships.${link.relationship}`) }}</span>
           <span class="flex min-w-0 flex-1"><CardReferenceChip :card="link" /></span>
+          <span
+            v-if="link.project"
+            class="max-w-[160px] shrink-0 truncate text-xs text-dimmed"
+          >{{ link.project }}</span>
         </span>
         <NuxtLink
           :to="cardLink(link.key)"
@@ -357,6 +367,7 @@ async function change(item?: CardLink) {
           <span class="flex flex-wrap items-center gap-1 text-xs text-muted">
             <span>{{ t(`cards.relationships.${link.relationship}`) }}</span>
             <CardKey :card-key="link.key" />
+            <span v-if="link.project">{{ link.project }}</span>
             <span
               class="inline-flex h-[18px] items-center rounded-full px-2 text-[11px] font-medium capitalize"
               :class="link.archived ? 'text-muted' : STATUS_PILL[link.status]"

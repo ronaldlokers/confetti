@@ -1,4 +1,5 @@
 import { defineEventHandler, getRouterParam, type RequestEvent } from 'nuxt/server'
+import { ArchivedProjectError } from '#server/services/projects/archive-project'
 import { LinkError } from '#server/services/cards/card-links'
 import { apiError } from './api-error'
 import { requireUser } from './require-user'
@@ -13,6 +14,7 @@ export function linkHandler<T>(handler: (event: RequestEvent, userId: string, ke
       return await handler(event, user.id, key.data)
     } catch (error) {
       if (error instanceof LinkError) throw apiError(error.status, error.message)
+      if (error instanceof ArchivedProjectError) throw apiError(409, error.message)
       throw error
     }
   })
