@@ -126,6 +126,7 @@ test('the link picker searches every active project of the owner and names the o
 
     expect(await searchCardReferences(transaction, ownerId, own.id, 'card')).toEqual([])
     expect(await search()).toEqual([expect.objectContaining({ key: 'RFB-1', project: 'Second' })])
+    expect(await searchCardReferences(transaction, ownerId, own.id, 'card', undefined, true, [own.id])).toEqual([])
     expect((await searchCardReferences(transaction, ownerId, own.id, 'filter', undefined, true))[0]).not.toHaveProperty('project')
     await transaction.update(project).set({ archivedAt: new Date() }).where(eq(project.id, second.id))
     expect(await search()).toEqual([])

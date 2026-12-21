@@ -46,7 +46,7 @@ export async function resolveCardReferences(database: Query, ownerId: string, ke
 
 /** At most 8 cards of a project matching a key or title: an exact key first, then the latest changed. The link picker
  * (links) searches every active project of the owner, this project's cards first, and names the project of the others. */
-export async function searchCardReferences(database: Query, ownerId: string, projectId: string, query: string, excludeKey?: string, links = false) {
+export async function searchCardReferences(database: Query, ownerId: string, projectId: string, query: string, excludeKey?: string, links = false, readableProjectIds?: string[]) {
   const term = query.trim()
   const pattern = `%${term.replace(/[\\%_]/g, '\\$&')}%`
 
@@ -54,6 +54,7 @@ export async function searchCardReferences(database: Query, ownerId: string, pro
     .where(and(
       eq(project.ownerId, ownerId),
       links ? isNull(project.archivedAt) : eq(project.id, projectId),
+      readableProjectIds && inArray(project.id, readableProjectIds),
       excludeKey ? ne(key, excludeKey) : undefined,
       isNull(card.archivedAt),
       links ? ne(card.type, 'epic') : undefined,

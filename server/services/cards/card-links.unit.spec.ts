@@ -100,7 +100,12 @@ test('links across projects by full key, blocks and rejects cycles there, and re
   const x = (await createCard(tx, owner, other!.id, { title: 'Elsewhere', description: null, backlogSection: 'ready' })).key
   const block = (key: string, target: string) => changeLink(tx, owner, key, { kind: 'blocks', target })
 
+  // A token scoped to one project neither reaches nor reveals the other.
+  await expect(changeLink(tx, owner, a, { kind: 'blocks', target: x }, { read: [id], write: [id] })).rejects.toMatchObject({ status: 404 })
   await block(a, x)
+  expect(await listLinks(tx, owner, a, { read: [id] })).toEqual([])
+  const scoped = (await listLinks(tx, owner, a))[0]!
+  await expect(changeLink(tx, owner, a, { remove: scoped.id }, { read: [id, other!.id], write: [id] })).rejects.toMatchObject({ status: 404 })
   expect(await listLinks(tx, owner, a)).toEqual([expect.objectContaining({ key: x, project: 'Other', relationship: 'blocks' })])
   expect(await listLinks(tx, owner, x)).toEqual([expect.objectContaining({ key: a, project: 'Links', relationship: 'blocked_by' })])
   await expect(updateCard(tx, owner, x, { status: 'in_progress' })).rejects.toThrow(/blockers/)
