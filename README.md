@@ -252,6 +252,22 @@ Manage personal access tokens under **Account → API tokens**. Creating, listin
 
 See [API errors](docs/api-errors.md) for the JSON response format and stable error codes.
 
+### Card links
+
+Open an issue or task and choose **Link a card**. Pick **Blocks**, **Duplicates**, or **Relates to** and search by key or title. Both cards show the relationship and its history. Remove a link from either side. Multiple kinds can connect the same pair.
+
+An unfinished, unarchived blocker prevents moving a card into In Progress or Done. You can still move it back to To Do. Adding or reopening a blocker leaves existing statuses alone. Tasks only block their parent if explicitly linked. Duplicate and related links have no effect on status.
+
+| Method | Path | Result |
+| --- | --- | --- |
+| GET | `/api/v1/cards/CF-1/links` | Each link's ID, relationship and linked card key, type, title, status and archive flag |
+| POST | `/api/v1/cards/CF-1/links` | Send `{"kind":"blocks","target":"CF-2"}` to create a link. Returns 201 and `{"id":"…"}` |
+| DELETE | `/api/v1/cards/CF-2/links/{linkId}` | Removes the link and returns its ID |
+
+Use `blocks`, `duplicates` or `relates_to` when creating a link. The other end shows `blocked_by`, `duplicated_by` or `relates_to`. Card detail, board and backlog responses include a `blockers` array with each blocker's key and an `active` flag.
+
+Links stay within one project. Self-links and cross-project links return 422. Repeating a link, creating a blocking cycle or attempting a restricted transition returns 409. Archived cards retain their links and cannot be selected as new targets. Deleting a card removes its links.
+
 ## Development
 
 ### Local setup

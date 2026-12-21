@@ -826,6 +826,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                               >
                                 {{ row.original.title }}
                               </a>
+                              <CardBlocked :card="row.original" />
                               <CardDueDate
                                 v-if="row.original.dueDate"
                                 :date="row.original.dueDate"

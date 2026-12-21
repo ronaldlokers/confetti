@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 
+import { assertUnblocked } from './card-links'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
@@ -82,6 +83,7 @@ export async function moveCard(
       throw new CardNotFoundError()
     }
 
+    await assertUnblocked(transaction, moved, values.status)
     const positions = await sectionPositions(transaction, moved.projectId)
     if (!positions.has(moved.backlogSection)) {
       // A past sprint keeps its done cards until reopened, including through the position endpoint.

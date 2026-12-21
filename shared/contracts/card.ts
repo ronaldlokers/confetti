@@ -101,6 +101,7 @@ export const moveBacklogCardsSchema = z.strictObject({
 })
 
 export const cardResponseSchema = z.object({
+  blockers: z.array(z.object({ key: cardKeySchema, active: z.boolean() })).optional(),
   dueDate: dueDateSchema.optional(),
   id: z.uuid(),
   key: cardKeySchema,
@@ -188,12 +189,14 @@ export const cardReferencesQuerySchema = z.strictObject({
 /** Query of GET /projects/:id/cards/search: a key or title fragment, and the card being edited, left out. */
 export const cardSearchQuerySchema = z.strictObject({
   q: z.string().max(200).default(''),
+  links: z.literal('true').optional(),
   exclude: cardKeySchema.optional()
 })
 
 /** A card a Markdown link points at: what its reference chip and hover preview show. */
 export const cardReferenceResponseSchema = cardResponseSchema.pick({ key: true, type: true, title: true, status: true }).extend({
   epic: epicReferenceSchema,
+  issueKind: issueKindSchema.optional(),
   taskCount: z.int().nonnegative(),
   doneTaskCount: z.int().nonnegative()
 })
@@ -201,3 +204,15 @@ export const cardReferenceResponseSchema = cardResponseSchema.pick({ key: true, 
 export const cardReferenceListResponseSchema = z.array(cardReferenceResponseSchema)
 
 export type CardReference = z.infer<typeof cardReferenceResponseSchema>
+
+export const createLinkSchema = z.strictObject({
+  target: cardKeySchema,
+  kind: z.enum(['blocks', 'duplicates', 'relates_to'])
+})
+export const relationshipSchema = z.enum([...createLinkSchema.shape.kind.options, 'blocked_by', 'duplicated_by'])
+export type CreateLink = z.infer<typeof createLinkSchema>
+export type CardLink = Pick<CardReference, 'key' | 'type' | 'title' | 'status'> & {
+  id: string
+  relationship: z.infer<typeof relationshipSchema>
+  archived: boolean
+}

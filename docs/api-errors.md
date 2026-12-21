@@ -20,7 +20,7 @@ A request with an empty card title returns HTTP 400.
 | 401 | `unauthenticated` | Missing session, invalid credentials or a token in the URL |
 | 403 | `forbidden` | A token lacks the required scope or the operation requires a session |
 | 404 | `not_found` | The resource is missing or belongs to another owner |
-| 409 | `conflict` | The prefix or label name is taken, or the backlog changed before a move, or an archived resource blocks a write |
+| 409 | `conflict` | A name or prefix is taken, the backlog changed before a move, a resource is archived, a link repeats or creates a blocking cycle, or a blocker prevents a status change |
 | 422 | `validation` | The input breaks a business rule, such as archiving a task independently or assigning an issue to an archived epic |
 | 5xx | `internal_error` | Unexpected failure with internal details withheld |
 

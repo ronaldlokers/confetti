@@ -1,6 +1,7 @@
 import { and, asc, eq, getTableColumns, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
+import { blockers } from './card-links'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
@@ -48,7 +49,7 @@ export async function listBoardCards(
 
   const epic = alias(card, 'epic')
   const cards = await database
-    .select({ ...getTableColumns(card), completedAt, labels: cardLabels(), epic: { number: epic.number, title: epic.title } })
+    .select({ ...getTableColumns(card), blockers, completedAt, labels: cardLabels(), epic: { number: epic.number, title: epic.title } })
     .from(card)
     .leftJoin(epic, and(eq(epic.id, card.epicId), eq(epic.projectId, card.projectId), eq(epic.type, 'epic')))
     .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), eq(card.backlogSection, feedKey), isNull(card.archivedAt),

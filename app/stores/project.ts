@@ -170,11 +170,32 @@ export const useProjectStore = defineStore('project', () => {
     boardError.value = state?.boardError
   }
 
+  function loadedCards() {
+    return [...cards.value, ...boardCards.value, ...Object.values(details.value).flatMap(detail => [detail, ...detail.tasks])]
+  }
+
+  // Keep the loaded lists and parent task controls in sync even when a blocker is outside the current view.
+  function syncBlocker(key: string, active: boolean) {
+    for (const item of loadedCards()) {
+      const blocker = item.blockers?.find(entry => entry.key === key)
+      if (blocker) blocker.active = active
+    }
+  }
+
+  function updateBlockers(target: string, source: string, active: boolean | null) {
+    for (const item of loadedCards()) {
+      if (item.key !== target) continue
+      item.blockers = (item.blockers ?? []).filter(entry => entry.key !== source)
+      if (active !== null) item.blockers.push({ key: source, active })
+    }
+  }
+
   function upsertCard(card: CardResponse | CardDetailResponse | CardSummaryResponse) {
     const summary: CardSummaryResponse = {
       id: card.id,
       key: card.key,
       type: card.type,
+      ...(card.blockers && { blockers: card.blockers }),
       estimate: card.estimate,
       dueDate: card.dueDate,
       priority: card.priority,
@@ -204,7 +225,7 @@ export const useProjectStore = defineStore('project', () => {
       Object.entries(details.value).map(([key, detail]) => [
         key,
         (detail.tasks ?? []).some(task => task.id === summary.id)
-          ? { ...detail, tasks: (detail.tasks ?? []).map(task => task.id === summary.id ? summary : task) }
+          ? { ...detail, tasks: (detail.tasks ?? []).map(task => task.id === summary.id ? { ...task, ...summary } : task) }
           : detail
       ])
     )
@@ -606,6 +627,7 @@ export const useProjectStore = defineStore('project', () => {
     mutationVersions.set(key, mutationVersion)
     const previousCards = cards.value
     const previousDetails = details.value
+    const previousBoard = boardCards.value
     cards.value = input.status === 'done'
       ? cards.value.filter(card => card.key !== key)
       : cards.value.map(card => card.key === key
@@ -638,6 +660,7 @@ export const useProjectStore = defineStore('project', () => {
       })
       if (mutationVersions.get(key) === mutationVersion) {
         upsertCard(updated)
+        if (input.status) syncBlocker(key, updated.status !== 'done')
         if (details.value[key]) {
           details.value = { ...details.value, [key]: { ...details.value[key], ...updated } }
         }
@@ -648,6 +671,7 @@ export const useProjectStore = defineStore('project', () => {
     } catch (cause) {
       if (mutationVersions.get(key) === mutationVersion) {
         cards.value = previousCards
+        boardCards.value = previousBoard
         details.value = previousDetails
       }
       finishMutation(key, mutationVersion)
@@ -705,6 +729,7 @@ export const useProjectStore = defineStore('project', () => {
 
     if (mutationVersions.get(key) === mutationVersion) {
       upsertCard(moved)
+      if (input.status) syncBlocker(key, moved.status !== 'done')
       if (details.value[key]) {
         details.value = { ...details.value, [key]: { ...details.value[key], ...moved } }
       }
@@ -743,6 +768,7 @@ export const useProjectStore = defineStore('project', () => {
       })
       if (mutationVersions.get(key) === mutationVersion) {
         upsertCard(moved)
+        syncBlocker(key, moved.status !== 'done')
         const detail = details.value[key]
         if (detail) {
           const completedAt = moved.status === detail.status ? detail.completedAt : moved.status === 'done' ? new Date().toISOString() : null
@@ -804,7 +830,7 @@ export const useProjectStore = defineStore('project', () => {
         ...details.value,
         [parentKey]: {
           ...currentParent,
-          tasks: currentParent.tasks.map(item => item.key === key ? moved : item)
+          tasks: currentParent.tasks.map(item => item.key === key ? { ...item, ...moved } : item)
         }
       }
       return moved
@@ -819,6 +845,7 @@ export const useProjectStore = defineStore('project', () => {
 
   async function deleteTask(parentKey: string, key: string) {
     await apiFetch(`/api/v1/cards/${encodeURIComponent(key)}`, { method: 'DELETE' })
+    syncBlocker(key, false)
     const parent = details.value[parentKey]
     if (parent) setParentTasks(parentKey, parent, parent.tasks.filter(task => task.key !== key))
     activityVersion.value++
@@ -827,6 +854,8 @@ export const useProjectStore = defineStore('project', () => {
   /** Deletes an issue (with its tasks) or an epic (its issues stay, without the epic) and drops it from every loaded list. */
   async function deleteCard(key: string) {
     await apiFetch(`/api/v1/cards/${encodeURIComponent(key)}`, { method: 'DELETE' })
+    syncBlocker(key, false)
+    for (const task of details.value[key]?.tasks ?? []) syncBlocker(task.key, false)
     const unlinkEpic = (card: CardSummaryResponse) => card.epic?.key === key ? { ...card, epic: null } : card
     cards.value = cards.value.filter(card => card.key !== key).map(unlinkEpic)
     boardCards.value = boardCards.value.filter(card => card.key !== key).map(unlinkEpic)
@@ -846,6 +875,7 @@ export const useProjectStore = defineStore('project', () => {
   async function setArchived(key: string, on: boolean) {
     const card = await apiFetch<CardDetailResponse>(`/api/v1/cards/${encodeURIComponent(key)}/${on ? 'archive' : 'restore'}`, { method: 'POST' })
     details.value = { ...details.value, [key]: card }
+    for (const item of [card, ...card.tasks]) syncBlocker(item.key, !on && item.status !== 'done')
     // An epic is in no list and its issues stay as they are.
     if (card.type === 'epic') {
       activityVersion.value++
@@ -951,6 +981,7 @@ export const useProjectStore = defineStore('project', () => {
     boardLoading,
     boardLoaded,
     activityVersion,
+    updateBlockers,
     error,
     boardError,
     load,

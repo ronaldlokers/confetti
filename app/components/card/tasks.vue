@@ -111,7 +111,7 @@ function statusItems(task: CardSummaryResponse) {
     type: 'checkbox' as const,
     checked: task.status === status,
     color: statusColor(status),
-    disabled: task.status === status || pending.value,
+    disabled: task.status === status || pending.value || cannotStart(task, status),
     onSelect: () => updateStatus(task, status)
   }))]
 }
@@ -276,6 +276,7 @@ async function remove(task: CardSummaryResponse) {
             class="pointer-events-none size-4"
           />
         </span>
+        <CardBlocked :card="task" />
         <UDropdownMenu :items="statusItems(task)">
           <!-- Same status icon as the backlog and board; a 24px target around the 16px icon. -->
           <button

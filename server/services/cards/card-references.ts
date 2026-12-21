@@ -11,10 +11,11 @@ type Query = Pick<Database, 'select'>
 const epic = alias(card, 'epic')
 const key = sql<string>`${project.prefix} || '-' || ${card.number}`
 
-function selectReferences(database: Query) {
+function selectReferences(database: Query, links = false) {
   return database.select({
     key,
     type: card.type,
+    ...(links && { issueKind: card.issueKind }),
     title: card.title,
     status: card.status,
     epic: sql<{ key: string, title: string } | null>`case when ${epic.id} is null then null
@@ -42,16 +43,17 @@ export async function resolveCardReferences(database: Query, ownerId: string, ke
 }
 
 /** At most 8 cards of a project matching a key or title, for the link picker: an exact key first, then the latest changed. */
-export async function searchCardReferences(database: Query, ownerId: string, projectId: string, query: string, excludeKey?: string) {
+export async function searchCardReferences(database: Query, ownerId: string, projectId: string, query: string, excludeKey?: string, links = false) {
   const term = query.trim()
   const pattern = `%${term.replace(/[\\%_]/g, '\\$&')}%`
 
-  return selectReferences(database)
+  return selectReferences(database, links)
     .where(and(
       eq(project.ownerId, ownerId),
       eq(project.id, projectId),
       excludeKey ? ne(key, excludeKey) : undefined,
       isNull(card.archivedAt),
+      links ? ne(card.type, 'epic') : undefined,
       term ? or(ilike(card.title, pattern), ilike(key, pattern)) : undefined
     ))
     .orderBy(desc(sql`upper(${key}) = upper(${term})`), desc(card.updatedAt))

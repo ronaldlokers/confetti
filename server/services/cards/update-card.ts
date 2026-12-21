@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { and, eq, sql } from 'drizzle-orm'
 
+import { assertUnblocked } from './card-links'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
@@ -79,6 +80,7 @@ export async function updateCard(
     }
 
     assertNotArchived(existing)
+    await assertUnblocked(transaction, existing, values.status)
     await assertProjectNotArchived(transaction, existing.projectId)
 
     if (existing.type === 'epic' && values.status !== undefined) {
