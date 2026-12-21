@@ -105,7 +105,7 @@ describe('card details', async () => {
     await expect.poll(() => sidebarBacklog.getAttribute('href')).toBe(`/projects/${projectId}/backlog`)
     const details = page.locator('[data-card-fields]')
     await expect.poll(() => details.isVisible()).toBe(true)
-    await expect.poll(() => page.getByText('In progress', { exact: true }).isVisible()).toBe(true)
+    await expect.poll(() => page.getByText('In Progress', { exact: true }).isVisible()).toBe(true)
     await expect.poll(
       () => details.getByRole('button', { name: `Change the backlog section of ${prefix}-1` }).isVisible()
     ).toBe(true)

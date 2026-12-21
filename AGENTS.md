@@ -38,7 +38,7 @@ The work is tracked on the production board at https://confetti.ronaldlokers.nl,
 - Endpoints: `GET /api/v1/projects/<id>/board/cards` (active sprint), `GET /api/v1/projects/<id>/cards`, `PATCH /api/v1/cards/CF-N {"status":"done"}`. Tasks are cards too. If an endpoint is missing, say so; do not fall back to SQL.
 - **"next"**: branch from fresh main, set the top open card of the active sprint to `in_progress`, and pick it up. If the sprint has no open cards left, ask before completing it or starting another.
 - **"go"**: the PR for the current card is open. Wait for CI, `gh pr merge N --squash` once green (pass `--subject`/`--body` without attribution), set the card and its tasks to `done`, then stop and tell the owner to start a fresh session and say `next`. Do not start another card.
-- Before building a card, ask the owner questions until you are sure what to build: scope, behaviour, edge cases, anything the card leaves open. Do not guess. When the work is done, ask whether the owner still has questions for you.
+- Before building a card, ask the owner questions until you are sure what to build: scope, behaviour, edge cases, anything the card leaves open. Do not guess. Always ask interactively with the `AskUserQuestion` tool (multiple-choice questions the owner can answer in the dialog), never as a plain list of questions in your reply. When the work is done, ask whether the owner still has questions for you.
 - One session per card. Ask before completing or starting a sprint.
 - Follow the [release checklist](docs/release-checklist.md). Release tags are annotated with `git tag -m`.
 

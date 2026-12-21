@@ -60,7 +60,7 @@ describe('board keyboard move', { timeout: 90000 }, async () => {
     expect(await keys(page, 'todo')).toEqual([`${prefix}-1`, `${prefix}-2`])
 
     await page.keyboard.press('Space')
-    await expect.poll(() => hint(page)).toContain(`Moving ${prefix}-1 — To do, position 1 of 2.`)
+    await expect.poll(() => hint(page)).toContain(`Moving ${prefix}-1 — To Do, position 1 of 2.`)
     expect(await cf1.getAttribute('data-board-held')).toBe('true')
     expect(await origin(page, 'todo').count()).toBe(0)
 
@@ -68,19 +68,19 @@ describe('board keyboard move', { timeout: 90000 }, async () => {
     await expect.poll(() => keys(page, 'in_progress')).toEqual([`${prefix}-1`, `${prefix}-3`])
     expect(await keys(page, 'todo')).toEqual([`${prefix}-2`])
     expect(await origin(page, 'todo').innerText()).toBe(`${prefix}-1 was here`)
-    expect(await hint(page)).toContain(`Moving ${prefix}-1 — In progress, position 1 of 2.`)
+    expect(await hint(page)).toContain(`Moving ${prefix}-1 — In Progress, position 1 of 2.`)
     await expect.poll(() => focused(page)).toBe(`${prefix}-1`)
 
     await page.keyboard.press('ArrowDown')
     await expect.poll(() => keys(page, 'in_progress')).toEqual([`${prefix}-3`, `${prefix}-1`])
-    expect(await hint(page)).toContain(`Moving ${prefix}-1 — In progress, position 2 of 2.`)
+    expect(await hint(page)).toContain(`Moving ${prefix}-1 — In Progress, position 2 of 2.`)
     // Past the end of the column is a no-op.
     await page.keyboard.press('ArrowDown')
     expect(await keys(page, 'in_progress')).toEqual([`${prefix}-3`, `${prefix}-1`])
     expect(writes).toEqual([])
 
     await page.keyboard.press('Space')
-    await expect.poll(() => hint(page)).toBe(`${prefix}-1 moved to In progress, position 2 of 2.`)
+    await expect.poll(() => hint(page)).toBe(`${prefix}-1 moved to In Progress, position 2 of 2.`)
     expect(await origin(page, 'todo').count()).toBe(0)
     expect(await page.locator('[data-board-held]').count()).toBe(0)
     await expect.poll(() => focused(page)).toBe(`${prefix}-1`)

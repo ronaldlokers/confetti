@@ -70,7 +70,7 @@ describe('V1 browser journey', async () => {
     await reloadPage(page)
     await expect.poll(() => section('ready')).toEqual([key])
 
-    // The board shows Ready: move the card from To do to In progress.
+    // The board shows Ready: move the card from To Do to In Progress.
     await page.goto(url(`/projects/${projectId}/board`), { waitUntil: 'hydration' })
     const column = (status: string) => page.locator(`[data-board-column="${status}"] [data-board-card]`)
       .evaluateAll(cards => cards.map(card => card.getAttribute('data-board-card')))
@@ -79,7 +79,7 @@ describe('V1 browser journey', async () => {
     await page.keyboard.press('Space')
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('Space')
-    await expect.poll(() => page.locator('[role="status"]').innerText()).toBe(`${key} moved to In progress, position 1 of 1.`)
+    await expect.poll(() => page.locator('[role="status"]').innerText()).toBe(`${key} moved to In Progress, position 1 of 1.`)
     await reloadPage(page)
     await expect.poll(() => column('in_progress')).toEqual([key])
 
