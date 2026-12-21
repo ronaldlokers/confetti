@@ -59,6 +59,15 @@ describe('managing statuses in project settings', { timeout: 120_000 }, async ()
     expect(await stored(projectId)).toContain('Review:in_progress')
   })
 
+  test('saves a reorder made by dragging a status', async () => {
+    const { page, projectId } = await seed()
+    await page.getByRole('button', { name: 'Reorder Done' }).dragTo(page.getByRole('button', { name: 'Reorder To Do' }))
+    await expect.poll(() => stored(projectId)).toEqual(['Done:done', 'To Do:todo', 'In Progress:in_progress'])
+    await reloadPage(page)
+    await expect.poll(() => page.getByLabel(/^Name of /).evaluateAll(els => els.map(el => (el as HTMLInputElement).value)))
+      .toEqual(['Done', 'To Do', 'In Progress'])
+  })
+
   test('reorders with the keyboard, and refuses to leave the project without a done status', async () => {
     const { page, projectId } = await seed()
 
