@@ -69,7 +69,7 @@ describe('card relationships', async () => {
     await search.waitFor({ state: 'hidden' })
     await links.getByRole('button', { name: `Remove link: is blocked by ${prefix}-1` }).click()
     await waitForIdle(page)
-    await links.getByText('Is blocked by').waitFor({ state: 'hidden' })
+    await relation.waitFor({ state: 'hidden' })
     await page.getByText(/removed the link to/).first().waitFor()
     await page.locator('[data-status-button]').click()
     await done.waitFor()
