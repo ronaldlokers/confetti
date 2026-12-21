@@ -31,12 +31,18 @@ export type Draft = Omit<ActivityEntry, 'id' | 'actor' | 'occurredAt' | 'tone'> 
 
 const generic: Draft = { key: 'generic', icon: 'i-tabler-point', params: {} }
 
-function statusLine(from: CardStatus | undefined, to: CardStatus, done: string, reopened: string, moved: string, set: string, params: Draft['params']): Draft {
-  if (to === 'done') return { key: done, icon: 'i-tabler-circle-check', params, tone: 'done', ...(done === 'taskCompleted' ? { group: done } : {}) }
-  if (from === 'done') return { key: reopened, icon: 'i-tabler-rotate-2', params }
-  const tone = to === 'in_progress' ? 'progress' : 'neutral'
-  if (from) return { key: moved, icon: 'i-tabler-arrow-right', params: { ...params, fromStatus: from, toStatus: to }, tone }
-  return { key: set, icon: 'i-tabler-arrow-right', params: { ...params, toStatus: to }, tone }
+type StatusEnd = { status?: CardStatus, statusName?: string }
+
+// The project's own status name travels beside the category; events from before statuses have only the category.
+function statusLine(from: StatusEnd | undefined, to: { status: CardStatus, statusName?: string }, done: string, reopened: string, moved: string, set: string, params: Draft['params']): Draft {
+  const toName = { toStatus: to.status, toStatusName: to.statusName }
+  // Issues and epics name the status on completed/reopened too; tasks stay grouped as "completed N tasks".
+  const named = to.statusName !== undefined && !done.startsWith('task')
+  if (to.status === 'done') return { key: named ? `${done}As` : done, icon: 'i-tabler-circle-check', params: named ? { ...params, ...toName } : params, tone: 'done', ...(done === 'taskCompleted' ? { group: done } : {}) }
+  if (from?.status === 'done') return { key: named ? `${reopened}As` : reopened, icon: 'i-tabler-rotate-2', params: named ? { ...params, ...toName } : params }
+  const tone = to.status === 'in_progress' ? 'progress' : 'neutral'
+  if (from?.status) return { key: moved, icon: 'i-tabler-arrow-right', params: { ...params, fromStatus: from.status, fromStatusName: from.statusName, ...toName }, tone }
+  return { key: set, icon: 'i-tabler-arrow-right', params: { ...params, ...toName }, tone }
 }
 
 export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft[] {
@@ -93,7 +99,7 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
     if (changes.title !== undefined) drafts.push({ key: 'titleChanged', icon: 'i-tabler-pencil', params: { subject, title: changes.title } })
     if (changes.description !== undefined) drafts.push({ key: 'descriptionChanged', icon: 'i-tabler-pencil', params: { subject } })
     if (changes.status !== undefined) {
-      drafts.push(statusLine(previous?.status, changes.status, 'completed', 'reopened', 'statusMoved', 'statusSet', { subject }))
+      drafts.push(statusLine(previous, { status: changes.status, statusName: changes.statusName }, 'completed', 'reopened', 'statusMoved', 'statusSet', { subject }))
     }
     if (changes.epicKey !== undefined) {
       const from = previous?.epicKey ?? undefined
@@ -126,7 +132,7 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
   if (changes?.title !== undefined) drafts.push({ key: 'taskRenamed', icon: 'i-tabler-pencil', params: { task: taskKey, title: changes.title } })
   if (changes?.description !== undefined) drafts.push({ key: 'taskDescriptionChanged', icon: 'i-tabler-pencil', params: { task } })
   if (changes?.status !== undefined) {
-    drafts.push(statusLine(previous?.status, changes.status, 'taskCompleted', 'taskReopened', 'taskStatusMoved', 'taskStatusSet', { task }))
+    drafts.push(statusLine(previous, { status: changes.status, statusName: changes.statusName }, 'taskCompleted', 'taskReopened', 'taskStatusMoved', 'taskStatusSet', { task }))
   }
   return drafts.length ? drafts : [generic]
 }

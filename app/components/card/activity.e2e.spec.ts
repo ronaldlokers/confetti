@@ -81,7 +81,7 @@ async function seedHistory(ownerId: string) {
     own('card.created', { key: `${prefix}-1`, title: 'Show activity', description: null, backlogSection: 'inbox', status: 'todo', rank: 1 }),
     taskCreated(2), taskCreated(3), taskCreated(4),
     own('card.moved', { key: `${prefix}-1`, previousBacklogSection: 'inbox', backlogSection: 'refined', previousRank: 1, rank: 1 }),
-    own('card.updated', { key: `${prefix}-1`, changes: { status: 'in_progress' }, previous: { status: 'todo' } }),
+    own('card.updated', { key: `${prefix}-1`, changes: { status: 'in_progress', statusName: 'Review' }, previous: { status: 'todo', statusName: 'Backlog' } }),
     taskDone(3),
     own('card.updated', { key: `${prefix}-1`, changes: { description: 'SECRET-DESCRIPTION-BODY' } }),
     own('card.updated', { key: `${prefix}-1`, changes: { epicKey: `${prefix}-9` }, previous: { epicKey: null } }),
@@ -95,7 +95,7 @@ const expected = [
   'Ada Activity created this issue in Inbox',
   'Ada Activity added 3 tasks',
   'Ada Activity moved this issue to Refined',
-  'Ada Activity moved this issue from To do to In progress',
+  'Ada Activity moved this issue from Backlog to Review',
   `Ada Activity completed task ${prefix}-3 Task 3`,
   'Ada Activity changed the description of this issue',
   `Ada Activity added this issue to epic ${prefix}-9`
@@ -132,7 +132,7 @@ describe('card activity', async () => {
       expect(content).not.toContain(leak)
     }
     const pills = section.locator('[data-activity-status-pill]')
-    await expect.poll(async () => pills.allTextContents()).toEqual(['To do', 'In progress'])
+    await expect.poll(async () => pills.allTextContents()).toEqual(['Backlog', 'Review'])
     expect(await section.locator('time').last().getAttribute('datetime')).toBe('2026-01-01T10:00:00.000Z')
   })
 
@@ -145,7 +145,7 @@ describe('card activity', async () => {
     await page.locator('[data-status-button]').click()
     await page.getByRole('menuitemcheckbox', { name: 'Done' }).click()
 
-    await expect.poll(texts(page)).toEqual(['Ada Activity completed this issue', ...expected])
+    await expect.poll(texts(page)).toEqual(['Ada Activity completed this issue as Done', ...expected])
     expect(await page.evaluate(() => (window as unknown as { keep?: boolean }).keep)).toBe(true)
   })
 

@@ -9,7 +9,7 @@ const eventFields = {
   actor: z.object({ id: z.string().min(1), name: z.string() })
 }
 
-const changesSchema = cardResponseSchema.pick({ estimate: true, dueDate: true, priority: true, issueKind: true, title: true, description: true, status: true })
+const changesSchema = cardResponseSchema.pick({ estimate: true, dueDate: true, priority: true, issueKind: true, title: true, description: true, status: true, statusName: true })
   .extend({ epicKey: cardResponseSchema.shape.key.nullable() }).partial()
 
 const subtaskChangesSchema = changesSchema.omit({ estimate: true, issueKind: true, epicKey: true })

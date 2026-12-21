@@ -67,8 +67,8 @@ test('records subtask edits and completion on the parent but not no-op updates',
   const parentUpdates = (await listCardEvents(tx, parent.key, ownerId))!.filter(event => 'action' in event.payload && event.payload.action === 'updated')
   expect(parentUpdates.map(event => event.payload)).toEqual([{
     key: parent.key, taskKey: task.key, taskId: task.id, action: 'updated', title: 'Edited',
-    previous: { title: 'Task', description: null, status: 'todo' },
-    changes: { title: 'Edited', description: 'Details', status: 'done' }
+    previous: { title: 'Task', description: null, status: 'todo', statusName: 'To Do' },
+    changes: { title: 'Edited', description: 'Details', status: 'done', statusName: 'Done' }
   }])
   expect((await eventsFor(tx, task.id)).map(event => event.type)).toEqual(expect.arrayContaining(['card.created', 'card.updated']))
 }))

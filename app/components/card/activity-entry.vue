@@ -29,7 +29,7 @@ const statuses = ['fromStatus', 'toStatus'] as const
 
 // Status names render as pills in the template; everything else is translated to plain text here.
 const plain = computed(() => {
-  const { fromStatus: _from, toStatus: _to, ...rest } = props.params
+  const { fromStatus: _from, toStatus: _to, fromStatusName: _fromName, toStatusName: _toName, ...rest } = props.params
   const named: Record<string, string | number | undefined> = { ...rest, count: props.count ?? 1 }
   for (const key of ['fromKind', 'toKind']) {
     if (props.params[key]) named[key] = t(`cards.kind.${props.params[key]}`)
@@ -122,7 +122,7 @@ const badgeTone = {
             class="inline-flex h-5 items-center rounded-full px-2 align-middle text-xs font-medium whitespace-nowrap"
             :class="STATUS_PILL[params[name] as CardStatus]"
             data-activity-status-pill
-          >{{ $t(`cards.detail.status.${params[name]}`) }}</span>
+          >{{ params[`${name}Name`] ?? $t(`cards.detail.status.${params[name]}`) }}</span>
         </template>
       </i18n-t>
     </span>

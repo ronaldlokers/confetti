@@ -72,6 +72,23 @@ describe('buildActivity', () => {
     ])
   })
 
+  test('names the project statuses, and falls back to the category for old events', () => {
+    const update = (changes: object, previous?: object) => event('card.updated', { key: 'CF-1', changes, previous })
+    expect(lines(feed(
+      update({ status: 'in_progress', statusName: 'Review' }, { status: 'todo', statusName: 'Backlog' }),
+      update({ status: 'done', statusName: 'Shipped' }, { status: 'in_progress', statusName: 'Review' }),
+      update({ status: 'todo', statusName: 'Backlog' }, { status: 'done', statusName: 'Shipped' }),
+      update({ status: 'in_progress', statusName: 'Review' }),
+      update({ status: 'in_progress' }, { status: 'todo' })
+    )).map(({ key, params }) => [key, params.fromStatusName, params.toStatusName, params.toStatus])).toEqual([
+      ['statusMoved', 'Backlog', 'Review', 'in_progress'],
+      ['completedAs', undefined, 'Shipped', 'done'],
+      ['reopenedAs', undefined, 'Backlog', 'todo'],
+      ['statusSet', undefined, 'Review', 'in_progress'],
+      ['statusMoved', undefined, undefined, 'in_progress']
+    ])
+  })
+
   test('splits one update into a line per changed field without dumping content', () => {
     const entries = feed(event('card.updated', { key: 'CF-1', changes: { title: 'New', description: 'SECRET body' } }))
     expect(entries.map(entry => entry.key)).toEqual(['titleChanged', 'descriptionChanged'])

@@ -97,7 +97,7 @@ describe('V1 browser journey', async () => {
       .map(text => text.replace(/\s+/g, ' ').replace(/\s*[A-Z][a-z]{2} \d+$/, '').trim())
     await expect.poll(activity).toEqual([
       `Jamie Journey added task ${prefix}-2 Buy confetti`,
-      'Jamie Journey moved this issue from To do to In progress',
+      'Jamie Journey moved this issue from To Do to In Progress',
       'Jamie Journey moved this issue to Ready',
       'Jamie Journey created this issue in Inbox'
     ])
