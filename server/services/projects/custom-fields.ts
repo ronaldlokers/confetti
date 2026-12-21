@@ -15,7 +15,12 @@ import {
   type CustomFieldResponse,
   type CustomFieldUpdateInput
 } from '#shared/contracts/custom-field'
-import { customFieldCreatedEventSchema, customFieldUpdatedEventSchema } from '#shared/events/custom-field'
+import {
+  customFieldArchivedEventSchema,
+  customFieldCreatedEventSchema,
+  customFieldRestoredEventSchema,
+  customFieldUpdatedEventSchema
+} from '#shared/events/custom-field'
 
 export class CustomFieldNameConflictError extends Error {
   constructor() {
@@ -41,7 +46,7 @@ async function ownsProject(database: Reader, projectId: string, ownerId: string)
   return Boolean(owned)
 }
 
-/** The project's fields in position order, each with its options in position order. */
+/** The project's fields, active ones first, in position order, each with its options in position order. */
 async function selectFields(database: Reader, projectId: string, where: SQL | undefined): Promise<CustomFieldResponse[]> {
   const fields = await database
     .select({
@@ -53,7 +58,7 @@ async function selectFields(database: Reader, projectId: string, where: SQL | un
     })
     .from(customField)
     .where(and(eq(customField.projectId, projectId), where))
-    .orderBy(asc(customField.position), asc(customField.id))
+    .orderBy(asc(sql`${customField.archivedAt} is not null`), asc(customField.position), asc(customField.id))
   if (fields.length === 0) return []
 
   const options = await database
@@ -68,10 +73,33 @@ async function selectFields(database: Reader, projectId: string, where: SQL | un
   }))
 }
 
-/** Active fields of an owned project in project order; undefined when the project is not the owner's. */
-export async function listCustomFields(database: Reader, projectId: string, ownerId: string): Promise<CustomFieldResponse[] | undefined> {
+/**
+ * Fields of an owned project in project order, archived ones only on request and then after the active ones;
+ * undefined when the project is not the owner's.
+ */
+export async function listCustomFields(database: Reader, projectId: string, ownerId: string, includeArchived = false): Promise<CustomFieldResponse[] | undefined> {
   if (!await ownsProject(database, projectId, ownerId)) return undefined
-  return selectFields(database, projectId, isNull(customField.archivedAt))
+  return selectFields(database, projectId, includeArchived ? undefined : isNull(customField.archivedAt))
+}
+
+type Stats = { active: number, last: number }
+
+/** Active field count and highest position of the project, archived fields included in the position. */
+async function fieldStats(database: Reader, projectId: string): Promise<Stats> {
+  const [stats] = await database
+    .select({
+      active: sql<number>`count(*) filter (where ${customField.archivedAt} is null)`.mapWith(Number),
+      last: sql<number>`coalesce(max(${customField.position}), 0)`.mapWith(Number)
+    })
+    .from(customField)
+    .where(eq(customField.projectId, projectId))
+  return stats!
+}
+
+function assertRoomForOneMore(stats: Stats) {
+  if (stats.active >= CUSTOM_FIELD_MAX_FIELDS) {
+    throw new CustomFieldInputError(`A project can have at most ${CUSTOM_FIELD_MAX_FIELDS} custom fields`)
+  }
 }
 
 // pg reports the violated constraint; drizzle wraps the driver error in `cause`.
@@ -100,19 +128,11 @@ export async function createCustomField(database: Pick<Database, 'transaction'>,
     // Also takes the per-project lock, so concurrent creates cannot both pass the limit or share a position.
     await assertProjectNotArchived(transaction, projectId)
 
-    const [stats] = await transaction
-      .select({
-        active: sql<number>`count(*) filter (where ${customField.archivedAt} is null)`.mapWith(Number),
-        last: sql<number>`coalesce(max(${customField.position}), 0)`.mapWith(Number)
-      })
-      .from(customField)
-      .where(eq(customField.projectId, projectId))
-    if (stats!.active >= CUSTOM_FIELD_MAX_FIELDS) {
-      throw new CustomFieldInputError(`A project can have at most ${CUSTOM_FIELD_MAX_FIELDS} custom fields`)
-    }
+    const stats = await fieldStats(transaction, projectId)
+    assertRoomForOneMore(stats)
 
     const [created] = await rethrowConflict(transaction.insert(customField)
-      .values({ projectId, name: parsed.name, type: parsed.type, currency, position: stats!.last + 1 })
+      .values({ projectId, name: parsed.name, type: parsed.type, currency, position: stats.last + 1 })
       .returning({ id: customField.id }))
     const options: Option[] = parsed.type === 'single_select'
       ? await transaction.insert(customFieldOption)
@@ -165,13 +185,15 @@ async function replaceOptions(transaction: Pick<Database, 'select' | 'insert' | 
 }
 
 /**
- * Renames a field, changes a currency field's currency or replaces a single select's options, writing
- * custom_field.updated in the same transaction. Only what changes is written; an unchanged request writes no event.
+ * Renames a field, changes a currency field's currency, replaces a single select's options, or archives or restores
+ * it, writing custom_field.updated, custom_field.archived or custom_field.restored in the same transaction. Only what
+ * changes is written; an unchanged request writes no event. A restored field moves to the end of the active order.
  * Undefined when the project is not the owner's or has no such field. Throws CustomFieldNameConflictError on a taken
- * name and CustomFieldInputError for a currency or options the field's type does not have, or an unknown option id.
+ * name and CustomFieldInputError for a currency or options the field's type does not have, an unknown option id, or
+ * a restore past the active field limit.
  */
 export async function updateCustomField(database: Pick<Database, 'transaction'>, actorId: string, projectId: string, fieldId: string, input: CustomFieldUpdateInput): Promise<CustomFieldResponse | undefined> {
-  const { name, currency, options } = customFieldUpdateInputSchema.parse(input)
+  const { name, currency, options, archived } = customFieldUpdateInputSchema.parse(input)
 
   return database.transaction(async (transaction) => {
     if (!await ownsProject(transaction, projectId, actorId)) return undefined
@@ -207,21 +229,59 @@ export async function updateCustomField(database: Pick<Database, 'transaction'>,
       if (!unchanged) [changes.options, previous.options] = [await replaceOptions(transaction, fieldId, current, options), current]
     }
 
+    const toggle = archived === undefined || archived === (existing.archivedAt !== null) ? undefined : archived
+    if (toggle === true) {
+      await transaction.update(customField).set({ archivedAt: new Date() }).where(eq(customField.id, fieldId))
+    } else if (toggle === false) {
+      const stats = await fieldStats(transaction, projectId)
+      assertRoomForOneMore(stats)
+      await transaction.update(customField).set({ archivedAt: null, position: stats.last + 1 }).where(eq(customField.id, fieldId))
+    }
+
+    const event = { version: 1, actorId, projectId, aggregateType: 'custom_field', aggregateId: fieldId, occurredAt: new Date() }
+    const currentName = changes.name ?? existing.name
     if (Object.keys(changes).length > 0) {
       await transaction.insert(domainEvent).values(customFieldUpdatedEventSchema.parse({
+        ...event,
         id: randomUUID(),
         type: 'custom_field.updated',
-        version: 1,
-        actorId,
-        projectId,
-        aggregateType: 'custom_field',
-        aggregateId: fieldId,
-        payload: { name: changes.name ?? existing.name, changes, previous },
-        occurredAt: new Date()
+        payload: { name: currentName, changes, previous }
+      }))
+    }
+    if (toggle !== undefined) {
+      const schema = toggle ? customFieldArchivedEventSchema : customFieldRestoredEventSchema
+      await transaction.insert(domainEvent).values(schema.parse({
+        ...event,
+        id: randomUUID(),
+        type: toggle ? 'custom_field.archived' : 'custom_field.restored',
+        payload: { name: currentName }
       }))
     }
 
     const [updated] = await selectFields(transaction, projectId, eq(customField.id, fieldId))
     return updated
+  })
+}
+
+/**
+ * Puts the project's active fields in the given order; `ids` must list every active field once. Archived fields keep
+ * their place after the active ones. Undefined when the project is not the owner's; CustomFieldInputError otherwise.
+ */
+export async function reorderCustomFields(database: Pick<Database, 'transaction'>, actorId: string, projectId: string, ids: string[]): Promise<CustomFieldResponse[] | undefined> {
+  return database.transaction(async (transaction) => {
+    if (!await ownsProject(transaction, projectId, actorId)) return undefined
+    await assertProjectNotArchived(transaction, projectId)
+
+    const active = await transaction.select({ id: customField.id }).from(customField)
+      .where(and(eq(customField.projectId, projectId), isNull(customField.archivedAt)))
+    const activeIds = new Set(active.map(field => field.id))
+    if (ids.length !== activeIds.size || new Set(ids).size !== ids.length || !ids.every(id => activeIds.has(id))) {
+      throw new CustomFieldInputError('List every active custom field of the project once')
+    }
+
+    for (const [index, id] of ids.entries()) {
+      await transaction.update(customField).set({ position: index + 1 }).where(eq(customField.id, id))
+    }
+    return selectFields(transaction, projectId, isNull(customField.archivedAt))
   })
 }

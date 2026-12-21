@@ -13,7 +13,7 @@ import { project } from '#server/database/schema/project'
 import { CUSTOM_FIELD_MAX_FIELDS } from '#shared/constants/project'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 import { ArchivedProjectError } from './archive-project'
-import { createCustomField, CustomFieldInputError, CustomFieldNameConflictError, listCustomFields, updateCustomField } from './custom-fields'
+import { createCustomField, CustomFieldInputError, CustomFieldNameConflictError, listCustomFields, reorderCustomFields, updateCustomField } from './custom-fields'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -206,5 +206,103 @@ test('refuses changes in an archived project', async () => {
 
     await expect(createCustomField(transaction as never, ownerId, projectId, { name: 'More', type: 'text' })).rejects.toBeInstanceOf(ArchivedProjectError)
     await expect(updateCustomField(transaction as never, ownerId, projectId, notes!.id, { name: 'Renamed' })).rejects.toBeInstanceOf(ArchivedProjectError)
+    await expect(updateCustomField(transaction as never, ownerId, projectId, notes!.id, { archived: true })).rejects.toBeInstanceOf(ArchivedProjectError)
+    await expect(reorderCustomFields(transaction as never, ownerId, projectId, [notes!.id])).rejects.toBeInstanceOf(ArchivedProjectError)
+  })
+})
+
+test('archives a field out of the active list but keeps it and its options, and restores it to the end', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId } = await seed(transaction)
+    const stage = await createCustomField(transaction as never, ownerId, projectId, { name: 'Stage', type: 'single_select', options: [{ name: 'Applied' }] })
+    const notes = await createCustomField(transaction as never, ownerId, projectId, { name: 'Notes', type: 'text' })
+    const offer = await createCustomField(transaction as never, ownerId, projectId, { name: 'Offer', type: 'currency', currency: 'EUR' })
+
+    const archived = await updateCustomField(transaction as never, ownerId, projectId, stage!.id, { archived: true })
+    expect(archived).toEqual({ ...stage, archived: true })
+    expect(await listCustomFields(transaction, projectId, ownerId)).toEqual([notes, offer])
+    // Archived fields come after the active ones, even though Stage was first.
+    expect(await listCustomFields(transaction, projectId, ownerId, true)).toEqual([notes, offer, archived])
+
+    // Archiving again changes nothing; an archived field stays editable.
+    await updateCustomField(transaction as never, ownerId, projectId, stage!.id, { archived: true })
+    const renamed = await updateCustomField(transaction as never, ownerId, projectId, stage!.id, { name: 'Phase' })
+    expect(renamed).toEqual({ ...archived, name: 'Phase' })
+
+    const restored = await updateCustomField(transaction as never, ownerId, projectId, stage!.id, { archived: false })
+    expect(restored).toEqual({ ...stage, name: 'Phase' })
+    expect(await listCustomFields(transaction, projectId, ownerId)).toEqual([notes, offer, restored])
+    expect((await events(transaction, projectId)).filter(event => event.type !== 'custom_field.created')).toEqual([
+      { type: 'custom_field.archived', aggregateId: stage!.id, payload: { name: 'Stage' } },
+      { type: 'custom_field.updated', aggregateId: stage!.id, payload: { name: 'Phase', changes: { name: 'Phase' }, previous: { name: 'Stage' } } },
+      { type: 'custom_field.restored', aggregateId: stage!.id, payload: { name: 'Phase' } }
+    ])
+  })
+})
+
+test('refuses to restore a field when the project already has the maximum of active fields', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId } = await seed(transaction)
+    const old = await createCustomField(transaction as never, ownerId, projectId, { name: 'Old', type: 'text' })
+    await updateCustomField(transaction as never, ownerId, projectId, old!.id, { archived: true })
+    await transaction.insert(customField).values(Array.from({ length: CUSTOM_FIELD_MAX_FIELDS }, (_, index) => ({ projectId, name: `Field ${index}`, type: 'text' as const, position: index + 2 })))
+
+    await expect(updateCustomField(transaction as never, ownerId, projectId, old!.id, { archived: false })).rejects.toBeInstanceOf(CustomFieldInputError)
+    expect((await events(transaction, projectId)).map(event => event.type)).not.toContain('custom_field.restored')
+  })
+})
+
+test('reorders the active fields, keeps the order on reload and leaves archived fields after them', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId } = await seed(transaction)
+    const notes = await createCustomField(transaction as never, ownerId, projectId, { name: 'Notes', type: 'text' })
+    const offer = await createCustomField(transaction as never, ownerId, projectId, { name: 'Offer', type: 'currency', currency: 'EUR' })
+    const stage = await createCustomField(transaction as never, ownerId, projectId, { name: 'Stage', type: 'single_select', options: [{ name: 'Applied' }] })
+    const old = await createCustomField(transaction as never, ownerId, projectId, { name: 'Old', type: 'text' })
+    const archived = await updateCustomField(transaction as never, ownerId, projectId, old!.id, { archived: true })
+
+    const reordered = await reorderCustomFields(transaction as never, ownerId, projectId, [stage!.id, notes!.id, offer!.id])
+
+    expect(reordered).toEqual([stage, notes, offer])
+    expect(await listCustomFields(transaction, projectId, ownerId)).toEqual([stage, notes, offer])
+    expect(await listCustomFields(transaction, projectId, ownerId, true)).toEqual([stage, notes, offer, archived])
+  })
+})
+
+test('refuses an order that misses, repeats or adds a field, and leaves the order as it was', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId, secondProjectId } = await seed(transaction)
+    const notes = await createCustomField(transaction as never, ownerId, projectId, { name: 'Notes', type: 'text' })
+    const offer = await createCustomField(transaction as never, ownerId, projectId, { name: 'Offer', type: 'currency', currency: 'EUR' })
+    const old = await createCustomField(transaction as never, ownerId, projectId, { name: 'Old', type: 'text' })
+    await updateCustomField(transaction as never, ownerId, projectId, old!.id, { archived: true })
+    const elsewhere = await createCustomField(transaction as never, ownerId, secondProjectId, { name: 'Notes', type: 'text' })
+
+    const invalid = [
+      [offer!.id],
+      [offer!.id, notes!.id, notes!.id],
+      [offer!.id, notes!.id, old!.id],
+      [offer!.id, elsewhere!.id],
+      [offer!.id, notes!.id, elsewhere!.id],
+      [offer!.id, randomUUID()]
+    ]
+    for (const ids of invalid) {
+      await expect(reorderCustomFields(transaction as never, ownerId, projectId, ids)).rejects.toBeInstanceOf(CustomFieldInputError)
+    }
+    expect(await listCustomFields(transaction, projectId, ownerId)).toEqual([notes, offer])
+  })
+})
+
+test('keeps archiving and reordering to the project\'s owner and the field\'s project', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, otherId, projectId, secondProjectId } = await seed(transaction)
+    const notes = await createCustomField(transaction as never, ownerId, projectId, { name: 'Notes', type: 'text' })
+
+    expect(await updateCustomField(transaction as never, otherId, projectId, notes!.id, { archived: true })).toBeUndefined()
+    expect(await updateCustomField(transaction as never, ownerId, secondProjectId, notes!.id, { archived: true })).toBeUndefined()
+    expect(await reorderCustomFields(transaction as never, otherId, projectId, [notes!.id])).toBeUndefined()
+    await expect(reorderCustomFields(transaction as never, ownerId, secondProjectId, [notes!.id])).rejects.toBeInstanceOf(CustomFieldInputError)
+    expect(await listCustomFields(transaction, projectId, ownerId)).toEqual([notes])
+    expect(await listCustomFields(transaction, projectId, otherId, true)).toBeUndefined()
   })
 })

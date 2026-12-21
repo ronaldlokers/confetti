@@ -36,3 +36,11 @@ export const customFieldUpdatedEventSchema = z.strictObject({
   type: z.literal('custom_field.updated'),
   payload: z.strictObject({ name: customFieldNameSchema, changes: customFieldChangesSchema, previous: customFieldChangesSchema })
 })
+
+export const customFieldArchivedEventSchema = z.strictObject({
+  ...eventFields,
+  type: z.literal('custom_field.archived'),
+  payload: z.strictObject({ name: customFieldNameSchema })
+})
+
+export const customFieldRestoredEventSchema = customFieldArchivedEventSchema.extend({ type: z.literal('custom_field.restored') })

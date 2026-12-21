@@ -1,10 +1,10 @@
-import { defineEventHandler, getRouterParam } from 'nuxt/server'
+import { defineEventHandler, getQuery, getRouterParam } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
 import { listCustomFields } from '#server/services/projects/custom-fields'
 import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
-import { customFieldListResponseSchema } from '#shared/contracts/custom-field'
+import { customFieldListQuerySchema, customFieldListResponseSchema } from '#shared/contracts/custom-field'
 import { projectResponseSchema } from '#shared/contracts/project'
 
 export default defineEventHandler(async (event) => {
@@ -15,7 +15,13 @@ export default defineEventHandler(async (event) => {
     throw apiError(404, 'Project not found')
   }
 
-  const items = await listCustomFields(useDatabase(), projectId.data, user.id)
+  const query = customFieldListQuerySchema.safeParse(getQuery(event))
+
+  if (!query.success) {
+    throw apiError(400, 'Invalid custom field query')
+  }
+
+  const items = await listCustomFields(useDatabase(), projectId.data, user.id, query.data.archived === 'true')
 
   if (!items) {
     throw apiError(404, 'Project not found')

@@ -29,6 +29,12 @@ export const customFieldResponseSchema = z.object({
 
 export const customFieldListResponseSchema = z.object({ items: z.array(customFieldResponseSchema) })
 
+/** Query of GET /custom-fields: archived fields are left out unless `archived=true`, and then come after active ones. */
+export const customFieldListQuerySchema = z.object({ archived: z.enum(['true', 'false']).optional() })
+
+/** Body of PUT /custom-fields/order: every active field of the project, once, in the new order. */
+export const customFieldOrderInputSchema = z.strictObject({ ids: z.array(z.uuid()).min(1) })
+
 /**
  * A single select's options in display order. An option with an id renames that option; one without is added.
  * Names are unique ignoring case.
@@ -54,12 +60,14 @@ export const customFieldCreateInputSchema = z.discriminatedUnion('type', [
 
 /**
  * Body of PATCH /custom-fields/:fieldId. The type never changes. A currency only fits a currency field and options
- * only a single select; options replace the whole list, so a left-out option is deleted.
+ * only a single select; options replace the whole list, so a left-out option is deleted. `archived` archives or
+ * restores the field; archived fields stay editable.
  */
 export const customFieldUpdateInputSchema = z.strictObject({
   name: customFieldNameSchema.optional(),
   currency: currencyCodeSchema.optional(),
-  options: customFieldOptionsInputSchema.optional()
+  options: customFieldOptionsInputSchema.optional(),
+  archived: z.boolean().optional()
 }).refine(input => Object.keys(input).length > 0, { message: 'Nothing to change' })
 
 export type CustomFieldResponse = z.output<typeof customFieldResponseSchema>

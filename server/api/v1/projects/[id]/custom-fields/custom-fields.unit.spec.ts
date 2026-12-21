@@ -2,17 +2,19 @@ import type { RequestEvent } from 'nuxt/server'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { useDatabase } from '#server/database'
-import { createCustomField, CustomFieldInputError, CustomFieldNameConflictError, listCustomFields, updateCustomField } from '#server/services/projects/custom-fields'
+import { createCustomField, CustomFieldInputError, CustomFieldNameConflictError, listCustomFields, reorderCustomFields, updateCustomField } from '#server/services/projects/custom-fields'
 import { requireUser } from '#server/utils/require-user'
 import patchHandler from './[fieldId].patch'
 import getHandler from './index.get'
 import postHandler from './index.post'
+import orderHandler from './order.put'
 
 vi.mock('#server/database', () => ({ useDatabase: vi.fn() }))
 vi.mock('#server/services/projects/custom-fields', async importOriginal => ({
   ...await importOriginal<typeof import('#server/services/projects/custom-fields')>(),
   createCustomField: vi.fn(),
   listCustomFields: vi.fn(),
+  reorderCustomFields: vi.fn(),
   updateCustomField: vi.fn()
 }))
 vi.mock('#server/utils/require-user', () => ({ requireUser: vi.fn() }))
@@ -23,8 +25,8 @@ const database = {}
 const authenticatedUser = { id: 'user-id' }
 const offer = { id: fieldId, name: 'Offer', type: 'currency' as const, currency: 'EUR', archived: false, options: [] }
 
-function createEvent(method: string, { body, id = projectId, field }: { body?: unknown, id?: string, field?: string } = {}) {
-  const path = `http://localhost/api/v1/projects/${id}/custom-fields${field ? `/${field}` : ''}`
+function createEvent(method: string, { body, id = projectId, field, query = '' }: { body?: unknown, id?: string, field?: string, query?: string } = {}) {
+  const path = `http://localhost/api/v1/projects/${id}/custom-fields${field ? `/${field}` : ''}${query}`
   const req = new Request(path, body === undefined
     ? { method }
     : { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
@@ -40,7 +42,7 @@ beforeEach(() => {
 test('lists the project\'s fields, and answers 404 for someone else\'s project or a project id that is not a uuid', async () => {
   vi.mocked(listCustomFields).mockResolvedValueOnce([offer])
   await expect(getHandler(createEvent('GET'))).resolves.toEqual({ items: [offer] })
-  expect(listCustomFields).toHaveBeenCalledWith(database, projectId, authenticatedUser.id)
+  expect(listCustomFields).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, false)
 
   vi.mocked(listCustomFields).mockResolvedValue(undefined)
   await expect(getHandler(createEvent('GET'))).rejects.toMatchObject({ statusCode: 404 })
@@ -100,4 +102,44 @@ test('passes rename, currency and options to the service, and answers 404 for an
   await expect(patchHandler(createEvent('PATCH', { body: { name: 'X' }, field: fieldId }))).rejects.toMatchObject({ statusCode: 404 })
   await expect(patchHandler(createEvent('PATCH', { body: { name: 'X' }, field: 'nope' }))).rejects.toMatchObject({ statusCode: 404 })
   expect(updateCustomField).toHaveBeenCalledTimes(2)
+})
+
+test('includes archived fields only for archived=true, and answers 400 for another archived value', async () => {
+  vi.mocked(listCustomFields).mockResolvedValue([])
+  await getHandler(createEvent('GET', { query: '?archived=true' }))
+  await getHandler(createEvent('GET', { query: '?archived=false' }))
+  expect(vi.mocked(listCustomFields).mock.calls.map(call => call[3])).toEqual([true, false])
+
+  await expect(getHandler(createEvent('GET', { query: '?archived=yes' }))).rejects.toMatchObject({ statusCode: 400 })
+  expect(listCustomFields).toHaveBeenCalledTimes(2)
+})
+
+test('passes archived to the service, and answers 400 with the service\'s message when a restore passes the limit', async () => {
+  vi.mocked(updateCustomField).mockResolvedValueOnce({ ...offer, archived: true })
+  await expect(patchHandler(createEvent('PATCH', { body: { archived: true }, field: fieldId }))).resolves.toMatchObject({ archived: true })
+  expect(updateCustomField).toHaveBeenCalledWith(database, authenticatedUser.id, projectId, fieldId, { archived: true })
+
+  vi.mocked(updateCustomField).mockRejectedValueOnce(new CustomFieldInputError('A project can have at most 50 custom fields'))
+  await expect(patchHandler(createEvent('PATCH', { body: { archived: false }, field: fieldId })))
+    .rejects.toMatchObject({ statusCode: 400, data: { error: { message: 'A project can have at most 50 custom fields' } } })
+  await expect(patchHandler(createEvent('PATCH', { body: { archived: 'yes' }, field: fieldId }))).rejects.toMatchObject({ statusCode: 400 })
+})
+
+test('reorders the fields and answers with the active list, 422 for an invalid order and 404 for someone else\'s project', async () => {
+  vi.mocked(reorderCustomFields).mockResolvedValueOnce([offer])
+  await expect(orderHandler(createEvent('PUT', { body: { ids: [fieldId] }, field: 'order' }))).resolves.toEqual({ items: [offer] })
+  expect(reorderCustomFields).toHaveBeenCalledWith(database, authenticatedUser.id, projectId, [fieldId])
+
+  vi.mocked(reorderCustomFields).mockRejectedValueOnce(new CustomFieldInputError('List every active custom field of the project once'))
+  await expect(orderHandler(createEvent('PUT', { body: { ids: [fieldId] }, field: 'order' })))
+    .rejects.toMatchObject({ statusCode: 422, data: { error: { message: 'List every active custom field of the project once' } } })
+
+  vi.mocked(reorderCustomFields).mockResolvedValueOnce(undefined)
+  await expect(orderHandler(createEvent('PUT', { body: { ids: [fieldId] }, field: 'order' }))).rejects.toMatchObject({ statusCode: 404 })
+  await expect(orderHandler(createEvent('PUT', { body: { ids: [fieldId] }, id: 'nope', field: 'order' }))).rejects.toMatchObject({ statusCode: 404 })
+
+  for (const body of [{}, { ids: [] }, { ids: ['nope'] }, { ids: [fieldId], extra: true }]) {
+    await expect(orderHandler(createEvent('PUT', { body, field: 'order' }))).rejects.toMatchObject({ statusCode: 400 })
+  }
+  expect(reorderCustomFields).toHaveBeenCalledTimes(3)
 })
