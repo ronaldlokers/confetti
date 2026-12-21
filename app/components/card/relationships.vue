@@ -346,14 +346,13 @@ async function change(item?: CardLink) {
         :key="link.id"
         class="flex min-h-[68px] items-center gap-2 py-1.5 ps-3 pe-1 md:min-h-12 md:gap-2.5 md:py-1 md:pe-1.5"
       >
-        <template v-if="!mobile">
+        <span class="flex min-w-0 flex-1 items-center gap-2.5 max-md:hidden">
           <span class="w-[120px] shrink-0 text-xs text-muted">{{ t(`cards.relationships.${link.relationship}`) }}</span>
           <span class="flex min-w-0 flex-1"><CardReferenceChip :card="link" /></span>
-        </template>
+        </span>
         <NuxtLink
-          v-else
           :to="cardLink(link.key)"
-          class="flex min-w-0 flex-1 flex-col gap-0.5 text-[13px] text-highlighted"
+          class="flex min-w-0 flex-1 flex-col gap-0.5 text-[13px] text-highlighted md:hidden"
         >
           <span class="flex flex-wrap items-center gap-1 text-xs text-muted">
             <span>{{ t(`cards.relationships.${link.relationship}`) }}</span>

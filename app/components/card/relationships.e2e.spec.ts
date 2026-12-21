@@ -36,7 +36,7 @@ describe('card relationships', async () => {
     await expect.poll(() => search.isEnabled()).toBe(true)
     await search.press('Enter')
     await links.locator('a.card-ref .card-ref-status').waitFor()
-    await links.getByText('Blocks', { exact: true }).waitFor()
+    await links.getByText('Blocks', { exact: true }).filter({ visible: true }).waitFor()
     await waitForIdle(page)
     const target = new URL(`/api/v1/cards/${prefix}-2`, page.url()).href
     expect((await page.request.patch(target, { data: { status: 'done' } })).status()).toBe(409)
@@ -49,10 +49,10 @@ describe('card relationships', async () => {
     }
     await page.setViewportSize({ width: 390, height: 844 })
     await visit(`/cards/${prefix}-2`)
-    const relation = links.getByText('Is blocked by')
+    const relation = links.getByText('Is blocked by').filter({ visible: true })
     await relation.waitFor()
     const firstLine = await box(relation)
-    expect((await box(links.getByText('Source', { exact: true }))).y).toBeGreaterThan(firstLine.y + firstLine.height)
+    expect((await box(links.getByText('Source', { exact: true }).filter({ visible: true }))).y).toBeGreaterThan(firstLine.y + firstLine.height)
     await page.locator(`header a[data-card-ref="${prefix}-1"]`).waitFor()
     await page.locator('[data-status-button]').click()
     const done = page.getByRole('menuitemcheckbox', { name: 'Done' })
