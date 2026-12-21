@@ -8,6 +8,7 @@ import { afterAll, expect, test } from 'vitest'
 import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
+import { cardCategory } from '#server/services/cards/card-status'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { createTask } from './create-task'
@@ -83,7 +84,7 @@ test('rolls back a subtask edit when its audit event cannot be stored', () => wi
   await expect(updateCard(tx, ownerId, task.key, { status: 'done' })).rejects.toMatchObject({
     cause: { constraint: 'domain_event_reject_subtask_edit' }
   })
-  expect(await tx.select({ status: card.status }).from(card).where(eq(card.id, task.id))).toEqual([{ status: 'todo' }])
+  expect(await tx.select({ status: cardCategory }).from(card).where(eq(card.id, task.id))).toEqual([{ status: 'todo' }])
   expect(await eventsFor(tx, task.id)).toMatchObject([{ type: 'card.created' }])
   expect(await listCardEvents(tx, parent.key, ownerId)).toMatchObject([{ payload: { action: 'created' } }])
 }))

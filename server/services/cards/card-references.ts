@@ -5,6 +5,7 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { cardKeySchema } from '#shared/contracts/card'
+import { cardCategory } from './card-status'
 
 type Query = Pick<Database, 'select'>
 
@@ -17,11 +18,11 @@ function selectReferences(database: Query, links = false) {
     type: card.type,
     ...(links && { issueKind: card.issueKind }),
     title: card.title,
-    status: card.status,
+    status: cardCategory,
     epic: sql<{ key: string, title: string } | null>`case when ${epic.id} is null then null
       else json_build_object('key', ${project.prefix} || '-' || ${epic.number}, 'title', ${epic.title}) end`,
     taskCount: sql<number>`(select count(*)::int from card t where t.parent_card_id = ${card.id} and t.type = 'task')`,
-    doneTaskCount: sql<number>`(select count(*)::int from card t where t.parent_card_id = ${card.id} and t.type = 'task' and t.status = 'done')`
+    doneTaskCount: sql<number>`(select count(*)::int from card t where t.parent_card_id = ${card.id} and t.type = 'task' and (select ps.category from project_status ps where ps.id = t.status_id) = 'done')`
   })
     .from(card)
     .innerJoin(project, eq(card.projectId, project.id))

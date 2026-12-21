@@ -9,6 +9,7 @@ import { card } from '~~/server/database/schema/card'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { setupE2e } from '~~/test/e2e'
 import { seedCardPage } from '~~/test/helpers/card-page'
+import { statusIdOf } from '~~/test/helpers/status'
 import { type E2ePage, openPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 
@@ -121,14 +122,14 @@ async function swatchContrast(page: E2ePage) {
 async function seedProject(colorScheme: ColorScheme = 'light') {
   const { page, projectId } = await seedCardPage(next => (rows = next), { prefix, context: { colorScheme } })
   const [epic] = await database.insert(card).values({
-    projectId, number: 1, rank: 1, title: 'Epic one', type: 'epic', backlogSection: 'ready', status: 'todo'
+    projectId, number: 1, rank: 1, title: 'Epic one', type: 'epic', backlogSection: 'ready'
   }).returning({ id: card.id })
   const [issue] = await database.insert(card).values({
-    projectId, number: 2, rank: 2, title: 'Issue two', type: 'issue', epicId: epic!.id, backlogSection: 'ready', status: 'todo'
+    projectId, number: 2, rank: 2, title: 'Issue two', type: 'issue', epicId: epic!.id, backlogSection: 'ready'
   }).returning({ id: card.id })
   await database.insert(card).values([
-    { projectId, number: 3, rank: 3, title: 'Task three', type: 'task', parentCardId: issue!.id, backlogSection: 'ready', status: 'todo' },
-    { projectId, number: 4, rank: 4, title: 'Issue four', type: 'issue', backlogSection: 'ready', status: 'in_progress' }
+    { projectId, number: 3, rank: 3, title: 'Task three', type: 'task', parentCardId: issue!.id, backlogSection: 'ready' },
+    { projectId, number: 4, rank: 4, title: 'Issue four', type: 'issue', backlogSection: 'ready', statusId: await statusIdOf(database, projectId, 'in_progress') }
   ])
   await page.setViewportSize({ width: 1280, height: 900 })
   return { page, projectId }

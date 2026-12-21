@@ -16,6 +16,7 @@ import { startSprintInputSchema, type StartSprintInput, closeSectionInputSchema,
 import { cardMovedEventSchema } from '#shared/events/card'
 import { projectBoardSectionChangedEventSchema, projectModeChangedEventSchema } from '#shared/events/project'
 import { sprintCompletedEventSchema, sprintStartedEventSchema, sectionCreatedEventSchema, sectionDeletedEventSchema, sectionMovedEventSchema, sectionRenamedEventSchema, sectionTypeChangedEventSchema } from '#shared/events/section'
+import { cardColumns } from '#server/services/cards/card-status'
 
 // Names and stored order of the sections every project starts with: the display order, top to bottom.
 const DEFAULT_SECTIONS = [
@@ -375,7 +376,7 @@ async function closeSection(database: Pick<Database, 'transaction'>, actorId: st
     }
 
     const [prefixRow] = await transaction.select({ prefix: project.prefix }).from(project).where(eq(project.id, projectId)).limit(1)
-    const cards = await transaction.select().from(card).where(eq(card.projectId, projectId)).orderBy(asc(card.rank))
+    const cards = await transaction.select(cardColumns).from(card).where(eq(card.projectId, projectId)).orderBy(asc(card.rank))
     const held = cards.filter(item => item.backlogSection === key && (!completing || (item.type === 'issue' && item.status !== 'done' && item.archivedAt === null)))
     const destination = destinationKey === undefined ? undefined : sections.find(item => item.key === destinationKey)
 

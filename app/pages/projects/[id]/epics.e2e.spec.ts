@@ -7,6 +7,7 @@ import { card } from '~~/server/database/schema/card'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { database, registerCleanup } from '~~/test/e2e-cleanup'
+import { statusIdOf } from '~~/test/helpers/status'
 import { createEpic } from '~~/test/helpers/epics-page'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage, reloadPage } from '~~/test/helpers/page'
@@ -135,6 +136,6 @@ describe('project epics', async () => {
     await boardCard.click()
     await detail.getByText('Check links', { exact: true }).waitFor()
     const [updated] = await database.select().from(card).where(eq(card.id, issue.id))
-    expect(updated).toMatchObject({ backlogSection: 'ready', rank: 1, status: 'done' })
+    expect(updated).toMatchObject({ backlogSection: 'ready', rank: 1, statusId: await statusIdOf(database, updated!.projectId, 'done') })
   })
 })

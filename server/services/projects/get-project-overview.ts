@@ -5,6 +5,7 @@ import { project } from '#server/database/schema/project'
 import { PROJECT_OVERVIEW_RECENT, PROJECT_OVERVIEW_WEEKS, type ProjectOverviewResponse } from '#shared/contracts/project-overview'
 import { statusEvents } from './status-events'
 import { resolveTimeZone } from '../../../app/utils/format-date'
+import { categoryOf } from '#server/services/cards/card-status'
 
 type OverviewDatabase = Pick<Database, 'select' | 'execute'>
 
@@ -58,7 +59,7 @@ export async function getProjectOverview(
         from (${statusEvents(projectId)}) s
         order by s.aggregate_id, s.occurred_at desc, s.id desc
       ) l
-      join card c on c.id::text = l.aggregate_id and c.project_id = ${projectId} and c.type = 'issue' and c.status = 'done' and c.archived_at is null
+      join card c on c.id::text = l.aggregate_id and c.project_id = ${projectId} and c.type = 'issue' and ${categoryOf('c')} = 'done' and c.archived_at is null
       left join card ep on ep.id = c.epic_id
       where l.status = 'done'
       order by l.occurred_at desc, c.number desc
@@ -72,7 +73,7 @@ export async function getProjectOverview(
         where s.status = 'in_progress'
         order by s.aggregate_id, s.occurred_at desc, s.id desc
       ) l
-      join card c on c.id::text = l.aggregate_id and c.project_id = ${projectId} and c.type = 'issue' and c.status = 'in_progress' and c.archived_at is null`)
+      join card c on c.id::text = l.aggregate_id and c.project_id = ${projectId} and c.type = 'issue' and ${categoryOf('c')} = 'in_progress' and c.archived_at is null`)
 
   const perWeek = new Map(done.rows.map(row => [row.week, row.done]))
   return {

@@ -5,6 +5,7 @@ import { env } from 'node:process'
 import { setupE2e } from '~~/test/e2e'
 import { eq, inArray, sql } from 'drizzle-orm'
 import type { E2ePage as Page } from '~~/test/helpers/page'
+import { statusIdOf } from '~~/test/helpers/status'
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
 
 import { createDatabase } from '#server/database'
@@ -56,7 +57,7 @@ async function seedHistory(ownerId: string) {
   projectIds.push(created.id)
   const projectId = created.id
   const [issue] = await database.insert(card).values({
-    projectId, number: 1, rank: 1, title: 'Show activity', backlogSection: 'refined', status: 'in_progress'
+    projectId, number: 1, rank: 1, title: 'Show activity', backlogSection: 'refined', statusId: await statusIdOf(database, projectId, 'in_progress')
   }).returning()
   if (!issue) throw new Error('Card not created')
 

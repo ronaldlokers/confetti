@@ -10,6 +10,7 @@ import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { resolveCardReferences, searchCardReferences } from './card-references'
+import { statusIdOf } from '~~/test/helpers/status'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -53,10 +54,10 @@ async function seed(transaction: DatabaseTransaction) {
 
   const [epic] = await transaction.insert(card).values({ projectId: own!.id, number: 1, rank: 1, type: 'epic', title: 'Project epics' }).returning()
   const [issue] = await transaction.insert(card).values({
-    projectId: own!.id, number: 2, rank: 2, title: 'Filter the backlog', status: 'in_progress', epicId: epic!.id
+    projectId: own!.id, number: 2, rank: 2, title: 'Filter the backlog', statusId: await statusIdOf(transaction, own!.id, 'in_progress'), epicId: epic!.id
   }).returning()
   await transaction.insert(card).values([
-    { projectId: own!.id, number: 3, rank: 3, type: 'task', parentCardId: issue!.id, title: 'Task one', status: 'done' },
+    { projectId: own!.id, number: 3, rank: 3, type: 'task', parentCardId: issue!.id, title: 'Task one', statusId: await statusIdOf(transaction, own!.id, 'done') },
     { projectId: own!.id, number: 4, rank: 4, type: 'task', parentCardId: issue!.id, title: 'Task two' },
     { projectId: second!.id, number: 1, rank: 1, title: 'Second project card' },
     { projectId: foreign!.id, number: 1, rank: 1, title: 'Secret title' }

@@ -8,7 +8,10 @@ export const cardTitleSchema = z.string().trim().min(1).max(200)
 export const cardDescriptionSchema = z.string().max(10_000)
 // A section key of the project: inbox, refined, ready or a uuid; the services check it exists in the project.
 const cardBacklogSectionSchema = z.string().min(1).max(36)
+// A status category: what overviews, filters and sprint progress work from.
 export const cardStatusSchema = z.enum(CARD_STATUSES)
+// A status as a client sends it: a status name of the project (any case), or a category such as `done`.
+export const cardStatusInputSchema = z.string().trim().min(1).max(40)
 export const dueDateSchema = z.iso.date().refine(value => !value.startsWith('0000')).nullable()
 export const prioritySchema = z.enum(CARD_PRIORITIES).nullable()
 export const estimateSchema = z.int32().positive().nullable()
@@ -78,7 +81,7 @@ export const boardCardsQuerySchema = cardListQuerySchema.omit({ status: true, ar
 export const moveCardSchema = z.strictObject({
   backlogSection: cardBacklogSectionSchema,
   beforeCardKey: cardKeySchema.nullable(),
-  status: cardStatusSchema.optional()
+  status: cardStatusInputSchema.optional()
 })
 
 export const updateCardSchema = z.strictObject({
@@ -91,7 +94,7 @@ export const updateCardSchema = z.strictObject({
     value => value === '' ? null : value,
     cardDescriptionSchema.nullable().optional()
   ),
-  status: cardStatusSchema.optional()
+  status: cardStatusInputSchema.optional()
 }).refine(value => Object.values(value).some(value => value !== undefined), 'At least one card field is required')
 
 export const moveBacklogCardsSchema = z.strictObject({
@@ -114,7 +117,10 @@ export const cardResponseSchema = z.object({
   title: cardTitleSchema,
   description: cardDescriptionSchema.nullable(),
   backlogSection: cardBacklogSectionSchema,
+  // The category of the card's status; statusId and statusName are the project's own status.
   status: cardStatusSchema,
+  statusId: z.uuid(),
+  statusName: z.string(),
   rank: z.int().positive(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime()

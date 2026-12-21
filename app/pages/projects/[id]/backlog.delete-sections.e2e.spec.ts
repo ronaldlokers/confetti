@@ -4,6 +4,7 @@ import type { E2ePage as Page } from '~~/test/helpers/page'
 import { describe, expect, test } from 'vitest'
 
 import { card } from '~~/server/database/schema/card'
+import { statusIdOf } from '~~/test/helpers/status'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { section } from '~~/server/database/schema/section'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
@@ -29,7 +30,7 @@ async function seed() {
     { projectId, number: 1, rank: 1, title: 'Ready one', backlogSection: 'ready' },
     { projectId, number: 2, rank: 2, title: 'Refined one', backlogSection: 'refined' },
     { projectId, number: 3, rank: 3, title: 'Sprint one', backlogSection: sprint },
-    { projectId, number: 4, rank: 4, title: 'Sprint done', backlogSection: sprint, status: 'done' },
+    { projectId, number: 4, rank: 4, title: 'Sprint done', backlogSection: sprint, statusId: await statusIdOf(database, projectId, 'done') },
     { projectId, number: 5, rank: 5, title: 'Inbox one', backlogSection: 'inbox' },
     { projectId, number: 6, rank: 6, title: 'Inbox two', backlogSection: 'inbox' }
   ]).returning({ id: card.id, number: card.number })
@@ -155,7 +156,7 @@ describe('deleting backlog sections', async () => {
   test('the server refuses a section holding only finished cards without a destination, and the dialog then asks for one', { timeout: 60_000 }, async () => {
     const { page, projectId } = await seed()
     const doneOnly = await insertSectionAt(database, projectId, 'Archive', 2)
-    await database.insert(card).values({ projectId, number: 7, rank: 7, title: 'Old', backlogSection: doneOnly, status: 'done' })
+    await database.insert(card).values({ projectId, number: 7, rank: 7, title: 'Old', backlogSection: doneOnly, statusId: await statusIdOf(database, projectId, 'done') })
     await open(page, `/projects/${projectId}/backlog`)
     await expect.poll(() => headings(page)).toContain('Archive')
 

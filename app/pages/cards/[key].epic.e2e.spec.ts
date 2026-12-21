@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
 
 import { card } from '~~/server/database/schema/card'
+import { statusIdOf } from '~~/test/helpers/status'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { box, seedCardPage } from '~~/test/helpers/card-page'
@@ -42,7 +43,7 @@ describe('card details epic', async () => {
       { projectId: id, number: 2, rank: 2, title: 'Other epic', type: 'epic' }
     ]).returning({ id: card.id })
     await database.insert(card).values([
-      { projectId: id, number: 3, rank: 3, title: 'Query the board', status: 'done', epicId: epic!.id },
+      { projectId: id, number: 3, rank: 3, title: 'Query the board', statusId: await statusIdOf(database, id, 'done'), epicId: epic!.id },
       { projectId: id, number: 4, rank: 4, title: 'Render the columns', epicId: epic!.id },
       { projectId: id, number: 5, rank: 5, title: 'Loose issue' },
       { projectId: id, number: 6, rank: 6, title: 'Needle in another epic', epicId: other!.id }
@@ -146,12 +147,12 @@ describe('card details epic', async () => {
   test('removes an issue from the epic with the keyboard, keeping its status, section and rank', { timeout: 60_000 }, async () => {
     const { page, id, issues, epicId } = await seedEpic()
     // Non-default status and section so a removal that resets them is noticed.
-    await database.update(card).set({ status: 'in_progress', backlogSection: 'ready' })
+    await database.update(card).set({ statusId: await statusIdOf(database, id, 'in_progress'), backlogSection: 'ready' })
       .where(and(eq(card.projectId, id), eq(card.number, 4)))
     await reloadPage(page)
-    const [before] = await database.select({ status: card.status, backlogSection: card.backlogSection, rank: card.rank })
+    const [before] = await database.select({ statusId: card.statusId, backlogSection: card.backlogSection, rank: card.rank })
       .from(card).where(and(eq(card.projectId, id), eq(card.number, 4)))
-    expect(before).toMatchObject({ status: 'in_progress', backlogSection: 'ready' })
+    expect(before).toMatchObject({ statusId: await statusIdOf(database, id, 'in_progress'), backlogSection: 'ready' })
     const remove = issues.getByRole('button', { name: `Remove ${prefix}-4 from the epic` })
     await expect.poll(() => remove.count()).toBe(1)
     await remove.focus()
@@ -162,7 +163,7 @@ describe('card details epic', async () => {
     await expect.poll(() => issues.getByRole('img', { name: '1 of 1 issues done' }).isVisible()).toBe(true)
     // The list updates optimistically; the PATCH lands after it.
     await expect.poll(async () => (await epicOf(id, 4)).epicId).toBeNull()
-    const [after] = await database.select({ status: card.status, backlogSection: card.backlogSection, rank: card.rank })
+    const [after] = await database.select({ statusId: card.statusId, backlogSection: card.backlogSection, rank: card.rank })
       .from(card).where(and(eq(card.projectId, id), eq(card.number, 4)))
     expect(after).toEqual(before)
     await expect.poll(async () => {

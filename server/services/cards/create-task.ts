@@ -10,6 +10,7 @@ import { assertProjectNotArchived } from '#server/services/projects/archive-proj
 import type { CreateTaskInput } from '#shared/contracts/card'
 import { createTaskSchema } from '#shared/contracts/card'
 import { cardCreatedEventSchema } from '#shared/events/card'
+import { withStatus } from './card-status'
 import { allocateCardNumberAndRank } from './allocate-card-number-and-rank'
 import { assertNotArchived } from './archive-card'
 
@@ -52,7 +53,7 @@ export async function createTask(
 
     const allocation = await allocateCardNumberAndRank(transaction, parent.card.projectId)
 
-    const [created] = await transaction
+    const [createdRow] = await transaction
       .insert(card)
       .values({
         projectId: parent.card.projectId,
@@ -65,7 +66,8 @@ export async function createTask(
       })
       .returning()
 
-    if (!created) throw new Error('Task was not returned after creation')
+    if (!createdRow) throw new Error('Task was not returned after creation')
+    const created = await withStatus(transaction, createdRow)
 
     const key = `${parent.prefix}-${created.number}`
     const now = new Date()
@@ -86,6 +88,8 @@ export async function createTask(
         description: created.description,
         backlogSection: created.backlogSection,
         status: created.status,
+        statusId: created.statusId,
+        statusName: created.statusName,
         rank: created.rank
       },
       occurredAt: now

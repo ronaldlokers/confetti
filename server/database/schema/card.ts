@@ -3,14 +3,13 @@ import { check, date, foreignKey, index, integer, pgTable, text, timestamp, uniq
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 
 import {
-  CARD_STATUSES,
   CARD_TYPES,
-  type CardStatus,
   type CardPriority,
   type IssueKind,
   type CardType
 } from '../../../shared/constants/card'
 import { project } from './project'
+import { projectStatus } from './project-status'
 import { section } from './section'
 
 export const card = pgTable(
@@ -38,10 +37,9 @@ export const card = pgTable(
     backlogSection: varchar('backlog_section', { length: 36 })
       .default('inbox')
       .notNull(),
-    status: varchar('status', { length: 20 })
-      .$type<CardStatus>()
-      .default('todo')
-      .notNull(),
+    // The card's status within its own project; see project_status for the category the queries work from.
+    // Left out on insert, a trigger (card_default_status) puts the card in the project's first to do status.
+    statusId: uuid('status_id').notNull().default(sql`null`),
     // Set on an archived issue and its tasks, or an archived epic: hidden from lists, read-only until restored.
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -83,10 +81,11 @@ export const card = pgTable(
       sql`${table.type} in (${sql.raw(CARD_TYPES.map(value => `'${value}'`).join(', '))})`
     ),
     check('card_title_not_blank', sql`length(trim(${table.title})) > 0`),
-    check(
-      'card_status_valid',
-      sql`${table.status} in (${sql.raw(CARD_STATUSES.map(value => `'${value}'`).join(', '))})`
-    )
+    foreignKey({
+      name: 'card_project_id_status_id_fk',
+      columns: [table.projectId, table.statusId],
+      foreignColumns: [projectStatus.projectId, projectStatus.id]
+    }).onDelete('restrict').onUpdate('restrict')
   ]
 )
 

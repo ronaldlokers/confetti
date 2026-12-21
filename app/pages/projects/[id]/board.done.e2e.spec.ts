@@ -4,6 +4,8 @@ import { describe, expect, test } from 'vitest'
 import type { E2ePage as Page } from '~~/test/helpers/page'
 
 import { card } from '~~/server/database/schema/card'
+import { statusIdOf } from '~~/test/helpers/status'
+import { cardCategory } from '~~/server/services/cards/card-status'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { setupE2e } from '~~/test/e2e'
@@ -26,8 +28,9 @@ type Seed = { status: 'todo' | 'in_progress' | 'done', doneAgo?: number }
 // Card n is CF-n. A done card with `doneAgo` days gets the status event that finished it.
 async function seed(seeds: Seed[], size = { width: 1280, height: 900 }) {
   const { page, projectId } = await seedCardPage(next => (rows = next), { prefix })
+  const statusIds = { todo: await statusIdOf(database, projectId, 'todo'), in_progress: await statusIdOf(database, projectId, 'in_progress'), done: await statusIdOf(database, projectId, 'done') }
   const created = await database.insert(card).values(seeds.map((item, index) => ({
-    projectId, number: index + 1, rank: index + 1, title: `Card ${index + 1}`, type: 'issue' as const, backlogSection: 'ready' as const, status: item.status
+    projectId, number: index + 1, rank: index + 1, title: `Card ${index + 1}`, type: 'issue' as const, backlogSection: 'ready' as const, statusId: statusIds[item.status]
   }))).returning({ id: card.id, number: card.number })
   const events = seeds.flatMap((item, index) => item.doneAgo === undefined
     ? []
@@ -109,7 +112,7 @@ describe('board done column', { timeout: 90000 }, async () => {
     // The server agrees after a reload: the move is the newest completion.
     await openBoard(page, projectId)
     await expect.poll(() => keys(page, 'done')).toEqual([`${prefix}-3`, `${prefix}-2`, `${prefix}-1`])
-    const [moved] = await database.select({ status: card.status }).from(card).where(eq(card.projectId, projectId)).orderBy(card.number).offset(2)
+    const [moved] = await database.select({ status: cardCategory }).from(card).where(eq(card.projectId, projectId)).orderBy(card.number).offset(2)
     expect(moved!.status).toBe('done')
   })
 })

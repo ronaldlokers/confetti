@@ -12,6 +12,7 @@ import { createDefaultSections } from '~~/server/services/projects/sections'
 import { setupE2e } from '~~/test/e2e'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
+import { statusIdOf } from '~~/test/helpers/status'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 
 const prefix = uniquePrefix()
@@ -44,10 +45,10 @@ async function seed(description: string) {
   const [epic] = await database.insert(card).values({ projectId: seeded.projectId, number: 3, rank: 3, type: 'epic', title: 'Project epics' }).returning()
   const [issue] = await database.insert(card).values([
     { projectId: seeded.projectId, number: 1, rank: 1, title: 'Filter the plan first', description },
-    { projectId: seeded.projectId, number: 2, rank: 2, title: 'Filter the backlog by epic', status: 'in_progress' as const, epicId: epic!.id }
+    { projectId: seeded.projectId, number: 2, rank: 2, title: 'Filter the backlog by epic', statusId: await statusIdOf(database, seeded.projectId, 'in_progress'), epicId: epic!.id }
   ]).returning()
   await database.insert(card).values([
-    { projectId: seeded.projectId, number: 4, rank: 4, type: 'task', parentCardId: issue!.id, title: 'Draft', status: 'done' as const }
+    { projectId: seeded.projectId, number: 4, rank: 4, type: 'task', parentCardId: issue!.id, title: 'Draft', statusId: await statusIdOf(database, seeded.projectId, 'done') }
   ])
   return { ...seeded, cardId: issue!.id }
 }

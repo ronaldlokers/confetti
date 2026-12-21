@@ -6,6 +6,7 @@ import { card } from '~~/server/database/schema/card'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { setupE2e } from '~~/test/e2e'
 import { seedCardPage } from '~~/test/helpers/card-page'
+import { statusIdOf } from '~~/test/helpers/status'
 import { reloadPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 
@@ -23,8 +24,9 @@ type Status = 'todo' | 'in_progress' | 'done'
 // Card n is CF-n, ranked in that order.
 async function openBoard(statuses: Status[]) {
   const { page, projectId } = await seedCardPage(next => (rows = next), { prefix })
+  const statusIds = { todo: await statusIdOf(database, projectId, 'todo'), in_progress: await statusIdOf(database, projectId, 'in_progress'), done: await statusIdOf(database, projectId, 'done') }
   await database.insert(card).values(statuses.map((status, index) => ({
-    projectId, number: index + 1, rank: index + 1, title: `Card ${index + 1}`, type: 'issue' as const, backlogSection: 'ready' as const, status
+    projectId, number: index + 1, rank: index + 1, title: `Card ${index + 1}`, type: 'issue' as const, backlogSection: 'ready' as const, statusId: statusIds[status]
   })))
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(url(`/projects/${projectId}/board`), { waitUntil: 'hydration' })

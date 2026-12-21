@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
 
 import { card } from '~~/server/database/schema/card'
+import { statusIdOf } from '~~/test/helpers/status'
 import { setupE2e } from '~~/test/e2e'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
@@ -28,8 +29,8 @@ describe('archiving and restoring issues', async () => {
 
   test('deleting a started issue offers Archive first; the archived card is read-only until restored', { timeout: 60_000 }, async () => {
     const { page, projectId } = await seed()
-    const [issue] = await database.insert(card).values({ projectId, number: 1, rank: 1, title: 'Started work', status: 'in_progress', backlogSection: 'refined' }).returning()
-    await database.insert(card).values({ projectId, number: 2, rank: 2, title: 'Done step', type: 'task', status: 'done', parentCardId: issue!.id })
+    const [issue] = await database.insert(card).values({ projectId, number: 1, rank: 1, title: 'Started work', statusId: await statusIdOf(database, projectId, 'in_progress'), backlogSection: 'refined' }).returning()
+    await database.insert(card).values({ projectId, number: 2, rank: 2, title: 'Done step', type: 'task', statusId: await statusIdOf(database, projectId, 'done'), parentCardId: issue!.id })
     await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
 
     await page.getByRole('button', { name: `Delete ${prefix}-1`, exact: true }).click()
@@ -123,7 +124,7 @@ describe('archiving and restoring issues', async () => {
 
   test('Undo in the archive toast restores the issue with its status, section and rank', { timeout: 60_000 }, async () => {
     const { page, projectId } = await seed()
-    await database.insert(card).values({ projectId, number: 1, rank: 7, title: 'Slip', status: 'in_progress', backlogSection: 'refined' })
+    await database.insert(card).values({ projectId, number: 1, rank: 7, title: 'Slip', statusId: await statusIdOf(database, projectId, 'in_progress'), backlogSection: 'refined' })
     await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
 
     await page.getByRole('button', { name: `Archive ${prefix}-1`, exact: true }).click()
@@ -135,6 +136,6 @@ describe('archiving and restoring issues', async () => {
     await undo.click()
     await expect.poll(() => archivedAt(projectId, 1)).toBeNull()
     const [row] = await database.select().from(card).where(and(eq(card.projectId, projectId), eq(card.number, 1)))
-    expect([row!.status, row!.backlogSection, row!.rank]).toEqual(['in_progress', 'refined', 7])
+    expect([row!.statusId, row!.backlogSection, row!.rank]).toEqual([await statusIdOf(database, projectId, 'in_progress'), 'refined', 7])
   })
 })

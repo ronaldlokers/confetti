@@ -120,6 +120,7 @@ describe('moveBacklogCardsSchema', () => {
 })
 
 test('defines the public card response', () => {
+  const statusId = randomUUID()
   const response = cardResponseSchema.parse({
     id: randomUUID(),
     projectId: randomUUID(),
@@ -129,6 +130,8 @@ test('defines the public card response', () => {
     description: null,
     backlogSection: 'inbox',
     status: 'todo',
+    statusId,
+    statusName: 'To Do',
     rank: 1,
     createdAt: '2026-12-03T12:00:00.000Z',
     updatedAt: '2026-12-03T12:00:00.000Z'
@@ -144,6 +147,8 @@ test('defines the public card response', () => {
     description: null,
     backlogSection: 'inbox',
     status: 'todo',
+    statusId,
+    statusName: 'To Do',
     rank: 1,
     createdAt: '2026-12-03T12:00:00.000Z',
     updatedAt: '2026-12-03T12:00:00.000Z'

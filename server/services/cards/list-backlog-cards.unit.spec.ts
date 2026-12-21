@@ -12,6 +12,7 @@ import { project } from '#server/database/schema/project'
 import { listBacklogCards } from './list-backlog-cards'
 import { listBoardCards } from './list-board-cards'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { statusIdOf } from '~~/test/helpers/status'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -71,7 +72,7 @@ test('lists unfinished cards for an owned project in global rank order', async (
           rank: 2,
           title: 'Completed',
           backlogSection: 'ready',
-          status: 'done'
+          statusId: await statusIdOf(transaction, ownedProject.id, 'done')
         },
         {
           projectId: ownedProject.id,
@@ -79,7 +80,7 @@ test('lists unfinished cards for an owned project in global rank order', async (
           rank: 4,
           title: 'Refined in progress',
           backlogSection: 'refined',
-          status: 'in_progress'
+          statusId: await statusIdOf(transaction, ownedProject.id, 'in_progress')
         }
       ])
 
@@ -167,9 +168,10 @@ test('with epics and statuses, keeps the cards in any of the epics and with any 
         projectId, number, rank: number, title: `Epic ${number}`, type: 'epic' as const, backlogSection: 'inbox' as const
       }))).returning()
       // CF-1 (Sprints, todo), CF-2 (Sprints, in progress), CF-3 (Labels, todo), CF-4 (no epic, todo).
+      const inProgressId = await statusIdOf(transaction, projectId, 'in_progress')
       await transaction.insert(card).values([sprints, sprints, labels, undefined].map((epic, index) => ({
         projectId, number: index + 1, rank: index + 1, title: `Card ${index + 1}`, backlogSection: 'inbox' as const,
-        epicId: epic?.id, status: index === 1 ? 'in_progress' as const : 'todo' as const
+        epicId: epic?.id, ...(index === 1 ? { statusId: inProgressId } : {})
       })))
       const keys = async (filters: Parameters<typeof listBacklogCards>[3]) =>
         (await listBacklogCards(transaction, projectId, ownerId, filters))!.map(item => item.key)

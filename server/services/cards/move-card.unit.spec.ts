@@ -17,6 +17,7 @@ import {
   CardPositionTargetNotFoundError,
   moveCard
 } from './move-card'
+import { statusIdOf } from '~~/test/helpers/status'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -69,7 +70,7 @@ async function createProjectCards(transaction: DatabaseTransaction) {
     .insert(card)
     .values([
       { projectId: createdProject.id, number: 1, rank: 1, title: 'Ready', backlogSection: 'ready' },
-      { projectId: createdProject.id, number: 2, rank: 2, title: 'Done', status: 'done' },
+      { projectId: createdProject.id, number: 2, rank: 2, title: 'Done', statusId: await statusIdOf(transaction, createdProject.id, 'done') },
       { projectId: createdProject.id, number: 3, rank: 3, title: 'Refined first', backlogSection: 'refined' },
       { projectId: createdProject.id, number: 4, rank: 4, title: 'Refined second', backlogSection: 'refined' },
       { projectId: createdProject.id, number: 5, rank: 5, title: 'Inbox' }
@@ -159,7 +160,9 @@ test('changes status in the same transaction as a board move', async () => {
     expect(moved.status).toBe('done')
     expect(events.map(event => event.type)).toEqual(['card.moved', 'card.updated'])
     expect(events.find(event => event.type === 'card.updated')?.payload).toEqual({
-      key: 'CF-1', previous: { status: 'todo' }, changes: { status: 'done' }
+      key: 'CF-1',
+      previous: { status: 'todo', statusId: await statusIdOf(transaction, projectId, 'todo'), statusName: 'To Do' },
+      changes: { status: 'done', statusId: await statusIdOf(transaction, projectId, 'done'), statusName: 'Done' }
     })
   })
 })

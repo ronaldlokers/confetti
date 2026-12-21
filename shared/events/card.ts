@@ -21,6 +21,9 @@ export const cardCreatedEventSchema = z.strictObject({
     description: cardResponseSchema.shape.description,
     backlogSection: cardResponseSchema.shape.backlogSection,
     status: cardResponseSchema.shape.status,
+    // Newer events carry the project's own status next to its category; older ones have the category only.
+    statusId: cardResponseSchema.shape.statusId.optional(),
+    statusName: cardResponseSchema.shape.statusName.optional(),
     rank: cardResponseSchema.shape.rank
   }),
   occurredAt: z.date()
@@ -56,6 +59,8 @@ const cardUpdatedChangesSchema = z.strictObject({
   title: cardResponseSchema.shape.title.optional(),
   description: cardResponseSchema.shape.description.optional(),
   status: cardResponseSchema.shape.status.optional(),
+  statusId: cardResponseSchema.shape.statusId.optional(),
+  statusName: cardResponseSchema.shape.statusName.optional(),
   epicKey: cardResponseSchema.shape.key.nullable().optional()
 })
 

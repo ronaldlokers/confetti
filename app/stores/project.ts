@@ -205,6 +205,8 @@ export const useProjectStore = defineStore('project', () => {
       title: card.title,
       backlogSection: card.backlogSection,
       status: card.status,
+      statusId: card.statusId,
+      statusName: card.statusName,
       rank: card.rank,
       createdAt: card.createdAt,
       updatedAt: card.updatedAt,
@@ -634,14 +636,14 @@ export const useProjectStore = defineStore('project', () => {
           ? {
               ...card,
               ...(input.title === undefined ? {} : { title: input.title }),
-              ...(input.status === undefined ? {} : { status: input.status })
+              ...(input.status === undefined ? {} : { status: input.status as CardStatus })
             }
           : card)
     boardCards.value = boardCards.value.map(card => card.key === key
       ? {
           ...card,
           ...(input.title === undefined ? {} : { title: input.title }),
-          ...(input.status === undefined ? {} : { status: input.status })
+          ...(input.status === undefined ? {} : { status: input.status as CardStatus })
         }
       : card)
     // Done is ordered by completion, so a card finished here is the newest one.
@@ -650,7 +652,7 @@ export const useProjectStore = defineStore('project', () => {
       if (finished) boardCards.value = [finished, ...boardCards.value.filter(card => card !== finished)]
     }
     if (details.value[key]) {
-      details.value = { ...details.value, [key]: { ...details.value[key], ...input, ...(input.status && { completedAt: input.status === 'done' ? new Date().toISOString() : null }) } }
+      details.value = { ...details.value, [key]: { ...details.value[key], ...input, status: (input.status ?? details.value[key].status) as CardStatus, ...(input.status && { completedAt: input.status === 'done' ? new Date().toISOString() : null }) } }
     }
 
     try {

@@ -29,6 +29,8 @@ export default defineEventHandler(async (event) => {
       description: task.description,
       backlogSection: task.backlogSection,
       status: task.status,
+      statusId: task.statusId,
+      statusName: task.statusName,
       rank: task.rank,
       createdAt: task.createdAt.toISOString(),
       updatedAt: task.updatedAt.toISOString()

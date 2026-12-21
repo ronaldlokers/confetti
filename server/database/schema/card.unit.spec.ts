@@ -5,13 +5,13 @@ import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, expect, test } from 'vitest'
 
 import { createDatabase } from '..'
-import type { CardStatus } from '../../../shared/constants/card'
 import { user } from './auth'
 import { card } from './card'
 import { project } from './project'
 import { section } from './section'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { statusIdOf } from '~~/test/helpers/status'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -63,7 +63,7 @@ test('stores minimal card content with default workflow state', async () => {
     title: 'Create a card',
     description: '**Useful context**',
     backlogSection: 'inbox',
-    status: 'todo'
+    statusId: await statusIdOf(database, projectId, 'todo')
   })
   expect(created?.id).toBeTypeOf('string')
   expect(created?.createdAt).toBeInstanceOf(Date)
@@ -79,18 +79,18 @@ test('stores another valid workflow state', async () => {
       rank: 1,
       title: 'Finish a card',
       backlogSection: 'ready',
-      status: 'done'
+      statusId: await statusIdOf(database, projectId, 'done')
     })
     .returning()
 
-  expect(created).toMatchObject({ backlogSection: 'ready', status: 'done' })
+  expect(created).toMatchObject({ backlogSection: 'ready', statusId: await statusIdOf(database, projectId, 'done') })
 })
 
 test.each([
-  { title: ' ', backlogSection: 'inbox', status: 'todo' },
-  { title: 'Invalid backlog section', backlogSection: 'invalid', status: 'todo' },
-  { title: 'Invalid status', backlogSection: 'inbox', status: 'invalid' }
-])('rejects invalid card values', async ({ title, backlogSection, status }) => {
+  { title: ' ', backlogSection: 'inbox', statusId: undefined },
+  { title: 'Invalid backlog section', backlogSection: 'invalid', statusId: undefined },
+  { title: 'Invalid status', backlogSection: 'inbox', statusId: randomUUID() }
+])('rejects invalid card values', async ({ title, backlogSection, statusId }) => {
   await expect(
     database.insert(card).values({
       projectId,
@@ -98,7 +98,7 @@ test.each([
       rank: 1,
       title,
       backlogSection: backlogSection,
-      status: status as CardStatus
+      statusId
     })
   ).rejects.toThrow()
 })

@@ -40,6 +40,8 @@ export default defineEventHandler(async (event) => {
     title: card.title,
     backlogSection: card.backlogSection,
     status: card.status,
+    statusId: card.statusId,
+    statusName: card.statusName,
     rank: card.rank,
     createdAt: card.createdAt.toISOString(),
     updatedAt: card.updatedAt.toISOString()

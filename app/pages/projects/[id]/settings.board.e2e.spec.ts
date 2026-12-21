@@ -4,6 +4,8 @@ import type { E2ePage as Page } from '~~/test/helpers/page'
 import { describe, expect, test } from 'vitest'
 
 import { card } from '~~/server/database/schema/card'
+import { statusIdOf } from '~~/test/helpers/status'
+import { cardCategory } from '~~/server/services/cards/card-status'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { project } from '~~/server/database/schema/project'
 import { section } from '~~/server/database/schema/section'
@@ -30,7 +32,7 @@ async function seed() {
     { projectId, number: 1, rank: 1, title: 'Ready one', backlogSection: 'ready' },
     { projectId, number: 2, rank: 2, title: 'Refined one', backlogSection: 'refined' },
     { projectId, number: 3, rank: 3, title: 'Sprint one', backlogSection: sprint },
-    { projectId, number: 4, rank: 4, title: 'Sprint two', backlogSection: sprint, status: 'in_progress' },
+    { projectId, number: 4, rank: 4, title: 'Sprint two', backlogSection: sprint, statusId: await statusIdOf(database, projectId, 'in_progress') },
     { projectId, number: 5, rank: 5, title: 'Inbox one', backlogSection: 'inbox' }
   ])
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -46,7 +48,7 @@ const headings = (page: Page) => page.locator('[data-backlog-list] [data-backlog
 const storedKeys = async (projectId: string) =>
   (await database.select({ key: section.key }).from(section).where(eq(section.projectId, projectId)).orderBy(asc(section.position))).map(item => item.key)
 const storedCards = async (projectId: string) =>
-  (await database.select({ number: card.number, section: card.backlogSection, rank: card.rank, status: card.status }).from(card)
+  (await database.select({ number: card.number, section: card.backlogSection, rank: card.rank, status: cardCategory }).from(card)
     .where(eq(card.projectId, projectId)).orderBy(asc(card.rank)))
 const boardKey = async (projectId: string) =>
   (await database.select({ key: project.boardSectionKey }).from(project).where(eq(project.id, projectId)))[0]!.key

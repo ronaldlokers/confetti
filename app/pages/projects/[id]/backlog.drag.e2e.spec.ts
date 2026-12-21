@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest'
 
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
+import { statusIdOf } from '~~/test/helpers/status'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { database, registerCleanup } from '~~/test/e2e-cleanup'
@@ -48,7 +49,7 @@ describe('backlog drag and drop', async () => {
     if (!epic) throw new Error('Epic was not returned')
     await database.insert(card).values([
       { projectId, number: 1, rank: 1, title: 'With epic', issueKind: 'story', backlogSection: 'ready', epicId: epic.id },
-      { projectId, number: 2, rank: 2, title: 'Without epic', backlogSection: 'ready', status: 'in_progress' },
+      { projectId, number: 2, rank: 2, title: 'Without epic', backlogSection: 'ready', statusId: await statusIdOf(database, projectId, 'in_progress') },
       { projectId, number: 3, rank: 3, title: 'Refined one', backlogSection: 'refined' },
       { projectId, number: 4, rank: 4, title: 'Refined two', backlogSection: 'refined' },
       { projectId, number: 5, rank: 5, title: 'In the inbox', backlogSection: 'inbox' }

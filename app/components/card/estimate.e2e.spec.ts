@@ -4,6 +4,7 @@ import { card } from '~~/server/database/schema/card'
 import { setupE2e } from '~~/test/e2e'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
+import { statusIdOf } from '~~/test/helpers/status'
 import { reloadPage, waitForIdle } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 
@@ -17,7 +18,7 @@ describe('issue estimates', async () => {
     const prefix = uniquePrefix()
     const { page, projectId } = await seedCardPage(tracked => (rows = tracked), { prefix })
     await database.insert(card).values([
-      { projectId, number: 1, rank: 1, title: 'Finished', backlogSection: 'ready', status: 'done', estimate: 8 },
+      { projectId, number: 1, rank: 1, title: 'Finished', backlogSection: 'ready', statusId: await statusIdOf(database, projectId, 'done'), estimate: 8 },
       { projectId, number: 2, rank: 2, title: 'Unknown', backlogSection: 'ready' },
       { projectId, number: 3, rank: 3, title: 'Archived', backlogSection: 'ready', estimate: 20, archivedAt: new Date() }
     ])

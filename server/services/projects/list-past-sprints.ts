@@ -4,6 +4,7 @@ import type { Database } from '#server/database'
 import { project } from '#server/database/schema/project'
 import type { PastSprint } from '#shared/contracts/past-sprints'
 import { statusEvents } from './status-events'
+import { categoryOf } from '#server/services/cards/card-status'
 
 export async function listPastSprints(database: Pick<Database, 'select' | 'execute'>, projectId: string, ownerId: string) {
   const [owned] = await database.select({ name: project.name, prefix: project.prefix, mode: project.mode })
@@ -25,7 +26,7 @@ export async function listPastSprints(database: Pick<Database, 'select' | 'execu
     select s.key, s.name, s.start_date::text, s.completed_at, c.number, c.title, latest.occurred_at as done_at,
            ep.number as epic_number, ep.title as epic_title
     from section s
-    left join card c on c.project_id = s.project_id and c.backlog_section = s.key and c.type = 'issue' and c.status = 'done'
+    left join card c on c.project_id = s.project_id and c.backlog_section = s.key and c.type = 'issue' and ${categoryOf('c')} = 'done'
     left join card ep on ep.project_id = s.project_id and ep.id = c.epic_id and ep.type = 'epic'
     left join (
       select distinct on (e.aggregate_id) e.aggregate_id, e.occurred_at, e.status

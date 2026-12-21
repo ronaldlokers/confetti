@@ -24,6 +24,7 @@ import { listCardEvents } from './list-card-events'
 import { listProjectTimeline } from '#server/services/projects/list-project-timeline'
 import { updateCard, CardNotFoundError } from './update-card'
 import { updateCardEpic } from './update-card-epic'
+import { statusIdOf } from '~~/test/helpers/status'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 if (!databaseUrl) throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
@@ -97,7 +98,7 @@ test('deleting an epic unlinks its issues without touching status, section or ra
   await deleteCard(tx, ownerId, epic.key)
 
   const [after] = await tx.select().from(card).where(eq(card.id, issue.id))
-  expect(after).toMatchObject({ epicId: null, status: 'in_progress', backlogSection: before!.backlogSection, rank: before!.rank, title: 'Linked' })
+  expect(after).toMatchObject({ epicId: null, statusId: await statusIdOf(tx, projectId, 'in_progress'), backlogSection: before!.backlogSection, rank: before!.rank, title: 'Linked' })
   expect(await getCard(tx, epic.key, ownerId)).toBeUndefined()
   const [deleted] = (await eventsFor(tx, epic.id)).filter(row => row.type === 'card.deleted')
   expect(cardDeletedEventSchema.parse(deleted)).toMatchObject({

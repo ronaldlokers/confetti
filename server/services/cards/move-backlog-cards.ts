@@ -11,6 +11,7 @@ import type { MoveBacklogCardsInput } from '#shared/contracts/card'
 import { moveBacklogCardsSchema } from '#shared/contracts/card'
 import { cardMovedEventSchema } from '#shared/events/card'
 import { sectionPositions } from '../projects/sections'
+import { cardColumns } from './card-status'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -62,7 +63,7 @@ export async function moveBacklogCards(
     }
 
     const projectCards = await transaction
-      .select()
+      .select(cardColumns)
       .from(card)
       .where(eq(card.projectId, projectId))
       .orderBy(asc(card.rank))
@@ -187,6 +188,8 @@ export async function moveBacklogCards(
 
     return movedCards.map(previous => ({
       ...updatedById.get(previous.id)!,
+      status: previous.status,
+      statusName: previous.statusName,
       key: keyFor(previous)
     }))
   })

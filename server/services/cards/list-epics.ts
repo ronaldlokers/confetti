@@ -3,6 +3,7 @@ import { and, asc, count, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
+import { cardCategory, cardColumns } from './card-status'
 
 export async function listEpics(database: Pick<Database, 'select'>, projectId: string, ownerId: string, includeArchived = false) {
   const [ownedProject] = await database
@@ -13,7 +14,7 @@ export async function listEpics(database: Pick<Database, 'select'>, projectId: s
 
   if (!ownedProject) return
 
-  const epics = await database.select().from(card)
+  const epics = await database.select(cardColumns).from(card)
     .where(and(eq(card.projectId, projectId), eq(card.type, 'epic'), includeArchived ? undefined : isNull(card.archivedAt)))
     .orderBy(asc(card.rank))
 
@@ -22,8 +23,8 @@ export async function listEpics(database: Pick<Database, 'select'>, projectId: s
     .select({
       epicId: card.epicId,
       issueCount: count(),
-      doneCount: count(sql`case when ${card.status} = 'done' then 1 end`),
-      inProgressCount: count(sql`case when ${card.status} = 'in_progress' then 1 end`)
+      doneCount: count(sql`case when ${cardCategory} = 'done' then 1 end`),
+      inProgressCount: count(sql`case when ${cardCategory} = 'in_progress' then 1 end`)
     })
     .from(card)
     .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), isNotNull(card.epicId), isNull(card.archivedAt)))

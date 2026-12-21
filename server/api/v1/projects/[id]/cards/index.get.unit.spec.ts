@@ -71,6 +71,8 @@ test('lists compact backlog cards for an owned project', async () => {
     description: 'Not returned in the list response',
     backlogSection: 'ready',
     status: 'in_progress',
+    statusId: '0f6d1c2e-0000-4000-8000-000000000001',
+    statusName: 'In Progress',
     createdAt,
     updatedAt
   }])
@@ -93,6 +95,8 @@ test('lists compact backlog cards for an owned project', async () => {
     title: 'Query the backlog',
     backlogSection: 'ready',
     status: 'in_progress',
+    statusId: '0f6d1c2e-0000-4000-8000-000000000001',
+    statusName: 'In Progress',
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
     archivedAt: null

@@ -11,6 +11,7 @@ import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { getProjectOverview } from './get-project-overview'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { statusIdOf } from '~~/test/helpers/status'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -45,11 +46,12 @@ async function withProject(
       const [created] = await transaction.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' }).returning()
       await createDefaultSections(transaction, created!.id)
       const projectId = created!.id
+      const statusIds = { todo: await statusIdOf(transaction, projectId, 'todo'), in_progress: await statusIdOf(transaction, projectId, 'in_progress'), done: await statusIdOf(transaction, projectId, 'done') }
       const epics = cards.filter(seed => seed.type === 'epic')
       const inserted = !epics.length
         ? []
         : await transaction.insert(card).values(epics.map(seed => ({
-            projectId, number: seed.number, rank: seed.number, title: seed.title ?? `Card ${seed.number}`, type: 'epic' as const, status: seed.status
+            projectId, number: seed.number, rank: seed.number, title: seed.title ?? `Card ${seed.number}`, type: 'epic' as const, statusId: statusIds[seed.status]
           }))).returning({ id: card.id, number: card.number })
       const parent = cards.find(seed => seed.type !== 'epic' && seed.type !== 'task')
       const rest = cards.filter(seed => seed.type !== 'epic').map(seed => ({ seed, id: randomUUID() }))
@@ -62,7 +64,7 @@ async function withProject(
         rank: seed.number,
         title: seed.title ?? `Card ${seed.number}`,
         type: seed.type ?? 'issue',
-        status: seed.status,
+        statusId: statusIds[seed.status],
         epicId: seed.epic ? inserted.find(epic => epic.number === seed.epic)!.id : undefined,
         parentCardId: seed.type === 'task' ? parentId : undefined
       })))

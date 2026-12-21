@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest'
 
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
+import { statusIdOf } from '~~/test/helpers/status'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { project } from '~~/server/database/schema/project'
 import { section } from '~~/server/database/schema/section'
@@ -220,7 +221,7 @@ describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, 
     const { page, projectId } = await seed('sprints')
     await database.update(section).set({ type: 'sprint', sprintState: 'planned' })
       .where(and(eq(section.projectId, projectId), eq(section.name, 'Refined')))
-    await database.insert(card).values({ projectId, number: 2, rank: 2, title: 'Finished', status: 'done', backlogSection: 'refined' })
+    await database.insert(card).values({ projectId, number: 2, rank: 2, title: 'Finished', statusId: await statusIdOf(database, projectId, 'done'), backlogSection: 'refined' })
     await open(page, `/projects/${projectId}/backlog`)
     await page.locator('[data-start-sprint="refined"]').click()
     const dialog = page.getByRole('dialog')
@@ -281,7 +282,7 @@ describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, 
     await database.update(section).set({ name: 'Sprint 13', type: 'sprint', sprintState: 'planned' })
       .where(and(eq(section.projectId, projectId), eq(section.key, 'refined')))
     await database.insert(card).values([
-      { projectId, number: 2, rank: 2, title: 'Finished', status: 'done', backlogSection: 'ready' },
+      { projectId, number: 2, rank: 2, title: 'Finished', statusId: await statusIdOf(database, projectId, 'done'), backlogSection: 'ready' },
       { projectId, number: 3, rank: 3, title: 'Switch a project to sprint mode', backlogSection: 'refined' }
     ])
     await page.emulateMedia({ colorScheme: 'dark' })
@@ -314,7 +315,7 @@ describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, 
       .where(and(eq(section.projectId, projectId), eq(section.key, 'ready')))
     await database.update(section).set({ type: 'sprint', sprintState: 'planned' })
       .where(and(eq(section.projectId, projectId), eq(section.key, 'refined')))
-    await database.insert(card).values({ projectId, number: 2, rank: 2, title: 'Finished', status: 'done', backlogSection: 'ready' })
+    await database.insert(card).values({ projectId, number: 2, rank: 2, title: 'Finished', statusId: await statusIdOf(database, projectId, 'done'), backlogSection: 'ready' })
     await open(page, `/projects/${projectId}/board`)
     await openCompletionDialog(page)
     const dialog = page.getByRole('dialog')
@@ -343,7 +344,7 @@ describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, 
     const dialog = page.getByRole('dialog')
     expect(await dialog.getByRole('combobox').inputValue()).toBe('inbox')
     await dialog.getByRole('button', { name: 'Cancel' }).click()
-    await database.update(card).set({ status: 'done' }).where(eq(card.projectId, projectId))
+    await database.update(card).set({ statusId: await statusIdOf(database, projectId, 'done') }).where(eq(card.projectId, projectId))
     await open(page, path)
     await page.locator('[data-complete-sprint]').click()
     await dialog.waitFor()
@@ -376,8 +377,8 @@ describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, 
       { projectId, key: 'newer', name: 'Sprint 12', position: 1, type: 'sprint', sprintState: 'completed', startDate: '2026-12-12', endDate: '2026-12-24', completedAt: new Date('2026-12-26T12:00Z') }
     ])
     const [finished] = await database.insert(card).values([
-      { projectId, number: 2, rank: 2, title: 'Reorder backlog sections', status: 'done', backlogSection: 'newer' },
-      { projectId, number: 3, rank: 3, title: 'Outside the sprint', status: 'done', backlogSection: 'inbox' }
+      { projectId, number: 2, rank: 2, title: 'Reorder backlog sections', statusId: await statusIdOf(database, projectId, 'done'), backlogSection: 'newer' },
+      { projectId, number: 3, rank: 3, title: 'Outside the sprint', statusId: await statusIdOf(database, projectId, 'done'), backlogSection: 'inbox' }
     ]).returning()
     await database.insert(domainEvent).values({
       type: 'card.updated', version: 1, actorId: rows.userId!, projectId, aggregateType: 'card', aggregateId: finished!.id,

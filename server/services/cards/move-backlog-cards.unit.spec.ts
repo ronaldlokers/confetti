@@ -8,6 +8,7 @@ import { afterAll, expect, test } from 'vitest'
 import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
+import { cardCategory } from '#server/services/cards/card-status'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { createDefaultSections, SectionNotFoundError } from '#server/services/projects/sections'
 import { project } from '#server/database/schema/project'
@@ -17,6 +18,7 @@ import {
   BacklogCardsNotFoundError,
   moveBacklogCards
 } from './move-backlog-cards'
+import { statusIdOf } from '~~/test/helpers/status'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -68,7 +70,7 @@ async function createBacklog(transaction: DatabaseTransaction, prefix = 'CF') {
     .values([
       { projectId: createdProject.id, number: 1, rank: 1, title: 'Ready first', backlogSection: 'ready' },
       { projectId: createdProject.id, number: 2, rank: 2, title: 'Ready second', backlogSection: 'ready' },
-      { projectId: createdProject.id, number: 3, rank: 3, title: 'Done', status: 'done' },
+      { projectId: createdProject.id, number: 3, rank: 3, title: 'Done', statusId: await statusIdOf(transaction, createdProject.id, 'done') },
       { projectId: createdProject.id, number: 4, rank: 4, title: 'Refined first', backlogSection: 'refined' },
       { projectId: createdProject.id, number: 5, rank: 5, title: 'Refined second', backlogSection: 'refined' },
       { projectId: createdProject.id, number: 6, rank: 6, title: 'Inbox first' },
@@ -85,7 +87,7 @@ async function orderedCards(transaction: DatabaseTransaction, projectId: string)
       number: card.number,
       rank: card.rank,
       section: card.backlogSection,
-      status: card.status,
+      status: cardCategory,
       updatedAt: card.updatedAt
     })
     .from(card)

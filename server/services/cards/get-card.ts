@@ -1,4 +1,4 @@
-import { getTableColumns, and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 
 import { blockers } from './card-links'
 import type { Database } from '#server/database'
@@ -8,6 +8,7 @@ import { domainEvent } from '#server/database/schema/domain-event'
 import { cardLabel, label } from '#server/database/schema/label'
 import { project } from '#server/database/schema/project'
 import { statusEvents } from '../projects/status-events'
+import { cardColumns, cardStatusColumns } from './card-status'
 
 type CardDatabase = Pick<Database, 'select' | 'execute'>
 
@@ -36,7 +37,7 @@ export async function getCard(
       title: card.title,
       description: card.description,
       backlogSection: card.backlogSection,
-      status: card.status,
+      ...cardStatusColumns,
       rank: card.rank,
       archivedAt: card.archivedAt,
       createdAt: card.createdAt,
@@ -56,7 +57,7 @@ export async function getCard(
   if (!result) return
 
   const tasks = result.type === 'issue'
-    ? await database.select({ ...getTableColumns(card), blockers }).from(card).where(and(
+    ? await database.select({ ...cardColumns, blockers }).from(card).where(and(
         eq(card.parentCardId, result.id), eq(card.projectId, result.projectId), eq(card.type, 'task')
       )).orderBy(asc(card.rank))
     : []
@@ -74,7 +75,7 @@ export async function getCard(
       )).limit(1)
     : []
   const issues = result.type === 'epic'
-    ? await database.select().from(card).where(and(
+    ? await database.select(cardColumns).from(card).where(and(
         eq(card.epicId, result.id), eq(card.projectId, result.projectId), eq(card.type, 'issue'), isNull(card.archivedAt)
       )).orderBy(asc(card.rank))
     : []
