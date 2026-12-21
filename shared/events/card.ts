@@ -135,3 +135,15 @@ export const cardRestoredEventSchema = cardLabelAddedEventSchema.extend({
   type: z.literal('card.restored'),
   payload: z.strictObject({ key: cardResponseSchema.shape.key, backlogSection: cardResponseSchema.shape.backlogSection })
 })
+
+// One per changed field; null is no value. Identifiers only: the field's name and option names may change later.
+const customFieldEventValueSchema = z.union([z.string(), z.number(), z.boolean()]).nullable()
+export const cardCustomFieldChangedEventSchema = cardLabelAddedEventSchema.extend({
+  type: z.literal('card.custom_field.changed'),
+  payload: z.strictObject({
+    key: cardResponseSchema.shape.key,
+    fieldId: z.uuid(),
+    previous: customFieldEventValueSchema,
+    value: customFieldEventValueSchema
+  })
+})

@@ -10,6 +10,7 @@ import { project } from '#server/database/schema/project'
 import { section } from '#server/database/schema/section'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { assertNotArchived } from './archive-card'
+import { setCardCustomFields } from './card-custom-fields'
 import { moveCard } from './move-card'
 import type { UpdateCardInput } from '#shared/contracts/card'
 import { updateCardSchema } from '#shared/contracts/card'
@@ -40,6 +41,12 @@ export class InvalidEstimateError extends Error {
 export class InvalidIssueKindError extends Error {
   constructor() {
     super('Only issues can have a kind')
+  }
+}
+
+export class InvalidCustomFieldsError extends Error {
+  constructor() {
+    super('Only issues can have custom field values')
   }
 }
 
@@ -101,15 +108,20 @@ export async function updateCard(
       throw new InvalidPriorityError()
     }
 
+    if (existing.type !== 'issue' && values.customFields !== undefined) {
+      throw new InvalidCustomFieldsError()
+    }
+
     const fields = (['estimate', 'dueDate', 'priority', 'issueKind', 'title', 'description'] as const)
       .filter(field => values[field] !== undefined && values[field] !== existing[field])
     const statusChanged = status !== undefined && status.id !== existing.statusId
+    const now = new Date()
+    const customFieldsChanged = await setCardCustomFields(transaction, actorId, { id: existing.id, projectId: existing.projectId, key }, values.customFields ?? {}, now)
 
-    if (!fields.length && !statusChanged) {
+    if (!fields.length && !statusChanged && !customFieldsChanged) {
       return { ...existing, key }
     }
 
-    const now = new Date()
     const [updatedRow] = await transaction
       .update(card)
       .set({
@@ -124,6 +136,8 @@ export async function updateCard(
       throw new CardNotFoundError()
     }
     const updated = await withStatus(transaction, updatedRow)
+    // Custom field changes have their own events; only touch updatedAt for them.
+    if (!fields.length && !statusChanged) return { ...updated, key }
 
     const previous = {
       ...Object.fromEntries(fields.map(field => [field, existing[field]])),

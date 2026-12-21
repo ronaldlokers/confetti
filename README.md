@@ -270,6 +270,22 @@ Use `blocks`, `duplicates` or `relates_to` when creating a link. The other end s
 
 Links can join cards in any of your projects; the link list then also names the other card's project. A token sees a linked card, blocker or link activity from another project only if it can read that project. Self-links return 422. A new link to a card in an archived project returns 409. Repeating a link, creating a blocking cycle or attempting a restricted transition returns 409. Archived cards retain their links and cannot be selected as new targets. Deleting a card removes its links.
 
+### Custom field values
+
+Issues hold values for their project's custom fields. Send `customFields` to `PATCH /api/v1/cards/CF-1`, keyed by field ID: a value sets the field and `null` clears it. Several fields change in one request, all or none.
+
+| Type | Value |
+| --- | --- |
+| `text` | Up to 500 characters, trimmed; blank text clears the field |
+| `number` | A JSON number |
+| `url` | An absolute `http` or `https` URL, up to 2048 characters |
+| `currency` | A decimal string such as `"4250.50"`, with at most the currency's decimals |
+| `date` | `YYYY-MM-DD` |
+| `checkbox` | `true` or `false` |
+| `single_select` | The ID of one of the field's options |
+
+The issue detail lists its values under `customFields`, each with the field's ID, name, type, currency, archive flag and value. Archived fields keep their values but take no writes. Unknown or archived fields, values that do not fit the field, and values on tasks or epics return 422. Each changed value is recorded in the issue's history.
+
 ## Development
 
 ### Local setup

@@ -1,0 +1,147 @@
+import { randomUUID } from 'node:crypto'
+
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+
+import type { Database } from '#server/database'
+import { cardCustomFieldValue } from '#server/database/schema/card-custom-field-value'
+import { customField, customFieldOption } from '#server/database/schema/custom-field'
+import { domainEvent } from '#server/database/schema/domain-event'
+import type { CustomFieldType } from '#shared/constants/project'
+import { customFieldValueSchemas } from '#shared/contracts/custom-field'
+import { cardCustomFieldChangedEventSchema } from '#shared/events/card'
+
+type Value = string | number | boolean
+type Writer = Pick<Database, 'select' | 'insert' | 'delete'>
+
+/** A custom field value the issue cannot take: an unknown or archived field, or a value that does not fit it. */
+export class CustomFieldValueError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'CustomFieldValueError'
+  }
+}
+
+const valueColumns = {
+  text: 'textValue',
+  url: 'textValue',
+  number: 'numberValue',
+  currency: 'numberValue',
+  date: 'dateValue',
+  checkbox: 'booleanValue',
+  single_select: 'optionId'
+} as const satisfies Record<CustomFieldType, string>
+
+const emptyRow = { textValue: null, numberValue: null, dateValue: null, booleanValue: null, optionId: null }
+
+/** The issue's values with their fields, active fields first, each in project field order. */
+export async function listCardCustomFields(database: Pick<Database, 'select'>, cardId: string, projectId: string) {
+  const rows = await database
+    .select({
+      id: customField.id,
+      name: customField.name,
+      type: customField.type,
+      currency: customField.currency,
+      archived: sql<boolean>`${customField.archivedAt} is not null`,
+      textValue: cardCustomFieldValue.textValue,
+      numberValue: cardCustomFieldValue.numberValue,
+      dateValue: cardCustomFieldValue.dateValue,
+      booleanValue: cardCustomFieldValue.booleanValue,
+      optionId: cardCustomFieldValue.optionId
+    })
+    .from(cardCustomFieldValue)
+    .innerJoin(customField, eq(cardCustomFieldValue.fieldId, customField.id))
+    .where(and(eq(cardCustomFieldValue.cardId, cardId), eq(cardCustomFieldValue.projectId, projectId)))
+    .orderBy(asc(sql`${customField.archivedAt} is not null`), asc(customField.position), asc(customField.id))
+
+  return rows.map(({ textValue, numberValue, dateValue, booleanValue, optionId, ...field }) => {
+    const stored = { textValue, numberValue, dateValue, booleanValue, optionId }[valueColumns[field.type]]!
+    // Numeric comes back as a string: a number field returns a number, a currency amount keeps its decimals.
+    return { ...field, value: field.type === 'number' ? Number(stored) : stored as Value }
+  })
+}
+
+/** The amount with the currency's decimals (EUR 4250.5 becomes 4250.50), or an error when it has more. */
+function normalizeAmount(amount: string, currency: string, fieldName: string) {
+  const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
+  const [, sign, whole, fraction = ''] = /^(-?)(\d+)(?:\.(\d+))?$/.exec(amount)!
+  if (fraction.length > digits) {
+    throw new CustomFieldValueError(`${fieldName}: ${currency} amounts take at most ${digits} decimals`)
+  }
+  const integer = BigInt(whole!).toString()
+  const decimals = digits ? `.${fraction.padEnd(digits, '0')}` : ''
+  const zero = integer === '0' && !/[1-9]/.test(fraction)
+  return `${zero ? '' : sign}${integer}${decimals}`
+}
+
+async function parseValue(database: Writer, field: { id: string, name: string, type: CustomFieldType, currency: string | null }, raw: Value) {
+  const parsed = customFieldValueSchemas[field.type].safeParse(raw)
+  if (!parsed.success) throw new CustomFieldValueError(`${field.name}: ${parsed.error.issues[0]?.message ?? 'Invalid value'}`)
+  const value = parsed.data as Value
+
+  if (field.type === 'text' && value === '') return null
+  if (field.type === 'currency') return normalizeAmount(value as string, field.currency!, field.name)
+  if (field.type === 'single_select') {
+    const [option] = await database.select({ id: customFieldOption.id }).from(customFieldOption)
+      .where(and(eq(customFieldOption.fieldId, field.id), eq(customFieldOption.id, value as string))).limit(1)
+    if (!option) throw new CustomFieldValueError(`${field.name}: Option not found`)
+  }
+  return value
+}
+
+/**
+ * Sets (a value) or clears (null) the issue's values by field id, inside the caller's transaction, writing one
+ * card.custom_field.changed event per value that changed. Only active fields of the issue's own project take writes.
+ * Returns whether anything changed.
+ */
+export async function setCardCustomFields(
+  database: Writer,
+  actorId: string,
+  target: { id: string, projectId: string, key: string },
+  input: Record<string, Value | null>,
+  occurredAt: Date
+) {
+  const ids = Object.keys(input)
+  if (ids.length === 0) return false
+
+  const fields = await database
+    .select({ id: customField.id, name: customField.name, type: customField.type, currency: customField.currency, archivedAt: customField.archivedAt })
+    .from(customField)
+    .where(and(eq(customField.projectId, target.projectId), inArray(customField.id, ids)))
+  const current = new Map((await listCardCustomFields(database, target.id, target.projectId)).map(value => [value.id, value.value]))
+  const events = []
+
+  for (const [fieldId, raw] of Object.entries(input)) {
+    const field = fields.find(candidate => candidate.id === fieldId)
+    if (!field) throw new CustomFieldValueError(`Custom field ${fieldId} not found`)
+    if (field.archivedAt) throw new CustomFieldValueError(`${field.name}: Archived fields cannot be changed`)
+
+    const value = raw === null ? null : await parseValue(database, field, raw)
+    const previous = current.get(fieldId) ?? null
+    if (value === previous) continue
+
+    const where = and(eq(cardCustomFieldValue.cardId, target.id), eq(cardCustomFieldValue.fieldId, fieldId))
+    if (value === null) {
+      await database.delete(cardCustomFieldValue).where(where)
+    } else {
+      const row = { ...emptyRow, [valueColumns[field.type]]: typeof value === 'number' ? String(value) : value }
+      await database.insert(cardCustomFieldValue)
+        .values({ projectId: target.projectId, cardId: target.id, fieldId, ...row })
+        .onConflictDoUpdate({ target: [cardCustomFieldValue.cardId, cardCustomFieldValue.fieldId], set: row })
+    }
+
+    events.push(cardCustomFieldChangedEventSchema.parse({
+      id: randomUUID(),
+      type: 'card.custom_field.changed',
+      version: 1,
+      actorId,
+      projectId: target.projectId,
+      aggregateType: 'card',
+      aggregateId: target.id,
+      payload: { key: target.key, fieldId, previous, value },
+      occurredAt
+    }))
+  }
+
+  if (events.length) await database.insert(domainEvent).values(events)
+  return events.length > 0
+}
