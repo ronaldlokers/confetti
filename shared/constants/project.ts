@@ -27,3 +27,6 @@ export const CUSTOM_FIELD_NAME_MAX_LENGTH = 40
 export const CUSTOM_FIELD_OPTION_NAME_MAX_LENGTH = 40
 // An ISO 4217 code; only currency fields have one.
 export const CURRENCY_CODE_REGEX = /^[A-Z]{3}$/
+// Per project (active fields) and per single-select field.
+export const CUSTOM_FIELD_MAX_FIELDS = 50
+export const CUSTOM_FIELD_MAX_OPTIONS = 50
