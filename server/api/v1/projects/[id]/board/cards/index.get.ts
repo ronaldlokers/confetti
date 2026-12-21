@@ -1,6 +1,7 @@
 import { defineEventHandler, getQuery, getRouterParam } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
+import { visibleBlockers } from '#server/services/cards/card-links'
 import { listBoardCards } from '#server/services/cards/list-board-cards'
 import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
@@ -32,7 +33,7 @@ export default defineEventHandler(async (event) => {
     key: card.key,
     epic: card.epic,
     labels: card.labels,
-    blockers: card.blockers,
+    blockers: visibleBlockers(card, user.readablePrefixes).blockers,
     estimate: card.estimate,
     dueDate: card.dueDate,
     priority: card.priority,

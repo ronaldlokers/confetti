@@ -5,9 +5,10 @@ import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { readableLinkEvents } from './card-links'
 import { cardTimelineEventSchema, type CardTimelineResponse } from '#shared/contracts/card-timeline'
 
-export async function listCardEvents(database: Pick<Database, 'select'>, key: string, ownerId: string): Promise<CardTimelineResponse | undefined> {
+export async function listCardEvents(database: Pick<Database, 'select'>, key: string, ownerId: string, readablePrefixes?: string[]): Promise<CardTimelineResponse | undefined> {
   const separator = key.lastIndexOf('-')
   const prefix = key.slice(0, separator)
   const number = Number(key.slice(separator + 1))
@@ -30,6 +31,7 @@ export async function listCardEvents(database: Pick<Database, 'select'>, key: st
     .leftJoin(domainEvent, and(
       eq(domainEvent.projectId, card.projectId),
       eq(domainEvent.aggregateType, 'card'),
+      readableLinkEvents(readablePrefixes),
       or(
         eq(domainEvent.aggregateId, sql`${card.id}::text`),
         and(eq(card.type, 'issue'), sql`${domainEvent.payload}->>'parentCardId' = ${card.id}::text`)

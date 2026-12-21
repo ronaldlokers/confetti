@@ -15,6 +15,19 @@ export const blockers = sql<{ key: string, active: boolean }[]>`coalesce((
   where l.target = card.id and l.kind = 'blocks'
 ), '[]'::json)`
 
+/** For an API token, drop blockers from projects it cannot read; `prefixes` undefined (a session) keeps all. */
+export function visibleBlockers<T extends { blockers: { key: string }[] }>(item: T, prefixes?: string[]): T {
+  if (!prefixes) return item
+  return { ...item, blockers: item.blockers.filter(blocker => prefixes.includes(blocker.key.slice(0, blocker.key.lastIndexOf('-')))) }
+}
+
+/** Condition that drops link events whose other card is in a project the token cannot read. */
+export function readableLinkEvents(prefixes?: string[]) {
+  if (!prefixes) return undefined
+  return sql`not (${domainEvent.type} = 'card.link.changed'
+    and regexp_replace(${domainEvent.payload}->>'otherKey', '-[0-9]+$', '') <> all(array[${sql.join(prefixes.map(prefix => sql`${prefix}`), sql`, `)}]::text[]))`
+}
+
 const blocked = sql<boolean>`exists (
   select 1 from card_link l join card b on b.id = l.source
   where l.target = card.id and l.kind = 'blocks' and (select ps.category from project_status ps where ps.id = b.status_id) <> 'done' and b.archived_at is null

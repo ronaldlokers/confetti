@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
     throw apiError(404, 'Card not found')
   }
 
-  const events = await listCardEvents(useDatabase(), key.data, user.id)
+  const events = await listCardEvents(useDatabase(), key.data, user.id, user.readablePrefixes)
   if (!events) {
     throw apiError(404, 'Card not found')
   }
