@@ -59,6 +59,8 @@ export default defineEventHandler(async (event) => {
     description: created.description,
     backlogSection: created.backlogSection,
     status: created.status,
+    statusId: created.statusId,
+    statusName: created.statusName,
     rank: created.rank,
     createdAt: created.createdAt.toISOString(),
     updatedAt: created.updatedAt.toISOString()

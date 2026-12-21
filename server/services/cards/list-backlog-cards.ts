@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, isNotNull, isNull, ne, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
 import { blockers } from './card-links'
@@ -6,6 +6,7 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { type CardFilters, cardFilters, cardLabels } from './card-filter-sql'
+import { cardCategory, cardColumns } from './card-status'
 
 type CardDatabase = Pick<Database, 'select'>
 
@@ -31,7 +32,7 @@ export async function listBacklogCards(
   ))
   const cards = await database
     .select({
-      ...getTableColumns(card), blockers,
+      ...cardColumns, blockers,
       hasSubtasks: sql<boolean>`exists ${subtasks}`,
       labels: cardLabels(),
       epic: { number: epic.number, title: epic.title }
@@ -39,7 +40,7 @@ export async function listBacklogCards(
     .from(card)
     .leftJoin(epic, and(eq(epic.id, card.epicId), eq(epic.projectId, card.projectId), eq(epic.type, 'epic')))
     .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'),
-      filters.archived ? isNotNull(card.archivedAt) : and(isNull(card.archivedAt), ne(card.status, 'done')),
+      filters.archived ? isNotNull(card.archivedAt) : and(isNull(card.archivedAt), sql`${cardCategory} <> 'done'`),
       cardFilters(filters, ownedProject.prefix, epic.number)))
     .orderBy(...filters.archived ? [desc(card.archivedAt), asc(card.rank)] : [asc(card.rank)])
 

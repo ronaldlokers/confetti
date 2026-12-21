@@ -81,6 +81,8 @@ test('moves the exact backlog cards for an owned project', async () => {
     description: null,
     backlogSection: 'ready',
     status: 'todo',
+    statusId: '0f6d1c2e-0000-4000-8000-000000000001',
+    statusName: 'To Do',
     createdAt,
     updatedAt
   }])
@@ -99,6 +101,8 @@ test('moves the exact backlog cards for an owned project', async () => {
       title: 'Move a boundary',
       backlogSection: 'ready',
       status: 'todo',
+      statusId: '0f6d1c2e-0000-4000-8000-000000000001',
+      statusName: 'To Do',
       rank: 2,
       createdAt: createdAt.toISOString(),
       updatedAt: updatedAt.toISOString()

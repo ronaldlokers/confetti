@@ -1,6 +1,7 @@
 import { type AnyColumn, and, inArray, sql } from 'drizzle-orm'
 
 import { card } from '#server/database/schema/card'
+import { cardCategory } from './card-status'
 import { cardLabel, label } from '#server/database/schema/label'
 import type { CardStatus } from '#shared/constants/card'
 import type { CardLabelResponse } from '#shared/contracts/card'
@@ -31,6 +32,6 @@ export function cardFilters(filters: CardFilters, prefix: string, epicNumber: An
   return and(
     hasAnyLabel(filters.label ?? []),
     filters.epic?.length ? (epicNumbers.length ? inArray(epicNumber, epicNumbers) : sql`false`) : undefined,
-    filters.status?.length ? inArray(card.status, filters.status) : undefined
+    filters.status?.length ? inArray(cardCategory, filters.status) : undefined
   )
 }

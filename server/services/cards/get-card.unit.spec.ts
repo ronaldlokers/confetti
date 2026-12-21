@@ -12,6 +12,7 @@ import { project } from '#server/database/schema/project'
 import { getCard } from './get-card'
 import { serializeCardDetail } from '#server/utils/serialize-card-detail'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { statusIdOf } from '~~/test/helpers/status'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -80,10 +81,10 @@ test('completedAt is the latest move to done and nothing else', async () => {
       await createDefaultSections(transaction, created!.id)
       const projectId = created!.id
       const cards = await transaction.insert(card).values([
-        { projectId, number: 1, rank: 1, title: 'Done', status: 'done' as const },
-        { projectId, number: 2, rank: 2, title: 'Reopened', status: 'done' as const },
-        { projectId, number: 3, rank: 3, title: 'Redone', status: 'done' as const },
-        { projectId, number: 4, rank: 4, title: 'Never moved', status: 'done' as const }
+        { projectId, number: 1, rank: 1, title: 'Done', statusId: await statusIdOf(transaction, projectId, 'done') },
+        { projectId, number: 2, rank: 2, title: 'Reopened', statusId: await statusIdOf(transaction, projectId, 'done') },
+        { projectId, number: 3, rank: 3, title: 'Redone', statusId: await statusIdOf(transaction, projectId, 'done') },
+        { projectId, number: 4, rank: 4, title: 'Never moved', statusId: await statusIdOf(transaction, projectId, 'done') }
       ]).returning({ id: card.id, number: card.number })
       // CF-2's row still says done while its last status event reopened it: only the event condition can give null.
       const idOf = (number: number) => cards.find(row => row.number === number)!.id

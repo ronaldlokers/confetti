@@ -57,6 +57,8 @@ test('lists ready board cards, including completed cards', async () => {
     description: 'Not returned in the list response',
     backlogSection: 'ready',
     status: 'done',
+    statusId: '0f6d1c2e-0000-4000-8000-000000000001',
+    statusName: 'Done',
     createdAt,
     updatedAt
   }])
@@ -78,6 +80,8 @@ test('lists ready board cards, including completed cards', async () => {
     title: 'Board card',
     backlogSection: 'ready',
     status: 'done',
+    statusId: '0f6d1c2e-0000-4000-8000-000000000001',
+    statusName: 'Done',
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString()
   }])

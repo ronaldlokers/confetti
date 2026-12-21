@@ -10,6 +10,7 @@ import { assertProjectNotArchived } from '#server/services/projects/archive-proj
 import type { CreateCardInput, CreateEpicInput } from '#shared/contracts/card'
 import { createCardSchema, createEpicSchema } from '#shared/contracts/card'
 import { cardCreatedEventSchema } from '#shared/events/card'
+import { withStatus } from './card-status'
 import { allocateCardNumberAndRank } from './allocate-card-number-and-rank'
 import { sectionPositions } from '../projects/sections'
 import { resolveEpicId } from './update-card-epic'
@@ -60,14 +61,15 @@ async function createProjectCard(
     const allocation = await allocateCardNumberAndRank(transaction, projectId)
     if ('backlogSection' in values) await sectionPositions(transaction, projectId, values.backlogSection)
 
-    const [created] = await transaction
+    const [createdRow] = await transaction
       .insert(card)
       .values({ projectId, type, ...values, ...allocation, ...(epicId ? { epicId } : {}) })
       .returning()
 
-    if (!created) {
+    if (!createdRow) {
       throw new Error('Card was not returned after creation')
     }
+    const created = await withStatus(transaction, createdRow)
 
     const key = `${ownedProject.prefix}-${created.number}`
     const event = cardCreatedEventSchema.parse({
@@ -88,6 +90,8 @@ async function createProjectCard(
         description: created.description,
         backlogSection: created.backlogSection,
         status: created.status,
+        statusId: created.statusId,
+        statusName: created.statusName,
         rank: created.rank
       },
       occurredAt: new Date()

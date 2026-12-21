@@ -5,6 +5,8 @@ import { describe, expect, test } from 'vitest'
 
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
+import { statusIdOf } from '~~/test/helpers/status'
+import { cardCategory } from '~~/server/services/cards/card-status'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
@@ -74,7 +76,7 @@ describe('card details', async () => {
       title: 'Show card details',
       description: '# Acceptance criteria\n\n[Outside](https://example.com)\n\n<script>alert("unsafe")</script>',
       backlogSection: 'ready',
-      status: 'in_progress'
+      statusId: await statusIdOf(database, projectId, 'in_progress')
     }).returning({ id: card.id })
     await database.insert(domainEvent).values({
       type: 'card.created',
@@ -147,7 +149,7 @@ describe('card details', async () => {
   test('lays the page out in two columns on desktop and stacks it on mobile', { timeout: 60_000 }, async () => {
     const { page, projectId: id } = await seed()
     const [issue] = await database.insert(card).values({
-      projectId: id, number: 1, rank: 1, title: 'Lay out the card page', description: 'Body text', backlogSection: 'ready', status: 'in_progress'
+      projectId: id, number: 1, rank: 1, title: 'Lay out the card page', description: 'Body text', backlogSection: 'ready', statusId: await statusIdOf(database, id, 'in_progress')
     }).returning({ id: card.id })
     await database.insert(card).values({ projectId: id, number: 2, rank: 2, title: 'First task', type: 'task', parentCardId: issue!.id })
 
@@ -207,7 +209,7 @@ describe('card details', async () => {
       projectId: id, number: 1, rank: 1, title: 'Plan the work', backlogSection: 'ready'
     }).returning({ id: card.id })
     await database.insert(card).values([
-      { projectId: id, number: 2, rank: 2, title: 'Done task', type: 'task', parentCardId: issue!.id, status: 'done' },
+      { projectId: id, number: 2, rank: 2, title: 'Done task', type: 'task', parentCardId: issue!.id, statusId: await statusIdOf(database, id, 'done') },
       { projectId: id, number: 3, rank: 3, title: 'Open task', type: 'task', parentCardId: issue!.id }
     ])
 
@@ -256,12 +258,12 @@ describe('card details', async () => {
   test('presents a completed card and lets it be reopened', { timeout: 60_000 }, async () => {
     const { page, projectId: id } = await seed()
     const [issue] = await database.insert(card).values({
-      projectId: id, number: 1, rank: 1, title: 'Ship it', backlogSection: 'ready', status: 'done'
+      projectId: id, number: 1, rank: 1, title: 'Ship it', backlogSection: 'ready', statusId: await statusIdOf(database, id, 'done')
     }).returning({ id: card.id })
     await database.insert(card).values([
-      { projectId: id, number: 2, rank: 2, title: 'One', type: 'task', parentCardId: issue!.id, status: 'done' },
-      { projectId: id, number: 3, rank: 3, title: 'Two', type: 'task', parentCardId: issue!.id, status: 'done' },
-      { projectId: id, number: 4, rank: 4, title: 'Open card', status: 'in_progress' }
+      { projectId: id, number: 2, rank: 2, title: 'One', type: 'task', parentCardId: issue!.id, statusId: await statusIdOf(database, id, 'done') },
+      { projectId: id, number: 3, rank: 3, title: 'Two', type: 'task', parentCardId: issue!.id, statusId: await statusIdOf(database, id, 'done') },
+      { projectId: id, number: 4, rank: 4, title: 'Open card', statusId: await statusIdOf(database, id, 'in_progress') }
     ])
 
     await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
@@ -279,7 +281,7 @@ describe('card details', async () => {
     expect(await page.getByRole('button', { name: 'Reopen' }).count()).toBe(0)
     // The pill updates optimistically, so wait for the PATCH to reach the database.
     await expect.poll(async () => {
-      const [reopened] = await database.select({ status: card.status }).from(card).where(eq(card.id, issue!.id))
+      const [reopened] = await database.select({ status: cardCategory }).from(card).where(eq(card.id, issue!.id))
       return reopened?.status
     }).toBe('todo')
 
@@ -298,7 +300,7 @@ describe('card details', async () => {
       const { page, projectId } = await seed()
       const [owner] = await database.select({ id: project.ownerId }).from(project).where(eq(project.id, projectId))
       const [issue] = await database.insert(card).values({
-        projectId, number: 1, rank: 1, title: 'Ship it', backlogSection: 'ready', status
+        projectId, number: 1, rank: 1, title: 'Ship it', backlogSection: 'ready', statusId: await statusIdOf(database, projectId, status)
       }).returning({ id: card.id })
       if (doneAt) {
         await database.insert(domainEvent).values({
@@ -332,7 +334,7 @@ describe('card details', async () => {
       const today = new Date().toLocaleDateString('en', { month: 'short', day: 'numeric' })
       await expect.poll(() => bannerText(page)).toBe(`Completed ${today} · Nice one.`)
       // The banner is optimistic: let the PATCH land before cleanup removes the rows.
-      await expect.poll(async () => (await database.select({ status: card.status }).from(card).where(eq(card.projectId, projectId!)))[0]?.status).toBe('done')
+      await expect.poll(async () => (await database.select({ status: cardCategory }).from(card).where(eq(card.projectId, projectId!)))[0]?.status).toBe('done')
     })
   })
 })

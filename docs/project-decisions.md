@@ -45,7 +45,7 @@ Members come after the first release, apart from installation-wide unique prefix
 ### Current scope (v1.2.0)
 
 - V1 delivers the core workflow defined in [the roadmap](roadmap.md).
-- Each project has one implicit board showing active cards in the fixed `To Do`, `In Progress` and `Done` statuses.
+- Each project has one implicit board showing active cards by status. A project has its own ordered statuses (new projects start with `To Do`, `In Progress` and `Done`), each in one category: to do, in progress or done. Overviews, sprint progress and completion dates work from the category. A project always keeps at least one status in the to do and one in the done category.
 - The backlog starts with the `Inbox`, `Refined` and `Ready` sections. Owners can add, rename, reorder and delete sections, and run the project in kanban mode or in sprints.
 - Boards are not stored or configurable yet. A board entity becomes relevant when multiple saved views are introduced.
 - English is the only locale, while Nuxt i18n remains in place.

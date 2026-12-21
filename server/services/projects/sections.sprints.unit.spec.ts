@@ -18,6 +18,7 @@ import { updateCard } from '../cards/update-card'
 import { listBoardCards } from '../cards/list-board-cards'
 import { createProject } from './create-project'
 import { addSection, completeSprint, SectionDestinationError, SectionNotFoundError, deleteSection, listSections, moveSection, SectionPinnedError, SectionProtectedError, setBoardSection, setProjectMode, setSectionType, SprintRuleError, startSprint } from './sections'
+import { statusIdOf } from '~~/test/helpers/status'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -290,8 +291,8 @@ test('completion carries unfinished issues to the top in order, preserves done c
     await expect(complete('inbox')).rejects.toBeInstanceOf(SprintRuleError)
     await startSprint(transaction, ownerId, projectId, 'ready', { endDate: '2099-12-26' })
     await transaction.insert(card).values([
-      { projectId, number: 1, title: 'First', rank: 1, backlogSection: 'ready', status: 'in_progress' },
-      { projectId, number: 2, title: 'Done', rank: 2, backlogSection: 'ready', status: 'done' },
+      { projectId, number: 1, title: 'First', rank: 1, backlogSection: 'ready', statusId: await statusIdOf(transaction, projectId, 'in_progress') },
+      { projectId, number: 2, title: 'Done', rank: 2, backlogSection: 'ready', statusId: await statusIdOf(transaction, projectId, 'done') },
       { projectId, number: 3, title: 'Second', rank: 3, backlogSection: 'ready' },
       { projectId, number: 4, title: 'Before Inbox', rank: 4, backlogSection: 'refined' },
       { projectId, number: 5, title: 'Already there', rank: 5, backlogSection: 'inbox' }
@@ -305,7 +306,7 @@ test('completion carries unfinished issues to the top in order, preserves done c
     expect(await order(transaction, projectId)).toEqual(['refined', 'inbox'])
     const rows = await transaction.select().from(card).where(eq(card.projectId, projectId)).orderBy(card.rank)
     expect(rows.filter(item => item.backlogSection === 'inbox').map(item => item.number)).toEqual([1, 3, 5])
-    expect(rows.find(item => item.number === 1)?.status).toBe('in_progress')
+    expect(rows.find(item => item.number === 1)?.statusId).toBe(await statusIdOf(transaction, projectId, 'in_progress'))
     expect(rows.find(item => item.number === 2)?.backlogSection).toBe('ready')
     expect(await listBoardCards(transaction, projectId, ownerId)).toEqual([])
     expect(await eventsOf(transaction, projectId, 'card.moved')).toHaveLength(2)
@@ -324,7 +325,7 @@ test('an all-done sprint needs no destination and reopening via a position chang
     await sprints(transaction, ownerId, projectId)
     await setSectionType(transaction, ownerId, projectId, 'ready', { type: 'sprint' })
     await startSprint(transaction, ownerId, projectId, 'ready', { endDate: '2099-12-26' })
-    await transaction.insert(card).values({ projectId, number: 1, title: 'Done', rank: 1, backlogSection: 'ready', status: 'done' })
+    await transaction.insert(card).values({ projectId, number: 1, title: 'Done', rank: 1, backlogSection: 'ready', statusId: await statusIdOf(transaction, projectId, 'done') })
     await expect(completeSprint(transaction, ownerId, projectId, 'ready', {})).resolves.toMatchObject({ movedCards: 0 })
     const [past] = await transaction.select().from(section).where(and(eq(section.projectId, projectId), eq(section.key, 'ready')))
     expect(past).toMatchObject({ sprintState: 'completed', completedAt: expect.any(Date), deletedAt: null })

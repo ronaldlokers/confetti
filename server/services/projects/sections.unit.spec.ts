@@ -17,6 +17,7 @@ import { moveCard } from '../cards/move-card'
 import { createCard } from '../cards/create-card'
 import { addSection, deleteSection, listDeletedSections, listSections, moveSection, renameSection, SectionDestinationError, SectionNotFoundError, SectionPinnedError, SectionPositionTargetNotFoundError, SectionProtectedError, sectionPositions, setBoardSection } from './sections'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { statusIdOf } from '~~/test/helpers/status'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -374,7 +375,7 @@ test('takes the project lock, and parallel moves leave consistent positions and 
 // Ready: 1, 2; Refined: 3; Inbox: 4, 5; Sprint (last): 6 (done), 7 (todo), 8 (an epic).
 async function seedDeleteProject(transaction: DatabaseTransaction, ownerId: string) {
   const { projectId, extra } = await seedMoveProject(transaction, ownerId)
-  await transaction.update(card).set({ status: 'done' }).where(and(eq(card.projectId, projectId), eq(card.number, 6)))
+  await transaction.update(card).set({ statusId: await statusIdOf(transaction, projectId, 'done') }).where(and(eq(card.projectId, projectId), eq(card.number, 6)))
   await transaction.insert(card).values([
     { projectId, number: 7, rank: 7, title: 'S2', backlogSection: extra },
     { projectId, number: 8, rank: 8, title: 'S3 epic', type: 'epic', backlogSection: extra }

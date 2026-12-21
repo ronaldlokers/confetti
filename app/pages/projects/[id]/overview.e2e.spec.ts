@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest'
 import type { E2ePage as Page } from '~~/test/helpers/page'
 
 import { card } from '~~/server/database/schema/card'
+import { statusIdOf } from '~~/test/helpers/status'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { project } from '~~/server/database/schema/project'
 import { user } from '~~/server/database/schema/auth'
@@ -23,23 +24,25 @@ registerCleanup(() => {
   return taken
 })
 
-type Seed = Omit<typeof card.$inferInsert, 'projectId' | 'number' | 'rank'>
+type Seed = Omit<typeof card.$inferInsert, 'projectId' | 'number' | 'rank' | 'statusId'> & { status?: 'todo' | 'in_progress' | 'done' }
 
 // Epics come first (CF-1, CF-2); issues join the epic named by `epic` (1-based index into the epics).
 async function seed(epics: Array<string | { title: string, status: 'done' }>, issues: Array<Seed & { epic?: number }>, size = { width: 1280, height: 900 }, timezoneId?: string) {
   const { page, projectId } = await seedCardPage(next => (rows = next), { prefix, context: { timezoneId } })
+  const statusId = (status: 'todo' | 'in_progress' | 'done' = 'todo') => statusIdOf(database, projectId, status)
   const created = epics.length
-    ? await database.insert(card).values(epics.map((epic, index) => ({ projectId, number: index + 1, rank: index + 1, type: 'epic' as const, ...(typeof epic === 'string' ? { title: epic } : epic) })))
+    ? await database.insert(card).values(await Promise.all(epics.map(async (epic, index) => ({ projectId, number: index + 1, rank: index + 1, type: 'epic' as const, title: typeof epic === 'string' ? epic : epic.title, statusId: await statusId(typeof epic === 'string' ? undefined : epic.status) }))))
         .returning({ id: card.id, number: card.number })
     : []
   if (issues.length) {
-    await database.insert(card).values(issues.map(({ epic, ...values }, index) => ({
+    await database.insert(card).values(await Promise.all(issues.map(async ({ epic, status, ...values }, index) => ({
       ...values,
+      statusId: await statusId(status),
       projectId,
       number: epics.length + index + 1,
       rank: epics.length + index + 1,
       epicId: epic ? created.find(row => row.number === epic)!.id : undefined
-    })))
+    }))))
   }
   await page.setViewportSize(size)
   return { page, projectId, userId: rows.userId! }

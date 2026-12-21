@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest'
 
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
+import { statusIdOf } from '~~/test/helpers/status'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
@@ -87,14 +88,14 @@ describe('backlog sections and layout', async () => {
         rank: 2,
         title: 'Refined work',
         backlogSection: 'refined',
-        status: 'in_progress'
+        statusId: await statusIdOf(database, projectId, 'in_progress')
       },
       {
         projectId,
         number: 4,
         rank: 4,
         title: 'Completed work',
-        status: 'done'
+        statusId: await statusIdOf(database, projectId, 'done')
       }
     ])
     await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
@@ -192,13 +193,14 @@ describe('backlog sections and layout', async () => {
       columns => columns.map(column => Math.round(column.getBoundingClientRect().top))
     )
     const ownerProjectId = created.id
+    const doneId = await statusIdOf(database, ownerProjectId, 'done')
     const finished = await database.insert(card).values(Array.from({ length: 25 }, (_, index) => ({
       projectId: ownerProjectId,
       number: 100 + index,
       rank: 100 + index,
       title: `Finished ${index}`,
       backlogSection: 'ready' as const,
-      status: 'done' as const
+      statusId: doneId
     }))).returning({ id: card.id, number: card.number })
     // The Done column only lists recently finished cards, so each of these was finished just now.
     await database.insert(domainEvent).values(finished.map(row => ({
@@ -232,7 +234,7 @@ describe('backlog sections and layout', async () => {
         return problems.join('; ') || 'fits'
       })
     ).toBe('fits')
-    await database.delete(card).where(and(eq(card.projectId, ownerProjectId), eq(card.status, 'done'), eq(card.backlogSection, 'ready')))
+    await database.delete(card).where(and(eq(card.projectId, ownerProjectId), eq(card.statusId, doneId), eq(card.backlogSection, 'ready')))
     await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href, { waitUntil: 'hydration' })
     await page.setViewportSize({ width: 1024, height: 800 })
     await expect.poll(async () => new Set(await columnTops()).size).toBe(1)
@@ -394,13 +396,14 @@ describe('backlog sections and layout', async () => {
     await expect.poll(() => new URL(page.url()).pathname).toBe(`/cards/${prefix}-5`)
 
     // A card dropped in the gap above another card lands right there (cards 201-206 are this scenario's own).
+    const inProgressId = await statusIdOf(database, created.id, 'in_progress')
     await database.insert(card).values([1, 2, 3, 4, 5, 6].map(index => ({
       projectId: created.id,
       number: 200 + index,
       rank: 200 + index,
       title: `Drop ${index}`,
       backlogSection: 'ready' as const,
-      status: index > 4 ? 'in_progress' as const : 'todo' as const
+      ...(index > 4 ? { statusId: inProgressId } : {})
     })))
     await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href, { waitUntil: 'hydration' })
     const ownCards = (status: string) => page.locator(`[data-board-column="${status}"] [data-board-card]`)
@@ -449,7 +452,7 @@ describe('backlog sections and layout', async () => {
     const page = await openBacklog([['ready'], ['ready'], ['ready'], ['inbox']])
     await database.update(card).set({
       title: 'A card with a very long title that has to truncate on a phone screen',
-      status: 'in_progress'
+      statusId: await statusIdOf(database, projectId!, 'in_progress')
     }).where(and(eq(card.projectId, projectId!), eq(card.number, 1)))
     await page.setViewportSize({ width: 390, height: 844 })
     await reloadPage(page)

@@ -13,6 +13,7 @@ import { moveCardSchema } from '#shared/contracts/card'
 import { cardMovedEventSchema, cardUpdatedEventSchema } from '#shared/events/card'
 import { SectionNotFoundError, sectionPositions } from '../projects/sections'
 import { assertNotArchived } from './archive-card'
+import { cardColumns, resolveStatus, withStatus } from './card-status'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -66,7 +67,7 @@ export async function moveCard(
     )
 
     const projectCards = await transaction
-      .select()
+      .select(cardColumns)
       .from(card)
       .where(eq(card.projectId, existing.card.projectId))
       .orderBy(asc(card.rank))
@@ -83,11 +84,12 @@ export async function moveCard(
       throw new CardNotFoundError()
     }
 
-    await assertUnblocked(transaction, moved, values.status)
+    const status = values.status === undefined ? undefined : await resolveStatus(transaction, moved.projectId, values.status)
+    await assertUnblocked(transaction, moved, status?.category)
     const positions = await sectionPositions(transaction, moved.projectId)
     if (!positions.has(moved.backlogSection)) {
       // A past sprint keeps its done cards until reopened, including through the position endpoint.
-      if (moved.status === 'done' && (!values.status || values.status === 'done')) throw new SectionNotFoundError()
+      if (moved.status === 'done' && (!status || status.category === 'done')) throw new SectionNotFoundError()
       values.backlogSection = 'inbox'
       values.beforeCardKey = null
     }
@@ -120,7 +122,7 @@ export async function moveCard(
 
     const sectionChanged = moved.backlogSection !== values.backlogSection
     const positionChanged = movedIndex !== insertionIndex
-    const statusChanged = values.status !== undefined && moved.status !== values.status
+    const statusChanged = status !== undefined && moved.statusId !== status.id
 
     if (!positionChanged && !sectionChanged && !statusChanged) {
       return { ...moved, key }
@@ -155,20 +157,21 @@ export async function moveCard(
     }
 
     const now = new Date()
-    const [updated] = await transaction
+    const [updatedRow] = await transaction
       .update(card)
       .set({
         backlogSection: values.backlogSection,
         rank: newRank,
-        ...(values.status === undefined ? {} : { status: values.status }),
+        ...(status === undefined ? {} : { statusId: status.id }),
         updatedAt: now
       })
       .where(eq(card.id, moved.id))
       .returning()
 
-    if (!updated) {
+    if (!updatedRow) {
       throw new CardNotFoundError()
     }
+    const updated = await withStatus(transaction, updatedRow)
 
     if (positionChanged || sectionChanged) {
       const event = cardMovedEventSchema.parse({
@@ -200,7 +203,11 @@ export async function moveCard(
         projectId: moved.projectId,
         aggregateType: 'card',
         aggregateId: moved.id,
-        payload: { key, previous: { status: moved.status }, changes: { status: updated.status } },
+        payload: {
+          key,
+          previous: { status: moved.status, statusId: moved.statusId, statusName: moved.statusName },
+          changes: { status: updated.status, statusId: updated.statusId, statusName: updated.statusName }
+        },
         occurredAt: now
       })
       await transaction.insert(domainEvent).values(event)

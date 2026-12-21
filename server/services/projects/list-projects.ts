@@ -3,6 +3,7 @@ import { and, asc, eq, getTableColumns, inArray, isNotNull, isNull, sql } from '
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
+import { cardCategory } from '#server/services/cards/card-status'
 
 type ProjectDatabase = Pick<Database, 'select' | 'selectDistinctOn'>
 
@@ -11,9 +12,9 @@ const issueCount = (condition: ReturnType<typeof sql>) =>
 
 /** Issue counts per project; open is everything not done, so it includes in progress. */
 export const issueCounts = {
-  openIssues: issueCount(sql`${card.status} <> 'done'`),
-  inProgressIssues: issueCount(sql`${card.status} = 'in_progress'`),
-  doneIssues: issueCount(sql`${card.status} = 'done'`)
+  openIssues: issueCount(sql`${cardCategory} <> 'done'`),
+  inProgressIssues: issueCount(sql`${cardCategory} = 'in_progress'`),
+  doneIssues: issueCount(sql`${cardCategory} = 'done'`)
 }
 
 /** Owned active projects (or, with `archived`, only the archived ones) with their issue and epic counts, computed in one grouped query. */
@@ -48,7 +49,7 @@ export async function listProjects(database: ProjectDatabase, ownerId: string, r
     .where(and(
       inArray(card.projectId, projects.map(({ id }) => id)),
       eq(card.type, 'issue'),
-      eq(card.status, 'in_progress'),
+      sql`${cardCategory} = 'in_progress'`,
       isNull(card.archivedAt)
     ))
     .orderBy(card.projectId, sql`${card.updatedAt} desc`)

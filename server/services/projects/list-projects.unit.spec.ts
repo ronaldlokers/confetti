@@ -10,6 +10,7 @@ import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { listProjects } from './list-projects'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { statusIdOf } from '~~/test/helpers/status'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -67,6 +68,7 @@ test('summarises issues, epics and the in-progress issue per project', async () 
       await createDefaultSections(transaction, busy!.id)
       await createDefaultSections(transaction, empty!.id)
       const projectId = busy!.id
+      const statusIds = { todo: await statusIdOf(transaction, projectId, 'todo'), in_progress: await statusIdOf(transaction, projectId, 'in_progress'), done: await statusIdOf(transaction, projectId, 'done') }
       const cards = [
         { type: 'issue', status: 'todo', title: 'Todo', updatedAt: new Date('2026-12-03T00:00:00Z') },
         { type: 'issue', status: 'in_progress', title: 'Older work', updatedAt: new Date('2026-12-04T00:00:00Z') },
@@ -76,8 +78,8 @@ test('summarises issues, epics and the in-progress issue per project', async () 
         { type: 'epic', status: 'in_progress', title: 'Epic', updatedAt: new Date('2026-12-07T00:00:00Z') }
       ] as const
 
-      await transaction.insert(card).values(cards.map((values, index) => ({
-        ...values, projectId, number: index + 1, rank: index + 1
+      await transaction.insert(card).values(cards.map(({ status, ...values }, index) => ({
+        ...values, statusId: statusIds[status], projectId, number: index + 1, rank: index + 1
       })))
 
       const projects = await listProjects(transaction, ownerId)

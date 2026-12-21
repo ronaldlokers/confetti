@@ -13,6 +13,7 @@ import {
   moveCard
 } from '#server/services/cards/move-card'
 import { SectionNotFoundError } from '#server/services/projects/sections'
+import { StatusNotFoundError } from '#server/services/cards/card-status'
 import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
 import { cardKeySchema, cardResponseSchema, moveCardSchema } from '#shared/contracts/card'
@@ -35,7 +36,7 @@ export default defineEventHandler(async (event) => {
       throw apiError(404, error.message)
     }
 
-    if (error instanceof SectionNotFoundError) {
+    if (error instanceof SectionNotFoundError || error instanceof StatusNotFoundError) {
       throw apiError(422, error.message)
     }
 
@@ -59,6 +60,8 @@ export default defineEventHandler(async (event) => {
     description: moved.description,
     backlogSection: moved.backlogSection,
     status: moved.status,
+    statusId: moved.statusId,
+    statusName: moved.statusName,
     rank: moved.rank,
     createdAt: moved.createdAt.toISOString(),
     updatedAt: moved.updatedAt.toISOString()

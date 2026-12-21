@@ -17,6 +17,7 @@ import { CommentDeletedError, CommentForbiddenError, CommentNotFoundError, delet
 import { createComment } from './create-comment'
 import { deleteCard } from './delete-card'
 import { listComments } from './list-comments'
+import { statusIdOf } from '~~/test/helpers/status'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -59,7 +60,7 @@ async function seed(transaction: DatabaseTransaction) {
       { projectId: own!.id, number: 2, rank: 2, title: 'Other card' }
     ])
     .returning({ id: card.id })
-  return { ownerId, otherId, cardId: first!.id, key: `${own!.prefix}-1`, otherKey: `${own!.prefix}-2`, otherCardId: second!.id }
+  return { projectId: own!.id, ownerId, otherId, cardId: first!.id, key: `${own!.prefix}-1`, otherKey: `${own!.prefix}-2`, otherCardId: second!.id }
 }
 
 // Another user's comment on the owner's card, as project roles will allow; V1 has no API to write one.
@@ -153,9 +154,9 @@ test('lets the project administrator delete another user\'s comment but never ed
 
 test('edits and deletes comments on Done cards', async () => {
   await inRollbackTransaction(async (transaction) => {
-    const { ownerId, cardId, key } = await seed(transaction)
+    const { projectId, ownerId, cardId, key } = await seed(transaction)
     const comment = await createComment(transaction as never, ownerId, key, 'Shipped')
-    await transaction.update(card).set({ status: 'done' }).where(eq(card.id, cardId))
+    await transaction.update(card).set({ statusId: await statusIdOf(transaction, projectId, 'done') }).where(eq(card.id, cardId))
 
     await expect(editComment(transaction as never, ownerId, key, comment.id, 'Shipped it')).resolves.toMatchObject({ body: 'Shipped it' })
     await expect(deleteComment(transaction as never, ownerId, key, comment.id)).resolves.toMatchObject({ body: null })

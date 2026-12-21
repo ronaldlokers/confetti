@@ -19,6 +19,7 @@ import { deleteCard } from './delete-card'
 import { deleteTask } from './delete-task'
 import { listComments } from './list-comments'
 import { CardNotFoundError } from './update-card'
+import { statusIdOf } from '~~/test/helpers/status'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -62,7 +63,7 @@ async function seed(transaction: DatabaseTransaction) {
   const [created] = await transaction.insert(card)
     .values({ projectId: own!.id, number: 1, rank: 1, title: 'Card' })
     .returning({ id: card.id })
-  return { ownerId, otherId, cardId: created!.id, key: `${own!.prefix}-1` }
+  return { projectId: own!.id, ownerId, otherId, cardId: created!.id, key: `${own!.prefix}-1` }
 }
 
 test('creates a comment with its author, creation time and first version', async () => {
@@ -183,8 +184,8 @@ test('records comment.created with identifiers only, in the same transaction as 
 
 test('lists comments oldest first with author, latest Markdown, edited state and tombstones', async () => {
   await inRollbackTransaction(async (transaction) => {
-    const { ownerId, otherId, cardId, key } = await seed(transaction)
-    await transaction.update(card).set({ status: 'done' }).where(eq(card.id, cardId))
+    const { projectId, ownerId, otherId, cardId, key } = await seed(transaction)
+    await transaction.update(card).set({ statusId: await statusIdOf(transaction, projectId, 'done') }).where(eq(card.id, cardId))
     const first = await createComment(transaction as never, ownerId, key, 'First')
     const second = await createComment(transaction as never, ownerId, key, 'Second')
     const third = await createComment(transaction as never, ownerId, key, 'Removed text')

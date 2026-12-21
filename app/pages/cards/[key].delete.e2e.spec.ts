@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
 
 import { card } from '~~/server/database/schema/card'
+import { statusIdOf } from '~~/test/helpers/status'
 import { setupE2e } from '~~/test/e2e'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
@@ -83,7 +84,7 @@ describe('deleting issues and epics', async () => {
     const { page, projectId: id } = await seedCardPage(track, { prefix })
     const [epic] = await database.insert(card).values({ projectId: id, number: 1, rank: 1, title: 'Doomed epic', type: 'epic' }).returning()
     await database.insert(card).values([
-      { projectId: id, number: 2, rank: 2, title: 'Linked in progress', status: 'in_progress', backlogSection: 'ready', epicId: epic!.id },
+      { projectId: id, number: 2, rank: 2, title: 'Linked in progress', statusId: await statusIdOf(database, id, 'in_progress'), backlogSection: 'ready', epicId: epic!.id },
       { projectId: id, number: 3, rank: 3, title: 'Linked todo', epicId: epic!.id }
     ])
     const before = await rowsOf(id)
@@ -110,7 +111,7 @@ describe('deleting issues and epics', async () => {
     for (const row of after) {
       const was = before.find(item => item.id === row.id)!
       expect(row.epicId).toBeNull()
-      expect([row.status, row.backlogSection, row.rank]).toEqual([was.status, was.backlogSection, was.rank])
+      expect([row.statusId, row.backlogSection, row.rank]).toEqual([was.statusId, was.backlogSection, was.rank])
     }
     await expect.poll(() => page.locator('[data-epic]').count()).toBe(0)
   })

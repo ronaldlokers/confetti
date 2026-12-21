@@ -9,6 +9,7 @@ import type { Locator } from 'playwright-core'
 import { createDatabase } from '~~/server/database'
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
+import { statusIdOf } from '~~/test/helpers/status'
 import { project } from '~~/server/database/schema/project'
 import { createDefaultSections } from '~~/server/services/projects/sections'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
@@ -142,15 +143,15 @@ describe('project list', { timeout: 30000 }, async () => {
     const [, , inProgress] = await database.insert(card).values([
       { projectId: counted!.id, number: 1, rank: 1, type: 'epic', title: 'An epic', updatedAt },
       { projectId: counted!.id, number: 2, rank: 2, title: 'Todo issue', updatedAt },
-      { projectId: counted!.id, number: 3, rank: 3, title: 'Query events', status: 'in_progress', updatedAt },
-      { projectId: counted!.id, number: 4, rank: 4, title: 'Finished issue', status: 'done', updatedAt },
-      { projectId: counted!.id, number: 5, rank: 5, title: 'Other finished', status: 'done', updatedAt },
+      { projectId: counted!.id, number: 3, rank: 3, title: 'Query events', statusId: await statusIdOf(database, counted!.id, 'in_progress'), updatedAt },
+      { projectId: counted!.id, number: 4, rank: 4, title: 'Finished issue', statusId: await statusIdOf(database, counted!.id, 'done'), updatedAt },
+      { projectId: counted!.id, number: 5, rank: 5, title: 'Other finished', statusId: await statusIdOf(database, counted!.id, 'done'), updatedAt },
       { projectId: counted!.id, number: 7, rank: 7, title: 'Second todo', updatedAt },
       { projectId: counted!.id, number: 8, rank: 8, type: 'epic', title: 'Second epic', updatedAt }
     ]).returning({ id: card.id })
     // Tasks belong to an issue and are not counted as issues.
     await database.insert(card).values({
-      projectId: counted!.id, number: 6, rank: 6, type: 'task', parentCardId: inProgress!.id, title: 'A task', status: 'done', updatedAt
+      projectId: counted!.id, number: 6, rank: 6, type: 'task', parentCardId: inProgress!.id, title: 'A task', statusId: await statusIdOf(database, counted!.id, 'done'), updatedAt
     })
 
     await page.goto(new URL('/', page.url()).href, { waitUntil: 'hydration' })
@@ -191,7 +192,7 @@ describe('project list', { timeout: 30000 }, async () => {
       .returning({ id: project.id })
     projectIds.push(created!.id)
     await createDefaultSections(database, created!.id)
-    await database.insert(card).values({ projectId: created!.id, number: 1, rank: 1, title: 'A card with a very long title that has to truncate on a phone', status: 'in_progress' })
+    await database.insert(card).values({ projectId: created!.id, number: 1, rank: 1, title: 'A card with a very long title that has to truncate on a phone', statusId: await statusIdOf(database, created!.id, 'in_progress') })
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(new URL('/', page.url()).href, { waitUntil: 'hydration' })
 

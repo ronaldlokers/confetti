@@ -1,3 +1,4 @@
+import { statusIdOf } from '~~/test/helpers/status'
 import { describe, expect, test } from 'vitest'
 
 import { card } from '~~/server/database/schema/card'
@@ -30,8 +31,9 @@ async function seed() {
     { section: 'refined', epic: labels, status: 'todo' as const },
     { section: 'inbox', epic: undefined, status: 'in_progress' as const }
   ]
+  const inProgressId = await statusIdOf(database, projectId, 'in_progress')
   await database.insert(card).values(cards.map(({ section, epic, status }, index) => ({
-    projectId, number: index + 1, rank: index + 1, title: `Card ${index + 1}`, backlogSection: section, epicId: epic?.id, status
+    projectId, number: index + 1, rank: index + 1, title: `Card ${index + 1}`, backlogSection: section, epicId: epic?.id, ...(status === 'in_progress' ? { statusId: inProgressId } : {})
   })))
   await page.setViewportSize({ width: 1280, height: 900 })
   const open = async (path: string) => {

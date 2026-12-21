@@ -14,6 +14,7 @@ import { moveCard } from './move-card'
 import type { UpdateCardInput } from '#shared/contracts/card'
 import { updateCardSchema } from '#shared/contracts/card'
 import { cardUpdatedEventSchema } from '#shared/events/card'
+import { cardColumns, resolveStatus, withStatus } from './card-status'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -69,7 +70,7 @@ export async function updateCard(
     await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${ownedProject.id}))`)
 
     const [existing] = await transaction
-      .select()
+      .select(cardColumns)
       .from(card)
       .where(and(eq(card.projectId, ownedProject.id), eq(card.number, number)))
       .limit(1)
@@ -80,12 +81,13 @@ export async function updateCard(
     }
 
     assertNotArchived(existing)
-    await assertUnblocked(transaction, existing, values.status)
     await assertProjectNotArchived(transaction, existing.projectId)
 
     if (existing.type === 'epic' && values.status !== undefined) {
       throw new EpicStatusUpdateError()
     }
+    const status = values.status === undefined ? undefined : await resolveStatus(transaction, existing.projectId, values.status)
+    await assertUnblocked(transaction, existing, status?.category)
 
     if (existing.type !== 'issue' && values.estimate !== undefined) {
       throw new InvalidEstimateError()
@@ -99,26 +101,38 @@ export async function updateCard(
       throw new InvalidPriorityError()
     }
 
-    const fields = (['estimate', 'dueDate', 'priority', 'issueKind', 'title', 'description', 'status'] as const)
+    const fields = (['estimate', 'dueDate', 'priority', 'issueKind', 'title', 'description'] as const)
       .filter(field => values[field] !== undefined && values[field] !== existing[field])
+    const statusChanged = status !== undefined && status.id !== existing.statusId
 
-    if (!fields.length) {
+    if (!fields.length && !statusChanged) {
       return { ...existing, key }
     }
 
     const now = new Date()
-    const [updated] = await transaction
+    const [updatedRow] = await transaction
       .update(card)
-      .set({ ...Object.fromEntries(fields.map(field => [field, values[field]])), updatedAt: now })
+      .set({
+        ...Object.fromEntries(fields.map(field => [field, values[field]])),
+        ...(statusChanged ? { statusId: status.id } : {}),
+        updatedAt: now
+      })
       .where(eq(card.id, existing.id))
       .returning()
 
-    if (!updated) {
+    if (!updatedRow) {
       throw new CardNotFoundError()
     }
+    const updated = await withStatus(transaction, updatedRow)
 
-    const previous = Object.fromEntries(fields.map(field => [field, existing[field]]))
-    const changes = Object.fromEntries(fields.map(field => [field, updated[field]]))
+    const previous = {
+      ...Object.fromEntries(fields.map(field => [field, existing[field]])),
+      ...(statusChanged ? { status: existing.status, statusId: existing.statusId, statusName: existing.statusName } : {})
+    }
+    const changes = {
+      ...Object.fromEntries(fields.map(field => [field, updated[field]])),
+      ...(statusChanged ? { status: updated.status, statusId: updated.statusId, statusName: updated.statusName } : {})
+    }
     const event = cardUpdatedEventSchema.parse({
       id: randomUUID(),
       type: 'card.updated',

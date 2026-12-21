@@ -13,6 +13,7 @@ import { cardLabel, label } from '#server/database/schema/label'
 import { project } from '#server/database/schema/project'
 import { listBoardCards } from './list-board-cards'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { statusIdOf } from '~~/test/helpers/status'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -46,8 +47,9 @@ async function withBoard(
       const [created] = await transaction.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' }).returning()
       await createDefaultSections(transaction, created!.id)
       const projectId = created!.id
+      const statusIds = { todo: await statusIdOf(transaction, projectId, 'todo'), in_progress: await statusIdOf(transaction, projectId, 'in_progress'), done: await statusIdOf(transaction, projectId, 'done') }
       const inserted = await transaction.insert(card).values(seeds.map(seed => ({
-        projectId, number: seed.number, rank: seed.number, title: `Card ${seed.number}`, type: 'issue' as const, backlogSection: 'ready' as const, status: seed.status
+        projectId, number: seed.number, rank: seed.number, title: `Card ${seed.number}`, type: 'issue' as const, backlogSection: 'ready' as const, statusId: statusIds[seed.status]
       }))).returning({ id: card.id, number: card.number })
       if (moves.length) {
         await transaction.insert(domainEvent).values(moves.map(move => ({

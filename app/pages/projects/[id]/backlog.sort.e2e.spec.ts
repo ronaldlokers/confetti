@@ -1,3 +1,4 @@
+import { statusIdOf } from '~~/test/helpers/status'
 import { asc, eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
 
@@ -21,11 +22,12 @@ registerCleanup(() => {
 // Inbox: CF-5 (todo).
 async function seed() {
   const { page, projectId } = await seedCardPage(tracked => (rows = tracked), { prefix })
+  const inProgressId = await statusIdOf(database, projectId, 'in_progress')
   const ready = [
-    { number: 10, status: 'todo' as const, updatedAt: new Date('2026-12-01T10:00:00Z') },
-    { number: 2, status: 'in_progress' as const, updatedAt: new Date('2026-12-03T10:00:00Z') },
-    { number: 9, status: 'todo' as const, updatedAt: new Date('2026-12-04T10:00:00Z') },
-    { number: 1, status: 'in_progress' as const, updatedAt: new Date('2026-12-02T10:00:00Z') }
+    { number: 10, updatedAt: new Date('2026-12-01T10:00:00Z') },
+    { number: 2, statusId: inProgressId, updatedAt: new Date('2026-12-03T10:00:00Z') },
+    { number: 9, updatedAt: new Date('2026-12-04T10:00:00Z') },
+    { number: 1, statusId: inProgressId, updatedAt: new Date('2026-12-02T10:00:00Z') }
   ]
   await database.insert(card).values([
     ...ready.map((item, index) => ({ projectId, ...item, rank: index + 1, title: `Card ${item.number}`, backlogSection: 'ready' })),

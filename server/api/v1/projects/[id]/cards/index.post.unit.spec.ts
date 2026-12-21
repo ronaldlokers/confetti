@@ -75,6 +75,8 @@ test('creates a card in an owned project', async () => {
     description: null,
     backlogSection: 'inbox',
     status: 'todo',
+    statusId: '0f6d1c2e-0000-4000-8000-000000000001',
+    statusName: 'To Do',
     createdAt,
     updatedAt
   })
@@ -95,6 +97,8 @@ test('creates a card in an owned project', async () => {
     description: null,
     backlogSection: 'inbox',
     status: 'todo',
+    statusId: '0f6d1c2e-0000-4000-8000-000000000001',
+    statusName: 'To Do',
     rank: 1,
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString()

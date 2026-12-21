@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest'
 
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
+import { statusIdOf } from '~~/test/helpers/status'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { database, registerCleanup } from '~~/test/e2e-cleanup'
@@ -49,10 +50,10 @@ describe('project epics list', async () => {
         { projectId, number: 2, rank: 2, title: 'Empty epic', type: 'epic' }
       ]).returning()
       await database.insert(card).values([
-        { projectId, number: 3, rank: 3, title: 'Render columns', epicId: board!.id, status: 'done' },
-        { projectId, number: 4, rank: 4, title: 'Move with keyboard', epicId: board!.id, status: 'in_progress' },
-        { projectId, number: 5, rank: 5, title: 'Drag and drop', epicId: board!.id, status: 'todo' },
-        { projectId, number: 6, rank: 6, title: 'Change status', epicId: board!.id, status: 'done' },
+        { projectId, number: 3, rank: 3, title: 'Render columns', epicId: board!.id, statusId: await statusIdOf(database, projectId, 'done') },
+        { projectId, number: 4, rank: 4, title: 'Move with keyboard', epicId: board!.id, statusId: await statusIdOf(database, projectId, 'in_progress') },
+        { projectId, number: 5, rank: 5, title: 'Drag and drop', epicId: board!.id },
+        { projectId, number: 6, rank: 6, title: 'Change status', epicId: board!.id, statusId: await statusIdOf(database, projectId, 'done') },
         { projectId, number: 7, rank: 7, title: 'Unlinked issue', backlogSection: 'ready' }
       ])
     }

@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest'
 
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
+import { statusIdOf } from '~~/test/helpers/status'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
@@ -38,7 +39,7 @@ async function seed(events: (base: Base, ids: Record<number, string>) => (typeof
     { projectId, number: 1, rank: 1, title: 'Board workflow', type: 'epic' },
     { projectId, number: 2, rank: 2, title: 'Card editing', type: 'epic' },
     { projectId, number: 3, rank: 3, title: 'Backlog navigation', type: 'epic' },
-    { projectId, number: 4, rank: 4, title: 'Query card events', backlogSection: 'ready', status: 'in_progress' },
+    { projectId, number: 4, rank: 4, title: 'Query card events', backlogSection: 'ready', statusId: await statusIdOf(database, projectId, 'in_progress') },
     { projectId, number: 5, rank: 5, title: 'Support images', backlogSection: 'ready' }
   ]).returning({ id: card.id, number: card.number })
   const ids = Object.fromEntries(inserted.map(row => [row.number, row.id]))

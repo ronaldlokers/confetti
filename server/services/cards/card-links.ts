@@ -6,17 +6,18 @@ import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import type { CardLink, CreateLink } from '#shared/contracts/card'
+import { cardCategory } from './card-status'
 
 export const blockers = sql<{ key: string, active: boolean }[]>`coalesce((
   select json_agg(json_build_object('key', p.prefix || '-' || b.number,
-    'active', b.status <> 'done' and b.archived_at is null) order by b.number)
+    'active', (select ps.category from project_status ps where ps.id = b.status_id) <> 'done' and b.archived_at is null) order by b.number)
   from card_link l join card b on b.id = l.source join project p on p.id = b.project_id
   where l.target = card.id and l.kind = 'blocks'
 ), '[]'::json)`
 
 const blocked = sql<boolean>`exists (
   select 1 from card_link l join card b on b.id = l.source
-  where l.target = card.id and l.kind = 'blocks' and b.status <> 'done' and b.archived_at is null
+  where l.target = card.id and l.kind = 'blocks' and (select ps.category from project_status ps where ps.id = b.status_id) <> 'done' and b.archived_at is null
 )`
 
 export class LinkError extends Error {
@@ -54,7 +55,7 @@ const reverse = {
 async function linksFor(db: Query, current: Awaited<ReturnType<typeof endpoint>>): Promise<CardLink[]> {
   const rows = await db.select({
     id: cardLink.id, source: cardLink.source, kind: cardLink.kind, number: card.number,
-    type: card.type, title: card.title, status: card.status, archivedAt: card.archivedAt
+    type: card.type, title: card.title, status: cardCategory, archivedAt: card.archivedAt
   }).from(cardLink).innerJoin(card, or(
     and(eq(cardLink.source, current.id), eq(cardLink.target, card.id)),
     and(eq(cardLink.target, current.id), eq(cardLink.source, card.id))

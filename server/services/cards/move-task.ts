@@ -11,6 +11,7 @@ import type { MoveTaskInput } from '#shared/contracts/card'
 import { moveTaskSchema } from '#shared/contracts/card'
 import { cardMovedEventSchema } from '#shared/events/card'
 import { assertNotArchived } from './archive-card'
+import { cardColumns, withStatus } from './card-status'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -58,7 +59,7 @@ export async function moveTask(
     await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${existing.projectId}))`)
 
     const siblings = await transaction
-      .select()
+      .select(cardColumns)
       .from(card)
       .where(and(eq(card.projectId, existing.projectId), eq(card.parentCardId, existing.parentId)))
       .orderBy(asc(card.rank))
@@ -100,12 +101,13 @@ export async function moveTask(
       .where(inArray(card.id, changedIds))
 
     const now = new Date()
-    const [updated] = await transaction
+    const [updatedRow] = await transaction
       .update(card)
       .set({ updatedAt: now })
       .where(eq(card.id, moved.id))
       .returning()
-    if (!updated) throw new TaskNotFoundError()
+    if (!updatedRow) throw new TaskNotFoundError()
+    const updated = await withStatus(transaction, updatedRow)
     await transaction.insert(domainEvent).values(cardMovedEventSchema.parse({
       id: randomUUID(),
       type: 'card.moved',

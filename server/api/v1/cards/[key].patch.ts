@@ -9,6 +9,7 @@ import { LinkError } from '#server/services/cards/card-links'
 import { ArchivedCardError } from '#server/services/cards/archive-card'
 import { CardNotFoundError, EpicStatusUpdateError, InvalidEstimateError, InvalidIssueKindError, InvalidPriorityError, updateCard } from '#server/services/cards/update-card'
 import { apiError } from '#server/utils/api-error'
+import { StatusNotFoundError } from '#server/services/cards/card-status'
 import { requireUser } from '#server/utils/require-user'
 import { cardKeySchema, cardResponseSchema, updateCardSchema } from '#shared/contracts/card'
 
@@ -30,7 +31,7 @@ export default defineEventHandler(async (event) => {
       throw apiError(404, error.message)
     }
 
-    if (error instanceof EpicStatusUpdateError || error instanceof InvalidEstimateError || error instanceof InvalidIssueKindError || error instanceof InvalidPriorityError) {
+    if (error instanceof EpicStatusUpdateError || error instanceof StatusNotFoundError || error instanceof InvalidEstimateError || error instanceof InvalidIssueKindError || error instanceof InvalidPriorityError) {
       throw apiError(422, error.message)
     }
 

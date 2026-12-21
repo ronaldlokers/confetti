@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
 
 import { card } from '~~/server/database/schema/card'
+import { statusIdOf } from '~~/test/helpers/status'
 import { setupE2e } from '~~/test/e2e'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { seedCardPage } from '~~/test/helpers/card-page'
@@ -29,7 +30,7 @@ describe('archiving and restoring epics', async () => {
   test('an epic with open issues asks first; archived, it is read-only, keeps its issues and restores from its page', { timeout: 60_000 }, async () => {
     const { page, projectId } = await seed()
     const [epic] = await database.insert(card).values({ projectId, number: 1, rank: 1, title: 'Big goal', type: 'epic' }).returning()
-    await database.insert(card).values({ projectId, number: 2, rank: 2, title: 'Part one', epicId: epic!.id, status: 'in_progress', backlogSection: 'refined' })
+    await database.insert(card).values({ projectId, number: 2, rank: 2, title: 'Part one', epicId: epic!.id, statusId: await statusIdOf(database, projectId, 'in_progress'), backlogSection: 'refined' })
     await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
 
     await page.getByRole('button', { name: `Archive ${prefix}-1`, exact: true }).click()
@@ -49,7 +50,7 @@ describe('archiving and restoring epics', async () => {
     expect(await banner.innerText()).toContain('Its issues keep their link.')
     expect((await rowOf(projectId, 1)).archivedAt).toBeInstanceOf(Date)
     const issue = await rowOf(projectId, 2)
-    expect(issue).toMatchObject({ epicId: epic!.id, status: 'in_progress', backlogSection: 'refined', archivedAt: null })
+    expect(issue).toMatchObject({ epicId: epic!.id, statusId: await statusIdOf(database, projectId, 'in_progress'), backlogSection: 'refined', archivedAt: null })
     expect(await page.locator('[data-card-archive]').count()).toBe(0)
     expect(await page.locator('[data-epic-issue-add]').count()).toBe(0)
 
@@ -65,7 +66,7 @@ describe('archiving and restoring epics', async () => {
   test('the archive announcement offers keyboard Undo and preserves epic links', { timeout: 60_000 }, async () => {
     const { page, projectId } = await seed()
     const [epic] = await database.insert(card).values({ projectId, number: 1, rank: 1, title: 'Big goal', type: 'epic' }).returning()
-    await database.insert(card).values({ projectId, number: 2, rank: 2, title: 'Part one', epicId: epic!.id, status: 'done' })
+    await database.insert(card).values({ projectId, number: 2, rank: 2, title: 'Part one', epicId: epic!.id, statusId: await statusIdOf(database, projectId, 'done') })
     await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
 
     await page.getByRole('button', { name: `Archive ${prefix}-1`, exact: true }).click()
@@ -90,7 +91,7 @@ describe('archiving and restoring epics', async () => {
       { projectId, number: 2, rank: 2, title: 'Done goal', type: 'epic', archivedAt: new Date() }
     ]).returning()
     await database.insert(card).values([
-      { projectId, number: 3, rank: 3, title: 'Linked', epicId: gone!.id, status: 'done' },
+      { projectId, number: 3, rank: 3, title: 'Linked', epicId: gone!.id, statusId: await statusIdOf(database, projectId, 'done') },
       { projectId, number: 4, rank: 4, title: 'Free' }
     ])
     expect(live).toBeDefined()

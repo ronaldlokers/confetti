@@ -10,6 +10,7 @@ import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { getProject } from './get-project'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { statusIdOf } from '~~/test/helpers/status'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -72,16 +73,17 @@ test('counts open, in progress and done issues of the project only', async () =>
       ]).returning()
       await createDefaultSections(transaction, created!.id)
       await createDefaultSections(transaction, other!.id)
+      const [inProgress, done] = [await statusIdOf(transaction, created!.id, 'in_progress'), await statusIdOf(transaction, created!.id, 'done')]
       const rows = [
-        { type: 'epic', status: 'todo' },
-        { type: 'issue', status: 'todo' },
-        { type: 'issue', status: 'in_progress' },
-        { type: 'issue', status: 'in_progress' },
-        { type: 'issue', status: 'done' }
+        { type: 'epic' },
+        { type: 'issue' },
+        { type: 'issue', statusId: inProgress },
+        { type: 'issue', statusId: inProgress },
+        { type: 'issue', statusId: done }
       ] as const
       await transaction.insert(card).values([
         ...rows.map((row, index) => ({ projectId: created!.id, number: index + 1, rank: index + 1, title: `Card ${index + 1}`, ...row })),
-        { projectId: other!.id, number: 1, rank: 1, title: 'Elsewhere', status: 'done' }
+        { projectId: other!.id, number: 1, rank: 1, title: 'Elsewhere', statusId: await statusIdOf(transaction, other!.id, 'done') }
       ])
 
       // Open is everything not done, so it includes the cards in progress; epics are not issues.

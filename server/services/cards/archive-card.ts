@@ -12,6 +12,7 @@ import { cardArchivedEventSchema, cardRestoredEventSchema } from '#shared/events
 import { sectionPositions } from '../projects/sections'
 import { moveCard } from './move-card'
 import { CardNotFoundError } from './update-card'
+import { cardColumns } from './card-status'
 
 export class ArchivedCardError extends Error {
   constructor() {
@@ -53,7 +54,7 @@ export async function setCardArchived(database: Pick<Database, 'transaction'>, a
     await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${ownedProject.id}))`)
     await assertProjectNotArchived(transaction, ownedProject.id)
 
-    const [existing] = await transaction.select().from(card)
+    const [existing] = await transaction.select(cardColumns).from(card)
       .where(and(eq(card.projectId, ownedProject.id), eq(card.number, number)))
       .limit(1)
       .for('update')
@@ -75,7 +76,7 @@ export async function setCardArchived(database: Pick<Database, 'transaction'>, a
       await transaction.insert(domainEvent).values(cardArchivedEventSchema.parse({
         ...base, type: 'card.archived', payload: { key, ...(taskKeys.length ? { taskKeys } : {}) }
       }))
-      return { ...updated!, key }
+      return { ...updated!, status: existing.status, statusName: existing.statusName, key }
     }
 
     // An epic is not in a section, and its issues stay where they are.
@@ -83,12 +84,12 @@ export async function setCardArchived(database: Pick<Database, 'transaction'>, a
       await transaction.insert(domainEvent).values(cardRestoredEventSchema.parse({
         ...base, type: 'card.restored', payload: { key, backlogSection: existing.backlogSection }
       }))
-      return { ...updated!, key }
+      return { ...updated!, status: existing.status, statusName: existing.statusName, key }
     }
 
     const open = (await sectionPositions(transaction, existing.projectId)).has(existing.backlogSection)
     const restored = open || existing.status === 'done'
-      ? { ...updated!, key }
+      ? { ...updated!, status: existing.status, statusName: existing.statusName, key }
       : await moveCard(transaction, actorId, key, { backlogSection: 'inbox', beforeCardKey: null })
     await transaction.insert(domainEvent).values(cardRestoredEventSchema.parse({
       ...base, type: 'card.restored', payload: { key, backlogSection: restored.backlogSection }

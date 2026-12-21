@@ -60,6 +60,8 @@ test('preserves the epic type when updating a card', async () => {
     description: 'Updated description',
     backlogSection: 'ready',
     status: 'todo',
+    statusId: '0f6d1c2e-0000-4000-8000-000000000001',
+    statusName: 'To Do',
     createdAt,
     updatedAt
   })
@@ -72,7 +74,9 @@ test('preserves the epic type when updating a card', async () => {
     type: 'epic',
     title: 'Updated title',
     description: 'Updated description',
-    status: 'todo'
+    status: 'todo',
+    statusId: '0f6d1c2e-0000-4000-8000-000000000001',
+    statusName: 'To Do'
   })
   expect(updateCard).toHaveBeenCalledWith(database, authenticatedUser.id, 'CF-1', {
     title: 'Updated title',
@@ -82,7 +86,7 @@ test('preserves the epic type when updating a card', async () => {
 
 test.each([
   { key: 'invalid', body: { status: 'in_progress' }, statusCode: 404 },
-  { key: 'CF-1', body: { status: 'invalid' }, statusCode: 400 },
+  { key: 'CF-1', body: { status: '' }, statusCode: 400 },
   ...[0, -1, 1.5, '5', 2_147_483_648].map(estimate => ({ key: 'CF-1', body: { estimate }, statusCode: 400 })),
   { key: 'CF-1', body: { dueDate: '2027-02-29' }, statusCode: 400 },
   { key: 'CF-1', body: { dueDate: '2027-02-28T00:00:00Z' }, statusCode: 400 },

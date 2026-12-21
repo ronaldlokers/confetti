@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest'
 
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
+import { statusIdOf } from '~~/test/helpers/status'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { database, registerCleanup } from '~~/test/e2e-cleanup'
@@ -131,7 +132,7 @@ describe('backlog panel', async () => {
         rank: 1,
         title: 'A very long card title that has to shrink so the status label next to it keeps fitting on one line',
         backlogSection: 'ready',
-        status: 'in_progress'
+        statusId: await statusIdOf(database, projectId, 'in_progress')
       }
     ])
 

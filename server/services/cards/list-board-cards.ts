@@ -1,4 +1,4 @@
-import { and, asc, eq, getTableColumns, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
 import { blockers } from './card-links'
@@ -10,6 +10,7 @@ import { BOARD_DONE_RECENT_DAYS } from '#shared/constants/card'
 import type { BoardDoneFilter } from '#shared/contracts/card'
 import { statusEvents } from '../projects/status-events'
 import { type CardFilters, cardFilters, cardLabels } from './card-filter-sql'
+import { cardCategory, cardColumns } from './card-status'
 
 type CardDatabase = Pick<Database, 'select'>
 
@@ -40,7 +41,7 @@ export async function listBoardCards(
   // When a done card was completed: its latest status change, if that was the move to done (as in get-card).
   // A done card without any status event has no date: it counts as old. One correlated lookup in the same
   // query, bounded by the project's status events, so no query per card.
-  const completedAt = sql<string | null>`case when ${card.status} = 'done' then (
+  const completedAt = sql<string | null>`case when ${cardCategory} = 'done' then (
     select case when s.status = 'done' then s.occurred_at end
     from (${statusEvents(projectId)}) s
     where s.aggregate_id = ${card.id}::text
@@ -49,12 +50,12 @@ export async function listBoardCards(
 
   const epic = alias(card, 'epic')
   const cards = await database
-    .select({ ...getTableColumns(card), blockers, completedAt, labels: cardLabels(), epic: { number: epic.number, title: epic.title } })
+    .select({ ...cardColumns, blockers, completedAt, labels: cardLabels(), epic: { number: epic.number, title: epic.title } })
     .from(card)
     .leftJoin(epic, and(eq(epic.id, card.epicId), eq(epic.projectId, card.projectId), eq(epic.type, 'epic')))
     .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), eq(card.backlogSection, feedKey), isNull(card.archivedAt),
       cardFilters(filters, ownedProject.prefix, epic.number),
-      ownedProject.mode === 'sprints' || done === 'all' ? undefined : sql`(${card.status} <> 'done' or ${completedAt} >= ${cutoff.toISOString()}::timestamptz)`
+      ownedProject.mode === 'sprints' || done === 'all' ? undefined : sql`(${cardCategory} <> 'done' or ${completedAt} >= ${cutoff.toISOString()}::timestamptz)`
     ))
     // Done: most recently completed first (cards without a date last); the other columns keep their rank.
     .orderBy(sql`${completedAt} desc nulls last`, asc(card.rank))
