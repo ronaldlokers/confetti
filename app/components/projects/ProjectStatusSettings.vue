@@ -231,6 +231,8 @@ async function confirmDelete() {
           :class="{ 'bg-elevated': dragging === item.id || lifted?.id === item.id }"
           :data-status-row="item.id"
           :draggable="dragging === item.id || undefined"
+          @dragstart="dragStart($event, item.id)"
+          @dragend="dragEnd"
           @dragover="dragOver($event, item.id)"
           @drop.prevent
         >
@@ -244,8 +246,6 @@ async function confirmDelete() {
             @mousedown="dragging = item.id"
             @keydown="handleKey($event, item.id)"
             @blur="cancelLift"
-            @dragstart="dragStart($event, item.id)"
-            @dragend="dragEnd"
           >
             <UIcon
               name="i-tabler-grip-vertical"
