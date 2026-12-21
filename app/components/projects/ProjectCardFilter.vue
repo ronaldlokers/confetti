@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import type { CardStatus } from '#shared/constants/card'
+import type { KindFilter } from '~/composables/useCardFilters'
 
 // `statuses`: the status filter, on the backlog only (it holds no done cards; the board's columns are statuses).
 const props = defineProps<{ projectId: string, statuses?: CardStatus[] }>()
-const { ids, epicKeys, statuses: selectedStatuses, archived, count, labels, epics, status, refresh, toggle, toggleEpic, toggleStatus, toggleArchived } = useCardFilters(props.projectId)
+const { ids, epicKeys, statuses: selectedStatuses, kinds, archived, count, labels, epics, status, refresh, toggle, toggleEpic, toggleStatus, toggleKind, toggleArchived } = useCardFilters(props.projectId)
 // Archived labels only while still assigned (or selected): an unused one filters nothing.
 const options = computed(() => labels.value.filter(label => !label.archived || label.cardCount > 0 || ids.value.includes(label.id)))
 const open = ref(false)
 // A group opens with the menu when it has a filter set; it then stays as the user leaves it, also on unchecking.
-const expanded = ref({ epic: false, status: false })
+const kindValues: KindFilter[] = ['story', 'bug', 'unspecified']
+const expanded = ref({ epic: false, kind: false, status: false })
 watch(open, (isOpen) => {
   if (!isOpen) return
-  expanded.value = { epic: epicKeys.value.length > 0, status: selectedStatuses.value.length > 0 }
+  expanded.value = { epic: epicKeys.value.length > 0, kind: kinds.value.length > 0, status: selectedStatuses.value.length > 0 }
   void refresh()
 })
 </script>
@@ -122,6 +124,42 @@ watch(open, (isOpen) => {
               @change="toggleEpic(epic.key)"
             >
             <span class="min-w-0 flex-1 truncate">{{ epic.title }}</span>
+          </label>
+        </fieldset>
+      </details>
+      <details
+        class="group border-t border-default pt-1"
+        data-kind-filter
+        :open="expanded.kind"
+        @toggle="expanded.kind = ($event.target as HTMLDetailsElement).open"
+      >
+        <summary class="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-md px-2 text-[13px] text-highlighted hover:bg-tint focus-visible:outline-2 focus-visible:outline-primary">
+          <span class="flex-1">{{ $t('cards.filters.kind') }}</span>
+          <span class="text-xs text-dimmed">{{ kinds.length ? kinds.length : $t('cards.filters.any') }}</span>
+          <UIcon
+            name="i-tabler-chevron-down"
+            class="size-3.5 text-dimmed transition-transform group-open:rotate-180"
+            aria-hidden="true"
+          />
+        </summary>
+        <fieldset class="m-0 flex flex-col border-0 p-0">
+          <legend class="sr-only">
+            {{ $t('cards.filters.kind') }}
+          </legend>
+          <label
+            v-for="value in kindValues"
+            :key="value"
+            class="flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-2 text-[13px] text-highlighted hover:bg-tint has-focus-visible:outline-2 has-focus-visible:outline-primary"
+            :data-kind-filter-option="value"
+          >
+            <input
+              type="checkbox"
+              class="size-3.5 accent-(--ui-primary)"
+              :checked="kinds.includes(value)"
+              @change="toggleKind(value)"
+            >
+            <CardKindIcon :kind="value === 'unspecified' ? null : value" />
+            <span class="min-w-0 flex-1 truncate">{{ $t(`cards.kind.${value}`) }}</span>
           </label>
         </fieldset>
       </details>

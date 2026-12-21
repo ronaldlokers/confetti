@@ -415,7 +415,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
         <p class="font-semibold text-highlighted">
           {{ $t('cards.filters.noMatchTitle') }}
         </p>
-        <p v-if="!query && (cardFilter.epicKeys.value.length || cardFilter.statuses.value.length)">
+        <p v-if="!query && (cardFilter.epicKeys.value.length || cardFilter.statuses.value.length || cardFilter.kinds.value.length)">
           {{ $t('cards.filters.noMatchFilters') }}
         </p>
         <p v-else-if="!query">

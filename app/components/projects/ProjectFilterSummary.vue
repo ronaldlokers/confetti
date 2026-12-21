@@ -4,11 +4,12 @@ import type { CardStatus } from '#shared/constants/card'
 // "Showing 7 of 60 with any of [a11y ×] [api ×] [Epic: Sprints ×] · Clear filters", under the toolbar while filters
 // narrow the cards.
 const props = defineProps<{ projectId: string, shown: number, total: number }>()
-const { selected, selectedEpics, statuses, archived, toggle, toggleEpic, toggleStatus, toggleArchived, clear } = useCardFilters(props.projectId)
+const { selected, selectedEpics, statuses, kinds, archived, toggle, toggleEpic, toggleStatus, toggleKind, toggleArchived, clear } = useCardFilters(props.projectId)
 const { t } = useI18n()
 const chips = computed(() => [
   ...archived.value ? [{ key: 'archived', name: t('cards.filters.archivedCards'), remove: () => toggleArchived() }] : [],
   ...selectedEpics.value.map(epic => ({ key: `epic-${epic.key}`, name: t('cards.filters.epicChip', { title: epic.title }), remove: () => toggleEpic(epic.key) })),
+  ...kinds.value.map(value => ({ key: `kind-${value}`, name: t('cards.filters.kindChip', { kind: t(`cards.kind.${value}`) }), remove: () => toggleKind(value) })),
   ...statuses.value.map(value => ({
     key: `status-${value}`,
     name: t('cards.filters.statusChip', { status: t(`cards.detail.status.${value}`) }),
