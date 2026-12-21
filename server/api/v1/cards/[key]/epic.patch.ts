@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
 
   const input = await readValidatedBody(event, updateCardEpicSchema)
   try {
-    return serializeCardDetail(await updateCardEpic(useDatabase(), user.id, key.data, input))
+    return serializeCardDetail(await updateCardEpic(useDatabase(), user.id, key.data, input), user.readablePrefixes)
   } catch (error) {
     if (error instanceof CardNotFoundError) {
       throw apiError(404, error.message)

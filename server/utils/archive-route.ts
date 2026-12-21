@@ -22,6 +22,6 @@ export function archiveHandler(on: boolean) {
       if (error instanceof CardNotArchivableError) throw apiError(422, error.message)
       throw error
     }
-    return serializeCardDetail((await getCard(useDatabase(), key.data, user.id))!)
+    return serializeCardDetail((await getCard(useDatabase(), key.data, user.id))!, user.readablePrefixes)
   })
 }

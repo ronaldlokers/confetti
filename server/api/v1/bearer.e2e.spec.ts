@@ -5,6 +5,8 @@ import { describe, expect, inject, test } from 'vitest'
 import { user } from '#server/database/schema/auth'
 import { personalAccessToken } from '#server/database/schema/personal-access-token'
 import { project } from '#server/database/schema/project'
+import { changeLink } from '#server/services/cards/card-links'
+import { createCard } from '#server/services/cards/create-card'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { createToken, revokeToken } from '#server/services/tokens/personal-access-tokens'
 import { apiErrorSchema } from '#shared/contracts/api-error'
@@ -22,6 +24,13 @@ let rows: CreatedRows = {}
 registerCleanup(() => {
   const created = rows
   rows = {}
+  return created
+})
+
+let hiddenRows: CreatedRows = {}
+registerCleanup(() => {
+  const created = hiddenRows
+  hiddenRows = {}
   return created
 })
 
@@ -103,6 +112,32 @@ describe('project-scoped bearer credentials', () => {
       expect((await request(reader, `cards/${prefix}-1`, 'DELETE')).status).toBe(403)
     } finally {
       await database.delete(project).where(eq(project.id, other))
+    }
+  })
+
+  test('hides cross-project blockers and link activity from a token that cannot read the other project', async () => {
+    const { projectId, ownerId, issue } = await seed()
+    const other = randomUUID()
+    hiddenRows.projectId = other
+    await database.insert(project).values({ id: other, name: 'Excluded', prefix: excludedPrefix, ownerId })
+    await createDefaultSections(database, other)
+    const inbox = { description: null, backlogSection: 'ready' }
+    const blocked = await createCard(database, ownerId, projectId, { title: 'Blocked', ...inbox })
+    const blocker = await createCard(database, ownerId, other, { title: 'Secret blocker', ...inbox })
+    await changeLink(database, ownerId, blocker.key, { kind: 'blocks', target: blocked.key })
+
+    const both = (await createToken(database, ownerId, {
+      name: 'Both', expiresAt: new Date(Date.now() + 60_000),
+      projects: [{ projectId, read: true, write: false }, { projectId: other, read: true, write: false }]
+    }))!.secret
+    const reader = (await issue(true, false)).secret
+    const read = async (token: string, path: string) => JSON.stringify(await (await request(token, path)).json())
+    const paths = [`cards/${blocked.key}`, `cards/${blocked.key}/events`, `projects/${projectId}/cards`]
+    for (const path of paths) {
+      expect(await read(both, path), path).toContain(blocker.key)
+      const hidden = await read(reader, path)
+      expect(hidden, path).not.toContain(blocker.key)
+      expect(hidden, path).not.toContain('Secret blocker')
     }
   })
 })

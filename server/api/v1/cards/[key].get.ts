@@ -21,5 +21,5 @@ export default defineEventHandler(async (event) => {
     throw apiError(404, 'Card not found')
   }
 
-  return serializeCardDetail(card)
+  return serializeCardDetail(card, user.readablePrefixes)
 })

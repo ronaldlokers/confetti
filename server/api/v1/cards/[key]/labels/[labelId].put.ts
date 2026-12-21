@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
   if (!labelId.success) throw apiError(404, 'Label not found')
 
   try {
-    return serializeCardDetail(await setCardLabel(useDatabase(), user.id, getRouterParam(event, 'key') ?? '', labelId.data, true))
+    return serializeCardDetail(await setCardLabel(useDatabase(), user.id, getRouterParam(event, 'key') ?? '', labelId.data, true), user.readablePrefixes)
   } catch (error) {
     if (error instanceof CardNotFoundError || error instanceof LabelNotFoundError) throw apiError(404, error.message)
     if (error instanceof ArchivedLabelError) throw apiError(422, error.message)
