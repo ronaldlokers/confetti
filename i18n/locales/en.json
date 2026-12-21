@@ -515,7 +515,7 @@
       "blocked": "Blocked",
       "waiting": "Blocked by {keys}",
       "restricted": "Resolve unfinished blockers before changing status",
-      "search": "Search cards in {project}",
+      "search": "Search cards in all projects",
       "placeholder": "Card key or title",
       "self": "This card",
       "linked": "Already linked",

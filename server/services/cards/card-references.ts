@@ -12,11 +12,12 @@ type Query = Pick<Database, 'select'>
 const epic = alias(card, 'epic')
 const key = sql<string>`${project.prefix} || '-' || ${card.number}`
 
-function selectReferences(database: Query, links = false) {
+function selectReferences(database: Query, links = false, projectId?: string) {
   return database.select({
     key,
     type: card.type,
     ...(links && { issueKind: card.issueKind }),
+    ...(projectId && { project: sql<string | undefined>`case when ${project.id} <> ${projectId} then ${project.name} end` }),
     title: card.title,
     status: cardCategory,
     epic: sql<{ key: string, title: string } | null>`case when ${epic.id} is null then null
@@ -43,20 +44,23 @@ export async function resolveCardReferences(database: Query, ownerId: string, ke
   ))
 }
 
-/** At most 8 cards of a project matching a key or title, for the link picker: an exact key first, then the latest changed. */
-export async function searchCardReferences(database: Query, ownerId: string, projectId: string, query: string, excludeKey?: string, links = false) {
+/** At most 8 cards of a project matching a key or title: an exact key first, then the latest changed. The link picker
+ * (links) searches every active project of the owner, this project's cards first, and names the project of the others. */
+export async function searchCardReferences(database: Query, ownerId: string, projectId: string, query: string, excludeKey?: string, links = false, readableProjectIds?: string[]) {
   const term = query.trim()
   const pattern = `%${term.replace(/[\\%_]/g, '\\$&')}%`
 
-  return selectReferences(database, links)
+  const rows = await selectReferences(database, links, links ? projectId : undefined)
     .where(and(
       eq(project.ownerId, ownerId),
-      eq(project.id, projectId),
+      links ? isNull(project.archivedAt) : eq(project.id, projectId),
+      readableProjectIds && inArray(project.id, readableProjectIds),
       excludeKey ? ne(key, excludeKey) : undefined,
       isNull(card.archivedAt),
       links ? ne(card.type, 'epic') : undefined,
       term ? or(ilike(card.title, pattern), ilike(key, pattern)) : undefined
     ))
-    .orderBy(desc(sql`upper(${key}) = upper(${term})`), desc(card.updatedAt))
+    .orderBy(desc(sql`upper(${key}) = upper(${term})`), ...(links ? [desc(sql`${project.id} = ${projectId}`)] : []), desc(card.updatedAt))
     .limit(8)
+  return rows.map(({ project, ...row }: typeof rows[number] & { project?: string | null }) => project ? { ...row, project } : row)
 }

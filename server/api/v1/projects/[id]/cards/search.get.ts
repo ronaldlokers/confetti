@@ -16,6 +16,6 @@ export default defineEventHandler(async (event) => {
   if (!query.success) throw apiError(400, 'Invalid card search query')
 
   return cardReferenceListResponseSchema.parse(
-    await searchCardReferences(useDatabase(), user.id, projectId.data, query.data.q, query.data.exclude, query.data.links === 'true')
+    await searchCardReferences(useDatabase(), user.id, projectId.data, query.data.q, query.data.exclude, query.data.links === 'true', user.readableProjectIds)
   )
 })

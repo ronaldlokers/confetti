@@ -45,7 +45,8 @@ async function requireProjectAccess(event: RequestEvent, token: Token) {
   }
 }
 
-export async function requireUser(event: RequestEvent, resource?: 'project-list' | 'session'): Promise<{ id: string, readableProjectIds?: string[] }> {
+/** For an API token, also the projects it may read and write, for services that reach past the route's project. */
+export async function requireUser(event: RequestEvent, resource?: 'project-list' | 'session'): Promise<{ id: string, readableProjectIds?: string[], writableProjectIds?: string[] }> {
   const token = event.context.apiToken
   if (token) {
     if (resource === 'session') throw apiError(403, 'Forbidden')
@@ -54,7 +55,11 @@ export async function requireUser(event: RequestEvent, resource?: 'project-list'
       return { id: token.ownerId, readableProjectIds }
     }
     await requireProjectAccess(event, token)
-    return { id: token.ownerId }
+    return {
+      id: token.ownerId,
+      readableProjectIds: token.projects.filter(scope => scope.read).map(scope => scope.projectId),
+      writableProjectIds: token.projects.filter(scope => scope.write).map(scope => scope.projectId)
+    }
   }
 
   const session = await auth.api.getSession({ headers: event.req.headers })

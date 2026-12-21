@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
 
+import { eq } from 'drizzle-orm'
 import { TransactionRollbackError } from 'drizzle-orm/errors'
 import { afterAll, expect, test } from 'vitest'
 
@@ -115,5 +116,19 @@ test('search returns at most 8 cards', async () => {
     })))
 
     expect(await searchCardReferences(transaction, ownerId, own.id, 'bulk')).toHaveLength(8)
+  })
+})
+
+test('the link picker searches every active project of the owner and names the other project', async () => {
+  await inRolledBackTransaction(async (transaction) => {
+    const { ownerId, own, second } = await seed(transaction)
+    const search = () => searchCardReferences(transaction, ownerId, own.id, 'card', undefined, true)
+
+    expect(await searchCardReferences(transaction, ownerId, own.id, 'card')).toEqual([])
+    expect(await search()).toEqual([expect.objectContaining({ key: 'RFB-1', project: 'Second' })])
+    expect(await searchCardReferences(transaction, ownerId, own.id, 'card', undefined, true, [own.id])).toEqual([])
+    expect((await searchCardReferences(transaction, ownerId, own.id, 'filter', undefined, true))[0]).not.toHaveProperty('project')
+    await transaction.update(project).set({ archivedAt: new Date() }).where(eq(project.id, second.id))
+    expect(await search()).toEqual([])
   })
 })

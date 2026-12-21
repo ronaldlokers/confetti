@@ -7,6 +7,7 @@ import { afterAll, afterEach } from 'vitest'
 import { createDatabase } from '~~/server/database'
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
+import { cardLink } from '~~/server/database/schema/card-link'
 import { cardComment, cardCommentReaction, cardCommentVersion } from '~~/server/database/schema/comment'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { cardLabel, label } from '~~/server/database/schema/label'
@@ -55,6 +56,7 @@ export function registerCleanup(take: () => CreatedRows) {
           await transaction.delete(cardCommentReaction).where(inArray(cardCommentReaction.commentId, comments))
           await transaction.delete(cardCommentVersion).where(inArray(cardCommentVersion.commentId, comments))
           await transaction.delete(cardComment).where(inArray(cardComment.cardId, cards))
+          await transaction.delete(cardLink).where(or(inArray(cardLink.source, cards), inArray(cardLink.target, cards)))
           await transaction.delete(cardLabel).where(eq(cardLabel.projectId, projectId))
           await transaction.delete(label).where(eq(label.projectId, projectId))
           await transaction.delete(card).where(eq(card.projectId, projectId))
@@ -70,6 +72,7 @@ export function registerCleanup(take: () => CreatedRows) {
   })
 
   afterAll(async () => {
-    await database.$client.end()
+    // A spec that cleans up more than one project registers more than once.
+    if (!database.$client.ended) await database.$client.end()
   })
 }
