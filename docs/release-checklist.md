@@ -19,11 +19,11 @@ Work through this list before tagging a release. Most checks run in CI on every 
 
    ```sh
    git switch main && git pull --ff-only
-   git tag -a v1.2.0 -m "Release v1.2.0"
-   git push origin v1.2.0
+   git tag -a v1.3.0 -m "Release v1.3.0"
+   git push origin v1.3.0
    ```
 
-2. The `release` workflow builds the image for amd64 and arm64, pushes it to `ghcr.io/ronaldlokers/confetti` as `1.2.0`, `1.2` and `latest`, and creates a GitHub release with generated notes.
+2. The `release` workflow builds the image for amd64 and arm64, pushes it to `ghcr.io/ronaldlokers/confetti` as `1.3.0`, `1.3` and `latest`, and creates a GitHub release with generated notes.
 
 ## After tagging
 

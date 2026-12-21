@@ -14,11 +14,14 @@ Confetti is an open source project-management application for small teams and so
 - **Projects with stable card keys.** Every project has a prefix, and its cards get keys such as `CF-42` that never change or get reused.
 - **An ordered backlog.** Cards sit in sections you add, rename and reorder, starting with Inbox, Refined and Ready. Drag them or move them with the keyboard, and search as you type.
 - **Kanban or sprints.** Let one section feed the board, or plan sprints, start one at a time and choose where unfinished work goes when a sprint completes.
-- **A focused board.** To Do, In Progress and Done, for the cards that are in play right now.
+- **A focused board.** One column per project status, for the cards that are in play right now.
+- **Your own statuses.** Add, rename, reorder and delete statuses under project settings, each in the To Do, In Progress or Done category. Activity and timelines show your status names.
 - **Cards that hold the work.** Markdown descriptions, ordered tasks, epics that group issues, and a timeline that shows comments and activity together, newest first. Edit or delete your comments and react with emoji.
+- **Planning details.** Mark an issue as a story or a bug, set a priority, a due date with an overdue flag, and a point estimate. Backlog sections sum their estimates.
+- **Card links.** Mark that a card blocks, duplicates or relates to another, also across your projects. An unfinished blocker keeps a card from starting.
 - **Editor shortcuts.** Type `#` in a description or comment to link an issue or epic. Type `:` followed by a name to find an emoji.
 - **Archiving.** Archive an issue with its tasks, an epic without moving its issues, or a project with no active sprint. Choose **Undo** within six seconds or restore it later from the backlog’s **Archived** filter or **Show archived** on the epics or projects page.
-- **Labels, filters and sorting.** Colour-coded project labels on the card page and the board. Filter the backlog and the board by label, and the backlog also by epic and status; sort the backlog by key, status or most recently updated. Filters and sort live in the URL, so a view can be bookmarked or shared.
+- **Labels, filters and sorting.** Colour-coded project labels on the card page and the board. Filter the backlog and the board by label, and both also by issue kind, and the backlog by epic and status; sort the backlog by key, status or most recently updated. Filters and sort live in the URL, so a view can be bookmarked or shared.
 - **Keyboard first.** Shortcuts for the common actions, visible focus everywhere, and light and dark themes that meet WCAG 2.2 AA contrast.
 - **A REST API.** Personal access tokens scoped to read or write per project, with stable JSON errors.
 - **Your own sign-in.** Email and password, or your identity provider through OpenID Connect. Registration can be closed once your team has joined.
@@ -42,7 +45,6 @@ See the [roadmap](docs/roadmap.md) for planned improvements.
 - **Projects belong to one person.** There are no project members, roles or invite links, so you cannot share a project with someone else. Each person who registers gets their own private projects.
 - **No password reset or change.** Confetti sends no email. Someone who forgets their password cannot reset it, and a signed-in person cannot change it; sign in with OpenID Connect if your team needs recovery through its identity provider.
 - **No administrator.** Registration is open or closed for everyone through `CONFETTI_ALLOW_REGISTRATION`; there is no administrator role, user list or way to remove an account from the web UI.
-- **Fixed statuses.** The board always has To Do, In Progress and Done.
 - **Deleting is permanent.** Only archiving offers Undo. Recovering a deleted issue or epic requires a [backup](#back-up-and-restore). Projects cannot be deleted.
 - **Pages do not update live.** Changes from another tab or through the API show up when you reload the page.
 - **Large backlogs load at once.** The backlog is not paginated, so a project with thousands of cards loads slowly.
@@ -88,7 +90,7 @@ By default anyone who can open Confetti can create an account. Once your own acc
 
 ### Upgrade
 
-For v1.2.0, set `CONFETTI_VERSION=1.2.0`. The upgrade from v1.1.0 adds comment and reaction tables and archive timestamps for cards and projects. It requires no new configuration.
+For v1.3.0, set `CONFETTI_VERSION=1.3.0`. The upgrade from v1.2.0 adds issue kinds, priorities, due dates, estimates, card links and per-project statuses. Each project gets To Do, In Progress and Done statuses, and every card keeps its status. It requires no new configuration.
 
 Change `CONFETTI_VERSION` in `.env` and run `docker compose up -d`. The new version migrates the database on start. Read the release notes first; back up before a major version.
 
@@ -256,7 +258,7 @@ See [API errors](docs/api-errors.md) for the JSON response format and stable err
 
 Open an issue or task and choose **Link a card**. Pick **Blocks**, **Duplicates**, or **Relates to** and search by key or title. Both cards show the relationship and its history. Remove a link from either side. Multiple kinds can connect the same pair.
 
-An unfinished, unarchived blocker prevents moving a card into In Progress or Done. You can still move it back to To Do. Adding or reopening a blocker leaves existing statuses alone. Tasks only block their parent if explicitly linked. Duplicate and related links have no effect on status.
+An unfinished, unarchived blocker prevents moving a card into a status in the In Progress or Done category. You can still move it back to a To Do status. Adding or reopening a blocker leaves existing statuses alone. Tasks only block their parent if explicitly linked. Duplicate and related links have no effect on status.
 
 | Method | Path | Result |
 | --- | --- | --- |
@@ -266,7 +268,7 @@ An unfinished, unarchived blocker prevents moving a card into In Progress or Don
 
 Use `blocks`, `duplicates` or `relates_to` when creating a link. The other end shows `blocked_by`, `duplicated_by` or `relates_to`. Card detail, board and backlog responses include a `blockers` array with each blocker's key and an `active` flag.
 
-Links stay within one project. Self-links and cross-project links return 422. Repeating a link, creating a blocking cycle or attempting a restricted transition returns 409. Archived cards retain their links and cannot be selected as new targets. Deleting a card removes its links.
+Links can join cards in any of your projects; the link list then also names the other card's project. A token sees a linked card, blocker or link activity from another project only if it can read that project. Self-links return 422. A new link to a card in an archived project returns 409. Repeating a link, creating a blocking cycle or attempting a restricted transition returns 409. Archived cards retain their links and cannot be selected as new targets. Deleting a card removes its links.
 
 ## Development
 
