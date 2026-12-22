@@ -9,7 +9,8 @@ import { personListResponseSchema, personSearchQuerySchema } from '#shared/contr
 import { projectResponseSchema } from '#shared/contracts/project'
 
 export default defineEventHandler(async (event) => {
-  const user = await requireUser(event)
+  // Only a signed-in person manages members; an API token never does, whatever its scope.
+  const user = await requireUser(event, 'session')
   const projectId = projectResponseSchema.shape.id.safeParse(getRouterParam(event, 'id'))
   if (!projectId.success) throw apiError(404, 'Project not found')
 

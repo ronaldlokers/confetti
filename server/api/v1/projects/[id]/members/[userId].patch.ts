@@ -8,7 +8,8 @@ import { memberResponseSchema, memberUpdateInputSchema } from '#shared/contracts
 import { projectResponseSchema } from '#shared/contracts/project'
 
 export default defineEventHandler(async (event) => {
-  const user = await requireUser(event)
+  // Only a signed-in person manages members; an API token never does, whatever its scope.
+  const user = await requireUser(event, 'session')
   const projectId = projectResponseSchema.shape.id.safeParse(getRouterParam(event, 'id'))
   const userId = memberResponseSchema.shape.userId.safeParse(getRouterParam(event, 'userId'))
   if (!projectId.success || !userId.success) throw apiError(404, 'Member not found')

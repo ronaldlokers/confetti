@@ -17,6 +17,8 @@ const roleItems = computed(() => PROJECT_MEMBER_ROLES.toReversed().map(value => 
   label: t(`projects.members.roles.${value}`),
   description: t(`projects.members.roleDescriptions.${value}`)
 })))
+// Role menus are wider than their button so each role's description reads in full.
+const roleUi = { content: 'w-70 min-w-70', itemLabel: 'font-semibold', itemDescription: 'text-xs text-muted whitespace-normal overflow-visible text-clip' }
 // The last Owner cannot leave, be removed or get a lower role.
 const protectedOwner = (member: MemberResponse) => member.role === 'owner' && owners.value <= 1
 
@@ -157,7 +159,6 @@ async function remove() {
       <UFormField
         :label="$t('projects.members.addPeople')"
         :error="addError"
-        :help="$t('projects.members.addHint')"
         class="min-w-60 flex-[1_1_260px]"
       >
         <UInputMenu
@@ -167,6 +168,7 @@ async function remove() {
           :loading="searching"
           :placeholder="$t('projects.members.placeholder')"
           :aria-label="$t('projects.members.addPeople')"
+          aria-describedby="member-add-hint"
           ignore-filter
           open-on-focus
           trailing-icon=""
@@ -204,6 +206,7 @@ async function remove() {
         <USelect
           v-model="newRole"
           :items="roleItems"
+          :ui="roleUi"
           class="w-36"
           data-member-new-role
         />
@@ -219,6 +222,12 @@ async function remove() {
           ↵
         </UKbd>
       </UButton>
+      <p
+        id="member-add-hint"
+        class="basis-full text-xs text-dimmed"
+      >
+        {{ $t('projects.members.addHint') }}
+      </p>
     </form>
 
     <p
@@ -278,6 +287,7 @@ async function remove() {
               :disabled="protectedOwner(member)"
               :aria-label="$t('projects.members.roleOf', { name: member.name })"
               :aria-describedby="protectedOwner(member) ? `last-owner-${member.userId}` : undefined"
+              :ui="roleUi"
               class="w-36"
               data-member-role
               @update:model-value="changeRole(member, $event as ProjectMemberRole)"
@@ -329,6 +339,18 @@ async function remove() {
         </li>
       </ul>
     </section>
+
+    <p
+      v-if="isOwner"
+      class="flex items-center gap-1.5 text-[13px] text-muted"
+      data-member-footer
+    >
+      <UIcon
+        name="i-tabler-link"
+        class="size-3.5"
+      />
+      {{ $t('projects.members.noAccount') }}
+    </p>
 
     <UModal
       v-model:open="confirmOpen"

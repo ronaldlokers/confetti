@@ -290,6 +290,7 @@
       "nobody": "No one found for “{term}”.",
       "createInvite": "Create an invite link",
       "inviteSoon": "Invite links are coming soon.",
+      "noAccount": "Someone without an account? Invite links are coming soon.",
       "inProject": "{email} · in {project}",
       "role": "Role",
       "roleOf": "Role of {name}",
