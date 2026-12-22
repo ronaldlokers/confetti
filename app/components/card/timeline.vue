@@ -12,6 +12,7 @@ import { useProjectStore } from '~/stores/project'
 const props = defineProps<{ cardKey: string, projectId: string, subject: ActivitySubject, panel?: boolean, readOnly?: boolean }>()
 const { t, locale } = useI18n()
 const timeZone = useTimeZone()
+const { role } = useProjectAccess()
 const toast = useToast()
 const session = await authClient.useSession(useFetch)
 const userId = computed(() => session.data.value?.user.id)
@@ -172,6 +173,17 @@ const deleteOpen = computed({
       {{ $t('cards.timeline.loadError') }}
     </p>
     <template v-else>
+      <p
+        v-if="view === 'comments' && role === 'viewer'"
+        class="mb-4 flex items-center gap-2 rounded-xl border border-dashed border-default px-3.5 py-2.5 text-[13px] text-dimmed"
+        data-viewer-note
+      >
+        <UIcon
+          name="i-tabler-lock"
+          class="size-3.5"
+        />
+        {{ $t('projects.roles.viewerComments') }}
+      </p>
       <div
         v-if="view === 'comments' && !readOnly"
         class="mb-4 flex gap-3.5"

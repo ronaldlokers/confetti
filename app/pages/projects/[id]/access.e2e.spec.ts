@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
 
 import { card } from '~~/server/database/schema/card'
+import { project } from '~~/server/database/schema/project'
 import { projectMember } from '~~/server/database/schema/project-member'
 import type { ProjectMemberRole } from '~~/shared/constants/project'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
@@ -48,6 +49,14 @@ describe('project roles in the UI', { timeout: 60000 }, async () => {
 
     await page.goto(url(`/projects/${projectId}/settings`), { waitUntil: 'hydration' })
     await page.waitForURL(`**/projects/${projectId}`)
+
+    const [{ prefix }] = await database.select({ prefix: project.prefix }).from(project).where(eq(project.id, projectId)) as [{ prefix: string }]
+    await page.goto(url(`/cards/${prefix}-1?timeline=comments`), { waitUntil: 'hydration' })
+    await expect.poll(() => page.locator('[data-viewer-note]').isVisible()).toBe(true)
+    expect(await page.locator('[data-comment-composer]').count()).toBe(0)
+    // Only the navigation and the timeline view switch stay usable: every control that changes the card is disabled.
+    const usable = page.locator('main').locator('button:enabled, input:enabled, textarea, [contenteditable=true], [draggable=true]')
+    await expect.poll(() => usable.allInnerTexts()).toEqual(['', 'Mixed', 'Comments', 'Activity'])
 
     await page.goto(url('/'), { waitUntil: 'hydration' })
     await expect.poll(() => page.locator('[data-project-role]').textContent()).toBe('Viewer')
