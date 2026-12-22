@@ -18,13 +18,21 @@ const roleItems = computed(() => PROJECT_MEMBER_ROLES.toReversed().map(value => 
   description: t(`projects.members.roleDescriptions.${value}`)
 })))
 // Role menus are wider than their button so each role's description reads in full.
-const roleUi = {
-  content: 'w-70 min-w-70',
-  item: 'items-start gap-2 px-2.5 py-2 data-highlighted:bg-elevated data-[state=checked]:bg-primary/10',
-  itemTrailing: 'order-first mt-0.5 w-3.5',
+const menuUi = {
+  content: 'rounded-[10px] border border-default bg-default p-1 shadow-lg ring-0',
+  item: 'rounded-md px-2.5 py-2 text-[13px] data-highlighted:bg-elevated data-[state=checked]:bg-primary/10',
   itemLabel: 'font-semibold',
-  itemDescription: 'text-xs text-muted whitespace-normal overflow-visible text-clip'
+  itemDescription: 'text-xs text-muted',
+  itemTrailingIcon: 'text-primary'
 }
+const roleUi = {
+  ...menuUi,
+  content: `${menuUi.content} w-70 min-w-70`,
+  item: `${menuUi.item} items-start gap-2`,
+  itemTrailing: 'order-first mt-0.5 w-3.5',
+  itemDescription: `${menuUi.itemDescription} whitespace-normal overflow-visible text-clip`
+}
+const peopleUi = { ...menuUi, content: `${menuUi.content} min-w-90`, item: `${menuUi.item} items-center gap-2.5` }
 // The last Owner cannot leave, be removed or get a lower role.
 const protectedOwner = (member: MemberResponse) => member.role === 'owner' && owners.value <= 1
 
@@ -175,7 +183,7 @@ async function remove() {
           :placeholder="$t('projects.members.placeholder')"
           :aria-label="$t('projects.members.addPeople')"
           aria-describedby="member-add-hint"
-          :ui="{ item: 'items-center gap-2.5 px-2.5 py-2 data-highlighted:bg-elevated', itemLabel: 'font-semibold', itemDescription: 'text-xs text-muted' }"
+          :ui="peopleUi"
           ignore-filter
           open-on-focus
           trailing-icon=""
@@ -188,6 +196,24 @@ async function remove() {
               class="grid size-6.5 flex-none place-items-center rounded-full text-[11px] font-semibold text-white"
               :style="{ background: avatarGradient(item.label) }"
             >{{ initials(item.label) }}</span>
+          </template>
+          <template #content-bottom>
+            <div
+              class="flex items-center gap-2.5 px-2.5 py-2 text-[13px]"
+              data-member-not-listed
+            >
+              <span
+                aria-hidden="true"
+                class="grid size-6.5 flex-none place-items-center rounded-full bg-elevated text-muted"
+              ><UIcon
+                name="i-tabler-mail"
+                class="size-3.5"
+              /></span>
+              <span class="flex flex-col">
+                <span class="font-semibold">{{ $t('projects.members.notListed') }}</span>
+                <span class="text-xs text-muted">{{ $t('projects.members.notListedHint') }}</span>
+              </span>
+            </div>
           </template>
           <template #empty>
             <div

@@ -291,6 +291,8 @@
       "createInvite": "Create an invite link",
       "inviteSoon": "Invite links are coming soon.",
       "noAccount": "Someone without an account? Invite links are coming soon.",
+      "notListed": "Not listed?",
+      "notListedHint": "Type their full email address to add them",
       "inProject": "{email} · in {project}",
       "role": "Role",
       "roleOf": "Role of {name}",
