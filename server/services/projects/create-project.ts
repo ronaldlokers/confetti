@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { Database } from '#server/database'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { projectMember } from '#server/database/schema/project-member'
 import type { CreateProjectInput } from '#shared/contracts/project'
 import { createProjectSchema } from '#shared/contracts/project'
 import { projectCreatedEventSchema } from '#shared/events/project'
@@ -34,6 +35,8 @@ export async function createProject(
     if (!created) {
       throw new ProjectPrefixConflictError()
     }
+
+    await transaction.insert(projectMember).values({ projectId: created.id, userId: actorId, role: 'owner' })
 
     await createDefaultSections(transaction, created.id)
 

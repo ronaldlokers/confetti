@@ -9,6 +9,7 @@ import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { projectMember } from '#server/database/schema/project-member'
 import { section } from '#server/database/schema/section'
 import { createProject, ProjectPrefixConflictError } from './create-project'
 
@@ -78,6 +79,17 @@ test('creates a project and its event in one transaction', async () => {
       aggregateId: created.id,
       payload: { name: 'Confetti', prefix: 'CF' }
     })
+  })
+})
+
+test('makes the creator the only Owner of a new project', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const actorId = await createActor(transaction)
+    const created = await createProject(transaction, actorId, { name: 'Confetti', prefix: 'CF' })
+    const members = await transaction.select({ userId: projectMember.userId, role: projectMember.role })
+      .from(projectMember).where(eq(projectMember.projectId, created.id))
+
+    expect(members).toEqual([{ userId: actorId, role: 'owner' }])
   })
 })
 
