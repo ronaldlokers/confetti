@@ -239,7 +239,9 @@
       "statusesOwnerOnly": "Only the project owner can change statuses.",
       "fields": "Custom fields",
       "fieldsDescription": "Fields add your own details to the issues in this project. Tasks and epics don't have them.",
-      "fieldsOwnerOnly": "Only the project owner can change custom fields."
+      "fieldsOwnerOnly": "Only the project owner can change custom fields.",
+      "members": "Members",
+      "membersDescription": "People with access to this project, and what each of them can do."
     },
     "statuses": {
       "boardOrder": "Board order",
@@ -277,6 +279,52 @@
       "deleteConfirm": "Delete status",
       "deleteMove": "Move 1 card and delete | Move {count} cards and delete",
       "error": "We couldn't change the statuses",
+      "errorDescription": "Try again."
+    },
+    "members": {
+      "people": "People",
+      "addPeople": "Add people",
+      "placeholder": "Name or email address",
+      "addHint": "Suggestions come from people you already share a project with. Anyone else: type their full email address.",
+      "typeToSearch": "Type at least two letters.",
+      "nobody": "No one found for “{term}”.",
+      "createInvite": "Create an invite link",
+      "inviteSoon": "Invite links are coming soon.",
+      "inProject": "{email} · in {project}",
+      "role": "Role",
+      "roleOf": "Role of {name}",
+      "roles": {
+        "owner": "Owner",
+        "member": "Member",
+        "viewer": "Viewer"
+      },
+      "roleDescriptions": {
+        "owner": "Everything, including settings and members",
+        "member": "Create, edit, move and delete cards; manage sprints and sections",
+        "viewer": "Read everything in the project"
+      },
+      "add": "Add",
+      "added": "{name} is in the project.",
+      "pickPerson": "Pick a person from the list.",
+      "alreadyIn": "{name} is already in this project.",
+      "searchError": "We couldn't search right now. Try again.",
+      "tooManySearches": "Too many searches. Try again in a minute.",
+      "roleSaved": "{name} is now {role}.",
+      "remove": "Remove",
+      "removeNamed": "Remove {name}",
+      "removeTitle": "Remove {name}?",
+      "removeDescription": "They lose access right away. Their cards and comments stay under their name.",
+      "removed": "{name} is removed.",
+      "leave": "Leave",
+      "leaveTitle": "Leave this project?",
+      "leaveDescription": "You lose access right away. Your cards and comments stay under your name.",
+      "left": "You left the project.",
+      "cancel": "Cancel",
+      "you": "(you)",
+      "lastOwner": "{name} is the only owner, so they can't leave or get a lower role. Make someone else an owner first.",
+      "lastOwnerYou": "You're the only owner, so you can't leave or change your role. Make someone else an owner first.",
+      "notOwner": "You're a {role} of this project. Only owners can add or remove people and change roles.",
+      "error": "We couldn't change the members",
       "errorDescription": "Try again."
     },
     "labels": {

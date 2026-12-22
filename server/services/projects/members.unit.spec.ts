@@ -8,7 +8,8 @@ import { createDatabase } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { project } from '#server/database/schema/project'
 import { projectMember } from '#server/database/schema/project-member'
-import { LastOwnerError, removeMember, setMemberRole } from './members'
+import { ProjectForbiddenError } from './project-access'
+import { addMember, AlreadyMemberError, LastOwnerError, listMembers, PersonNotFoundError, removeMember, removeMemberAs, searchPeople, setMemberRole, setMemberRoleAs } from './members'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
@@ -73,4 +74,69 @@ test('two Owners demoting each other at the same time leave one Owner', async ()
   ])
   expect(results.filter(result => result.status === 'rejected')).toHaveLength(1)
   expect((await rolesOf(projectId)).filter(member => member.role === 'owner')).toHaveLength(1)
+})
+
+async function addTo(projectId: string, role: 'owner' | 'member' | 'viewer') {
+  const userId = await createUser()
+  await database.insert(projectMember).values({ projectId, userId, role })
+  return userId
+}
+
+test('lists Owners first and shows email addresses only to an Owner', async () => {
+  const { projectId, owners } = await createProjectWithOwners(1)
+  const viewer = await addTo(projectId, 'viewer')
+  const asOwner = await listMembers(database, owners[0]!, projectId)
+  expect(asOwner?.map(member => [member.userId, member.role, member.you])).toEqual([[owners[0], 'owner', true], [viewer, 'viewer', false]])
+  expect(asOwner?.every(member => member.email?.endsWith('@example.com'))).toBe(true)
+  const asViewer = await listMembers(database, viewer, projectId)
+  expect(asViewer).toHaveLength(2)
+  expect(asViewer?.map(member => member.email)).toEqual([null, null])
+  expect(await listMembers(database, await createUser(), projectId)).toBeUndefined()
+})
+
+test('only an Owner adds a person, once, and the person has access right away', async () => {
+  const { projectId, owners } = await createProjectWithOwners(1)
+  const member = await addTo(projectId, 'member')
+  const person = await createUser()
+  await expect(addMember(database, member, projectId, person, 'viewer')).rejects.toBeInstanceOf(ProjectForbiddenError)
+  expect(await addMember(database, await createUser(), projectId, person, 'viewer')).toBeUndefined()
+  await expect(addMember(database, owners[0]!, projectId, 'missing', 'viewer')).rejects.toBeInstanceOf(PersonNotFoundError)
+  expect(await addMember(database, owners[0]!, projectId, person, 'viewer')).toBe(true)
+  await expect(addMember(database, owners[0]!, projectId, person, 'owner')).rejects.toBeInstanceOf(AlreadyMemberError)
+  expect((await rolesOf(projectId)).find(row => row.userId === person)?.role).toBe('viewer')
+})
+
+test('only an Owner changes roles, anyone may leave, and the last Owner stays', async () => {
+  const { projectId, owners } = await createProjectWithOwners(1)
+  const member = await addTo(projectId, 'member')
+  await expect(setMemberRoleAs(database, member, projectId, member, 'owner')).rejects.toBeInstanceOf(ProjectForbiddenError)
+  await expect(removeMemberAs(database, member, projectId, owners[0]!)).rejects.toBeInstanceOf(ProjectForbiddenError)
+  await expect(setMemberRoleAs(database, owners[0]!, projectId, owners[0]!, 'member')).rejects.toBeInstanceOf(LastOwnerError)
+  await expect(removeMemberAs(database, owners[0]!, projectId, owners[0]!)).rejects.toBeInstanceOf(LastOwnerError)
+  expect(await setMemberRoleAs(database, owners[0]!, projectId, member, 'owner')).toBe(true)
+  expect(await removeMemberAs(database, member, projectId, member)).toBe(true)
+  expect(await removeMemberAs(database, owners[0]!, projectId, member)).toBe(false)
+  expect(await removeMemberAs(database, member, projectId, member)).toBeUndefined()
+})
+
+test('finds people by part of a name or email address only when they share a project, strangers by their full email address', async () => {
+  const { projectId, owners } = await createProjectWithOwners(1)
+  const tag = randomUUID().slice(0, 8)
+  const [colleague, stranger] = await Promise.all(['Colleague', 'Stranger'].map(async (name) => {
+    const id = randomUUID()
+    await database.insert(user).values({ id, name: `${name} ${tag}`, email: `${name.toLowerCase()}-${tag}@example.com` })
+    userIds.push(id)
+    return { id, email: `${name.toLowerCase()}-${tag}@example.com` }
+  }))
+  const [shared] = await database.insert(project).values({ ownerId: owners[0]!, name: 'Garden club', prefix: uniquePrefix() }).returning()
+  projectIds.push(shared!.id)
+  await database.insert(projectMember).values([{ projectId: shared!.id, userId: owners[0]!, role: 'owner' }, { projectId: shared!.id, userId: colleague!.id, role: 'member' }])
+
+  expect(await searchPeople(database, owners[0]!, projectId, tag)).toEqual([{ userId: colleague!.id, name: `Colleague ${tag}`, email: colleague!.email, sharedProject: 'Garden club' }])
+  expect(await searchPeople(database, owners[0]!, projectId, stranger!.email.toUpperCase())).toEqual([{ userId: stranger!.id, name: `Stranger ${tag}`, email: stranger!.email, sharedProject: null }])
+  expect(await searchPeople(database, owners[0]!, projectId, `stranger-${tag.slice(0, 4)}`)).toEqual([])
+  await addMember(database, owners[0]!, projectId, colleague!.id, 'member')
+  expect(await searchPeople(database, owners[0]!, projectId, tag)).toEqual([])
+  await expect(searchPeople(database, colleague!.id, projectId, tag)).rejects.toBeInstanceOf(ProjectForbiddenError)
+  expect(await searchPeople(database, stranger!.id, projectId, tag)).toBeUndefined()
 })

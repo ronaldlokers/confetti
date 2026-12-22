@@ -45,10 +45,13 @@ describe('project roles in the UI', { timeout: 60000 }, async () => {
     expect(await page.locator('[data-section-actions]').count()).toBe(0)
     expect(await page.locator('[data-card-row][draggable="true"]').count()).toBe(0)
     expect(await page.getByRole('button', { name: /change the status of/ }).first().isDisabled()).toBe(true)
-    expect(await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Settings' }).count()).toBe(0)
 
-    await page.goto(url(`/projects/${projectId}/settings`), { waitUntil: 'hydration' })
-    await page.waitForURL(`**/projects/${projectId}`)
+    // Settings only has the members, as a list to read.
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Settings' }).click()
+    await page.waitForURL(`**/projects/${projectId}/settings`)
+    await expect.poll(() => page.locator('[data-member-list]').isVisible()).toBe(true)
+    expect(await page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link').allInnerTexts()).toEqual(['Members'])
+    expect(await page.locator('[data-member-add]').count()).toBe(0)
 
     const [{ prefix }] = await database.select({ prefix: project.prefix }).from(project).where(eq(project.id, projectId)) as [{ prefix: string }]
     await page.goto(url(`/cards/${prefix}-1?timeline=comments`), { waitUntil: 'hydration' })
@@ -62,13 +65,13 @@ describe('project roles in the UI', { timeout: 60000 }, async () => {
     await expect.poll(() => page.locator('[data-project-role]').textContent()).toBe('Viewer')
   })
 
-  test('a Member manages labels but not the settings only an Owner can change', async () => {
+  test('a Member manages labels and sees the members but not the settings only an Owner can change', async () => {
     const { page, projectId } = await seed('member')
     await page.goto(url(`/projects/${projectId}/settings`), { waitUntil: 'hydration' })
 
     await expect.poll(() => page.getByRole('link', { name: 'Labels' }).isVisible()).toBe(true)
     const tabs = page.getByRole('navigation', { name: 'Settings', exact: true })
-    expect(await tabs.getByRole('link').allInnerTexts()).toEqual(['Labels'])
+    expect(await tabs.getByRole('link').allInnerTexts()).toEqual(['Labels', 'Members'])
     expect(await page.locator('[data-project-role]').textContent()).toBe('Member')
 
     await page.goto(url(`/projects/${projectId}/backlog`), { waitUntil: 'hydration' })

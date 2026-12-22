@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { roleAllows, type ProjectMemberRole } from '#shared/constants/project'
 import { updateProjectSchema, type ProjectDetailResponse } from '#shared/contracts/project'
 
 const route = useRoute()
@@ -17,8 +18,8 @@ if (error.value) {
 
 if (!project.value) throw createError({ statusCode: 404, statusMessage: 'Project not found' })
 
-// Viewers change nothing here, and Members only manage labels; the server checks every change.
-if (project.value.role === 'viewer') await navigateTo(`/projects/${project.value.id}`, { replace: true })
+// Viewers only see the members; Members also manage labels. The server checks every change.
+const role = project.value.role
 
 // Reactive, so the breadcrumb and title follow a rename.
 const currentProject = reactive({ id: project.value.id, name: project.value.name, prefix: project.value.prefix })
@@ -56,12 +57,13 @@ async function saveName() {
 
 // One entry per tab. The tab lives in `?tab=`.
 const tabs = computed(() => [
-  { value: 'general', label: t('projects.settings.general'), ownerOnly: true },
-  { value: 'board', label: t('projects.settings.board'), ownerOnly: true },
-  { value: 'statuses', label: t('projects.settings.statuses'), ownerOnly: true },
-  { value: 'fields', label: t('projects.settings.fields'), ownerOnly: true },
-  { value: 'labels', label: t('projects.settings.labels'), ownerOnly: false }
-].filter(entry => !entry.ownerOnly || project.value?.role === 'owner'))
+  { value: 'general', label: t('projects.settings.general'), minimum: 'owner' },
+  { value: 'board', label: t('projects.settings.board'), minimum: 'owner' },
+  { value: 'statuses', label: t('projects.settings.statuses'), minimum: 'owner' },
+  { value: 'fields', label: t('projects.settings.fields'), minimum: 'owner' },
+  { value: 'labels', label: t('projects.settings.labels'), minimum: 'member' },
+  { value: 'members', label: t('projects.settings.members'), minimum: 'viewer' }
+].filter(entry => roleAllows(role, entry.minimum as ProjectMemberRole)))
 const tab = computed(() => tabs.value.find(entry => entry.value === route.query.tab)?.value ?? tabs.value[0]!.value)
 const breadcrumb = computed(() => [
   { label: currentProject.name, to: `/projects/${currentProject.id}` },
@@ -225,6 +227,20 @@ useSeoMeta({ title: () => `${t('projects.detail.settings')} · ${currentProject.
             </p>
           </div>
           <ProjectsProjectLabelSettings :project-id="currentProject.id" />
+        </template>
+        <template v-else-if="tab === 'members'">
+          <div class="flex flex-col gap-1">
+            <h1 class="text-[22px] font-semibold">
+              {{ $t('projects.settings.members') }}
+            </h1>
+            <p class="text-[13px] text-muted">
+              {{ $t('projects.settings.membersDescription') }}
+            </p>
+          </div>
+          <ProjectsProjectMemberSettings
+            :project-id="currentProject.id"
+            :role="role"
+          />
         </template>
       </fieldset>
     </div>
