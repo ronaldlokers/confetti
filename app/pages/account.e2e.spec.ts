@@ -164,7 +164,7 @@ test('only sessions can manage their own tokens and metadata never includes cred
   expect(await list.json()).toEqual([{
     id, name: data.name, expiresAt: data.expiresAt, prefix: secret.slice(0, 12),
     createdAt: expect.any(String), lastUsedAt: expect.any(String), revokedAt: null,
-    projects: [{ ...data.projects[0], prefix, name: 'Field Guide' }]
+    projects: [{ ...data.projects[0], prefix, name: 'Field Guide', role: 'owner', access: { read: true, write: false } }]
   }])
   const other = await createTestAccount()
   try {

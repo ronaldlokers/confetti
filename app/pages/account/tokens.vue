@@ -109,14 +109,20 @@ async function revoke() {
               <td>
                 <div class="flex flex-wrap gap-1 text-xs text-muted">
                   <span
-                    v-if="scope?.read"
+                    v-if="scope?.access.read"
                     class="rounded bg-tint px-2 py-0.5 lowercase"
                   >{{ t('account.read') }}</span>
                   <span
-                    v-if="scope?.write"
+                    v-if="scope?.access.write"
                     class="rounded bg-tint px-2 py-0.5 lowercase"
                   >{{ t('account.write') }}</span>
                 </div>
+                <p
+                  v-if="scope && (scope.access.read !== scope.read || scope.access.write !== scope.write)"
+                  class="mt-1 text-xs text-warning"
+                >
+                  {{ scope.role ? t('account.reducedByRole', { role: t(`account.role.${scope.role}`) }) : t('account.noAccess') }}
+                </p>
               </td>
               <template v-if="!index">
                 <td
