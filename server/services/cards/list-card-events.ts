@@ -6,6 +6,7 @@ import { card } from '#server/database/schema/card'
 import { customField, customFieldOption } from '#server/database/schema/custom-field'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { isProjectMember } from '#server/services/projects/project-access'
 import { readableLinkEvents } from './card-links'
 import { cardTimelineEventSchema, type CardTimelineResponse } from '#shared/contracts/card-timeline'
 
@@ -64,14 +65,14 @@ export async function listCardEvents(database: Pick<Database, 'select'>, key: st
     .leftJoin(domainEvent, and(
       eq(domainEvent.projectId, card.projectId),
       eq(domainEvent.aggregateType, 'card'),
-      readableLinkEvents(readablePrefixes),
+      readableLinkEvents(ownerId, readablePrefixes),
       or(
         eq(domainEvent.aggregateId, sql`${card.id}::text`),
         and(eq(card.type, 'issue'), sql`${domainEvent.payload}->>'parentCardId' = ${card.id}::text`)
       )
     ))
     .leftJoin(user, eq(domainEvent.actorId, user.id))
-    .where(and(eq(project.ownerId, ownerId), eq(project.prefix, prefix), eq(card.number, number)))
+    .where(and(isProjectMember(ownerId), eq(project.prefix, prefix), eq(card.number, number)))
     .orderBy(desc(domainEvent.occurredAt), desc(domainEvent.id))
 
   if (!rows.length) return undefined

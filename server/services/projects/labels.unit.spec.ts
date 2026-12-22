@@ -11,6 +11,7 @@ import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { cardLabel, label } from '#server/database/schema/label'
 import { project } from '#server/database/schema/project'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 import { createLabel, LabelNameConflictError, listLabels, updateLabel } from './labels'
 import { createDefaultSections } from './sections'
@@ -49,6 +50,7 @@ async function seed(transaction: DatabaseTransaction) {
     { id: otherId, name: 'Other', email: `${otherId}@example.com` }
   ])
   const [created] = await transaction.insert(project).values({ ownerId, name: 'Labels', prefix: uniquePrefix() }).returning()
+  await syncProjectOwners(transaction)
   return { ownerId, otherId, projectId: created!.id }
 }
 
@@ -144,6 +146,7 @@ test('hides another owner\'s project and labels from other projects', async () =
     const { ownerId, otherId, projectId } = await seed(transaction)
     const created = await createLabel(transaction as never, ownerId, projectId, { name: 'Bug' })
     const [otherProject] = await transaction.insert(project).values({ ownerId, name: 'Other', prefix: uniquePrefix() }).returning()
+    await syncProjectOwners(transaction)
 
     await expect(listLabels(transaction, projectId, otherId)).resolves.toBeUndefined()
     await expect(createLabel(transaction as never, otherId, projectId, { name: 'Mine' })).resolves.toBeUndefined()

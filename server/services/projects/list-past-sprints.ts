@@ -2,13 +2,14 @@ import { and, eq, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { project } from '#server/database/schema/project'
+import { isProjectMember } from '#server/services/projects/project-access'
 import type { PastSprint } from '#shared/contracts/past-sprints'
 import { statusEvents } from './status-events'
 import { categoryOf } from '#server/services/cards/card-status'
 
 export async function listPastSprints(database: Pick<Database, 'select' | 'execute'>, projectId: string, ownerId: string) {
   const [owned] = await database.select({ name: project.name, prefix: project.prefix, mode: project.mode })
-    .from(project).where(and(eq(project.id, projectId), eq(project.ownerId, ownerId)))
+    .from(project).where(and(eq(project.id, projectId), isProjectMember(ownerId)))
   if (!owned) return
 
   // Keep the sprint even when it finished empty or its last done card was reopened.

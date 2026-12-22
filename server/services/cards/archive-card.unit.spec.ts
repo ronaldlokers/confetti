@@ -12,6 +12,7 @@ import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { createDefaultSections, completeSprint, setProjectMode, setSectionType, startSprint } from '#server/services/projects/sections'
 import { getProject } from '#server/services/projects/get-project'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { ArchivedCardError, CardNotArchivableError, setCardArchived } from './archive-card'
 import { createCard, createEpic } from './create-card'
 import { createComment } from './create-comment'
@@ -39,6 +40,7 @@ async function inProject(run: (tx: Tx, ownerId: string, projectId: string) => Pr
       const ownerId = randomUUID()
       await tx.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
       const [created] = await tx.insert(project).values({ ownerId, name: 'Confetti', prefix: randomPrefix() }).returning()
+      await syncProjectOwners(tx)
       await createDefaultSections(tx, created!.id)
       await run(tx, ownerId, created!.id)
       tx.rollback()

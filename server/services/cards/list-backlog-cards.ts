@@ -1,10 +1,11 @@
 import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
-import { blockers } from './card-links'
+import { blockersFor } from './card-links'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
+import { isProjectMember } from '#server/services/projects/project-access'
 import { type CardFilters, cardFilters, cardLabels } from './card-filter-sql'
 import { cardCategory, cardColumns } from './card-status'
 
@@ -19,7 +20,7 @@ export async function listBacklogCards(
   const [ownedProject] = await database
     .select({ prefix: project.prefix })
     .from(project)
-    .where(and(eq(project.id, projectId), eq(project.ownerId, ownerId)))
+    .where(and(eq(project.id, projectId), isProjectMember(ownerId)))
     .limit(1)
 
   if (!ownedProject) return
@@ -32,7 +33,7 @@ export async function listBacklogCards(
   ))
   const cards = await database
     .select({
-      ...cardColumns, blockers,
+      ...cardColumns, blockers: blockersFor(ownerId),
       hasSubtasks: sql<boolean>`exists ${subtasks}`,
       labels: cardLabels(),
       epic: { number: epic.number, title: epic.title }

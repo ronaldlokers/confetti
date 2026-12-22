@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { and, eq, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
+import { roleAllows } from '#shared/constants/project'
 import { cardComment, cardCommentVersion } from '#server/database/schema/comment'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
@@ -31,11 +32,11 @@ export class CommentDeletedError extends Error {
 export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
 
 /**
- * Locks a comment on a card the actor can open. In V1 that is a card in a project they own, which also makes them its
+ * Locks a comment on a card the actor can open. That is a card in a project they are a Member of; an Owner of the project is also its
  * administrator. Cards are hard-deleted with their comments, so a deleted card's comment is not found.
  */
 export async function lockComment(transaction: Transaction, actorId: string, key: string, commentId: string) {
-  const owned = await findOwnedCard(transaction, actorId, key)
+  const owned = await findOwnedCard(transaction, actorId, key, 'member')
   if (!owned) throw new CommentNotFoundError()
   assertNotArchived(owned)
   await assertProjectNotArchived(transaction, owned.projectId)
@@ -50,7 +51,7 @@ export async function lockComment(transaction: Transaction, actorId: string, key
   if (!found) throw new CommentNotFoundError()
   if (found.deletedAt) throw new CommentDeletedError()
   // ponytail: owner = administrator until project roles exist; then look up the actor's role here.
-  return { ...found, cardId: owned.id, projectId: owned.projectId, key, isAdministrator: true }
+  return { ...found, cardId: owned.id, projectId: owned.projectId, key, isAdministrator: roleAllows(owned.role, 'owner') }
 }
 
 export async function respond(transaction: Transaction, commentId: string) {

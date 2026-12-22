@@ -9,6 +9,7 @@ import { user } from '#server/database/schema/auth'
 import { project } from '#server/database/schema/project'
 import { ArchivedProjectError } from '#server/services/projects/archive-project'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { changeLink, listLinks } from './card-links'
 import { createCard, createEpic } from './create-card'
 import { createTask } from './create-task'
@@ -30,6 +31,7 @@ async function fixture(run: (tx: Tx, owner: string, projectId: string, a: string
     const owner = randomUUID()
     await tx.insert(user).values({ id: owner, name: 'Owner', email: `${owner}@example.com` })
     const [created] = await tx.insert(project).values({ ownerId: owner, name: 'Links', prefix: 'LK' }).returning()
+    await syncProjectOwners(tx)
     const id = created!.id
     await createDefaultSections(tx, id)
     const issue = (title: string) => createCard(tx, owner, id, { title, description: null, backlogSection: 'ready' })
@@ -96,6 +98,7 @@ test('prevents direct and transitive cycles, including archived paths, and enfor
 
 test('links across projects by full key, blocks and rejects cycles there, and respects archived projects', () => fixture(async (tx, owner, id, a, b) => {
   const [other] = await tx.insert(project).values({ ownerId: owner, name: 'Other', prefix: 'OT' }).returning()
+  await syncProjectOwners(tx)
   await createDefaultSections(tx, other!.id)
   const x = (await createCard(tx, owner, other!.id, { title: 'Elsewhere', description: null, backlogSection: 'ready' })).key
   const block = (key: string, target: string) => changeLink(tx, owner, key, { kind: 'blocks', target })

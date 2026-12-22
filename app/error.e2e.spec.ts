@@ -16,6 +16,7 @@ import {
 } from '~~/test/fixtures/auth'
 import { openPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const prefix = uniquePrefix()
 
@@ -95,6 +96,7 @@ describe('error page', async () => {
       .insert(project)
       .values({ ownerId: owner.id, name: 'Private project', prefix })
       .returning({ id: project.id })
+    await syncProjectOwners(database)
 
     if (!created) {
       throw new Error('Project was not returned after creation')

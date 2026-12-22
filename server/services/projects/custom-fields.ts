@@ -6,6 +6,7 @@ import type { Database } from '#server/database'
 import { customField, customFieldOption } from '#server/database/schema/custom-field'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { requireProjectRole } from '#server/services/projects/project-access'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { CUSTOM_FIELD_MAX_FIELDS, CUSTOM_FIELD_MAX_ON_CARD } from '#shared/constants/project'
 import {
@@ -40,12 +41,6 @@ export class CustomFieldInputError extends Error {
 type Reader = Pick<Database, 'select'>
 type Option = { id: string, name: string }
 
-async function ownsProject(database: Reader, projectId: string, ownerId: string) {
-  const [owned] = await database.select({ id: project.id }).from(project)
-    .where(and(eq(project.id, projectId), eq(project.ownerId, ownerId))).limit(1)
-  return Boolean(owned)
-}
-
 /** The project's fields, active ones first, in position order, each with its options in position order. */
 async function selectFields(database: Reader, projectId: string, where: SQL | undefined): Promise<CustomFieldResponse[]> {
   const fields = await database
@@ -79,7 +74,7 @@ async function selectFields(database: Reader, projectId: string, where: SQL | un
  * undefined when the project is not the owner's.
  */
 export async function listCustomFields(database: Reader, projectId: string, ownerId: string, includeArchived = false): Promise<CustomFieldResponse[] | undefined> {
-  if (!await ownsProject(database, projectId, ownerId)) return undefined
+  if (!await requireProjectRole(database, ownerId, { id: projectId }, 'viewer')) return undefined
   return selectFields(database, projectId, includeArchived ? undefined : isNull(customField.archivedAt))
 }
 
@@ -125,7 +120,7 @@ export async function createCustomField(database: Pick<Database, 'transaction'>,
   const currency = parsed.type === 'currency' ? parsed.currency : null
 
   return database.transaction(async (transaction) => {
-    if (!await ownsProject(transaction, projectId, actorId)) return undefined
+    if (!await requireProjectRole(transaction, actorId, { id: projectId }, 'owner')) return undefined
     // Also takes the per-project lock, so concurrent creates cannot both pass the limit or share a position.
     await assertProjectNotArchived(transaction, projectId)
 
@@ -197,7 +192,7 @@ export async function updateCustomField(database: Pick<Database, 'transaction'>,
   const { name, currency, options, archived, showOnCard } = customFieldUpdateInputSchema.parse(input)
 
   return database.transaction(async (transaction) => {
-    if (!await ownsProject(transaction, projectId, actorId)) return undefined
+    if (!await requireProjectRole(transaction, actorId, { id: projectId }, 'owner')) return undefined
     await assertProjectNotArchived(transaction, projectId)
 
     const [existing] = await transaction.select().from(customField)
@@ -284,7 +279,7 @@ export async function updateCustomField(database: Pick<Database, 'transaction'>,
  */
 export async function reorderCustomFields(database: Pick<Database, 'transaction'>, actorId: string, projectId: string, ids: string[]): Promise<CustomFieldResponse[] | undefined> {
   return database.transaction(async (transaction) => {
-    if (!await ownsProject(transaction, projectId, actorId)) return undefined
+    if (!await requireProjectRole(transaction, actorId, { id: projectId }, 'owner')) return undefined
     await assertProjectNotArchived(transaction, projectId)
 
     const active = await transaction.select({ id: customField.id }).from(customField)

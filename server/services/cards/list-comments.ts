@@ -5,20 +5,24 @@ import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { cardComment, cardCommentReaction, cardCommentVersion } from '#server/database/schema/comment'
 import { project } from '#server/database/schema/project'
+import { requireProjectRole } from '#server/services/projects/project-access'
+import type { ProjectMemberRole } from '#shared/constants/project'
 import { cardKeySchema } from '#shared/contracts/card'
 import { commentResponseSchema, type CommentReaction, type CommentResponse } from '#shared/contracts/comment'
 
 type Query = Pick<Database, 'select'>
 
-/** Looks up a card the actor owns by key. */
-export async function findOwnedCard(database: Query, ownerId: string, key: string) {
+/** Looks up a card by key in a project where the actor has at least `minimum` role; 403 when the role is lower. */
+export async function findOwnedCard(database: Query, ownerId: string, key: string, minimum: ProjectMemberRole = 'viewer') {
   if (!cardKeySchema.safeParse(key).success) return undefined
   const separator = key.lastIndexOf('-')
+  const access = await requireProjectRole(database, ownerId, { prefix: key.slice(0, separator) }, minimum)
+  if (!access) return undefined
   const [owned] = await database.select({ id: card.id, projectId: card.projectId, archivedAt: card.archivedAt }).from(card)
     .innerJoin(project, eq(card.projectId, project.id))
-    .where(and(eq(project.ownerId, ownerId), eq(project.prefix, key.slice(0, separator)), eq(card.number, Number(key.slice(separator + 1)))))
+    .where(and(eq(project.prefix, key.slice(0, separator)), eq(card.number, Number(key.slice(separator + 1)))))
     .limit(1)
-  return owned
+  return owned && { ...owned, role: access.role }
 }
 
 /**

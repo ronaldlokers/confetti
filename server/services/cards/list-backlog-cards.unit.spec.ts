@@ -12,6 +12,7 @@ import { project } from '#server/database/schema/project'
 import { listBacklogCards } from './list-backlog-cards'
 import { listBoardCards } from './list-board-cards'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { statusIdOf } from '~~/test/helpers/status'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
@@ -44,6 +45,7 @@ test('lists unfinished cards for an owned project in global rank order', async (
           { ownerId, name: 'Empty', prefix: 'EM' }
         ])
         .returning({ id: project.id, prefix: project.prefix })
+      await syncProjectOwners(transaction)
       await createDefaultSections(transaction, ownedProject!.id)
       await createDefaultSections(transaction, emptyProject!.id)
 
@@ -124,6 +126,7 @@ test('returns each card\'s labels, and with labels only the cards carrying any o
       const ownerId = randomUUID()
       await transaction.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
       const [created] = await transaction.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' }).returning()
+      await syncProjectOwners(transaction)
       const projectId = created!.id
       await createDefaultSections(transaction, projectId)
       const [one, two] = await transaction.insert(card).values([1, 2, 3].map(number => ({
@@ -162,6 +165,7 @@ test('with epics and statuses, keeps the cards in any of the epics and with any 
       const ownerId = randomUUID()
       await transaction.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
       const [created] = await transaction.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' }).returning()
+      await syncProjectOwners(transaction)
       const projectId = created!.id
       await createDefaultSections(transaction, projectId)
       const [sprints, labels] = await transaction.insert(card).values([10, 11].map(number => ({

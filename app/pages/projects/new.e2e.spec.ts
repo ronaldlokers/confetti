@@ -12,6 +12,7 @@ import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { openPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const prefix = uniquePrefix()
 
@@ -181,6 +182,7 @@ describe('create project page', { timeout: 30000 }, async () => {
     await loginTestAccount(page, account)
     const [owner] = await database.select({ id: user.id }).from(user).where(eq(user.email, account.email))
     await database.insert(project).values({ ownerId: owner!.id, name: 'First', prefix: 'CD' })
+    await syncProjectOwners(database)
     await page.goto(new URL('/projects/new', page.url()).href, { waitUntil: 'hydration' })
 
     await expect.poll(() => page.getByText('Prefixes in use: CD').isVisible()).toBe(true)

@@ -7,9 +7,10 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { requireProjectRole } from '#server/services/projects/project-access'
 import { ArchivedProjectError } from '#server/services/projects/archive-project'
 import { section } from '#server/database/schema/section'
-import type { ProjectMode } from '#shared/constants/project'
+import type { ProjectMemberRole, ProjectMode } from '#shared/constants/project'
 import type { BoardSectionInput, ProjectModeInput } from '#shared/contracts/project'
 import { boardSectionInputSchema, projectModeInputSchema } from '#shared/contracts/project'
 import { startSprintInputSchema, type StartSprintInput, closeSectionInputSchema, moveSectionInputSchema, sectionCreateInputSchema, sectionNameInputSchema, sectionTypeInputSchema, type CloseSectionInput, type MoveSectionInput, type SectionCreateInput, type SectionNameInput, type SectionTypeInput } from '#shared/contracts/section'
@@ -92,13 +93,7 @@ export async function sectionPositions(database: Pick<Database, 'select'>, proje
 
 /** The sections of an owned project in order, or undefined when the project is not the owner's. */
 export async function listSections(database: Pick<Database, 'select'>, projectId: string, ownerId: string) {
-  const [owned] = await database
-    .select({ id: project.id })
-    .from(project)
-    .where(and(eq(project.id, projectId), eq(project.ownerId, ownerId)))
-    .limit(1)
-
-  if (!owned) return undefined
+  if (!await requireProjectRole(database, ownerId, { id: projectId }, 'viewer')) return undefined
 
   return database
     .select(sectionColumns)
@@ -129,13 +124,14 @@ export async function listDeletedSections(database: Pick<Database, 'select'>, pr
  * working, the stored feed section, and `feedKey`: the section that feeds the board right now, which is pinned on top
  * and cannot be deleted. In kanban that is the stored one; in sprint mode it is the active sprint, none when no sprint runs.
  */
-async function lockOwnedProject(transaction: Pick<Database, 'select' | 'execute'>, projectId: string, ownerId: string) {
+async function lockOwnedProject(transaction: Pick<Database, 'select' | 'execute'>, projectId: string, ownerId: string, minimum: ProjectMemberRole = 'member') {
   // Read the mode and board key only after any pending settings change commits.
   await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${projectId}))`)
+  if (!await requireProjectRole(transaction, ownerId, { id: projectId }, minimum)) return undefined
   const [owned] = await transaction
     .select({ boardSectionKey: project.boardSectionKey, mode: project.mode, archivedAt: project.archivedAt })
     .from(project)
-    .where(and(eq(project.id, projectId), eq(project.ownerId, ownerId)))
+    .where(eq(project.id, projectId))
     .limit(1)
   if (!owned) return undefined
   if (owned.archivedAt) throw new ArchivedProjectError()
@@ -308,7 +304,7 @@ export async function setBoardSection(database: Pick<Database, 'transaction'>, a
   const { sectionKey } = boardSectionInputSchema.parse(input)
 
   return database.transaction(async (transaction) => {
-    const owned = await lockOwnedProject(transaction, projectId, actorId)
+    const owned = await lockOwnedProject(transaction, projectId, actorId, 'owner')
     if (!owned) return undefined
     if (owned.mode !== 'kanban') throw new SprintRuleError('In sprint mode the active sprint feeds the board')
 
@@ -467,7 +463,7 @@ export async function setProjectMode(database: Pick<Database, 'transaction'>, ac
   const { mode } = projectModeInputSchema.parse(input)
 
   return database.transaction(async (transaction) => {
-    const owned = await lockOwnedProject(transaction, projectId, actorId)
+    const owned = await lockOwnedProject(transaction, projectId, actorId, 'owner')
     if (!owned) return undefined
 
     let sections = await transaction.select(sectionColumns).from(section)

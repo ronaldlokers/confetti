@@ -10,6 +10,7 @@ import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { createDefaultSections } from './sections'
 import { listStatuses } from './list-statuses'
 import { createStatus, deleteStatus, reorderStatuses, StatusNameConflictError, StatusRuleError, updateStatus } from './statuses'
@@ -29,6 +30,7 @@ async function withProject(body: (tx: Transaction, ids: { actorId: string, proje
     const actorId = randomUUID()
     await tx.insert(user).values({ id: actorId, name: 'Owner', email: `${actorId}@example.com` })
     const [created] = await tx.insert(project).values({ ownerId: actorId, name: 'Confetti', prefix: 'MS' }).returning()
+    await syncProjectOwners(tx)
     await createDefaultSections(tx, created!.id)
     await body(tx, { actorId, projectId: created!.id })
     tx.rollback()

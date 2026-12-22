@@ -1,11 +1,9 @@
 import { randomUUID } from 'node:crypto'
 
-import { and, eq } from 'drizzle-orm'
-
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
-import { project } from '#server/database/schema/project'
+import { requireProjectRole } from '#server/services/projects/project-access'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import type { CreateCardInput, CreateEpicInput } from '#shared/contracts/card'
 import { createCardSchema, createEpicSchema } from '#shared/contracts/card'
@@ -47,10 +45,7 @@ async function createProjectCard(
   epicKey?: string | null
 ) {
   return database.transaction(async (transaction) => {
-    const [ownedProject] = await transaction
-      .select({ prefix: project.prefix })
-      .from(project)
-      .where(and(eq(project.id, projectId), eq(project.ownerId, actorId)))
+    const ownedProject = await requireProjectRole(transaction, actorId, { id: projectId }, 'member')
 
     if (!ownedProject) {
       throw new CardProjectNotFoundError()

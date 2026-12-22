@@ -12,6 +12,7 @@ import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const privatePrefix = uniquePrefix()
 const prefix = uniquePrefix()
@@ -71,6 +72,7 @@ describe('project privacy', async () => {
         prefix: privatePrefix
       })
       .returning({ id: project.id })
+    await syncProjectOwners(database)
 
     if (!created) {
       throw new Error('Project was not returned after creation')

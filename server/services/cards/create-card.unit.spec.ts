@@ -13,6 +13,7 @@ import { project } from '#server/database/schema/project'
 import { CardProjectNotFoundError, createCard, createEpic } from './create-card'
 import { CardEpicValidationError } from './update-card-epic'
 import { createDefaultSections, SectionNotFoundError } from '#server/services/projects/sections'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { insertSectionAt } from '~~/test/helpers/sections'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
@@ -61,6 +62,7 @@ async function createOwnedProject(transaction: DatabaseTransaction, ownerId: str
     .insert(project)
     .values({ ownerId, name: 'Confetti', prefix: 'CF' })
     .returning({ id: project.id })
+  await syncProjectOwners(transaction)
 
   if (!created) {
     throw new Error('Project was not returned after creation')
@@ -179,6 +181,7 @@ test('rejects an epic key from another project or one that is not an epic', asyn
     const projectId = await createOwnedProject(transaction, actorId)
     const [otherProject] = await transaction.insert(project)
       .values({ ownerId: actorId, name: 'Other', prefix: 'OT' }).returning({ id: project.id })
+    await syncProjectOwners(transaction)
     await createDefaultSections(transaction, otherProject!.id)
     const foreignEpic = await createEpic(transaction, actorId, otherProject!.id, { title: 'Foreign', description: null })
     const issue = await createCard(transaction, actorId, projectId, { title: 'Issue', description: null, backlogSection: 'inbox' })
@@ -198,6 +201,7 @@ test('creates a card in a stored section of the project and rejects one that is 
     const projectId = await createOwnedProject(transaction, actorId)
     const sprint = await insertSectionAt(transaction, projectId, 'Sprint 13', 1)
     const [other] = await transaction.insert(project).values({ ownerId: actorId, name: 'Other', prefix: 'OT' }).returning({ id: project.id })
+    await syncProjectOwners(transaction)
     const foreignKey = await insertSectionAt(transaction, other!.id, 'Foreign', 0)
 
     const created = await createCard(transaction, actorId, projectId, { title: 'In sprint', description: null, backlogSection: sprint })

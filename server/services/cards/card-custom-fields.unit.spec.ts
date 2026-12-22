@@ -11,6 +11,7 @@ import { card } from '#server/database/schema/card'
 import { cardCustomFieldValue } from '#server/database/schema/card-custom-field-value'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 import { createCustomField, updateCustomField } from '../projects/custom-fields'
 import { createDefaultSections } from '../projects/sections'
@@ -48,6 +49,7 @@ async function seed(transaction: DatabaseTransaction) {
   const [own, other] = await transaction.insert(project)
     .values([{ ownerId, name: 'Jobs', prefix: uniquePrefix() }, { ownerId, name: 'Other', prefix: uniquePrefix() }])
     .returning()
+  await syncProjectOwners(transaction)
   await createDefaultSections(transaction, own!.id)
   const [issue] = await transaction.insert(card).values([
     { projectId: own!.id, number: 1, rank: 1, title: 'Application' },

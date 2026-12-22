@@ -12,6 +12,7 @@ import { cardCategory } from '#server/services/cards/card-status'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { createDefaultSections, SectionNotFoundError } from '#server/services/projects/sections'
 import { project } from '#server/database/schema/project'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { insertSectionAt } from '~~/test/helpers/sections'
 import {
   BacklogCardsConflictError,
@@ -61,6 +62,7 @@ async function createBacklog(transaction: DatabaseTransaction, prefix = 'CF') {
     .insert(project)
     .values({ ownerId, name: 'Confetti', prefix })
     .returning({ id: project.id })
+  await syncProjectOwners(transaction)
 
   if (!createdProject) throw new Error('Project was not returned after creation')
   await createDefaultSections(transaction, createdProject.id)

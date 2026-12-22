@@ -10,6 +10,7 @@ import { database, registerCleanup, type CreatedRows } from '~~/test/e2e-cleanup
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { openPage, reloadPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const prefix = uniquePrefix()
 
@@ -31,6 +32,7 @@ async function open(path: string) {
   rows.userId = owner!.id
   rows.projectId = randomUUID()
   await database.insert(project).values({ id: rows.projectId, ownerId: owner!.id, name: 'Field Guide', prefix })
+  await syncProjectOwners(database)
   await createDefaultSections(database, rows.projectId)
   const url = new URL(path, page.url()).href
   await page.goto(url, { waitUntil: 'hydration' })

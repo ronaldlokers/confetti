@@ -13,6 +13,7 @@ import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage, reloadPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const prefix = uniquePrefix()
 const siblingPrefix = uniquePrefix()
@@ -47,11 +48,13 @@ describe('application shell', async () => {
     const [created] = await database.insert(project)
       .values({ ownerId: owner!.id, name: 'Shell project', prefix })
       .returning()
+    await syncProjectOwners(database)
     await createDefaultSections(database, created!.id)
     projectId = created!.id
     const [other] = await database.insert(project)
       .values({ ownerId: owner!.id, name: 'Sibling', prefix: siblingPrefix })
       .returning()
+    await syncProjectOwners(database)
     await createDefaultSections(database, other!.id)
     otherProjectId = other!.id
   })

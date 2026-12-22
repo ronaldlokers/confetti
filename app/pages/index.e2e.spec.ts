@@ -15,6 +15,7 @@ import { createDefaultSections } from '~~/server/services/projects/sections'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { openPage, reloadPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const visiblePrefix = uniquePrefix()
 const hiddenPrefix = uniquePrefix()
@@ -81,6 +82,7 @@ describe('project list', { timeout: 30000 }, async () => {
       { ownerId, name: 'Visible project', prefix: visiblePrefix },
       { ownerId: otherOwnerId, name: 'Hidden project', prefix: hiddenPrefix }
     ]).returning({ id: project.id })
+    await syncProjectOwners(database)
     projectIds.push(...created.map(project => project.id))
 
     await reloadPage(page)
@@ -117,6 +119,7 @@ describe('project list', { timeout: 30000 }, async () => {
       .where(inArray(user.email, [owner.email])) as [{ id: string }]
     const [created] = await database.insert(project).values({ ownerId, name: 'Shortcut', prefix: shortcutPrefix })
       .returning({ id: project.id })
+    await syncProjectOwners(database)
     projectIds.push(created!.id)
     const url = new URL('/', page.url()).href
     await page.goto(url, { waitUntil: 'hydration' })
@@ -137,6 +140,7 @@ describe('project list', { timeout: 30000 }, async () => {
       { ownerId, name: 'Counted', prefix: countedPrefix, updatedAt },
       { ownerId, name: 'Quiet', prefix: quietPrefix, updatedAt }
     ]).returning({ id: project.id })
+    await syncProjectOwners(database)
     projectIds.push(counted!.id, quiet!.id)
     await createDefaultSections(database, counted!.id)
     await createDefaultSections(database, quiet!.id)
@@ -190,6 +194,7 @@ describe('project list', { timeout: 30000 }, async () => {
       .where(inArray(user.email, [owner.email])) as [{ id: string }]
     const [created] = await database.insert(project).values({ ownerId, name: 'A project with a rather long name to wrap', prefix: longPrefix })
       .returning({ id: project.id })
+    await syncProjectOwners(database)
     projectIds.push(created!.id)
     await createDefaultSections(database, created!.id)
     await database.insert(card).values({ projectId: created!.id, number: 1, rank: 1, title: 'A card with a very long title that has to truncate on a phone', statusId: await statusIdOf(database, created!.id, 'in_progress') })

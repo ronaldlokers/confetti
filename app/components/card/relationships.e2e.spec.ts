@@ -8,6 +8,7 @@ import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup
 import { box, seedCardPage } from '~~/test/helpers/card-page'
 import { waitForIdle } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 let rows: CreatedRows = {}
 let otherRows: CreatedRows = {}
@@ -22,6 +23,7 @@ describe('card relationships', async () => {
     const { page, projectId } = await seedCardPage(tracked => (rows = tracked), { prefix })
     const otherPrefix = uniquePrefix()
     const [other] = await database.insert(project).values({ ownerId: rows.userId!, name: 'Party', prefix: otherPrefix }).returning()
+    await syncProjectOwners(database)
     otherRows = { projectId: other!.id }
     await createDefaultSections(database, other!.id)
     await database.insert(card).values([

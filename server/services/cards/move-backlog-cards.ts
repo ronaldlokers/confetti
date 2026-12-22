@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { asc, eq, inArray, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
-import { project } from '#server/database/schema/project'
+import { requireProjectRole } from '#server/services/projects/project-access'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import type { MoveBacklogCardsInput } from '#shared/contracts/card'
 import { moveBacklogCardsSchema } from '#shared/contracts/card'
@@ -38,11 +38,7 @@ export async function moveBacklogCards(
   const values = moveBacklogCardsSchema.parse(input)
 
   return database.transaction(async (transaction) => {
-    const [ownedProject] = await transaction
-      .select({ prefix: project.prefix })
-      .from(project)
-      .where(and(eq(project.id, projectId), eq(project.ownerId, actorId)))
-      .limit(1)
+    const ownedProject = await requireProjectRole(transaction, actorId, { id: projectId }, 'member')
 
     if (!ownedProject) {
       throw new BacklogCardsNotFoundError()

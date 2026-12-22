@@ -2,10 +2,11 @@ import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
 import { listBoardCardFields } from './card-custom-fields'
-import { blockers } from './card-links'
+import { blockersFor } from './card-links'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
+import { isProjectMember } from '#server/services/projects/project-access'
 import { section } from '#server/database/schema/section'
 import { BOARD_DONE_RECENT_DAYS } from '#shared/constants/card'
 import type { BoardDoneFilter } from '#shared/contracts/card'
@@ -26,7 +27,7 @@ export async function listBoardCards(
   const [ownedProject] = await database
     .select({ prefix: project.prefix, boardSectionKey: project.boardSectionKey, mode: project.mode })
     .from(project)
-    .where(and(eq(project.id, projectId), eq(project.ownerId, ownerId)))
+    .where(and(eq(project.id, projectId), isProjectMember(ownerId)))
     .limit(1)
 
   if (!ownedProject) return
@@ -51,7 +52,7 @@ export async function listBoardCards(
 
   const epic = alias(card, 'epic')
   const cards = await database
-    .select({ ...cardColumns, blockers, completedAt, labels: cardLabels(), epic: { number: epic.number, title: epic.title } })
+    .select({ ...cardColumns, blockers: blockersFor(ownerId), completedAt, labels: cardLabels(), epic: { number: epic.number, title: epic.title } })
     .from(card)
     .leftJoin(epic, and(eq(epic.id, card.epicId), eq(epic.projectId, card.projectId), eq(epic.type, 'epic')))
     .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), eq(card.backlogSection, feedKey), isNull(card.archivedAt),

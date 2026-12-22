@@ -12,6 +12,7 @@ import { domainEvent } from '#server/database/schema/domain-event'
 import { createDefaultSections, SectionNotFoundError } from '#server/services/projects/sections'
 import { project } from '#server/database/schema/project'
 import { projectStatus } from '#server/database/schema/project-status'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { insertSectionAt } from '~~/test/helpers/sections'
 import {
   CardNotFoundError,
@@ -61,6 +62,7 @@ async function createProjectCards(transaction: DatabaseTransaction) {
     .insert(project)
     .values({ ownerId, name: 'Confetti', prefix: 'CF' })
     .returning({ id: project.id })
+  await syncProjectOwners(transaction)
 
   if (!createdProject) {
     throw new Error('Project was not returned after creation')
@@ -266,6 +268,7 @@ test('moves a card into a section that was added to the project and rejects one 
       .insert(project)
       .values({ ownerId, name: 'Other', prefix: 'OT' })
       .returning({ id: project.id })
+    await syncProjectOwners(transaction)
     const foreignKey = await insertSectionAt(transaction, otherProject!.id, 'Foreign', 0)
 
     const moved = await moveCard(transaction, ownerId, 'CF-1', { backlogSection: sprint, beforeCardKey: null })

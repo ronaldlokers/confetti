@@ -36,3 +36,8 @@ export const CUSTOM_FIELD_MAX_ON_CARD = 4
 // What a person may do in a project; the order is lowest to highest. Fixed for now, see docs/project-decisions.md.
 export const PROJECT_MEMBER_ROLES = ['viewer', 'member', 'owner'] as const
 export type ProjectMemberRole = (typeof PROJECT_MEMBER_ROLES)[number]
+
+/** Whether `role` is `minimum` or higher. The one place that decides what a role may do. */
+export function roleAllows(role: ProjectMemberRole, minimum: ProjectMemberRole) {
+  return PROJECT_MEMBER_ROLES.indexOf(role) >= PROJECT_MEMBER_ROLES.indexOf(minimum)
+}

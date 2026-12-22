@@ -16,6 +16,7 @@ import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const prefix = uniquePrefix()
 const otherPrefix = uniquePrefix()
@@ -41,6 +42,7 @@ async function createOwner() {
 
 async function createProject(ownerId: string, projectPrefix = prefix) {
   const [result] = await database.insert(project).values({ ownerId, prefix: projectPrefix, name: projectPrefix }).returning()
+  await syncProjectOwners(database)
   await createDefaultSections(database, result!.id)
   if (!result) throw new Error('Test project not created')
   projectIds.push(result.id)

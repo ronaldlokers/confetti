@@ -3,13 +3,14 @@ import { and, asc, count, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
+import { isProjectMember } from '#server/services/projects/project-access'
 import { cardCategory, cardColumns } from './card-status'
 
 export async function listEpics(database: Pick<Database, 'select'>, projectId: string, ownerId: string, includeArchived = false) {
   const [ownedProject] = await database
     .select({ prefix: project.prefix })
     .from(project)
-    .where(and(eq(project.id, projectId), eq(project.ownerId, ownerId)))
+    .where(and(eq(project.id, projectId), isProjectMember(ownerId)))
     .limit(1)
 
   if (!ownedProject) return

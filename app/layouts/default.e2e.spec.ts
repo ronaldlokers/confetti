@@ -12,6 +12,7 @@ import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const prefix = uniquePrefix()
 
@@ -52,6 +53,7 @@ describe('navigation drawer', async () => {
     const [created] = await database.insert(project)
       .values({ ownerId: owner!.id, name: 'Confetti app', prefix })
       .returning()
+    await syncProjectOwners(database)
     await createDefaultSections(database, created!.id)
     projectId = created!.id
     await page.setViewportSize({ width: 390, height: 844 })
