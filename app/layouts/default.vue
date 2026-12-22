@@ -74,7 +74,7 @@ const pages = computed(() => {
     { label: t('projects.detail.backlog'), icon: 'i-tabler-list', to: `${base}/backlog` },
     { label: t('projects.detail.board'), icon: 'i-tabler-layout-kanban', to: `${base}/board` },
     { label: t('projects.epics.title'), icon: 'i-tabler-bolt', to: `${base}/epics` },
-    ...(roleState.value === 'viewer' ? [] : [{ label: t('projects.detail.settings'), icon: 'i-tabler-settings', to: `${base}/settings` }])
+    { label: t('projects.detail.settings'), icon: 'i-tabler-settings', to: `${base}/settings` }
   ]
 })
 
