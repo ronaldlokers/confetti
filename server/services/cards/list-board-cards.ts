@@ -6,6 +6,7 @@ import { blockers } from './card-links'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
+import { isProjectMember } from '#server/services/projects/project-access'
 import { section } from '#server/database/schema/section'
 import { BOARD_DONE_RECENT_DAYS } from '#shared/constants/card'
 import type { BoardDoneFilter } from '#shared/contracts/card'
@@ -26,7 +27,7 @@ export async function listBoardCards(
   const [ownedProject] = await database
     .select({ prefix: project.prefix, boardSectionKey: project.boardSectionKey, mode: project.mode })
     .from(project)
-    .where(and(eq(project.id, projectId), eq(project.ownerId, ownerId)))
+    .where(and(eq(project.id, projectId), isProjectMember(ownerId)))
     .limit(1)
 
   if (!ownedProject) return

@@ -12,6 +12,7 @@ import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { InvalidEstimateError, InvalidIssueKindError, InvalidPriorityError, updateCard } from './update-card'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') {
@@ -25,6 +26,7 @@ test('records persisted before and after values only for fields that change', as
     const actorId = randomUUID()
     await tx.insert(user).values({ id: actorId, name: 'Owner', email: `${actorId}@example.com` })
     const [ownedProject] = await tx.insert(project).values({ ownerId: actorId, name: 'Confetti', prefix: 'AU' }).returning()
+    await syncProjectOwners(tx)
     await createDefaultSections(tx, ownedProject!.id)
     const [issue] = await tx.insert(card).values({ projectId: ownedProject!.id, number: 1, rank: 1, title: 'Original', description: 'Details' }).returning()
     await updateCard(tx, actorId, 'AU-1', { title: ' Edited ', description: '', status: 'todo' })

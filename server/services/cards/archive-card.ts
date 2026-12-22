@@ -5,7 +5,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
-import { project } from '#server/database/schema/project'
+import { requireProjectRole } from '#server/services/projects/project-access'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { cardKeySchema } from '#shared/contracts/card'
 import { cardArchivedEventSchema, cardRestoredEventSchema } from '#shared/events/card'
@@ -46,9 +46,7 @@ export async function setCardArchived(database: Pick<Database, 'transaction'>, a
   const number = Number(key.slice(separator + 1))
 
   return database.transaction(async (transaction) => {
-    const [ownedProject] = await transaction.select({ id: project.id }).from(project)
-      .where(and(eq(project.ownerId, actorId), eq(project.prefix, prefix)))
-      .limit(1)
+    const ownedProject = await requireProjectRole(transaction, actorId, { prefix }, 'member')
     if (!ownedProject) throw new CardNotFoundError()
 
     await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${ownedProject.id}))`)

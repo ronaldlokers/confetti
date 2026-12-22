@@ -11,6 +11,7 @@ import { database, registerCleanup } from '~~/test/e2e-cleanup'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage, reloadPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const prefix = uniquePrefix()
 
@@ -40,6 +41,7 @@ describe('backlog drag and drop', async () => {
     const [createdProject] = await database.insert(project)
       .values({ ownerId: owner.id, name: 'Confetti', prefix })
       .returning()
+    await syncProjectOwners(database)
     await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
     projectId = createdProject.id
@@ -160,6 +162,7 @@ describe('backlog drag and drop', async () => {
     const [createdProject] = await database.insert(project)
       .values({ ownerId: owner.id, name: 'Confetti', prefix })
       .returning()
+    await syncProjectOwners(database)
     await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
     projectId = createdProject.id
@@ -235,6 +238,7 @@ describe('backlog drag and drop', async () => {
     const [createdProject] = await database.insert(project)
       .values({ ownerId: owner.id, name: 'Confetti', prefix })
       .returning()
+    await syncProjectOwners(database)
     await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
     projectId = createdProject.id

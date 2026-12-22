@@ -22,6 +22,7 @@ import { deleteCard } from './delete-card'
 import { getCard } from './get-card'
 import { listCardEvents } from './list-card-events'
 import { listProjectTimeline } from '#server/services/projects/list-project-timeline'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { updateCard, CardNotFoundError } from './update-card'
 import { updateCardEpic } from './update-card-epic'
 import { statusIdOf } from '~~/test/helpers/status'
@@ -40,6 +41,7 @@ async function inProject(run: (tx: Tx, ownerId: string, projectId: string) => Pr
       const ownerId = randomUUID()
       await tx.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
       const [created] = await tx.insert(project).values({ ownerId, name: 'Confetti', prefix: randomPrefix() }).returning()
+      await syncProjectOwners(tx)
       await createDefaultSections(tx, created!.id)
       await run(tx, ownerId, created!.id)
       tx.rollback()
@@ -153,6 +155,7 @@ test('concurrent creates under the lock stay unique even after a delete', async 
   const ownerId = randomUUID()
   await database.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
   const [created] = await database.insert(project).values({ ownerId, name: 'Confetti', prefix: randomPrefix() }).returning()
+  await syncProjectOwners(database)
   const projectId = created!.id
   try {
     await createDefaultSections(database, projectId)
@@ -176,6 +179,7 @@ test('concurrent creates under the lock stay unique even after a delete', async 
 
 test('migration 0017 backfills the counter from live cards and recorded event keys', () => inProject(async (tx, ownerId, projectId) => {
   const [other] = await tx.insert(project).values({ ownerId, name: 'Other', prefix: 'OT' }).returning()
+  await syncProjectOwners(tx)
   await tx.insert(card).values({ projectId, number: 3, rank: 1, title: 'Live' })
   const event = (aggregateId: string, key: unknown, projectIdOf = projectId) => tx.insert(domainEvent).values({
     type: 'card.created', version: 1, actorId: ownerId, projectId: projectIdOf, aggregateType: 'card', aggregateId, payload: { key }

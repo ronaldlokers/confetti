@@ -5,6 +5,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { Database } from '#server/database'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { requireProjectRole } from '#server/services/projects/project-access'
 import { section } from '#server/database/schema/section'
 import { projectArchivedEventSchema, projectRestoredEventSchema } from '#shared/events/project'
 
@@ -38,9 +39,7 @@ export async function assertProjectNotArchived(database: Pick<Database, 'select'
 export async function setProjectArchived(database: Pick<Database, 'transaction'>, actorId: string, projectId: string, on: boolean) {
   return database.transaction(async (transaction) => {
     await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${projectId}))`)
-    const [current] = await transaction.select({ archivedAt: project.archivedAt }).from(project)
-      .where(and(eq(project.id, projectId), eq(project.ownerId, actorId)))
-      .for('update')
+    const current = await requireProjectRole(transaction, actorId, { id: projectId }, 'owner', true)
     if (!current) return false
     if ((current.archivedAt !== null) === on) return true
 

@@ -5,7 +5,7 @@ import { and, asc, count, eq, isNull, sql, type SQL } from 'drizzle-orm'
 import type { Database } from '#server/database'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { cardLabel, label } from '#server/database/schema/label'
-import { project } from '#server/database/schema/project'
+import { requireProjectRole } from '#server/services/projects/project-access'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { DEFAULT_LABEL_COLOR } from '#shared/constants/project'
 import { labelCreateInputSchema, labelUpdateInputSchema, type LabelCreateInput, type LabelResponse, type LabelUpdateInput } from '#shared/contracts/label'
@@ -19,12 +19,6 @@ export class LabelNameConflictError extends Error {
 }
 
 type Reader = Pick<Database, 'select'>
-
-async function ownsProject(database: Reader, projectId: string, ownerId: string) {
-  const [owned] = await database.select({ id: project.id }).from(project)
-    .where(and(eq(project.id, projectId), eq(project.ownerId, ownerId))).limit(1)
-  return Boolean(owned)
-}
 
 /** The project's labels with how many cards carry each, in one grouped query, by name ignoring case. */
 function selectLabels(database: Reader, projectId: string, where: SQL | undefined) {
@@ -45,7 +39,7 @@ function selectLabels(database: Reader, projectId: string, where: SQL | undefine
 
 /** Labels of an owned project, archived ones only on request; undefined when the project is not the owner's. */
 export async function listLabels(database: Reader, projectId: string, ownerId: string, includeArchived = false): Promise<LabelResponse[] | undefined> {
-  if (!await ownsProject(database, projectId, ownerId)) return undefined
+  if (!await requireProjectRole(database, ownerId, { id: projectId }, 'viewer')) return undefined
   return selectLabels(database, projectId, includeArchived ? undefined : isNull(label.archivedAt))
 }
 
@@ -73,7 +67,7 @@ export async function createLabel(database: Pick<Database, 'transaction'>, actor
   const { name, color = DEFAULT_LABEL_COLOR } = labelCreateInputSchema.parse(input)
 
   return database.transaction(async (transaction) => {
-    if (!await ownsProject(transaction, projectId, actorId)) return undefined
+    if (!await requireProjectRole(transaction, actorId, { id: projectId }, 'member')) return undefined
     await assertProjectNotArchived(transaction, projectId)
 
     const [created] = await rethrowConflict(transaction.insert(label).values({ projectId, name, color }).returning({ id: label.id }))
@@ -102,7 +96,7 @@ export async function updateLabel(database: Pick<Database, 'transaction'>, actor
   const { name, color, archived } = labelUpdateInputSchema.parse(input)
 
   return database.transaction(async (transaction) => {
-    if (!await ownsProject(transaction, projectId, actorId)) return undefined
+    if (!await requireProjectRole(transaction, actorId, { id: projectId }, 'member')) return undefined
     await assertProjectNotArchived(transaction, projectId)
 
     const [existing] = await transaction.select().from(label)

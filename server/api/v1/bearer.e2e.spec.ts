@@ -15,6 +15,7 @@ import { database, registerCleanup, type CreatedRows } from '~~/test/e2e-cleanup
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { openPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const excludedPrefix = uniquePrefix()
 const privatePrefix = uniquePrefix()
@@ -43,6 +44,7 @@ async function seed() {
   rows.userId = ownerId
   rows.projectId = projectId
   await database.insert(project).values({ id: projectId, name: 'Allowed', prefix, ownerId })
+  await syncProjectOwners(database)
   await createDefaultSections(database, projectId)
   const issue = async (read: boolean, write: boolean) => (await createToken(database, ownerId, {
     name: 'Test',
@@ -91,6 +93,7 @@ describe('project-scoped bearer credentials', () => {
     const { projectId, ownerId, issue } = await seed()
     const other = randomUUID()
     await database.insert(project).values({ id: other, name: 'Excluded', prefix: excludedPrefix, ownerId })
+    await syncProjectOwners(database)
     try {
       const reader = (await issue(true, false)).secret
       const writer = (await issue(false, true)).secret
@@ -120,6 +123,7 @@ describe('project-scoped bearer credentials', () => {
     const other = randomUUID()
     hiddenRows.projectId = other
     await database.insert(project).values({ id: other, name: 'Excluded', prefix: excludedPrefix, ownerId })
+    await syncProjectOwners(database)
     await createDefaultSections(database, other)
     const inbox = { description: null, backlogSection: 'ready' }
     const blocked = await createCard(database, ownerId, projectId, { title: 'Blocked', ...inbox })
@@ -216,6 +220,7 @@ describe('v1 session and bearer parity', () => {
     try {
       const id = randomUUID()
       await database.insert(project).values({ id, ownerId: other, name: 'Private', prefix: privatePrefix })
+      await syncProjectOwners(database)
       expect(await both('GET', `projects/${id}`, 404)).toMatchObject({ error: { code: 'not_found' } })
       await both('POST', `projects/${id}/cards`, 404, { title: 'Denied' })
       await both('GET', `cards/${privatePrefix}-1`, 404)

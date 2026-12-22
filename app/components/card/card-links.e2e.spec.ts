@@ -14,6 +14,7 @@ import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup
 import { seedCardPage } from '~~/test/helpers/card-page'
 import { statusIdOf } from '~~/test/helpers/status'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const prefix = uniquePrefix()
 const foreignPrefix = uniquePrefix()
@@ -57,6 +58,7 @@ async function seedForeignCard() {
   const userId = randomUUID()
   await database.insert(user).values({ id: userId, name: 'Someone else', email: `${userId}@example.com` })
   const [other] = await database.insert(project).values({ ownerId: userId, name: 'Secret', prefix: foreignPrefix }).returning()
+  await syncProjectOwners(database)
   foreign = { userId, projectId: other!.id }
   await createDefaultSections(database, other!.id)
   await database.insert(card).values({ projectId: other!.id, number: 1, rank: 1, title: 'Secret plans' })

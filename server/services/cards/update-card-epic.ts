@@ -5,7 +5,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
-import { project } from '#server/database/schema/project'
+import { requireProjectRole } from '#server/services/projects/project-access'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { cardKeySchema, updateCardEpicSchema, type UpdateCardEpicInput } from '#shared/contracts/card'
 import { cardUpdatedEventSchema } from '#shared/events/card'
@@ -51,9 +51,7 @@ export async function updateCardEpic(database: Pick<Database, 'transaction'>, ac
   const number = Number(key.slice(separator + 1))
 
   return database.transaction(async (transaction) => {
-    const [ownedProject] = await transaction.select({ id: project.id }).from(project)
-      .where(and(eq(project.ownerId, actorId), eq(project.prefix, prefix)))
-      .limit(1)
+    const ownedProject = await requireProjectRole(transaction, actorId, { prefix }, 'member')
     if (!ownedProject) throw new CardNotFoundError()
 
     // Take the project lock before row locks, matching the backlog/board reorder paths.

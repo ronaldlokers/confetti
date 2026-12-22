@@ -10,6 +10,7 @@ import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { resolveCardReferences, searchCardReferences } from './card-references'
 import { statusIdOf } from '~~/test/helpers/status'
 
@@ -51,6 +52,7 @@ async function seed(transaction: DatabaseTransaction) {
     { ownerId, name: 'Second', prefix: 'RFB' },
     { ownerId: otherOwnerId, name: 'Foreign', prefix: 'RFC' }
   ]).returning()
+  await syncProjectOwners(transaction)
   for (const created of [own!, second!, foreign!]) await createDefaultSections(transaction, created.id)
 
   const [epic] = await transaction.insert(card).values({ projectId: own!.id, number: 1, rank: 1, type: 'epic', title: 'Project epics' }).returning()

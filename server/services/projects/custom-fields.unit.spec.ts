@@ -11,6 +11,7 @@ import { customField } from '#server/database/schema/custom-field'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { CUSTOM_FIELD_MAX_FIELDS } from '#shared/constants/project'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 import { ArchivedProjectError } from './archive-project'
 import { createCustomField, CustomFieldInputError, CustomFieldNameConflictError, listCustomFields, reorderCustomFields, updateCustomField } from './custom-fields'
@@ -51,6 +52,7 @@ async function seed(transaction: DatabaseTransaction) {
   const [created, second] = await transaction.insert(project)
     .values([{ ownerId, name: 'Jobs', prefix: uniquePrefix() }, { ownerId, name: 'Other', prefix: uniquePrefix() }])
     .returning()
+  await syncProjectOwners(transaction)
   return { ownerId, otherId, projectId: created!.id, secondProjectId: second!.id }
 }
 

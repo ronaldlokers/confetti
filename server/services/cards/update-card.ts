@@ -6,7 +6,7 @@ import { assertUnblocked } from './card-links'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
-import { project } from '#server/database/schema/project'
+import { requireProjectRole } from '#server/services/projects/project-access'
 import { section } from '#server/database/schema/section'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { assertNotArchived } from './archive-card'
@@ -69,9 +69,7 @@ export async function updateCard(
   const number = Number(key.slice(separator + 1))
 
   return database.transaction(async (transaction) => {
-    const [ownedProject] = await transaction.select({ id: project.id }).from(project)
-      .where(and(eq(project.ownerId, actorId), eq(project.prefix, prefix)))
-      .limit(1)
+    const ownedProject = await requireProjectRole(transaction, actorId, { prefix }, 'member')
     if (!ownedProject) throw new CardNotFoundError()
 
     await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${ownedProject.id}))`)

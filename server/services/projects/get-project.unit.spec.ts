@@ -10,6 +10,7 @@ import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { getProject } from './get-project'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { statusIdOf } from '~~/test/helpers/status'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
@@ -39,6 +40,7 @@ test('gets a project only for its owner', async () => {
         .insert(project)
         .values({ ownerId, name: 'Confetti', prefix: 'CF' })
         .returning()
+      await syncProjectOwners(transaction)
 
       if (!created) {
         throw new Error('Project was not returned after creation')
@@ -71,6 +73,7 @@ test('counts open, in progress and done issues of the project only', async () =>
         { ownerId, name: 'Confetti', prefix: 'CF' },
         { ownerId, name: 'Other', prefix: 'OT' }
       ]).returning()
+      await syncProjectOwners(transaction)
       await createDefaultSections(transaction, created!.id)
       await createDefaultSections(transaction, other!.id)
       const [inProgress, done] = [await statusIdOf(transaction, created!.id, 'in_progress'), await statusIdOf(transaction, created!.id, 'done')]

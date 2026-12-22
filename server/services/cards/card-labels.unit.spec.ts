@@ -11,6 +11,7 @@ import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { cardLabel } from '#server/database/schema/label'
 import { project } from '#server/database/schema/project'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 import { createLabel, updateLabel } from '../projects/labels'
 import { createDefaultSections } from '../projects/sections'
@@ -55,6 +56,7 @@ async function seed(transaction: DatabaseTransaction) {
     { ownerId, name: 'Labels', prefix: uniquePrefix() },
     { ownerId, name: 'Elsewhere', prefix: uniquePrefix() }
   ]).returning()
+  await syncProjectOwners(transaction)
   const [own, elsewhere] = projects as [typeof projects[0], typeof projects[0]]
   await createDefaultSections(transaction, own.id)
   await transaction.insert(card).values({ projectId: own.id, number: 1, rank: 1, title: 'Card' })

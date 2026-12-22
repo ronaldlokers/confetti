@@ -8,6 +8,7 @@ import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { cardLabel, label } from '#server/database/schema/label'
 import { project } from '#server/database/schema/project'
+import { isProjectMember } from '#server/services/projects/project-access'
 import { statusEvents } from '../projects/status-events'
 import { cardColumns, cardStatusColumns } from './card-status'
 
@@ -49,7 +50,7 @@ export async function getCard(
     .from(card)
     .innerJoin(project, eq(card.projectId, project.id))
     .where(and(
-      eq(project.ownerId, ownerId),
+      isProjectMember(ownerId),
       eq(project.prefix, prefix),
       eq(card.number, number)
     ))

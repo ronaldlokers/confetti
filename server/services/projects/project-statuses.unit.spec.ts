@@ -13,6 +13,7 @@ import { project } from '#server/database/schema/project'
 import { projectStatus } from '#server/database/schema/project-status'
 import { StatusNotFoundError } from '#server/services/cards/card-status'
 import { updateCard } from '#server/services/cards/update-card'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { createDefaultSections } from './sections'
 import { listProjects } from './list-projects'
 import { listStatuses } from './list-statuses'
@@ -32,6 +33,7 @@ async function withProject(body: (tx: Transaction, ids: { actorId: string, proje
     const actorId = randomUUID()
     await tx.insert(user).values({ id: actorId, name: 'Owner', email: `${actorId}@example.com` })
     const [created] = await tx.insert(project).values({ ownerId: actorId, name: 'Confetti', prefix: 'ST' }).returning()
+    await syncProjectOwners(tx)
     await createDefaultSections(tx, created!.id)
     await body(tx, { actorId, projectId: created!.id })
     tx.rollback()
@@ -60,6 +62,7 @@ test('only the owner lists a project\'s statuses', async () => {
 test('a card cannot hold a status of another project', async () => {
   await withProject(async (tx, { actorId, projectId }) => {
     const [other] = await tx.insert(project).values({ ownerId: actorId, name: 'Other', prefix: 'OT' }).returning()
+    await syncProjectOwners(tx)
     const [foreign] = await tx.select().from(projectStatus).where(eq(projectStatus.projectId, other!.id)).limit(1)
     // Savepoint, so the failed insert does not abort the surrounding transaction.
     await expect(tx.transaction(tx2 => tx2.insert(card).values({ projectId, number: 1, rank: 1, title: 'Bad', statusId: foreign!.id })))

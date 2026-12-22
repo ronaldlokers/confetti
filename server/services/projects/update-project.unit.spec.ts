@@ -9,6 +9,7 @@ import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { renameProject } from './update-project'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
@@ -45,6 +46,7 @@ async function seed(transaction: DatabaseTransaction) {
     { id: otherId, name: 'Other', email: `${otherId}@example.com` }
   ])
   const [created] = await transaction.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' }).returning()
+  await syncProjectOwners(transaction)
   return { ownerId, otherId, projectId: created!.id }
 }
 

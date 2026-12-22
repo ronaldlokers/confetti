@@ -12,6 +12,7 @@ import { createEpic } from '~~/test/helpers/epics-page'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { type E2ePage, openPage, reloadPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const prefix = uniquePrefix()
 
@@ -41,6 +42,7 @@ describe('project epics list', async () => {
     userId = owner.id
     const [createdProject] = await database.insert(project)
       .values({ ownerId: owner.id, name: 'Confetti', prefix }).returning()
+    await syncProjectOwners(database)
     await createDefaultSections(database, createdProject!.id)
     if (!createdProject) throw new Error('Project was not returned')
     projectId = createdProject.id

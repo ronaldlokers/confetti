@@ -8,6 +8,7 @@ import { type CreatedRows, database } from '~~/test/e2e-cleanup'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { openPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 export const box = async (locator: Locator) => (await locator.boundingBox())!
 
@@ -24,6 +25,7 @@ export async function seedCardPage(track: (rows: CreatedRows) => void, options: 
     .insert(project)
     .values({ ownerId: owner.id, name: 'Confetti', prefix: options.prefix ?? uniquePrefix() })
     .returning({ id: project.id })
+  await syncProjectOwners(database)
   if (!createdProject) throw new Error('Project was not returned after creation')
   track({ email: account.email, userId: owner.id, projectId: createdProject.id })
   await createDefaultSections(database, createdProject.id)

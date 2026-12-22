@@ -4,6 +4,7 @@ import { alias } from 'drizzle-orm/pg-core'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
+import { isProjectMember } from '#server/services/projects/project-access'
 import { cardKeySchema } from '#shared/contracts/card'
 import { cardCategory } from './card-status'
 
@@ -38,7 +39,7 @@ export async function resolveCardReferences(database: Query, ownerId: string, ke
   if (valid.length === 0) return []
 
   return selectReferences(database).where(and(
-    eq(project.ownerId, ownerId),
+    isProjectMember(ownerId),
     inArray(key, valid),
     readableProjectIds && inArray(project.id, readableProjectIds)
   ))
@@ -52,7 +53,7 @@ export async function searchCardReferences(database: Query, ownerId: string, pro
 
   const rows = await selectReferences(database, links, links ? projectId : undefined)
     .where(and(
-      eq(project.ownerId, ownerId),
+      isProjectMember(ownerId),
       links ? isNull(project.archivedAt) : eq(project.id, projectId),
       readableProjectIds && inArray(project.id, readableProjectIds),
       excludeKey ? ne(key, excludeKey) : undefined,

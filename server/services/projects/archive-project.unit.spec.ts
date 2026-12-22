@@ -13,6 +13,7 @@ import { section } from '#server/database/schema/section'
 import { createCard } from '#server/services/cards/create-card'
 import { setCardArchived } from '#server/services/cards/archive-card'
 import { updateCard } from '#server/services/cards/update-card'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { ArchivedProjectError, setProjectArchived, SprintRunningError } from './archive-project'
 import { createLabel } from './labels'
 import { addSection, createDefaultSections } from './sections'
@@ -53,6 +54,7 @@ async function seed(transaction: DatabaseTransaction) {
     { id: otherId, name: 'Other', email: `${otherId}@example.com` }
   ])
   const [created] = await transaction.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' }).returning()
+  await syncProjectOwners(transaction)
   await createDefaultSections(transaction, created!.id)
   return { ownerId, otherId, projectId: created!.id }
 }

@@ -8,6 +8,7 @@ import { type CreatedRows, database } from '~~/test/e2e-cleanup'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { openPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 // Logs in a fresh owner, seeds a project with the given prefix with one card per given section and opens its backlog.
 // `track` gets the created ids as soon as they exist, so the spec's cleanup can remove them.
@@ -21,6 +22,7 @@ export async function openBacklogPage(sections: Array<[string]>, track: (rows: C
   const [createdProject] = await database.insert(project)
     .values({ ownerId: owner.id, name: 'Confetti', prefix })
     .returning()
+  await syncProjectOwners(database)
   if (!createdProject) throw new Error('Project was not returned')
   track({ email: account.email, userId: owner.id, projectId: createdProject.id })
   await createDefaultSections(database, createdProject.id)

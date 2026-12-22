@@ -11,6 +11,7 @@ import { card } from '#server/database/schema/card'
 import { cardComment, cardCommentVersion } from '#server/database/schema/comment'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 import { createDefaultSections } from '../projects/sections'
 import { CommentDeletedError, CommentForbiddenError, CommentNotFoundError, deleteComment, editComment } from './change-comment'
@@ -53,6 +54,7 @@ async function seed(transaction: DatabaseTransaction) {
     { id: otherId, name: 'Other', email: `${otherId}@example.com` }
   ])
   const [own] = await transaction.insert(project).values({ ownerId, name: 'Comments', prefix: uniquePrefix() }).returning()
+  await syncProjectOwners(transaction)
   await createDefaultSections(transaction, own!.id)
   const [first, second] = await transaction.insert(card)
     .values([

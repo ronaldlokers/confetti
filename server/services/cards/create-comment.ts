@@ -17,7 +17,7 @@ import { CardNotFoundError } from './update-card'
  */
 export async function createComment(database: Pick<Database, 'transaction'>, actorId: string, key: string, body: string) {
   return database.transaction(async (transaction) => {
-    const owned = await findOwnedCard(transaction, actorId, key)
+    const owned = await findOwnedCard(transaction, actorId, key, 'member')
     if (!owned) throw new CardNotFoundError()
     assertNotArchived(owned)
     await assertProjectNotArchived(transaction, owned.projectId)

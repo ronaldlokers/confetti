@@ -6,6 +6,7 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { requireProjectRole } from '#server/services/projects/project-access'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import type { MoveTaskInput } from '#shared/contracts/card'
 import { moveTaskSchema } from '#shared/contracts/card'
@@ -41,12 +42,12 @@ export async function moveTask(
   const number = Number(key.slice(separator + 1))
 
   return database.transaction(async (transaction) => {
+    if (!await requireProjectRole(transaction, actorId, { prefix }, 'member')) throw new TaskNotFoundError()
     const [existing] = await transaction
       .select({ id: card.id, projectId: card.projectId, parentId: card.parentCardId, archivedAt: card.archivedAt })
       .from(card)
       .innerJoin(project, eq(card.projectId, project.id))
       .where(and(
-        eq(project.ownerId, actorId),
         eq(project.prefix, prefix),
         eq(card.number, number),
         eq(card.type, 'task')

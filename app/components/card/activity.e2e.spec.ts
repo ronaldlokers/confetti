@@ -17,6 +17,7 @@ import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const prefix = uniquePrefix()
 
@@ -52,6 +53,7 @@ afterAll(async () => {
 // Seeds history for the first card and returns the project id and actor id.
 async function seedHistory(ownerId: string) {
   const [created] = await database.insert(project).values({ ownerId, prefix, name: 'Activity' }).returning()
+  await syncProjectOwners(database)
   await createDefaultSections(database, created!.id)
   if (!created) throw new Error('Project not created')
   projectIds.push(created.id)

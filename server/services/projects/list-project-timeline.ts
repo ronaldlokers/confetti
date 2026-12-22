@@ -5,6 +5,7 @@ import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { isProjectMember } from '#server/services/projects/project-access'
 import {
   projectTimelineEventSchema,
   type ProjectTimelineQuery,
@@ -45,7 +46,7 @@ export async function listProjectTimeline(
   const [owned] = await database
     .select({ prefix: project.prefix })
     .from(project)
-    .where(and(eq(project.id, projectId), eq(project.ownerId, ownerId)))
+    .where(and(eq(project.id, projectId), isProjectMember(ownerId)))
     .limit(1)
 
   if (!owned) return undefined

@@ -6,6 +6,7 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { requireProjectRole } from '#server/services/projects/project-access'
 import { projectStatus } from '#server/database/schema/project-status'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import type { CardStatus } from '#shared/constants/card'
@@ -48,9 +49,7 @@ async function rethrowConflict<T>(write: Promise<T>) {
 
 /** Locks the owner's live project for the change; false when it is not the owner's. */
 async function begin(transaction: Transaction, actorId: string, projectId: string) {
-  const [owned] = await transaction.select({ id: project.id }).from(project)
-    .where(and(eq(project.id, projectId), eq(project.ownerId, actorId))).limit(1)
-  if (!owned) return false
+  if (!await requireProjectRole(transaction, actorId, { id: projectId }, 'owner')) return false
   await assertProjectNotArchived(transaction, projectId)
   return true
 }

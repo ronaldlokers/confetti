@@ -3,6 +3,7 @@ import { and, eq, getTableColumns } from 'drizzle-orm'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
+import { isProjectMember } from '#server/services/projects/project-access'
 import { issueCounts } from './list-projects'
 
 type ProjectDatabase = Pick<Database, 'select'>
@@ -17,7 +18,7 @@ export async function getProject(
     .select({ ...getTableColumns(project), ...issueCounts })
     .from(project)
     .leftJoin(card, eq(card.projectId, project.id))
-    .where(and(eq(project.id, projectId), eq(project.ownerId, ownerId)))
+    .where(and(eq(project.id, projectId), isProjectMember(ownerId)))
     .groupBy(project.id)
     .limit(1)
 

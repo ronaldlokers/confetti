@@ -5,6 +5,8 @@ import { cardLink } from '#server/database/schema/card-link'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
+import { requireProjectRole } from '#server/services/projects/project-access'
+import type { ProjectMemberRole } from '#shared/constants/project'
 import type { CardLink, CreateLink } from '#shared/contracts/card'
 import { cardCategory } from './card-status'
 
@@ -51,12 +53,14 @@ type Query = Pick<Database, 'select'>
 /** An API token's projects; a session leaves both open. A link's other end must be readable to show and writable to change. */
 export type LinkScope = { read?: string[], write?: string[] }
 
-async function endpoint(db: Query, actorId: string, key: string) {
+async function endpoint(db: Query, actorId: string, key: string, minimum: ProjectMemberRole = 'viewer') {
+  const prefix = key.split('-')[0]!
+  if (!await requireProjectRole(db, actorId, { prefix }, minimum)) throw new LinkError(404, 'Card not found')
   const [found] = await db.select({
     id: card.id, title: card.title, projectId: project.id, projectName: project.name,
     archivedAt: card.archivedAt
   }).from(card).innerJoin(project, eq(project.id, card.projectId))
-    .where(and(eq(project.ownerId, actorId), eq(project.prefix, key.split('-')[0]!),
+    .where(and(eq(project.prefix, prefix),
       eq(card.number, Number(key.split('-')[1])), ne(card.type, 'epic')))
   if (!found) throw new LinkError(404, 'Card not found')
   return { ...found, key }
@@ -92,11 +96,11 @@ export async function listLinks(db: Query, actorId: string, key: string, scope?:
 
 export async function changeLink(db: Pick<Database, 'transaction'>, actorId: string, key: string, input: CreateLink | { remove: string }, scope: LinkScope = {}) {
   return db.transaction(async (tx) => {
-    const { projectId } = await endpoint(tx, actorId, key)
+    const { projectId } = await endpoint(tx, actorId, key, 'member')
     const peer = 'remove' in input
-      ? (await linksFor(tx, await endpoint(tx, actorId, key), scope)).find(item => item.id === input.remove)?.key
+      ? (await linksFor(tx, await endpoint(tx, actorId, key, 'member'), scope)).find(item => item.id === input.remove)?.key
       : input.target
-    const peerProjectId = peer ? (await endpoint(tx, actorId, peer).catch(() => null))?.projectId : undefined
+    const peerProjectId = peer ? (await endpoint(tx, actorId, peer, 'member').catch(() => null))?.projectId : undefined
     // Cycles can run through any of the owner's projects, so blocking-graph changes take one lock per owner first.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'card-links:' + actorId}))`)
     // Then both project locks, in id order so two links between the same projects cannot deadlock. The target's lock
@@ -105,7 +109,7 @@ export async function changeLink(db: Pick<Database, 'transaction'>, actorId: str
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${id}))`)
     }
     await assertProjectNotArchived(tx, projectId)
-    const current = await endpoint(tx, actorId, key)
+    const current = await endpoint(tx, actorId, key, 'member')
     if (current.archivedAt) throw new LinkError(409, 'Card is archived')
     let other
     let relationship: CardLink['relationship']
@@ -114,14 +118,14 @@ export async function changeLink(db: Pick<Database, 'transaction'>, actorId: str
     if ('remove' in input) {
       const link = (await linksFor(tx, current, scope)).find(item => item.id === input.remove)
       if (!link) throw new LinkError(404, 'Link not found')
-      other = await endpoint(tx, actorId, link.key)
+      other = await endpoint(tx, actorId, link.key, 'member')
       if (scope.write && !scope.write.includes(other.projectId)) throw new LinkError(404, 'Link not found')
       id = link.id
       relationship = link.relationship
       inverse = reverse[relationship]
       await tx.delete(cardLink).where(eq(cardLink.id, id))
     } else {
-      other = await endpoint(tx, actorId, input.target)
+      other = await endpoint(tx, actorId, input.target, 'member')
       if (scope.write && !scope.write.includes(other.projectId)) throw new LinkError(404, 'Card not found')
       if (other.id === current.id) throw new LinkError(422, 'Cannot link a card to itself')
       if (other.archivedAt) throw new LinkError(409, 'Card is archived')

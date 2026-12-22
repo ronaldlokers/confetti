@@ -2,6 +2,7 @@ import { and, eq, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { project } from '#server/database/schema/project'
+import { isProjectMember } from '#server/services/projects/project-access'
 import { PROJECT_OVERVIEW_RECENT, PROJECT_OVERVIEW_WEEKS, type ProjectOverviewResponse } from '#shared/contracts/project-overview'
 import { statusEvents } from './status-events'
 import { resolveTimeZone } from '../../../app/utils/format-date'
@@ -25,7 +26,7 @@ export async function getProjectOverview(
   const [owned] = await database
     .select({ prefix: project.prefix })
     .from(project)
-    .where(and(eq(project.id, projectId), eq(project.ownerId, ownerId)))
+    .where(and(eq(project.id, projectId), isProjectMember(ownerId)))
     .limit(1)
 
   if (!owned) return undefined

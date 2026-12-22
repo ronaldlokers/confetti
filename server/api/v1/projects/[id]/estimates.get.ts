@@ -4,6 +4,7 @@ import { defineEventHandler, getRouterParam } from 'nuxt/server'
 import { useDatabase } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
+import { isProjectMember } from '#server/services/projects/project-access'
 import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
 import { projectResponseSchema } from '#shared/contracts/project'
@@ -20,7 +21,7 @@ export default defineEventHandler(async (event) => {
     unestimated: sql`count(${card.id}) - count(${card.estimate})`.mapWith(Number)
   }).from(project)
     .leftJoin(card, and(eq(card.projectId, project.id), eq(card.type, 'issue'), isNull(card.archivedAt)))
-    .where(and(eq(project.id, id.data), eq(project.ownerId, user.id)))
+    .where(and(eq(project.id, id.data), isProjectMember(user.id)))
     .groupBy(project.id, card.backlogSection)
 
   if (!rows.length) throw apiError(404, 'Project not found')

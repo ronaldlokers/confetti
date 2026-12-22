@@ -15,6 +15,7 @@ import { project } from '#server/database/schema/project'
 import { listBoardCards } from './list-board-cards'
 import { createCustomField, updateCustomField } from '#server/services/projects/custom-fields'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { statusIdOf } from '~~/test/helpers/status'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
@@ -47,6 +48,7 @@ async function withBoard(
       const ownerId = randomUUID()
       await transaction.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
       const [created] = await transaction.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' }).returning()
+      await syncProjectOwners(transaction)
       await createDefaultSections(transaction, created!.id)
       const projectId = created!.id
       const statusIds = { todo: await statusIdOf(transaction, projectId, 'todo'), in_progress: await statusIdOf(transaction, projectId, 'in_progress'), done: await statusIdOf(transaction, projectId, 'done') }

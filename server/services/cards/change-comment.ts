@@ -35,7 +35,7 @@ export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
  * administrator. Cards are hard-deleted with their comments, so a deleted card's comment is not found.
  */
 export async function lockComment(transaction: Transaction, actorId: string, key: string, commentId: string) {
-  const owned = await findOwnedCard(transaction, actorId, key)
+  const owned = await findOwnedCard(transaction, actorId, key, 'member')
   if (!owned) throw new CommentNotFoundError()
   assertNotArchived(owned)
   await assertProjectNotArchived(transaction, owned.projectId)
