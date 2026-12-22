@@ -275,4 +275,42 @@ describe('custom field values on an issue', async () => {
     expect(await page.getByRole('checkbox', { name: 'Remote' }).isChecked()).toBe(true)
     expect(await page.getByRole('link', { name: 'Manage fields' }).count()).toBe(0)
   })
+
+  test('the timeline shows setting, changing and clearing a value from the UI and the API, and archival', { timeout: 90_000 }, async () => {
+    const { page, projectId, key, visit } = await seed([{ name: 'Offer', type: 'currency', currency: 'EUR' }])
+    await visit()
+    const lines = () => page.locator('[data-activity-text]').allInnerTexts()
+    const offer = page.getByRole('textbox', { name: 'Offer in EUR', exact: true })
+    await page.getByRole('button', { name: 'Set Offer' }).click()
+    await offer.fill('55000')
+    await offer.press('Enter')
+    // Without a reload: the timeline follows the edit.
+    await expect.poll(lines).toContain('Project Owner set Offer to €55,000')
+
+    const patch = (value: unknown) => page.context().request.fetch(new URL(`/api/v1/cards/${key}`, page.url()).href, {
+      method: 'PATCH', data: { customFields: { [fieldId]: value } }
+    })
+    const [field] = await database.select({ id: customField.id }).from(customField).where(eq(customField.projectId, projectId))
+    const fieldId = field!.id
+    expect((await patch('62000')).status()).toBe(200)
+    expect((await patch('62000.00')).status()).toBe(200)
+    expect((await patch('1.234')).status()).toBe(422)
+    await reloadPage(page)
+    await expect.poll(lines).toContain('Project Owner changed Offer from €55,000 to €62,000')
+
+    await page.getByRole('button', { name: 'Offer: €62,000' }).click()
+    await offer.fill('')
+    await offer.press('Enter')
+    await expect.poll(lines).toContain('Project Owner cleared Offer, was €62,000')
+    // The unchanged and the failed API writes left nothing.
+    expect((await lines()).filter(line => line.includes('Offer'))).toEqual([
+      'Project Owner cleared Offer, was €62,000',
+      'Project Owner changed Offer from €55,000 to €62,000',
+      'Project Owner set Offer to €55,000'
+    ])
+
+    await database.update(customField).set({ archivedAt: new Date() }).where(eq(customField.id, fieldId))
+    await reloadPage(page)
+    await expect.poll(lines).toContain('Project Owner cleared Offer (archived), was €62,000')
+  })
 })

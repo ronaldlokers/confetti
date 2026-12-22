@@ -1021,6 +1021,10 @@
       "taskStatusMoved": "moved task {task} from {fromStatus} to {toStatus}",
       "taskStatusSet": "set the status of task {task} to {toStatus}",
       "taskReordered": "reordered task {task}",
+      "customFieldSet": "set {field} to {toValue}",
+      "customFieldChanged": "changed {field} from {fromValue} to {toValue}",
+      "customFieldCleared": "cleared {field}, was {fromValue}",
+      "deletedOption": "a deleted option",
       "generic": "made a change to {subject}"
     },
     "labels": {
