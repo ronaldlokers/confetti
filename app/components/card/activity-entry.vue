@@ -27,10 +27,23 @@ onMounted(() => {
 
 const statuses = ['fromStatus', 'toStatus'] as const
 
+function customFieldText(value: string, type: string, currency?: string) {
+  if (type === 'currency' && currency) return formatCurrency(value, locale.value, currency)
+  if (type === 'date') return formatDate(value, locale.value, 'UTC')
+  if (type === 'checkbox') return t(value === 'true' ? 'cards.customFields.yes' : 'cards.customFields.no')
+  if (type === 'single_select' && !value) return t('cards.activity.deletedOption')
+  return value
+}
+
 // Status names render as pills in the template; everything else is translated to plain text here.
 const plain = computed(() => {
-  const { fromStatus: _from, toStatus: _to, fromStatusName: _fromName, toStatusName: _toName, ...rest } = props.params
+  const { fromStatus: _from, toStatus: _to, fromStatusName: _fromName, toStatusName: _toName, valueType, currency, fieldArchived, ...rest } = props.params
   const named: Record<string, string | number | undefined> = { ...rest, count: props.count ?? 1 }
+  if (fieldArchived) named.field = `${props.params.field} (${t('cards.labels.archived')})`
+  for (const key of ['fromValue', 'toValue']) {
+    const value = props.params[key]
+    if (typeof value === 'string') named[key] = customFieldText(value, String(valueType), currency as string | undefined)
+  }
   for (const key of ['fromKind', 'toKind']) {
     if (props.params[key]) named[key] = t(`cards.kind.${props.params[key]}`)
   }
@@ -105,6 +118,10 @@ const badgeTone = {
             v-else-if="name === 'otherKey' && linkedCard"
             :card="linkedCard"
           />
+          <b
+            v-else-if="name === 'field'"
+            class="font-semibold text-highlighted"
+          >{{ plain.field }}</b>
           <template v-else-if="name === 'otherKey'">
             {{ plain.otherKey }} {{ plain.title }}
           </template>

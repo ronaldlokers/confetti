@@ -16,6 +16,7 @@ import { createCustomField, updateCustomField } from '../projects/custom-fields'
 import { createDefaultSections } from '../projects/sections'
 import { CustomFieldValueError } from './card-custom-fields'
 import { getCard } from './get-card'
+import { listCardEvents } from './list-card-events'
 import { InvalidCustomFieldsError, updateCard } from './update-card'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
@@ -203,5 +204,37 @@ test('leaves tasks and epics without custom fields', async () => {
     }
     expect((await getCard(transaction, key, ownerId))!.customFields).toEqual([])
     expect(await valueEvents(transaction, projectId)).toEqual([])
+  })
+})
+
+test('lists value changes in the timeline with the field and option names they have now', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId, key, fields } = await seed(transaction)
+    const [applied, interview] = fields.stage.options
+    await updateCard(transaction, ownerId, key, { customFields: { [fields.offer.id]: '55000', [fields.stage.id]: applied!.id, [fields.remote.id]: false } })
+    await updateCard(transaction, ownerId, key, { customFields: { [fields.offer.id]: '62000', [fields.stage.id]: interview!.id, [fields.remote.id]: true } })
+    await updateCard(transaction, ownerId, key, { customFields: { [fields.offer.id]: null } })
+    // An unchanged write adds nothing.
+    await updateCard(transaction, ownerId, key, { customFields: { [fields.remote.id]: true } })
+
+    await updateCustomField(transaction as never, ownerId, projectId, fields.stage.id, { name: 'Phase', options: [{ ...interview!, name: 'Talks' }] })
+    await updateCustomField(transaction as never, ownerId, projectId, fields.offer.id, { archived: true })
+
+    const events = (await listCardEvents(transaction, key, ownerId))!.filter(event => event.type === 'card.custom_field.changed')
+    const offer = { name: 'Offer', type: 'currency', currency: 'EUR', archived: true }
+    const stage = { name: 'Phase', type: 'single_select', currency: null, archived: false }
+    const remote = { name: 'Remote', type: 'checkbox', currency: null, archived: false }
+    // Newest first; within one write the order is not fixed, so compare as sets per write.
+    expect(events.map(event => event.payload)).toEqual(expect.arrayContaining([
+      { key, fieldId: fields.offer.id, field: offer, previous: '62000.00', value: null, options: {} },
+      { key, fieldId: fields.offer.id, field: offer, previous: '55000.00', value: '62000.00', options: {} },
+      { key, fieldId: fields.offer.id, field: offer, previous: null, value: '55000.00', options: {} },
+      { key, fieldId: fields.stage.id, field: stage, previous: applied!.id, value: interview!.id, options: { [interview!.id]: 'Talks' } },
+      { key, fieldId: fields.stage.id, field: stage, previous: null, value: applied!.id, options: {} },
+      { key, fieldId: fields.remote.id, field: remote, previous: false, value: true, options: {} },
+      { key, fieldId: fields.remote.id, field: remote, previous: null, value: false, options: {} }
+    ]))
+    expect(events).toHaveLength(7)
+    expect(events[0]!.payload).toMatchObject({ fieldId: fields.offer.id, value: null })
   })
 })

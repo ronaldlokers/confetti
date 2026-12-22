@@ -1,6 +1,9 @@
 import { z } from 'zod'
 
+import { CUSTOM_FIELD_TYPES } from '../constants/project'
 import { cardResponseSchema, relationshipSchema } from './card'
+
+const customFieldValueSchema = z.union([z.string(), z.number(), z.boolean()]).nullable()
 
 const eventFields = {
   id: z.uuid(),
@@ -68,6 +71,18 @@ export const cardTimelineEventSchema = z.discriminatedUnion('type', [
       previous: subtaskChangesSchema.optional(),
       previousPosition: z.int().positive().optional(),
       position: z.int().positive().optional()
+    })
+  }),
+  z.object({
+    ...eventFields,
+    type: z.literal('card.custom_field.changed'),
+    // The field as it is now (name, type, archived), and the current names of the options the values point at.
+    payload: cardResponseSchema.pick({ key: true }).extend({
+      fieldId: z.uuid(),
+      field: z.object({ name: z.string(), type: z.enum(CUSTOM_FIELD_TYPES), currency: z.string().nullable(), archived: z.boolean() }),
+      previous: customFieldValueSchema,
+      value: customFieldValueSchema,
+      options: z.record(z.string(), z.string())
     })
   }),
   z.object({

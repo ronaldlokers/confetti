@@ -193,4 +193,32 @@ describe('buildActivity', () => {
       update({ description: 'x' })
     ).map(entry => entry.tone)).toEqual(['progress', 'done', 'neutral', 'neutral', 'done', 'neutral'])
   })
+
+  test('describes set, changed and cleared custom field values with their field', () => {
+    const fieldId = '8f8e7f0e-0000-4000-8000-0000000000f1'
+    const field = (type: string, extra: object = {}) => ({ name: 'Offer', type, currency: null, archived: false, ...extra })
+    const changed = (type: string, previous: unknown, value: unknown, extra: object = {}, options = {}) =>
+      event('card.custom_field.changed', { key: 'CF-1', fieldId, field: field(type, extra), previous, value, options })
+    expect(lines(feed(
+      changed('currency', null, '55000.00', { currency: 'EUR' }),
+      changed('currency', '55000.00', '62000.00', { currency: 'EUR', archived: true }),
+      changed('checkbox', true, null)
+    ))).toEqual([
+      { key: 'customFieldSet', params: { subject: 'issue', field: 'Offer', fieldArchived: undefined, valueType: 'currency', currency: 'EUR', fromValue: undefined, toValue: '55000.00' }, count: undefined },
+      { key: 'customFieldChanged', params: { subject: 'issue', field: 'Offer', fieldArchived: 'true', valueType: 'currency', currency: 'EUR', fromValue: '55000.00', toValue: '62000.00' }, count: undefined },
+      { key: 'customFieldCleared', params: { subject: 'issue', field: 'Offer', fieldArchived: undefined, valueType: 'checkbox', currency: undefined, fromValue: 'true', toValue: undefined }, count: undefined }
+    ])
+  })
+
+  test('names single-select options, and a deleted option as an empty value', () => {
+    const changed = event('card.custom_field.changed', {
+      key: 'CF-1',
+      fieldId: '8f8e7f0e-0000-4000-8000-0000000000f2',
+      field: { name: 'Stage', type: 'single_select', currency: null, archived: false },
+      previous: '8f8e7f0e-0000-4000-8000-0000000000a1',
+      value: '8f8e7f0e-0000-4000-8000-0000000000a2',
+      options: { '8f8e7f0e-0000-4000-8000-0000000000a2': 'Interview' }
+    })
+    expect(feed(changed)[0]).toMatchObject({ key: 'customFieldChanged', icon: 'i-tabler-pencil', params: { field: 'Stage', fromValue: '', toValue: 'Interview' } })
+  })
 })

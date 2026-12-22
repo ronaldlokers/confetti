@@ -1,12 +1,44 @@
-import { and, desc, eq, or, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
+import { customField, customFieldOption } from '#server/database/schema/custom-field'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { readableLinkEvents } from './card-links'
 import { cardTimelineEventSchema, type CardTimelineResponse } from '#shared/contracts/card-timeline'
+
+// Stored payloads are schema-checked when written; fieldId is a uuid.
+type CustomFieldPayload = Record<string, unknown>
+
+/**
+ * Adds the field's current name, type and archived state to custom field events, and the current names of the
+ * options their values point at. A deleted option has no name; a field that no longer exists leaves the event as it is.
+ */
+async function customFieldDescriber(database: Pick<Database, 'select'>, projectId: string, payloads: CustomFieldPayload[]) {
+  const fieldIds = [...new Set(payloads.map(payload => String(payload.fieldId)))]
+  if (!fieldIds.length) return (payload: CustomFieldPayload) => payload
+  const fields = new Map((await database
+    .select({ id: customField.id, name: customField.name, type: customField.type, currency: customField.currency, archived: sql<boolean>`${customField.archivedAt} is not null` })
+    .from(customField)
+    .where(and(eq(customField.projectId, projectId), inArray(customField.id, fieldIds)))
+  ).map(({ id, ...field }) => [id, field]))
+  const options = new Map((await database
+    .select({ id: customFieldOption.id, name: customFieldOption.name })
+    .from(customFieldOption)
+    .where(inArray(customFieldOption.fieldId, fieldIds))
+  ).map(option => [option.id, option.name]))
+
+  return (payload: CustomFieldPayload) => {
+    const field = fields.get(String(payload.fieldId))
+    if (!field) return payload
+    const named = field.type === 'single_select'
+      ? [payload.previous, payload.value].flatMap(id => typeof id === 'string' && options.has(id) ? [[id, options.get(id)!]] : [])
+      : []
+    return { ...payload, field, options: Object.fromEntries(named) }
+  }
+}
 
 export async function listCardEvents(database: Pick<Database, 'select'>, key: string, ownerId: string, readablePrefixes?: string[]): Promise<CardTimelineResponse | undefined> {
   const separator = key.lastIndexOf('-')
@@ -16,6 +48,7 @@ export async function listCardEvents(database: Pick<Database, 'select'>, key: st
   const rows = await database
     .select({
       cardId: card.id,
+      projectId: card.projectId,
       event: {
         id: domainEvent.id,
         aggregateId: domainEvent.aggregateId,
@@ -42,10 +75,12 @@ export async function listCardEvents(database: Pick<Database, 'select'>, key: st
     .orderBy(desc(domainEvent.occurredAt), desc(domainEvent.id))
 
   if (!rows.length) return undefined
+  const describe = await customFieldDescriber(database, rows[0]!.projectId, rows.flatMap(({ event }) => event?.type === 'card.custom_field.changed' ? [event.payload] : []))
 
   return rows.flatMap(({ cardId, event, actor }) => {
     if (!event || !actor) return []
-    const parsed = cardTimelineEventSchema.safeParse({ ...event, actor, occurredAt: event.occurredAt.toISOString() })
+    const described = event.type === 'card.custom_field.changed' ? describe(event.payload) : event.payload
+    const parsed = cardTimelineEventSchema.safeParse({ ...event, payload: described, actor, occurredAt: event.occurredAt.toISOString() })
     if (!parsed.success || parsed.data.type === 'card.subtask.changed') return []
     const entry = parsed.data
     if (event.aggregateId === cardId) return [entry]
