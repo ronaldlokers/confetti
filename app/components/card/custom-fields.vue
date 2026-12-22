@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import type { HTMLAttributes } from 'vue'
+
 import type { CardDetailResponse } from '#shared/contracts/card'
 import type { CustomFieldListResponse } from '#shared/contracts/custom-field'
 
-const props = defineProps<{ card: CardDetailResponse, readOnly: boolean, projectArchived: boolean }>()
+const props = defineProps<{ card: CardDetailResponse, readOnly: boolean, projectArchived: boolean, listClass: HTMLAttributes['class'] }>()
+const headingId = useId()
 const projectId = computed(() => props.card.project.id)
 // Client only: the panel opens over the backlog, so an SSR payload would mismatch on hydration.
 const { data } = useLazyFetch<CustomFieldListResponse>(() => `/api/v1/projects/${projectId.value}/custom-fields`, { server: false })
@@ -12,13 +15,17 @@ const values = computed(() => new Map((props.card.customFields ?? []).map(item =
 </script>
 
 <template>
-  <div
+  <section
     v-if="fields.length"
-    class="contents"
+    :aria-labelledby="headingId"
+    class="flex flex-col gap-y-2.5 md:gap-y-0"
     data-card-custom-fields
   >
-    <div class="col-span-full flex items-center justify-between border-t border-default pt-3.5 md:mt-0.5 md:mb-3">
-      <h2 class="text-[13px] font-semibold text-highlighted">
+    <div class="flex items-center justify-between border-t border-default pt-3.5 md:mt-0.5 md:mb-3">
+      <h2
+        :id="headingId"
+        class="text-[13px] font-semibold text-highlighted"
+      >
         {{ $t('cards.customFields.heading') }}
       </h2>
       <NuxtLink
@@ -29,13 +36,18 @@ const values = computed(() => new Map((props.card.customFields ?? []).map(item =
         {{ $t('cards.customFields.manage') }}
       </NuxtLink>
     </div>
-    <CardCustomField
-      v-for="field in fields"
-      :key="field.id"
-      :card-key="card.key"
-      :field="field"
-      :value="values.get(field.id)"
-      :read-only="readOnly"
-    />
-  </div>
+    <dl
+      :class="listClass"
+      :aria-labelledby="headingId"
+    >
+      <CardCustomField
+        v-for="field in fields"
+        :key="field.id"
+        :card-key="card.key"
+        :field="field"
+        :value="values.get(field.id)"
+        :read-only="readOnly"
+      />
+    </dl>
+  </section>
 </template>

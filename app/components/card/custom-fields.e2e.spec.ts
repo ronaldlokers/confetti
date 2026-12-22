@@ -84,6 +84,11 @@ describe('custom field values on an issue', async () => {
     expect(await block.locator('dt').allInnerTexts()).toEqual(['Location', 'Hours', 'Posting'])
     expect(await page.getByText('Secret').count()).toBe(0)
     expect(await page.getByRole('link', { name: 'Manage fields' }).getAttribute('href')).toBe(`/projects/${projectId}/settings?tab=fields`)
+    // Valid HTML: a description list holds only dt and dd, or divs that hold only dt and dd.
+    const strays = await page.locator('[data-card-fields]').evaluate(root => [...root.querySelectorAll('dl > *, dl > div > *')]
+      .filter(child => !['DT', 'DD'].includes(child.tagName) && !(child.tagName === 'DIV' && child.parentElement!.tagName === 'DL'))
+      .map(child => child.tagName))
+    expect(strays).toEqual([])
   })
 
   test('saves and clears text and number values, zero included, across reload', { timeout: 90_000 }, async () => {
