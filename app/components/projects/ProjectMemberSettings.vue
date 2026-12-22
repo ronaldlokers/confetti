@@ -27,15 +27,16 @@ const menuUi = {
 }
 // The closed controls are the mockup's flat buttons: surface fill, thin border, 13px medium text.
 const buttonUi = {
-  base: 'rounded-lg border border-default bg-elevated px-3 text-[13px] font-medium text-default ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+  base: 'rounded-lg border border-default bg-elevated px-3 text-[13px] font-medium text-default ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary data-[state=open]:border-primary data-[state=open]:shadow-[0_0_0_3px_var(--cf-tint)]',
   trailingIcon: 'size-3 text-default'
 }
 const roleUi = {
   ...menuUi,
   ...buttonUi,
   content: `${menuUi.content} w-70 min-w-70`,
-  item: `${menuUi.item} items-start gap-2`,
-  itemTrailing: 'order-first mt-0.5 w-3.5',
+  item: `${menuUi.item} items-start gap-2.5`,
+  itemTrailing: 'order-first mt-0.5 flex size-3.5 flex-none items-center justify-center',
+  itemTrailingIcon: 'size-3.5 text-primary',
   itemDescription: `${menuUi.itemDescription} whitespace-normal overflow-visible text-clip`
 }
 const peopleUi = {
