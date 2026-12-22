@@ -462,6 +462,12 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
             />
           </dd>
         </template>
+        <CardCustomFields
+          v-if="currentCard.type === 'issue'"
+          :card="currentCard"
+          :read-only="archived"
+          :project-archived="projectArchived"
+        />
         <template v-if="currentCard.type !== 'epic'">
           <dt class="text-dimmed">
             <template v-if="panel">

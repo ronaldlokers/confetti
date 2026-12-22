@@ -13,6 +13,7 @@ import type {
 } from '#shared/contracts/card'
 import type { ProjectMode, SectionType } from '#shared/constants/project'
 import type { ProjectStatusResponse } from '#shared/contracts/status'
+import type { CustomFieldResponse } from '#shared/contracts/custom-field'
 import type { SectionListResponse, SectionResponse, StartSprintInput } from '#shared/contracts/section'
 
 export type ProjectStoreError = {
@@ -964,6 +965,21 @@ export const useProjectStore = defineStore('project', () => {
     }
   }
 
+  /** Sets or clears (null) one custom field of an issue, and the cached card detail follows. */
+  async function updateCardCustomField(key: string, field: CustomFieldResponse, value: string | number | boolean | null) {
+    await apiFetch<CardResponse>(`/api/v1/cards/${encodeURIComponent(key)}`, {
+      method: 'PATCH',
+      body: { customFields: { [field.id]: value } }
+    })
+    const detail = details.value[key]
+    if (detail) {
+      const others = (detail.customFields ?? []).filter(item => item.id !== field.id)
+      const { id, name, type, currency } = field
+      details.value = { ...details.value, [key]: { ...detail, customFields: value === null ? others : [...others, { id, name, type, currency, archived: false, value }] } }
+    }
+    activityVersion.value++
+  }
+
   function cardByKey(key: string) {
     return cards.value.find(card => card.key === key)
   }
@@ -1017,6 +1033,7 @@ export const useProjectStore = defineStore('project', () => {
     loadCard,
     createCard,
     updateCard,
+    updateCardCustomField,
     assignEpic,
     setCardLabel,
     moveCard,
