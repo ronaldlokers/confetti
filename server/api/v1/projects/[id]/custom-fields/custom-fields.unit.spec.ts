@@ -23,7 +23,7 @@ const projectId = '1a8c4cb2-bcaa-45e9-930b-81a46cc86319'
 const fieldId = '6f1d0a52-7a3e-4b0e-9d43-2f5bb0e6f0a1'
 const database = {}
 const authenticatedUser = { id: 'user-id' }
-const offer = { id: fieldId, name: 'Offer', type: 'currency' as const, currency: 'EUR', archived: false, options: [] }
+const offer = { id: fieldId, name: 'Offer', type: 'currency' as const, currency: 'EUR', archived: false, showOnCard: false, options: [] }
 
 function createEvent(method: string, { body, id = projectId, field, query = '' }: { body?: unknown, id?: string, field?: string, query?: string } = {}) {
   const path = `http://localhost/api/v1/projects/${id}/custom-fields${field ? `/${field}` : ''}${query}`

@@ -66,7 +66,7 @@ test('creates each kind of field at the end of the order, lists them back and wr
     const offer = await createCustomField(transaction as never, ownerId, projectId, { name: 'Offer', type: 'currency', currency: 'EUR' })
     const stage = await createCustomField(transaction as never, ownerId, projectId, { name: 'Stage', type: 'single_select', options: [{ name: 'Applied' }, { name: 'Interview' }] })
 
-    expect(notes).toEqual({ id: expect.any(String), name: 'Notes', type: 'text', currency: null, archived: false, options: [] })
+    expect(notes).toEqual({ id: expect.any(String), name: 'Notes', type: 'text', currency: null, archived: false, showOnCard: false, options: [] })
     expect(offer).toMatchObject({ type: 'currency', currency: 'EUR', options: [] })
     expect(stage!.options.map(option => option.name)).toEqual(['Applied', 'Interview'])
     expect(await listCustomFields(transaction, projectId, ownerId)).toEqual([notes, offer, stage])
@@ -237,6 +237,38 @@ test('archives a field out of the active list but keeps it and its options, and 
       { type: 'custom_field.updated', aggregateId: stage!.id, payload: { name: 'Phase', changes: { name: 'Phase' }, previous: { name: 'Stage' } } },
       { type: 'custom_field.restored', aggregateId: stage!.id, payload: { name: 'Phase' } }
     ])
+  })
+})
+
+test('shows at most four active fields on cards, never an archived one, and archiving takes a field off cards', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId } = await seed(transaction)
+    const fields = []
+    for (const name of ['Stage', 'Follow-up', 'Offer', 'Remote', 'Salary']) {
+      fields.push((await createCustomField(transaction as never, ownerId, projectId, { name, type: 'text' }))!)
+    }
+    const [stage, followUp, offer, remote, salary] = fields as [typeof fields[0], typeof fields[0], typeof fields[0], typeof fields[0], typeof fields[0]]
+    expect(stage.showOnCard).toBe(false)
+
+    for (const field of [stage, followUp, offer, remote]) {
+      expect(await updateCustomField(transaction as never, ownerId, projectId, field.id, { showOnCard: true })).toEqual({ ...field, showOnCard: true })
+    }
+    await expect(updateCustomField(transaction as never, ownerId, projectId, salary.id, { showOnCard: true })).rejects.toBeInstanceOf(CustomFieldInputError)
+    // Turning on a field that is already on does not count it twice.
+    await updateCustomField(transaction as never, ownerId, projectId, stage.id, { showOnCard: true })
+
+    // Archiving takes Stage off cards, which makes room for Salary; an archived field cannot go back on.
+    expect(await updateCustomField(transaction as never, ownerId, projectId, stage.id, { archived: true })).toEqual({ ...stage, archived: true, showOnCard: false })
+    await expect(updateCustomField(transaction as never, ownerId, projectId, stage.id, { showOnCard: true })).rejects.toBeInstanceOf(CustomFieldInputError)
+    await updateCustomField(transaction as never, ownerId, projectId, salary.id, { showOnCard: true })
+    // Restored, Stage comes back off cards, so the limit holds.
+    expect((await updateCustomField(transaction as never, ownerId, projectId, stage.id, { archived: false }))!.showOnCard).toBe(false)
+    await updateCustomField(transaction as never, ownerId, projectId, offer.id, { showOnCard: false })
+
+    expect((await listCustomFields(transaction, projectId, ownerId))!.filter(field => field.showOnCard).map(field => field.name)).toEqual(['Follow-up', 'Remote', 'Salary'])
+    const updates = (await events(transaction, projectId)).filter(event => event.type === 'custom_field.updated')
+    expect(updates).toHaveLength(6)
+    expect(updates.at(-1)).toEqual({ type: 'custom_field.updated', aggregateId: offer.id, payload: { name: 'Offer', changes: { showOnCard: false }, previous: { showOnCard: true } } })
   })
 })
 

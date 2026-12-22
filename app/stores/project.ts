@@ -978,6 +978,19 @@ export const useProjectStore = defineStore('project', () => {
       details.value = { ...details.value, [key]: { ...detail, customFields: value === null ? others : [...others, { id, name, type, currency, archived: false, value }] } }
     }
     activityVersion.value++
+    if (field.showOnCard && boardCards.value.some(item => item.key === key)) void refreshBoardFields()
+  }
+
+  /** Reloads only the board cards' field values (they follow the project's field order), leaving moves in flight alone. */
+  async function refreshBoardFields() {
+    const current = projectId.value
+    if (!current || !boardLoaded.value) return
+    const summaries = await apiFetch<CardSummaryResponse[]>(`/api/v1/projects/${current}/board/cards`, {
+      query: boardDone.value === 'all' ? { done: 'all' } : undefined
+    }).catch(() => undefined)
+    if (!summaries || projectId.value !== current) return
+    const fresh = new Map(summaries.map(item => [item.id, item.customFields]))
+    boardCards.value = boardCards.value.map(item => fresh.has(item.id) ? { ...item, customFields: fresh.get(item.id) } : item)
   }
 
   function cardByKey(key: string) {

@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
+import { listBoardCardFields } from './card-custom-fields'
 import { blockers } from './card-links'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
@@ -60,8 +61,11 @@ export async function listBoardCards(
     // Done: most recently completed first (cards without a date last); the other columns keep their rank.
     .orderBy(sql`${completedAt} desc nulls last`, asc(card.rank))
 
+  const fields = await listBoardCardFields(database, projectId, cards.map(item => item.id))
+
   return cards.map(({ epic, completedAt: _completedAt, ...card }) => ({
     ...card,
+    customFields: fields.get(card.id) ?? [],
     key: `${ownedProject.prefix}-${card.number}`,
     epic: epic ? { key: `${ownedProject.prefix}-${epic.number}`, title: epic.title } : null
   }))

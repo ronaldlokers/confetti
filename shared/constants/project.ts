@@ -30,3 +30,5 @@ export const CURRENCY_CODE_REGEX = /^[A-Z]{3}$/
 // Per project (active fields) and per single-select field.
 export const CUSTOM_FIELD_MAX_FIELDS = 50
 export const CUSTOM_FIELD_MAX_OPTIONS = 50
+// Active fields per project that show on board cards.
+export const CUSTOM_FIELD_MAX_ON_CARD = 4

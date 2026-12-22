@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto'
 
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { cardCustomFieldValue } from '#server/database/schema/card-custom-field-value'
 import { customField, customFieldOption } from '#server/database/schema/custom-field'
 import { domainEvent } from '#server/database/schema/domain-event'
 import type { CustomFieldType } from '#shared/constants/project'
-import { customFieldValueSchemas } from '#shared/contracts/custom-field'
+import { type BoardCardField, customFieldValueSchemas } from '#shared/contracts/custom-field'
 import { cardCustomFieldChangedEventSchema } from '#shared/events/card'
 
 type Value = string | number | boolean
@@ -58,6 +58,47 @@ export async function listCardCustomFields(database: Pick<Database, 'select'>, c
     // Numeric comes back as a string: a number field returns a number, a currency amount keeps its decimals.
     return { ...field, value: field.type === 'number' ? Number(stored) : stored as Value }
   })
+}
+
+/**
+ * The values board cards show, by card id: active fields shown on cards, in project field order. A single select
+ * gives its option's name; unchecked checkboxes are left out.
+ */
+export async function listBoardCardFields(database: Pick<Database, 'select'>, projectId: string, cardIds: string[]) {
+  const byCard = new Map<string, BoardCardField[]>()
+  if (cardIds.length === 0) return byCard
+
+  const rows = await database
+    .select({
+      cardId: cardCustomFieldValue.cardId,
+      id: customField.id,
+      name: customField.name,
+      type: customField.type,
+      currency: customField.currency,
+      textValue: cardCustomFieldValue.textValue,
+      numberValue: cardCustomFieldValue.numberValue,
+      dateValue: cardCustomFieldValue.dateValue,
+      booleanValue: cardCustomFieldValue.booleanValue,
+      optionName: customFieldOption.name
+    })
+    .from(cardCustomFieldValue)
+    .innerJoin(customField, eq(cardCustomFieldValue.fieldId, customField.id))
+    .leftJoin(customFieldOption, eq(cardCustomFieldValue.optionId, customFieldOption.id))
+    .where(and(
+      eq(cardCustomFieldValue.projectId, projectId),
+      inArray(cardCustomFieldValue.cardId, cardIds),
+      isNull(customField.archivedAt),
+      eq(customField.showOnCard, true),
+      sql`${cardCustomFieldValue.booleanValue} is not false`
+    ))
+    .orderBy(asc(customField.position), asc(customField.id))
+
+  for (const { cardId, textValue, numberValue, dateValue, booleanValue, optionName, ...field } of rows) {
+    const stored = { textValue, numberValue, dateValue, booleanValue, optionId: optionName }[valueColumns[field.type]]!
+    const value = field.type === 'number' ? Number(stored) : stored as Value
+    byCard.set(cardId, [...byCard.get(cardId) ?? [], { ...field, value }])
+  }
+  return byCard
 }
 
 /** The amount with the currency's decimals (EUR 4250.5 becomes 4250.50), or an error when it has more. */

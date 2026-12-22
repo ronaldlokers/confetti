@@ -217,6 +217,48 @@ describe('managing custom fields in project settings', { timeout: 120_000 }, asy
     expect(await names(page)).toEqual(['Stage', 'Remote', 'Offer', 'Referral'])
   })
 
+  test('turns fields on for board cards up to four, and archiving turns one off', async () => {
+    const { page, projectId } = await seed()
+    await database.insert(customField).values([
+      { projectId, name: 'Follow-up', type: 'date', position: 5 },
+      { projectId, name: 'Website', type: 'url', position: 6 }
+    ])
+    await reloadPage(page)
+    const toggle = (name: string) => page.getByRole('switch', { name: `Show ${name} on board cards` })
+    const hint = page.locator('[data-fields-on-cards]')
+    const shown = async () => (await database.select({ name: customField.name }).from(customField)
+      .where(and(eq(customField.projectId, projectId), eq(customField.showOnCard, true))).orderBy(asc(customField.position))).map(item => item.name)
+    expect(await hint.textContent()).toContain('No fields show on board cards. Turn on On cards for up to 4 fields.')
+
+    for (const [index, name] of ['Stage', 'Offer', 'Remote'].entries()) {
+      await expect.poll(() => toggle(name).isEnabled()).toBe(true)
+      await toggle(name).click()
+      await expect.poll(() => hint.textContent()).toContain(`${index + 1} of 4 fields show on board cards. Empty values are left out.`)
+    }
+    await expect.poll(() => toggle('Follow-up').isEnabled()).toBe(true)
+    await toggle('Follow-up').click()
+    await expect.poll(() => hint.textContent()).toContain('4 of 4 fields show on board cards. Turn one off to choose another.')
+    expect(await toggle('Website').isDisabled()).toBe(true)
+    expect(await toggle('Stage').getAttribute('aria-checked')).toBe('true')
+    expect(await shown()).toEqual(['Stage', 'Offer', 'Remote', 'Follow-up'])
+
+    // Archiving Offer takes it off cards, so Website can go on; restored, Offer stays off.
+    await page.getByRole('button', { name: 'Archive Offer' }).click()
+    await expect.poll(() => toggle('Website').isEnabled()).toBe(true)
+    await toggle('Website').click()
+    await expect.poll(() => shown()).toEqual(['Stage', 'Remote', 'Follow-up', 'Website'])
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect.poll(() => names(page)).toEqual(['Stage', 'Remote', 'Follow-up', 'Website', 'Offer'])
+    expect(await toggle('Offer').getAttribute('aria-checked')).toBe('false')
+    expect(await toggle('Offer').isDisabled()).toBe(true)
+
+    await toggle('Stage').click()
+    await expect.poll(() => shown()).toEqual(['Remote', 'Follow-up', 'Website'])
+    await reloadPage(page)
+    expect(await hint.textContent()).toContain('3 of 4 fields show on board cards.')
+    expect(await toggle('Stage').getAttribute('aria-checked')).toBe('false')
+  })
+
   test('on a phone, More actions moves a field and opens the editor as a sheet', async () => {
     const { page, projectId } = await seed({ width: 390 })
     expect(await page.getByRole('button', { name: 'Edit Stage' }).isVisible()).toBe(false)

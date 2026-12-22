@@ -239,6 +239,13 @@
       "when": 1797897160409,
       "tag": "0033_card_custom_field_values",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797904493385,
+      "tag": "0034_custom_field_show_on_card",
+      "breakpoints": true
     }
   ]
 }
