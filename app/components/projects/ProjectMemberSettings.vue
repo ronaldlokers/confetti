@@ -18,7 +18,13 @@ const roleItems = computed(() => PROJECT_MEMBER_ROLES.toReversed().map(value => 
   description: t(`projects.members.roleDescriptions.${value}`)
 })))
 // Role menus are wider than their button so each role's description reads in full.
-const roleUi = { content: 'w-70 min-w-70', itemLabel: 'font-semibold', itemDescription: 'text-xs text-muted whitespace-normal overflow-visible text-clip' }
+const roleUi = {
+  content: 'w-70 min-w-70',
+  item: 'items-start gap-2 px-2.5 py-2 data-highlighted:bg-elevated data-[state=checked]:bg-primary/10',
+  itemTrailing: 'order-first mt-0.5 w-3.5',
+  itemLabel: 'font-semibold',
+  itemDescription: 'text-xs text-muted whitespace-normal overflow-visible text-clip'
+}
 // The last Owner cannot leave, be removed or get a lower role.
 const protectedOwner = (member: MemberResponse) => member.role === 'owner' && owners.value <= 1
 
@@ -169,12 +175,20 @@ async function remove() {
           :placeholder="$t('projects.members.placeholder')"
           :aria-label="$t('projects.members.addPeople')"
           aria-describedby="member-add-hint"
+          :ui="{ item: 'items-center gap-2.5 px-2.5 py-2 data-highlighted:bg-elevated', itemLabel: 'font-semibold', itemDescription: 'text-xs text-muted' }"
           ignore-filter
           open-on-focus
           trailing-icon=""
           class="w-full"
           data-member-search
         >
+          <template #item-leading="{ item }">
+            <span
+              aria-hidden="true"
+              class="grid size-6.5 flex-none place-items-center rounded-full text-[11px] font-semibold text-white"
+              :style="{ background: avatarGradient(item.label) }"
+            >{{ initials(item.label) }}</span>
+          </template>
           <template #empty>
             <div
               v-if="searched && !searching"
