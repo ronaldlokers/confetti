@@ -17,22 +17,33 @@ const roleItems = computed(() => PROJECT_MEMBER_ROLES.toReversed().map(value => 
   label: t(`projects.members.roles.${value}`),
   description: t(`projects.members.roleDescriptions.${value}`)
 })))
-// Role menus are wider than their button so each role's description reads in full.
+// Menus follow the mockup: raised panel, tinted selected row, role menus wide enough for each description.
 const menuUi = {
-  content: 'rounded-[10px] border border-default bg-default p-1 shadow-lg ring-0',
-  item: 'rounded-md px-2.5 py-2 text-[13px] data-highlighted:bg-elevated data-[state=checked]:bg-primary/10',
+  content: 'rounded-[10px] border border-default bg-accented p-1 shadow-lg ring-0',
+  item: 'rounded-md px-2.5 py-2 text-[13px] data-highlighted:bg-elevated data-[state=checked]:bg-(--cf-tint)',
   itemLabel: 'font-semibold',
   itemDescription: 'text-xs text-muted',
   itemTrailingIcon: 'text-primary'
 }
+// The closed controls are the mockup's flat buttons: surface fill, thin border, 13px medium text.
+const buttonUi = {
+  base: 'rounded-lg border border-default bg-elevated px-3 text-[13px] font-medium text-default ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+  trailingIcon: 'size-3 text-default'
+}
 const roleUi = {
   ...menuUi,
+  ...buttonUi,
   content: `${menuUi.content} w-70 min-w-70`,
   item: `${menuUi.item} items-start gap-2`,
   itemTrailing: 'order-first mt-0.5 w-3.5',
   itemDescription: `${menuUi.itemDescription} whitespace-normal overflow-visible text-clip`
 }
-const peopleUi = { ...menuUi, content: `${menuUi.content} min-w-90`, item: `${menuUi.item} items-center gap-2.5` }
+const peopleUi = {
+  ...menuUi,
+  base: 'h-[38px] rounded-lg border border-default bg-default text-sm ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+  content: `${menuUi.content} min-w-90`,
+  item: `${menuUi.item} items-center gap-2.5`
+}
 // The last Owner cannot leave, be removed or get a lower role.
 const protectedOwner = (member: MemberResponse) => member.role === 'owner' && owners.value <= 1
 
@@ -165,7 +176,7 @@ async function remove() {
     <form
       v-if="isOwner"
       :aria-label="$t('projects.members.addPeople')"
-      class="flex flex-wrap items-end gap-3 rounded-xl border border-default bg-muted p-4"
+      class="flex flex-wrap items-end gap-3 rounded-xl border border-default bg-elevated p-4"
       data-member-add
       novalidate
       @submit.prevent="add"
@@ -184,6 +195,7 @@ async function remove() {
           :aria-label="$t('projects.members.addPeople')"
           aria-describedby="member-add-hint"
           :ui="peopleUi"
+          variant="none"
           ignore-filter
           open-on-focus
           trailing-icon=""
@@ -246,8 +258,9 @@ async function remove() {
         <USelect
           v-model="newRole"
           :items="roleItems"
-          :ui="roleUi"
-          class="w-36"
+          :ui="{ ...roleUi, base: `${roleUi.base} h-[38px]` }"
+          variant="none"
+          class="min-w-30"
           data-member-new-role
         />
       </UFormField>
@@ -272,7 +285,7 @@ async function remove() {
 
     <p
       v-else
-      class="flex items-start gap-2.5 rounded-xl border border-default bg-muted px-3.5 py-3 text-[13px] text-muted"
+      class="flex items-start gap-2.5 rounded-xl border border-default bg-elevated px-3.5 py-3 text-[13px] text-muted"
       data-member-note
     >
       <UIcon
@@ -284,7 +297,7 @@ async function remove() {
 
     <section
       aria-labelledby="members-heading"
-      class="rounded-xl border border-default bg-muted"
+      class="rounded-xl border border-default bg-elevated"
     >
       <h3
         id="members-heading"
@@ -327,8 +340,9 @@ async function remove() {
               :disabled="protectedOwner(member)"
               :aria-label="$t('projects.members.roleOf', { name: member.name })"
               :aria-describedby="protectedOwner(member) ? `last-owner-${member.userId}` : undefined"
-              :ui="roleUi"
-              class="w-36"
+              :ui="{ ...roleUi, base: `${roleUi.base} h-[34px]` }"
+              variant="none"
+              class="min-w-30"
               data-member-role
               @update:model-value="changeRole(member, $event as ProjectMemberRole)"
             />
