@@ -117,6 +117,15 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
                   {{ project.name }}
                   <span class="sr-only">{{ project.prefix }}</span>
                 </NuxtLink>
+                <UBadge
+                  v-if="project.role !== 'owner'"
+                  :label="$t(`projects.roles.${project.role}`)"
+                  color="neutral"
+                  variant="subtle"
+                  size="sm"
+                  class="w-fit"
+                  data-project-role
+                />
                 <span class="text-[13px] text-muted">
                   <template v-if="isEmpty(project)">{{ $t('projects.list.noCards') }}</template>
                   <template v-else>
@@ -125,7 +134,7 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
                 </span>
               </div>
               <UButton
-                v-if="isEmpty(project)"
+                v-if="isEmpty(project) && project.role !== 'viewer'"
                 :to="`/projects/${project.id}/backlog`"
                 icon="i-tabler-plus"
                 color="neutral"
@@ -136,7 +145,7 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
                 {{ $t('projects.list.createFirstCard') }}
               </UButton>
               <dl
-                v-else
+                v-else-if="!isEmpty(project)"
                 class="flex flex-wrap gap-7"
               >
                 <div class="flex flex-col">

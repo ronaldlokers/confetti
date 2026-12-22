@@ -6,7 +6,7 @@ import { useProjectStore } from '~/stores/project'
 import { BACKLOG_SORTS, filterBacklogSections, matchesBacklogSearch, sortBacklogSections } from '~/utils/backlog'
 import type { BacklogSort } from '~/utils/backlog'
 
-const archivedProject = useArchivedProject()
+const { canEdit } = useProjectAccess()
 const props = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ select: [cardKey: string] }>()
 const epicLink = useContextualCardLink()
@@ -384,7 +384,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
         <span :class="{ 'max-md:sr-only': sprintMode }">{{ $t('sprint.history') }}</span>
       </UButton>
       <ProjectsProjectSectionAdd
-        v-if="!archivedProject"
+        v-if="canEdit"
         :project-id="props.projectId"
       />
     </div>
@@ -485,7 +485,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
               v-if="!sprintMode || !isPinnedSection(section)"
               class="grid size-7 shrink-0 place-items-center rounded max-md:hidden"
               :class="isPinnedSection(section) ? 'text-transparent' : reorderLocked ? 'cursor-not-allowed opacity-40' : 'cursor-grab active:cursor-grabbing'"
-              :draggable="!archivedProject && !reorderLocked && !isPinnedSection(section)"
+              :draggable="canEdit && !reorderLocked && !isPinnedSection(section)"
               :aria-disabled="reorderLocked && !isPinnedSection(section) ? true : undefined"
               :title="isPinnedSection(section) ? undefined : reorderLocked ? reorderReason : $t('cards.backlog.sections.reorder', { section: sectionLabel(section) })"
               data-section-handle
@@ -620,7 +620,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
               />
             </template>
             <ProjectsProjectSprintStart
-              v-if="isPlannedSprint(section) && !archivedProject"
+              v-if="isPlannedSprint(section) && canEdit"
               :project-id="projectId"
               :section-key="section"
               :name="sectionLabel(section)"
@@ -643,13 +643,14 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 {{ $t('sprint.board') }}
               </UButton>
               <ProjectsProjectSprintComplete
-                v-if="!archivedProject"
+                v-if="canEdit"
                 primary
                 :project-id="projectId"
                 :section-key="section"
               />
             </div>
             <UDropdownMenu
+              v-if="canEdit"
               :items="sectionMenu(section)"
               :content="{ onCloseAutoFocus: keepFocusWhenRenaming }"
             >
@@ -708,7 +709,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                         class="relative flex w-full min-w-0 cursor-grab items-center active:cursor-grabbing max-md:contents"
                         :class="{ 'z-20': editingTitleCardKey === row.original.key }"
                         :data-card-row="row.original.key"
-                        :draggable="!archivedProject && !reorderLocked"
+                        :draggable="canEdit && !reorderLocked"
                         @click="openCard(row.original.key)"
                         @dragstart="reorderLocked ? $event.preventDefault() : startDragging($event, row.original)"
                         @dragend="finishDragging"
@@ -739,7 +740,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                             :disabled="reorderLocked"
                             data-row-handle
                             @click.stop
-                            @keydown="handleRowKeydown($event, row.original)"
+                            @keydown="canEdit && handleRowKeydown($event, row.original)"
                             @blur="cancelKeyboardMoveOnBlur"
                           >
                             <UIcon
@@ -819,7 +820,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                                 :title="row.original.title"
                                 :aria-label="`${row.original.key}: ${row.original.title}, ${$t(`cards.detail.status.${row.original.status}`)}`"
                                 class="block w-0 min-w-0 flex-1 truncate py-1 max-md:flex-[1_0_100%] text-sm text-highlighted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
-                                @click.stop.prevent="openCardKey === row.original.key ? startTitleEditing(row.original) : openCard(row.original.key)"
+                                @click.stop.prevent="canEdit && openCardKey === row.original.key ? startTitleEditing(row.original) : openCard(row.original.key)"
                                 @dragenter.prevent="showDropTarget(section, row.original.key)"
                                 @dragover.prevent="showDropTarget(section, row.original.key)"
                                 @drop.stop.prevent="dropCard(section, row.original.key, $event)"
@@ -879,6 +880,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                     <template #status-cell="{ row }">
                       <UDropdownMenu
                         :items="statusItems(row.original)"
+                        :disabled="!canEdit"
                         @click.stop
                       >
                         <button
@@ -931,7 +933,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                   {{ $t('sprint.onBoard', projectStore.sprintDone) }}
                 </NuxtLink>
                 <CardInlineCreate
-                  v-if="!archivedProject"
+                  v-if="canEdit"
                   :class="{ 'min-w-0 pb-1.5 has-[form]:w-full': sprintMode }"
                   :project-id="props.projectId"
                   :backlog-section="section"
@@ -972,7 +974,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
             to: sectionLabel(sectionOrder[sectionIndex + 1]!)
           })"
           @pointerdown="!reorderLocked && startBoundaryDrag($event, section, sectionOrder[sectionIndex + 1]!)"
-          @keydown="!reorderLocked && handleBoundaryKeydown($event, section, sectionOrder[sectionIndex + 1]!)"
+          @keydown="canEdit && !reorderLocked && handleBoundaryKeydown($event, section, sectionOrder[sectionIndex + 1]!)"
           @blur="cancelKeyboardMoveOnBlur"
         >
           <span

@@ -3,6 +3,7 @@ import { and, asc, eq, getTableColumns, inArray, isNotNull, isNull, sql } from '
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
+import { projectMember } from '#server/database/schema/project-member'
 import { cardCategory } from '#server/services/cards/card-status'
 
 type ProjectDatabase = Pick<Database, 'select' | 'selectDistinctOn'>
@@ -17,23 +18,24 @@ export const issueCounts = {
   doneIssues: issueCount(sql`${cardCategory} = 'done'`)
 }
 
-/** Owned active projects (or, with `archived`, only the archived ones) with their issue and epic counts, computed in one grouped query. */
-export async function listProjects(database: ProjectDatabase, ownerId: string, readableProjectIds?: string[], archived = false) {
+/** Active projects the person is a member of (or, with `archived`, only the archived ones) with their role and issue and epic counts, computed in one grouped query. */
+export async function listProjects(database: ProjectDatabase, actorId: string, readableProjectIds?: string[], archived = false) {
   const projects = await database
     .select({
       ...getTableColumns(project),
+      role: projectMember.role,
       ...issueCounts,
       epics: sql<number>`count(*) filter (where ${card.type} = 'epic')`.mapWith(Number),
       lastActivityAt: sql<Date>`greatest(${project.updatedAt}, max(${card.updatedAt}))`.mapWith(value => new Date(value))
     })
     .from(project)
+    .innerJoin(projectMember, and(eq(projectMember.projectId, project.id), eq(projectMember.userId, actorId)))
     .leftJoin(card, eq(card.projectId, project.id))
     .where(and(
-      eq(project.ownerId, ownerId),
       archived ? isNotNull(project.archivedAt) : isNull(project.archivedAt),
       readableProjectIds && inArray(project.id, readableProjectIds)
     ))
-    .groupBy(project.id)
+    .groupBy(project.id, projectMember.role)
     .orderBy(asc(project.name), asc(project.id))
 
   if (!projects.length) return []

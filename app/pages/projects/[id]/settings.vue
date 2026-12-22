@@ -17,6 +17,9 @@ if (error.value) {
 
 if (!project.value) throw createError({ statusCode: 404, statusMessage: 'Project not found' })
 
+// Viewers change nothing here, and Members only manage labels; the server checks every change.
+if (project.value.role === 'viewer') await navigateTo(`/projects/${project.value.id}`, { replace: true })
+
 // Reactive, so the breadcrumb and title follow a rename.
 const currentProject = reactive({ id: project.value.id, name: project.value.name, prefix: project.value.prefix })
 
@@ -53,12 +56,12 @@ async function saveName() {
 
 // One entry per tab. The tab lives in `?tab=`.
 const tabs = computed(() => [
-  { value: 'general', label: t('projects.settings.general') },
-  { value: 'board', label: t('projects.settings.board') },
-  { value: 'statuses', label: t('projects.settings.statuses') },
-  { value: 'fields', label: t('projects.settings.fields') },
-  { value: 'labels', label: t('projects.settings.labels') }
-])
+  { value: 'general', label: t('projects.settings.general'), ownerOnly: true },
+  { value: 'board', label: t('projects.settings.board'), ownerOnly: true },
+  { value: 'statuses', label: t('projects.settings.statuses'), ownerOnly: true },
+  { value: 'fields', label: t('projects.settings.fields'), ownerOnly: true },
+  { value: 'labels', label: t('projects.settings.labels'), ownerOnly: false }
+].filter(entry => !entry.ownerOnly || project.value?.role === 'owner'))
 const tab = computed(() => tabs.value.find(entry => entry.value === route.query.tab)?.value ?? tabs.value[0]!.value)
 const breadcrumb = computed(() => [
   { label: currentProject.name, to: `/projects/${currentProject.id}` },

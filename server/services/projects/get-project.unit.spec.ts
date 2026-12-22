@@ -8,6 +8,7 @@ import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
+import { projectMember } from '#server/database/schema/project-member'
 import { getProject } from './get-project'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { syncProjectOwners } from '~~/test/helpers/project-owners'
@@ -52,7 +53,10 @@ test('gets a project only for its owner', async () => {
         id: created.id,
         ownerId
       })
+      await expect(getProject(transaction, created.id, ownerId)).resolves.toMatchObject({ role: 'owner' })
       await expect(getProject(transaction, created.id, otherOwnerId)).resolves.toBeUndefined()
+      await transaction.insert(projectMember).values({ projectId: created.id, userId: otherOwnerId, role: 'member' })
+      await expect(getProject(transaction, created.id, otherOwnerId)).resolves.toMatchObject({ role: 'member' })
       transaction.rollback()
     })
   } catch (error) {
