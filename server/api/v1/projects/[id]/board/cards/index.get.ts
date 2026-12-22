@@ -33,6 +33,7 @@ export default defineEventHandler(async (event) => {
     key: card.key,
     epic: card.epic,
     labels: card.labels,
+    customFields: card.customFields,
     blockers: visibleBlockers(card, user.readablePrefixes).blockers,
     estimate: card.estimate,
     dueDate: card.dueDate,

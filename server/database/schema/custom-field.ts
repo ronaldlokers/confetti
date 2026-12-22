@@ -1,5 +1,5 @@
 import { relations, sql } from 'drizzle-orm'
-import { check, integer, pgTable, timestamp, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
+import { boolean, check, integer, pgTable, timestamp, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
 
 import {
   CURRENCY_CODE_REGEX,
@@ -25,6 +25,8 @@ export const customField = pgTable(
     type: varchar('type', { length: 13 }).$type<CustomFieldType>().notNull(),
     currency: varchar('currency', { length: 3 }),
     position: integer('position').notNull(),
+    // Shown on board cards; the services keep it off for archived fields and cap it per project.
+    showOnCard: boolean('show_on_card').notNull().default(false),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })

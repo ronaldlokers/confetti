@@ -511,6 +511,11 @@ void store.loadBoard(props.projectId).catch(() => undefined)
                 :labels="card.labels"
                 data-board-card-labels
               />
+              <CardBoardFields
+                v-if="card.customFields?.length"
+                :fields="card.customFields"
+                data-board-card-fields
+              />
               <span
                 v-if="card.epic || card.dueDate || card.estimate"
                 class="flex flex-wrap items-center justify-between gap-2"

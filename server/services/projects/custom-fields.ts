@@ -7,7 +7,7 @@ import { customField, customFieldOption } from '#server/database/schema/custom-f
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
-import { CUSTOM_FIELD_MAX_FIELDS } from '#shared/constants/project'
+import { CUSTOM_FIELD_MAX_FIELDS, CUSTOM_FIELD_MAX_ON_CARD } from '#shared/constants/project'
 import {
   customFieldCreateInputSchema,
   customFieldUpdateInputSchema,
@@ -54,7 +54,8 @@ async function selectFields(database: Reader, projectId: string, where: SQL | un
       name: customField.name,
       type: customField.type,
       currency: customField.currency,
-      archived: sql<boolean>`${customField.archivedAt} is not null`
+      archived: sql<boolean>`${customField.archivedAt} is not null`,
+      showOnCard: customField.showOnCard
     })
     .from(customField)
     .where(and(eq(customField.projectId, projectId), where))
@@ -153,7 +154,7 @@ export async function createCustomField(database: Pick<Database, 'transaction'>,
       occurredAt: new Date()
     }))
 
-    return { id: created!.id, ...payload, archived: false }
+    return { id: created!.id, ...payload, archived: false, showOnCard: false }
   })
 }
 
@@ -185,15 +186,15 @@ async function replaceOptions(transaction: Pick<Database, 'select' | 'insert' | 
 }
 
 /**
- * Renames a field, changes a currency field's currency, replaces a single select's options, or archives or restores
- * it, writing custom_field.updated, custom_field.archived or custom_field.restored in the same transaction. Only what
+ * Renames a field, changes a currency field's currency, replaces a single select's options, shows it on board cards
+ * or not, or archives or restores it (archiving takes it off cards), writing custom_field.updated, custom_field.archived or custom_field.restored in the same transaction. Only what
  * changes is written; an unchanged request writes no event. A restored field moves to the end of the active order.
  * Undefined when the project is not the owner's or has no such field. Throws CustomFieldNameConflictError on a taken
  * name and CustomFieldInputError for a currency or options the field's type does not have, an unknown option id, or
- * a restore past the active field limit.
+ * a restore past the active field limit, or showing an archived field, or one past CUSTOM_FIELD_MAX_ON_CARD, on cards.
  */
 export async function updateCustomField(database: Pick<Database, 'transaction'>, actorId: string, projectId: string, fieldId: string, input: CustomFieldUpdateInput): Promise<CustomFieldResponse | undefined> {
-  const { name, currency, options, archived } = customFieldUpdateInputSchema.parse(input)
+  const { name, currency, options, archived, showOnCard } = customFieldUpdateInputSchema.parse(input)
 
   return database.transaction(async (transaction) => {
     if (!await ownsProject(transaction, projectId, actorId)) return undefined
@@ -206,7 +207,7 @@ export async function updateCustomField(database: Pick<Database, 'transaction'>,
     if (currency !== undefined && existing.type !== 'currency') throw new CustomFieldInputError('Only currency fields have a currency')
     if (options !== undefined && existing.type !== 'single_select') throw new CustomFieldInputError('Only single-select fields have options')
 
-    const changes: { name?: string, currency?: string, options?: Option[] } = {}
+    const changes: { name?: string, currency?: string, options?: Option[], showOnCard?: boolean } = {}
     const previous: typeof changes = {}
     if (name !== undefined && name !== existing.name) [changes.name, previous.name] = [name, existing.name]
     if (currency !== undefined && currency !== existing.currency) [changes.currency, previous.currency] = [currency, existing.currency!]
@@ -230,8 +231,22 @@ export async function updateCustomField(database: Pick<Database, 'transaction'>,
     }
 
     const toggle = archived === undefined || archived === (existing.archivedAt !== null) ? undefined : archived
+    if (showOnCard !== undefined && showOnCard !== existing.showOnCard && toggle !== true) {
+      if (showOnCard) {
+        if (existing.archivedAt && toggle !== false) throw new CustomFieldInputError('Archived fields cannot show on cards')
+        // Locks the project, so two fields turned on at once cannot both pass the count.
+        await transaction.select({ id: project.id }).from(project).where(eq(project.id, projectId)).for('update')
+        const [shown] = await transaction.select({ count: sql<number>`count(*)`.mapWith(Number) }).from(customField)
+          .where(and(eq(customField.projectId, projectId), isNull(customField.archivedAt), eq(customField.showOnCard, true)))
+        if (shown!.count >= CUSTOM_FIELD_MAX_ON_CARD) {
+          throw new CustomFieldInputError(`At most ${CUSTOM_FIELD_MAX_ON_CARD} custom fields can show on cards`)
+        }
+      }
+      [changes.showOnCard, previous.showOnCard] = [showOnCard, existing.showOnCard]
+      await transaction.update(customField).set({ showOnCard }).where(eq(customField.id, fieldId))
+    }
     if (toggle === true) {
-      await transaction.update(customField).set({ archivedAt: new Date() }).where(eq(customField.id, fieldId))
+      await transaction.update(customField).set({ archivedAt: new Date(), showOnCard: false }).where(eq(customField.id, fieldId))
     } else if (toggle === false) {
       const stats = await fieldStats(transaction, projectId)
       assertRoomForOneMore(stats)

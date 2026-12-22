@@ -24,6 +24,8 @@ export const customFieldResponseSchema = z.object({
   // Set for currency fields only.
   currency: currencyCodeSchema.nullable(),
   archived: z.boolean(),
+  // Shown on board cards; never set on an archived field.
+  showOnCard: z.boolean(),
   // In display order; empty unless the field is a single select.
   options: z.array(customFieldOptionSchema)
 })
@@ -62,13 +64,15 @@ export const customFieldCreateInputSchema = z.discriminatedUnion('type', [
 /**
  * Body of PATCH /custom-fields/:fieldId. The type never changes. A currency only fits a currency field and options
  * only a single select; options replace the whole list, so a left-out option is deleted. `archived` archives or
- * restores the field; archived fields stay editable.
+ * restores the field; archived fields stay editable. `showOnCard` shows the field on board cards, for at most
+ * CUSTOM_FIELD_MAX_ON_CARD active fields; archiving turns it off.
  */
 export const customFieldUpdateInputSchema = z.strictObject({
   name: customFieldNameSchema.optional(),
   currency: currencyCodeSchema.optional(),
   options: customFieldOptionsInputSchema.optional(),
-  archived: z.boolean().optional()
+  archived: z.boolean().optional(),
+  showOnCard: z.boolean().optional()
 }).refine(input => Object.keys(input).length > 0, { message: 'Nothing to change' })
 
 export const CUSTOM_FIELD_TEXT_MAX_LENGTH = 500
@@ -105,6 +109,13 @@ export const cardCustomFieldValueResponseSchema = z.object({
   value: z.union([z.string(), z.number(), z.boolean()])
 })
 
+/**
+ * A value on a board card, for a field shown on cards, in project field order. Ready to show: a single select holds
+ * the option's name, not its id. Unchecked checkboxes are left out like empty values.
+ */
+export const boardCardFieldSchema = cardCustomFieldValueResponseSchema.omit({ archived: true })
+
+export type BoardCardField = z.output<typeof boardCardFieldSchema>
 export type CustomFieldResponse = z.output<typeof customFieldResponseSchema>
 export type CustomFieldListResponse = z.output<typeof customFieldListResponseSchema>
 export type CustomFieldCreateInput = z.output<typeof customFieldCreateInputSchema>

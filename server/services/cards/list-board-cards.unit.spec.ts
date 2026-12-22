@@ -8,10 +8,12 @@ import { afterAll, expect, test } from 'vitest'
 import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
+import { cardCustomFieldValue } from '#server/database/schema/card-custom-field-value'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { cardLabel, label } from '#server/database/schema/label'
 import { project } from '#server/database/schema/project'
 import { listBoardCards } from './list-board-cards'
+import { createCustomField, updateCustomField } from '#server/services/projects/custom-fields'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { statusIdOf } from '~~/test/helpers/status'
 
@@ -212,5 +214,45 @@ test('with labels, keeps the cards carrying any of them, archived labels too', a
     expect(await filtered([ui!.id, api!.id])).toEqual(['CF-1', 'CF-2'])
     expect(await filtered([old!.id])).toEqual(['CF-3'])
     expect(await filtered([])).toEqual(['CF-1', 'CF-2', 'CF-3', 'CF-4'])
+  })
+})
+
+test('returns the values of fields shown on cards in field order, without empty, unchecked, hidden or archived ones', async () => {
+  await withBoard([{ number: 1, status: 'todo' }, { number: 2, status: 'todo' }], [], async (transaction, { projectId, ownerId }) => {
+    const create = async (input: Parameters<typeof createCustomField>[3], showOnCard = true) => {
+      const field = (await createCustomField(transaction as never, ownerId, projectId, input))!
+      if (showOnCard) await updateCustomField(transaction as never, ownerId, projectId, field.id, { showOnCard })
+      return field
+    }
+    const followUp = await create({ name: 'Follow-up', type: 'date' })
+    const stage = await create({ name: 'Stage', type: 'single_select', options: [{ name: 'Applied' }, { name: 'Interview' }] })
+    const remote = await create({ name: 'Remote', type: 'checkbox' })
+    const hours = await create({ name: 'Hours', type: 'number' })
+    const salary = await create({ name: 'Salary', type: 'currency', currency: 'EUR' }, false)
+    const [first, second] = await transaction.select({ id: card.id }).from(card).where(eq(card.projectId, projectId)).orderBy(card.number)
+    const value = (cardId: string, fieldId: string, column: Partial<typeof cardCustomFieldValue.$inferInsert>) => ({ projectId, cardId, fieldId, ...column })
+    await transaction.insert(cardCustomFieldValue).values([
+      value(first!.id, stage.id, { optionId: stage.options[1]!.id }),
+      value(first!.id, followUp.id, { dateValue: '2026-12-28' }),
+      value(first!.id, salary.id, { numberValue: '62000.00' }),
+      value(first!.id, hours.id, { numberValue: '32' }),
+      value(second!.id, remote.id, { booleanValue: false })
+    ])
+
+    const [one, two] = (await listBoardCards(transaction, projectId, ownerId, 'recent', now))!
+    expect(one!.customFields).toEqual([
+      { id: followUp.id, name: 'Follow-up', type: 'date', currency: null, value: '2026-12-28' },
+      { id: stage.id, name: 'Stage', type: 'single_select', currency: null, value: 'Interview' },
+      { id: hours.id, name: 'Hours', type: 'number', currency: null, value: 32 }
+    ])
+    // An unchecked box is left out like an empty value.
+    expect(two!.customFields).toEqual([])
+
+    await transaction.insert(cardCustomFieldValue).values(value(second!.id, salary.id, { numberValue: '48500.00' }))
+    await updateCustomField(transaction as never, ownerId, projectId, stage.id, { archived: true })
+    await updateCustomField(transaction as never, ownerId, projectId, salary.id, { showOnCard: true })
+    const [again, secondAgain] = (await listBoardCards(transaction, projectId, ownerId, 'recent', now))!
+    expect(again!.customFields!.map(field => field.name)).toEqual(['Follow-up', 'Hours', 'Salary'])
+    expect(secondAgain!.customFields).toEqual([{ id: salary.id, name: 'Salary', type: 'currency', currency: 'EUR', value: '48500.00' }])
   })
 })

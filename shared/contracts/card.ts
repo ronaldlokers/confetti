@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { CARD_PRIORITIES, CARD_STATUSES, CARD_TYPES, ISSUE_KINDS } from '../constants/card'
 import { PROJECT_PREFIX_REGEX } from '../constants/project'
-import { cardCustomFieldValueResponseSchema, customFieldValuesInputSchema } from './custom-field'
+import { boardCardFieldSchema, cardCustomFieldValueResponseSchema, customFieldValuesInputSchema } from './custom-field'
 import { labelResponseSchema } from './label'
 
 export const cardTitleSchema = z.string().trim().min(1).max(200)
@@ -142,7 +142,9 @@ export const cardSummaryResponseSchema = cardResponseSchema.omit({
   // On backlog and board cards.
   labels: z.array(cardLabelSchema).optional(),
   // On the backlog's archived list.
-  archivedAt: z.iso.datetime().nullable().optional()
+  archivedAt: z.iso.datetime().nullable().optional(),
+  // On board cards: the values of the fields shown on cards.
+  customFields: z.array(boardCardFieldSchema).optional()
 })
 
 export const cardDetailResponseSchema = cardResponseSchema.extend({

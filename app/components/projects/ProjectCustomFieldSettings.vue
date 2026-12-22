@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CUSTOM_FIELD_MAX_ON_CARD } from '#shared/constants/project'
 import type { CustomFieldListResponse, CustomFieldResponse } from '#shared/contracts/custom-field'
 
 const props = defineProps<{ projectId: string }>()
@@ -78,6 +79,22 @@ async function setArchived(item: CustomFieldResponse, value: boolean) {
     title: t('projects.customFields.archivedToast', { name: item.name }),
     description: t('projects.customFields.archivedToastDescription')
   })
+}
+
+// At most CUSTOM_FIELD_MAX_ON_CARD active fields show on board cards; the server holds the same limit.
+const onCards = computed(() => rows.value.filter(item => item.showOnCard).length)
+const onCardsFull = computed(() => onCards.value >= CUSTOM_FIELD_MAX_ON_CARD)
+const toggling = ref<string>()
+async function setShowOnCard(item: CustomFieldResponse, value: boolean) {
+  toggling.value = item.id
+  try {
+    await $fetch(`${base}/${item.id}`, { method: 'PATCH', body: { showOnCard: value } })
+  } catch (error) {
+    failed(serviceMessage(error))
+  } finally {
+    await refresh()
+    toggling.value = undefined
+  }
 }
 
 const archivedOpen = ref(false)
@@ -165,16 +182,16 @@ async function act(action: 'edit' | 'up' | 'down' | 'archive') {
         </UButton>
       </div>
       <div
-        class="grid grid-cols-[28px_minmax(0,1fr)_180px_72px] items-center gap-3 border-t border-default px-4 py-2 text-xs text-dimmed max-sm:hidden"
+        class="grid grid-cols-[28px_minmax(0,1fr)_180px_72px_72px] items-center gap-3 border-t border-default px-4 py-2 text-xs text-dimmed max-sm:hidden"
         aria-hidden="true"
       >
-        <span /><span>{{ $t('projects.customFields.name') }}</span><span>{{ $t('projects.customFields.type') }}</span><span />
+        <span /><span>{{ $t('projects.customFields.name') }}</span><span>{{ $t('projects.customFields.type') }}</span><span>{{ $t('projects.customFields.onCards') }}</span><span />
       </div>
       <ol :aria-label="$t('projects.customFields.listLabel')">
         <li
           v-for="item in rows"
           :key="item.id"
-          class="grid grid-cols-[28px_minmax(0,1fr)_180px_72px] items-center gap-3 border-t border-default px-4 py-2 max-sm:grid-cols-[28px_minmax(0,1fr)_36px]"
+          class="grid grid-cols-[28px_minmax(0,1fr)_180px_72px_72px] items-center gap-3 border-t border-default px-4 py-2 max-sm:grid-cols-[28px_minmax(0,1fr)_auto_36px]"
           :class="{ 'bg-elevated': dragging === item.id || lifted?.id === item.id }"
           :data-field-row="item.id"
           :draggable="dragging === item.id || undefined"
@@ -223,6 +240,19 @@ async function act(action: 'edit' | 'up' | 'down' | 'archive') {
               class="text-xs text-dimmed"
             >{{ typeDetail(item) }}</span>
           </span>
+          <span
+            class="flex"
+            :title="mobile ? $t('projects.customFields.showOnCardShort') : undefined"
+          >
+            <USwitch
+              :model-value="item.showOnCard"
+              :disabled="toggling !== undefined || (!item.showOnCard && onCardsFull)"
+              :aria-label="$t('projects.customFields.showOnCard', { name: item.name })"
+              aria-describedby="fields-on-cards"
+              data-field-on-card
+              @update:model-value="setShowOnCard(item, $event)"
+            />
+          </span>
           <span class="flex justify-end gap-0.5 max-sm:hidden">
             <UButton
               icon="i-tabler-pencil"
@@ -257,6 +287,29 @@ async function act(action: 'edit' | 'up' | 'down' | 'archive') {
           />
         </li>
       </ol>
+      <p
+        id="fields-on-cards"
+        class="flex items-center gap-1.5 border-t border-default px-4 py-2.5 text-xs text-dimmed"
+        data-fields-on-cards
+      >
+        <UIcon
+          v-if="onCardsFull"
+          name="i-tabler-ban"
+          class="size-3.5 shrink-0"
+        />
+        <span class="max-sm:hidden">
+          <i18n-t
+            v-if="!onCards"
+            keypath="projects.customFields.onCardsNone"
+            scope="global"
+          >
+            <template #onCards><strong class="font-semibold text-muted">{{ $t('projects.customFields.onCards') }}</strong></template>
+            <template #max>{{ CUSTOM_FIELD_MAX_ON_CARD }}</template>
+          </i18n-t>
+          <template v-else>{{ $t(onCardsFull ? 'projects.customFields.onCardsFull' : 'projects.customFields.onCardsCount', { count: onCards, max: CUSTOM_FIELD_MAX_ON_CARD }) }}</template>
+        </span>
+        <span class="sm:hidden">{{ $t('projects.customFields.onCardsSummary', { count: onCards, max: CUSTOM_FIELD_MAX_ON_CARD }) }}</span>
+      </p>
       <p
         class="sr-only"
         role="status"

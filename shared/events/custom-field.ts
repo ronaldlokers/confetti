@@ -27,7 +27,8 @@ export const customFieldCreatedEventSchema = z.strictObject({
 const customFieldChangesSchema = z.strictObject({
   name: customFieldNameSchema.optional(),
   currency: currencyCodeSchema.optional(),
-  options: z.array(customFieldOptionSchema).optional()
+  options: z.array(customFieldOptionSchema).optional(),
+  showOnCard: z.boolean().optional()
 })
 
 // Only what changed, with the values before; options are the whole list in order.
