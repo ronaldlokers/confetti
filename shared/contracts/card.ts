@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { CARD_PRIORITIES, CARD_STATUSES, CARD_TYPES, ISSUE_KINDS } from '../constants/card'
 import { PROJECT_PREFIX_REGEX } from '../constants/project'
+import { cardCustomFieldValueResponseSchema, customFieldValuesInputSchema } from './custom-field'
 import { labelResponseSchema } from './label'
 
 export const cardTitleSchema = z.string().trim().min(1).max(200)
@@ -94,7 +95,9 @@ export const updateCardSchema = z.strictObject({
     value => value === '' ? null : value,
     cardDescriptionSchema.nullable().optional()
   ),
-  status: cardStatusInputSchema.optional()
+  status: cardStatusInputSchema.optional(),
+  // Issues only: by field id, a value sets it and null clears it.
+  customFields: customFieldValuesInputSchema.optional()
 }).refine(value => Object.values(value).some(value => value !== undefined), 'At least one card field is required')
 
 export const moveBacklogCardsSchema = z.strictObject({
@@ -155,7 +158,9 @@ export const cardDetailResponseSchema = cardResponseSchema.extend({
   tasks: z.array(cardResponseSchema.omit({ description: true })).default([]),
   epic: epicReferenceSchema.default(null),
   issues: z.array(cardSummaryResponseSchema).default([]),
-  labels: z.array(cardLabelSchema).default([])
+  labels: z.array(cardLabelSchema).default([]),
+  // Issues only: the fields that hold a value.
+  customFields: z.array(cardCustomFieldValueResponseSchema).optional()
 })
 
 export const epicSummaryResponseSchema = cardSummaryResponseSchema.extend({

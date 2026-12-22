@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 
+import { listCardCustomFields } from './card-custom-fields'
 import { blockers } from './card-links'
 import type { Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
@@ -87,6 +88,8 @@ export async function getCard(
     .where(and(eq(cardLabel.cardId, result.id), eq(cardLabel.projectId, result.projectId)))
     .orderBy(asc(sql`lower(${label.name})`), asc(label.id))
 
+  const customFields = result.type === 'issue' ? await listCardCustomFields(database, result.id, result.projectId) : undefined
+
   // Done now, and the latest status change (not updated_at, which any edit moves) was the move to done.
   const [latest] = result.status === 'done'
     ? (await database.execute<{ status: string, occurred_at: Date }>(sql`
@@ -133,6 +136,7 @@ export async function getCard(
     tasks: tasks.map(task => ({ ...task, key: keyFor(task.number) })),
     epic: epic ? { key: keyFor(epic.number), title: epic.title } : null,
     issues: issues.map(issue => ({ ...issue, key: keyFor(issue.number) })),
-    labels
+    labels,
+    customFields
   }
 }

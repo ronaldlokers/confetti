@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import {
+  CUSTOM_FIELD_MAX_FIELDS,
   CUSTOM_FIELD_MAX_OPTIONS,
   CUSTOM_FIELD_NAME_MAX_LENGTH,
   CUSTOM_FIELD_OPTION_NAME_MAX_LENGTH,
@@ -69,6 +70,40 @@ export const customFieldUpdateInputSchema = z.strictObject({
   options: customFieldOptionsInputSchema.optional(),
   archived: z.boolean().optional()
 }).refine(input => Object.keys(input).length > 0, { message: 'Nothing to change' })
+
+export const CUSTOM_FIELD_TEXT_MAX_LENGTH = 500
+export const CUSTOM_FIELD_URL_MAX_LENGTH = 2048
+
+/** A currency amount as a decimal string, so it never meets float rounding; the currency caps its decimals. */
+export const currencyAmountSchema = z.string().regex(/^-?\d{1,13}(\.\d+)?$/, { message: 'Expected an amount such as 4250.50' })
+
+/** A value as an issue's custom field holds it, per field type: what PATCH takes and the card detail returns. */
+export const customFieldValueSchemas = {
+  // Blank text is no value: the service clears it.
+  text: z.string().trim().max(CUSTOM_FIELD_TEXT_MAX_LENGTH),
+  number: z.number().finite(),
+  url: z.url({ protocol: /^https?$/, message: 'Expected an http or https URL' }).max(CUSTOM_FIELD_URL_MAX_LENGTH),
+  currency: currencyAmountSchema,
+  date: z.iso.date().refine(value => !value.startsWith('0000')),
+  checkbox: z.boolean(),
+  // The id of one of the field's options.
+  single_select: z.uuid()
+} satisfies Record<(typeof CUSTOM_FIELD_TYPES)[number], z.ZodType>
+
+/** The customFields of PATCH /cards/:key, by field id: a value sets it, null clears it. */
+export const customFieldValuesInputSchema = z
+  .record(z.uuid(), z.union([z.string(), z.number(), z.boolean()]).nullable())
+  .refine(values => Object.keys(values).length <= CUSTOM_FIELD_MAX_FIELDS, { message: 'Too many custom fields' })
+
+/** A value on the card detail, in project field order; archived fields keep their values but take no writes. */
+export const cardCustomFieldValueResponseSchema = z.object({
+  id: z.uuid(),
+  name: customFieldNameSchema,
+  type: z.enum(CUSTOM_FIELD_TYPES),
+  currency: currencyCodeSchema.nullable(),
+  archived: z.boolean(),
+  value: z.union([z.string(), z.number(), z.boolean()])
+})
 
 export type CustomFieldResponse = z.output<typeof customFieldResponseSchema>
 export type CustomFieldListResponse = z.output<typeof customFieldListResponseSchema>

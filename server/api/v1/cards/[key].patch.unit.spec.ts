@@ -2,7 +2,8 @@ import type { RequestEvent } from 'nuxt/server'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { useDatabase } from '#server/database'
-import { CardNotFoundError, EpicStatusUpdateError, updateCard } from '#server/services/cards/update-card'
+import { CustomFieldValueError } from '#server/services/cards/card-custom-fields'
+import { CardNotFoundError, EpicStatusUpdateError, InvalidCustomFieldsError, updateCard } from '#server/services/cards/update-card'
 import { requireUser } from '#server/utils/require-user'
 import handler from './[key].patch'
 
@@ -10,7 +11,11 @@ vi.mock('#server/database', () => ({ useDatabase: vi.fn() }))
 vi.mock('#server/services/cards/update-card', () => ({
   updateCard: vi.fn(),
   CardNotFoundError: class CardNotFoundError extends Error {},
-  EpicStatusUpdateError: class EpicStatusUpdateError extends Error {}
+  EpicStatusUpdateError: class EpicStatusUpdateError extends Error {},
+  InvalidEstimateError: class InvalidEstimateError extends Error {},
+  InvalidIssueKindError: class InvalidIssueKindError extends Error {},
+  InvalidPriorityError: class InvalidPriorityError extends Error {},
+  InvalidCustomFieldsError: class InvalidCustomFieldsError extends Error {}
 }))
 vi.mock('#server/utils/require-user', () => ({ requireUser: vi.fn() }))
 
@@ -92,7 +97,9 @@ test.each([
   { key: 'CF-1', body: { dueDate: '2027-02-28T00:00:00Z' }, statusCode: 400 },
   { key: 'CF-1', body: { priority: 'critical' }, statusCode: 400 },
   { key: 'CF-1', body: { issueKind: 'task' }, statusCode: 400 },
-  { key: 'CF-1', body: {}, statusCode: 400 }
+  { key: 'CF-1', body: {}, statusCode: 400 },
+  { key: 'CF-1', body: { customFields: { 'not-a-uuid': 'x' } }, statusCode: 400 },
+  { key: 'CF-1', body: { customFields: { [cardId]: ['x'] } }, statusCode: 400 }
 ])('rejects invalid update requests', async ({ key, body, statusCode }) => {
   await expect(handler(createEvent(body, key))).rejects.toMatchObject({ statusCode })
   expect(updateCard).not.toHaveBeenCalled()
@@ -108,4 +115,14 @@ test('rejects direct epic status updates', async () => {
   vi.mocked(updateCard).mockRejectedValue(new EpicStatusUpdateError())
 
   await expect(handler(createEvent({ status: 'done' }))).rejects.toMatchObject({ statusCode: 422 })
+})
+
+test.each([
+  new CustomFieldValueError('Offer: EUR amounts take at most 2 decimals'),
+  new InvalidCustomFieldsError()
+])('rejects custom field values the card cannot take', async (error) => {
+  vi.mocked(updateCard).mockRejectedValue(error)
+
+  await expect(handler(createEvent({ customFields: { [cardId]: '10.555' } }))).rejects.toMatchObject({ statusCode: 422 })
+  expect(updateCard).toHaveBeenCalledWith(database, authenticatedUser.id, 'CF-1', { customFields: { [cardId]: '10.555' } })
 })

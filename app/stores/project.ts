@@ -642,7 +642,7 @@ export const useProjectStore = defineStore('project', () => {
       : { status: value as CardStatus }
   }
 
-  async function updateCard(key: string, input: UpdateCardInput) {
+  async function updateCard(key: string, input: Omit<UpdateCardInput, 'customFields'>) {
     cancelRequest()
     const mutationVersion = (mutationVersions.get(key) ?? 0) + 1
     mutationVersions.set(key, mutationVersion)
