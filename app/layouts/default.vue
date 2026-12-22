@@ -44,6 +44,10 @@ const archivedState = useArchivedProject()
 watch(openArchived, (project) => {
   archivedState.value = project
 }, { immediate: true })
+const roleState = useProjectRole()
+watch(() => (currentProject.value ?? openArchived.value)?.role ?? null, (role) => {
+  roleState.value = role
+}, { immediate: true })
 
 // A project created in this session is not in the list yet; one archived or restored in this session is in the other.
 watch(projectId, (id) => {
@@ -70,7 +74,7 @@ const pages = computed(() => {
     { label: t('projects.detail.backlog'), icon: 'i-tabler-list', to: `${base}/backlog` },
     { label: t('projects.detail.board'), icon: 'i-tabler-layout-kanban', to: `${base}/board` },
     { label: t('projects.epics.title'), icon: 'i-tabler-bolt', to: `${base}/epics` },
-    { label: t('projects.detail.settings'), icon: 'i-tabler-settings', to: `${base}/settings` }
+    ...(roleState.value === 'viewer' ? [] : [{ label: t('projects.detail.settings'), icon: 'i-tabler-settings', to: `${base}/settings` }])
   ]
 })
 

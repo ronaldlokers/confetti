@@ -4,7 +4,7 @@ import type { ProjectDetailResponse } from '#shared/contracts/project'
 import type { ProjectOverviewResponse } from '#shared/contracts/project-overview'
 import { useProjectStore } from '~/stores/project'
 
-const archivedProject = useArchivedProject()
+const { canEdit } = useProjectAccess()
 const route = useRoute()
 const projectId = String(route.params.id)
 const { data: project, error, refresh: refreshProject } = await useFetch<ProjectDetailResponse>(`/api/v1/projects/${projectId}`)
@@ -128,7 +128,7 @@ async function addCreatedCard(card: CardResponse) {
         {{ counts }}
       </p>
       <ProjectsProjectNewIssue
-        v-if="!archivedProject"
+        v-if="canEdit"
         :project-id="currentProject.id"
         @created="addCreatedCard"
       />

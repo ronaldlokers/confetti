@@ -11,6 +11,7 @@ const uid = useId()
 const { t } = useI18n()
 const showArchived = ref(false)
 const endpoint = computed(() => `/api/v1/projects/${props.projectId}/epics`)
+const { canEdit } = useProjectAccess()
 const { data: epics, status, error, refresh } = useLazyFetch<EpicSummaryResponse[]>(endpoint, { query: computed(() => showArchived.value ? { archived: true } : {}) })
 // Archiving or restoring an epic (here or on its page) changes which epics the list shows.
 watch(() => store.activityVersion, () => void refresh())
@@ -196,11 +197,11 @@ const panelId = (epic: EpicSummaryResponse) => `${uid}-${epic.id}-panel`
               :epic-key="epic.key"
               :issues="store.details[epic.key]!.issues"
               embedded
-              :read-only="Boolean(epic.archivedAt)"
+              :read-only="Boolean(epic.archivedAt) || !canEdit"
             >
               <template #actions>
                 <UButton
-                  v-if="epic.archivedAt"
+                  v-if="epic.archivedAt && canEdit"
                   icon="i-tabler-restore"
                   color="neutral"
                   variant="outline"
@@ -213,7 +214,7 @@ const panelId = (epic: EpicSummaryResponse) => `${uid}-${epic.id}-panel`
                   {{ $t('cards.detail.archive.restore') }}
                 </UButton>
                 <CardArchive
-                  v-else
+                  v-else-if="!epic.archivedAt && canEdit"
                   outline
                   :card-key="epic.key"
                   :title="epic.title"

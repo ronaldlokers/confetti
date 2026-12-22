@@ -6,6 +6,7 @@ defineProps<{ breadcrumb: BreadcrumbItem[], prefix?: string }>()
 const { t } = useI18n()
 // Nuxt UI forwards attrs to the toggle button, but its prop type does not list aria-label.
 const archived = useArchivedProject()
+const role = useProjectRole()
 const { locale } = useI18n()
 const timeZone = useTimeZone()
 const { pending, setArchived } = useProjectArchive()
@@ -34,6 +35,14 @@ const toggle = { 'aria-label': t('navigation.open') } as ButtonProps
           </UBreadcrumb>
         </template>
         <template #right>
+          <UBadge
+            v-if="role && role !== 'owner'"
+            :label="$t(`projects.roles.${role}`)"
+            :aria-label="$t('projects.roles.label', { role: $t(`projects.roles.${role}`) })"
+            color="neutral"
+            variant="subtle"
+            data-project-role
+          />
           <slot name="actions" />
         </template>
       </UDashboardNavbar>

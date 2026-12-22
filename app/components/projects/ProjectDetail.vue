@@ -3,7 +3,7 @@ import type { CardResponse } from '#shared/contracts/card'
 import type { ProjectResponse } from '#shared/contracts/project'
 import { useProjectStore } from '~/stores/project'
 
-const archivedProject = useArchivedProject()
+const { canEdit } = useProjectAccess()
 const props = defineProps<{
   project: ProjectResponse
   initialTab: 'backlog' | 'board' | 'epics'
@@ -100,7 +100,7 @@ useSeoMeta({ title: props.project.name })
     <template #actions>
       <template v-if="selectedTab === 'epics'">
         <ProjectsProjectEpicCreate
-          v-if="!archivedProject"
+          v-if="canEdit"
           :project-id="project.id"
         />
       </template>
@@ -116,7 +116,7 @@ useSeoMeta({ title: props.project.name })
         />
         <div :class="sprintBacklog ? 'md:contents max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:border-t max-md:border-default max-md:bg-elevated max-md:p-3 max-md:pb-[max(12px,env(safe-area-inset-bottom))] max-md:[&>button]:h-11 max-md:[&>button]:w-full max-md:[&>button]:justify-center' : 'contents'">
           <ProjectsProjectNewIssue
-            v-if="!archivedProject"
+            v-if="canEdit"
             :project-id="project.id"
             :link-toast="selectedTab === 'board'"
             @created="addCreatedCard"

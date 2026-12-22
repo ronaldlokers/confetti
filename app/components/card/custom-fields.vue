@@ -4,7 +4,7 @@ import type { HTMLAttributes } from 'vue'
 import type { CardDetailResponse } from '#shared/contracts/card'
 import type { CustomFieldListResponse } from '#shared/contracts/custom-field'
 
-const props = defineProps<{ card: CardDetailResponse, readOnly: boolean, projectArchived: boolean, listClass: HTMLAttributes['class'] }>()
+const props = defineProps<{ card: CardDetailResponse, readOnly: boolean, hideManage: boolean, listClass: HTMLAttributes['class'] }>()
 const headingId = useId()
 const projectId = computed(() => props.card.project.id)
 // Client only: the panel opens over the backlog, so an SSR payload would mismatch on hydration.
@@ -29,7 +29,7 @@ const values = computed(() => new Map((props.card.customFields ?? []).map(item =
         {{ $t('cards.customFields.heading') }}
       </h2>
       <NuxtLink
-        v-if="!projectArchived"
+        v-if="!hideManage"
         :to="`/projects/${projectId}/settings?tab=fields`"
         class="text-xs text-primary hover:underline"
       >

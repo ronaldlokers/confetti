@@ -143,6 +143,17 @@
     "returnToProjects": "Back to projects"
   },
   "projects": {
+    "roles": {
+      "owner": "Owner",
+      "member": "Member",
+      "viewer": "Viewer",
+      "label": "Your role: {role}",
+      "viewerComments": "Viewers can read comments but can’t write them.",
+      "refused": {
+        "title": "Your role does not allow this",
+        "description": "Your role in this project has changed. The page now shows what you can do."
+      }
+    },
     "list": {
       "title": "Projects",
       "emptyTitle": "No projects yet",

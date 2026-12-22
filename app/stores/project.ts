@@ -48,6 +48,13 @@ type BoardMoveInput = {
 
 export const useProjectStore = defineStore('project', () => {
   const requestFetch = useRequestFetch()
+  const toast = useToast()
+  const { t } = useI18n()
+  // A role can change while a page is open: say so, and reload the project list so the buttons follow the new role.
+  const notifyRoleRefused = () => {
+    toast.add({ title: t('projects.roles.refused.title'), description: t('projects.roles.refused.description'), color: 'error' })
+    void refreshNuxtData(['sidebar-projects', 'archived-projects'])
+  }
   // Reloading or closing the tab while a save is in flight would lose it, so the browser asks first.
   let savesInFlight = 0
   const warnUnsaved = (event: BeforeUnloadEvent) => event.preventDefault()
@@ -56,6 +63,9 @@ export const useProjectStore = defineStore('project', () => {
     if (save && savesInFlight++ === 0) window.addEventListener('beforeunload', warnUnsaved)
     try {
       return await requestFetch(url, options as never)
+    } catch (error) {
+      if ((error as { statusCode?: number }).statusCode === 403) notifyRoleRefused()
+      throw error
     } finally {
       if (save && --savesInFlight === 0) window.removeEventListener('beforeunload', warnUnsaved)
     }

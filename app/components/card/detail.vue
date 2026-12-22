@@ -18,10 +18,10 @@ const updating = ref(false)
 const allTasksDone = computed(() => currentCard.value.tasks.length > 0
   && currentCard.value.tasks.every(task => task.status === 'done'))
 // Archived cards are read-only except Restore and Delete: the fieldsets below disable every control in them.
-// An archived project makes all its cards read-only, with nothing to restore or delete here.
-const archivedProject = useArchivedProject()
-const projectArchived = computed(() => !!archivedProject.value)
-const archived = computed(() => !!currentCard.value.archivedAt || projectArchived.value)
+// An archived project, or a Viewer, makes all its cards read-only, with nothing to restore or delete here.
+const { canEdit, canManage } = useProjectAccess()
+const projectReadOnly = computed(() => !canEdit.value)
+const archived = computed(() => !!currentCard.value.archivedAt || projectReadOnly.value)
 const archive = useCardArchive()
 // The details split into several lists around the custom Fields block, each laid out alike.
 const listClass = computed(() => ['grid grid-cols-[88px_minmax(0,1fr)] items-center gap-y-2.5', !props.panel && 'md:grid-cols-1 md:items-stretch md:gap-y-0'])
@@ -235,7 +235,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           :open-issues="openIssues(currentCard)"
         />
         <CardDelete
-          v-if="currentCard.type !== 'task' && !projectArchived"
+          v-if="currentCard.type !== 'task' && !projectReadOnly"
           :card-key="currentCard.key"
           :title="currentCard.title"
           :type="currentCard.type"
@@ -279,7 +279,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           <span class="text-muted">{{ $t(currentCard.type === 'epic' ? 'cards.detail.archive.readOnlyEpic' : 'cards.detail.archive.readOnly') }}</span>
         </span>
         <UButton
-          v-if="!projectArchived"
+          v-if="!projectReadOnly"
           icon="i-tabler-restore"
           size="sm"
           :loading="archive.pending.value"
@@ -470,7 +470,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           v-if="currentCard.type === 'issue'"
           :card="currentCard"
           :read-only="archived"
-          :project-archived="projectArchived"
+          :hide-manage="!canManage"
           :list-class="listClass"
         />
         <dl :class="listClass">

@@ -34,7 +34,7 @@ beforeEach(() => {
 test('renames the project and answers its detail', async () => {
   vi.mocked(renameProject).mockResolvedValue(true)
   vi.mocked(getProject).mockResolvedValue({
-    id: projectId, ownerId: authenticatedUser.id, name: 'Sprinkles', prefix: 'CF', boardSectionKey: 'ready', mode: 'kanban',
+    id: projectId, ownerId: authenticatedUser.id, role: 'owner', name: 'Sprinkles', prefix: 'CF', boardSectionKey: 'ready', mode: 'kanban',
     createdAt: new Date('2026-12-03T10:00:00.000Z'), updatedAt: new Date('2026-12-04T10:00:00.000Z'),
     openIssues: 2, inProgressIssues: 1, doneIssues: 3
   } as never)
@@ -45,6 +45,7 @@ test('renames the project and answers its detail', async () => {
   expect(result).toEqual({
     id: projectId, name: 'Sprinkles', prefix: 'CF', boardSectionKey: 'ready', mode: 'kanban',
     archivedAt: null,
+    role: 'owner',
     createdAt: '2026-12-03T10:00:00.000Z', updatedAt: '2026-12-04T10:00:00.000Z',
     openIssues: 2, inProgressIssues: 1, doneIssues: 3
   })

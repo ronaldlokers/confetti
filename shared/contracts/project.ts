@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { PROJECT_MODES, PROJECT_PREFIX_REGEX } from '../constants/project'
+import { PROJECT_MEMBER_ROLES, PROJECT_MODES, PROJECT_PREFIX_REGEX } from '../constants/project'
 
 const projectNameSchema = z.string().trim().min(1).max(100)
 const projectPrefixSchema = z.string().regex(PROJECT_PREFIX_REGEX)
@@ -30,6 +30,8 @@ export const projectDetailResponseSchema = projectResponseSchema.extend({
   mode: z.enum(PROJECT_MODES),
   // When the project was archived; null while it is active.
   archivedAt: z.iso.datetime().nullable(),
+  // The signed-in person's role in this project.
+  role: z.enum(PROJECT_MEMBER_ROLES),
   openIssues: count,
   inProgressIssues: count,
   doneIssues: count

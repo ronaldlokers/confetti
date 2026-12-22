@@ -18,6 +18,12 @@ vi.stubGlobal('nextTick', () => Promise.resolve())
 vi.stubGlobal('useRequestFetch', () => (url: string, ...rest: unknown[]) =>
   url.endsWith('/sections') ? sectionsFetch() : apiFetch(url, ...rest))
 
+const toastAdd = vi.fn()
+const refreshNuxtData = vi.fn()
+vi.stubGlobal('useToast', () => ({ add: toastAdd }))
+vi.stubGlobal('useI18n', () => ({ t: (key: string) => key }))
+vi.stubGlobal('refreshNuxtData', refreshNuxtData)
+
 const card = {
   id: '00000000-0000-4000-8000-000000000001',
   key: 'CF-1',
@@ -35,6 +41,19 @@ describe('project store', () => {
     setActivePinia(createPinia())
     apiFetch.mockReset()
     sectionsFetch.mockClear()
+    toastAdd.mockClear()
+    refreshNuxtData.mockClear()
+  })
+
+  test('tells the person their role does not allow a refused action and reloads the role', async () => {
+    const store = useProjectStore()
+    apiFetch.mockRejectedValueOnce({ statusCode: 403 })
+
+    await expect(store.updateCard('CF-1', { title: 'New' })).rejects.toBeDefined()
+
+    expect(toastAdd).toHaveBeenCalledTimes(1)
+    expect(toastAdd.mock.calls[0]![0]).toMatchObject({ title: 'projects.roles.refused.title', color: 'error' })
+    expect(refreshNuxtData).toHaveBeenCalledWith(['sidebar-projects', 'archived-projects'])
   })
 
   test('loads the stored sections with the cards and names them, falling back to the key', async () => {

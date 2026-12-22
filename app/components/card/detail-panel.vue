@@ -4,7 +4,7 @@ import { useProjectStore } from '~/stores/project'
 const props = defineProps<{ cardKey: string }>()
 const emit = defineEmits<{ close: [] }>()
 const projectStore = useProjectStore()
-const archivedProject = useArchivedProject()
+const { canEdit } = useProjectAccess()
 const cardLink = useContextualCardLink()
 const card = computed(() => projectStore.cardDetailByKey(props.cardKey))
 const error = ref<unknown>()
@@ -71,14 +71,14 @@ watch(() => props.cardKey, loadCard, { immediate: true })
         />
       </NuxtLink>
       <CardArchive
-        v-if="card && card.type !== 'task' && !card.archivedAt && !archivedProject"
+        v-if="card && card.type !== 'task' && !card.archivedAt && canEdit"
         :card-key="card.key"
         :title="card.title"
         :open-issues="openIssues(card)"
         panel
       />
       <CardDelete
-        v-if="card && card.type !== 'task' && !archivedProject"
+        v-if="card && card.type !== 'task' && canEdit"
         :card-key="card.key"
         :title="card.title"
         :type="card.type"
