@@ -5,16 +5,18 @@ import { cardLink } from '#server/database/schema/card-link'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
-import { requireProjectRole } from '#server/services/projects/project-access'
+import { isProjectMember, requireProjectRole } from '#server/services/projects/project-access'
 import type { ProjectMemberRole } from '#shared/constants/project'
 import type { CardLink, CreateLink } from '#shared/contracts/card'
 import { cardCategory } from './card-status'
 
-export const blockers = sql<{ key: string, active: boolean }[]>`coalesce((
+/** The card's blockers; only those in projects the actor is a member of. */
+export const blockersFor = (actorId: string) => sql<{ key: string, active: boolean }[]>`coalesce((
   select json_agg(json_build_object('key', p.prefix || '-' || b.number,
     'active', (select ps.category from project_status ps where ps.id = b.status_id) <> 'done' and b.archived_at is null) order by b.number)
   from card_link l join card b on b.id = l.source join project p on p.id = b.project_id
   where l.target = card.id and l.kind = 'blocks'
+    and exists (select 1 from project_member pm where pm.project_id = b.project_id and pm.user_id = ${actorId})
 ), '[]'::json)`
 
 /** For an API token, drop blockers from projects it cannot read; `prefixes` undefined (a session) keeps all. */
@@ -23,11 +25,15 @@ export function visibleBlockers<T extends { blockers: { key: string }[] }>(item:
   return { ...item, blockers: item.blockers.filter(blocker => prefixes.includes(blocker.key.slice(0, blocker.key.lastIndexOf('-')))) }
 }
 
-/** Condition that drops link events whose other card is in a project the token cannot read. */
-export function readableLinkEvents(prefixes?: string[]) {
-  if (!prefixes) return undefined
-  return sql`not (${domainEvent.type} = 'card.link.changed'
-    and regexp_replace(${domainEvent.payload}->>'otherKey', '-[0-9]+$', '') <> all(array[${sql.join(prefixes.map(prefix => sql`${prefix}`), sql`, `)}]::text[]))`
+/** Condition that drops link events whose other card is in a project the actor is not a member of or the token cannot read. */
+export function readableLinkEvents(actorId: string, prefixes?: string[]) {
+  const otherPrefix = sql`regexp_replace(${domainEvent.payload}->>'otherKey', '-[0-9]+$', '')`
+  const member = sql`not (${domainEvent.type} = 'card.link.changed' and not exists (
+    select 1 from project p join project_member pm on pm.project_id = p.id
+    where p.prefix = ${otherPrefix} and pm.user_id = ${actorId}))`
+  if (!prefixes) return member
+  return sql`${member} and not (${domainEvent.type} = 'card.link.changed'
+    and ${otherPrefix} <> all(array[${sql.join(prefixes.map(prefix => sql`${prefix}`), sql`, `)}]::text[]))`
 }
 
 const blocked = sql<boolean>`exists (
@@ -72,7 +78,7 @@ const reverse = {
   relates_to: 'relates_to'
 } as const
 
-async function linksFor(db: Query, current: Awaited<ReturnType<typeof endpoint>>, scope: LinkScope = {}): Promise<CardLink[]> {
+async function linksFor(db: Query, actorId: string, current: Awaited<ReturnType<typeof endpoint>>, scope: LinkScope = {}): Promise<CardLink[]> {
   const rows = await db.select({
     id: cardLink.id, source: cardLink.source, kind: cardLink.kind, key: sql<string>`${project.prefix} || '-' || ${card.number}`,
     projectId: card.projectId, projectName: project.name,
@@ -81,7 +87,7 @@ async function linksFor(db: Query, current: Awaited<ReturnType<typeof endpoint>>
     and(eq(cardLink.source, current.id), eq(cardLink.target, card.id)),
     and(eq(cardLink.target, current.id), eq(cardLink.source, card.id))
   )).innerJoin(project, eq(project.id, card.projectId))
-    .where(scope.read && inArray(card.projectId, scope.read))
+    .where(and(isProjectMember(actorId), scope.read && inArray(card.projectId, scope.read)))
     .orderBy(sql`${card.projectId} <> ${current.projectId}`, project.prefix, card.number, cardLink.kind)
   return rows.map(({ source, kind, archivedAt, projectId, projectName, ...row }) => ({
     ...row, archived: !!archivedAt,
@@ -91,14 +97,14 @@ async function linksFor(db: Query, current: Awaited<ReturnType<typeof endpoint>>
 }
 
 export async function listLinks(db: Query, actorId: string, key: string, scope?: LinkScope) {
-  return linksFor(db, await endpoint(db, actorId, key), scope)
+  return linksFor(db, actorId, await endpoint(db, actorId, key), scope)
 }
 
 export async function changeLink(db: Pick<Database, 'transaction'>, actorId: string, key: string, input: CreateLink | { remove: string }, scope: LinkScope = {}) {
   return db.transaction(async (tx) => {
     const { projectId } = await endpoint(tx, actorId, key, 'member')
     const peer = 'remove' in input
-      ? (await linksFor(tx, await endpoint(tx, actorId, key, 'member'), scope)).find(item => item.id === input.remove)?.key
+      ? (await linksFor(tx, actorId, await endpoint(tx, actorId, key, 'member'), scope)).find(item => item.id === input.remove)?.key
       : input.target
     const peerProjectId = peer ? (await endpoint(tx, actorId, peer, 'member').catch(() => null))?.projectId : undefined
     // Cycles can run through any of the owner's projects, so blocking-graph changes take one lock per owner first.
@@ -116,7 +122,7 @@ export async function changeLink(db: Pick<Database, 'transaction'>, actorId: str
     let inverse: CardLink['relationship']
     let id: string
     if ('remove' in input) {
-      const link = (await linksFor(tx, current, scope)).find(item => item.id === input.remove)
+      const link = (await linksFor(tx, actorId, current, scope)).find(item => item.id === input.remove)
       if (!link) throw new LinkError(404, 'Link not found')
       other = await endpoint(tx, actorId, link.key, 'member')
       if (scope.write && !scope.write.includes(other.projectId)) throw new LinkError(404, 'Link not found')

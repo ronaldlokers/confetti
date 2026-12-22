@@ -9,7 +9,11 @@ import { user } from '#server/database/schema/auth'
 import { projectMember } from '#server/database/schema/project-member'
 import { PROJECT_MEMBER_ROLES, roleAllows } from '#shared/constants/project'
 import { uniquePrefix } from '~~/test/helpers/prefix'
+import { changeLink, listLinks } from '../cards/card-links'
+import { deleteComment } from '../cards/change-comment'
 import { createComment } from '../cards/create-comment'
+import { getCard } from '../cards/get-card'
+import { listCardEvents } from '../cards/list-card-events'
 import { createCard } from '../cards/create-card'
 import { deleteCard } from '../cards/delete-card'
 import { listBoardCards } from '../cards/list-board-cards'
@@ -114,5 +118,31 @@ test('an Owner keeps every ability', async () => {
     expect(await renameProject(tx, ids.owner, projectId, { name: 'Renamed' })).toBe(true)
     expect(await createCustomField(tx, ids.owner, projectId, { name: 'Cost', type: 'text' })).toBeDefined()
     expect(await setProjectArchived(tx, ids.owner, projectId, true)).toBe(true)
+  })
+})
+
+test('only an Owner may delete a comment of someone else', async () => {
+  await inRollbackTransaction(async (tx) => {
+    const { ids, issueKey } = await seed(tx)
+    const written = await createComment(tx, ids.owner, issueKey, 'Mine')
+    await expect(deleteComment(tx, ids.member, issueKey, written.id)).rejects.toThrow('delete')
+    await expect(deleteComment(tx, ids.owner, issueKey, written.id)).resolves.toBeDefined()
+  })
+})
+
+test('links, blockers and link events never reveal a project the person is not a member of', async () => {
+  await inRollbackTransaction(async (tx) => {
+    const { ids, issueKey } = await seed(tx)
+    const secret = await createProject(tx, ids.owner, { name: 'Secret', prefix: uniquePrefix() })
+    const hidden = await createCard(tx, ids.owner, secret.id, { title: 'Hidden', description: null, backlogSection: 'ready' })
+    await changeLink(tx, ids.owner, hidden.key, { kind: 'blocks', target: issueKey })
+
+    expect(await listLinks(tx, ids.owner, issueKey)).toHaveLength(1)
+    expect(await listLinks(tx, ids.member, issueKey)).toEqual([])
+    expect((await getCard(tx, issueKey, ids.owner))?.blockers).toHaveLength(1)
+    expect((await getCard(tx, issueKey, ids.member))?.blockers).toEqual([])
+    const kinds = async (userId: string) => (await listCardEvents(tx, issueKey, userId))?.map(event => event.type) ?? []
+    expect(await kinds(ids.owner)).toContain('card.link.changed')
+    expect(await kinds(ids.member)).not.toContain('card.link.changed')
   })
 })

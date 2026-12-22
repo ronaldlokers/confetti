@@ -65,7 +65,7 @@ export async function listCardEvents(database: Pick<Database, 'select'>, key: st
     .leftJoin(domainEvent, and(
       eq(domainEvent.projectId, card.projectId),
       eq(domainEvent.aggregateType, 'card'),
-      readableLinkEvents(readablePrefixes),
+      readableLinkEvents(ownerId, readablePrefixes),
       or(
         eq(domainEvent.aggregateId, sql`${card.id}::text`),
         and(eq(card.type, 'issue'), sql`${domainEvent.payload}->>'parentCardId' = ${card.id}::text`)

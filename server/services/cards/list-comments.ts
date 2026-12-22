@@ -16,12 +16,13 @@ type Query = Pick<Database, 'select'>
 export async function findOwnedCard(database: Query, ownerId: string, key: string, minimum: ProjectMemberRole = 'viewer') {
   if (!cardKeySchema.safeParse(key).success) return undefined
   const separator = key.lastIndexOf('-')
-  if (!await requireProjectRole(database, ownerId, { prefix: key.slice(0, separator) }, minimum)) return undefined
+  const access = await requireProjectRole(database, ownerId, { prefix: key.slice(0, separator) }, minimum)
+  if (!access) return undefined
   const [owned] = await database.select({ id: card.id, projectId: card.projectId, archivedAt: card.archivedAt }).from(card)
     .innerJoin(project, eq(card.projectId, project.id))
     .where(and(eq(project.prefix, key.slice(0, separator)), eq(card.number, Number(key.slice(separator + 1)))))
     .limit(1)
-  return owned
+  return owned && { ...owned, role: access.role }
 }
 
 /**

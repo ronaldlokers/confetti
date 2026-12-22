@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 
 import { listCardCustomFields } from './card-custom-fields'
-import { blockers } from './card-links'
+import { blockersFor } from './card-links'
 import type { Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
@@ -27,7 +27,7 @@ export async function getCard(
     .select({
       id: card.id,
       keyPrefix: project.prefix,
-      blockers,
+      blockers: blockersFor(ownerId),
       number: card.number,
       type: card.type,
       parentCardId: card.parentCardId,
@@ -59,7 +59,7 @@ export async function getCard(
   if (!result) return
 
   const tasks = result.type === 'issue'
-    ? await database.select({ ...cardColumns, blockers }).from(card).where(and(
+    ? await database.select({ ...cardColumns, blockers: blockersFor(ownerId) }).from(card).where(and(
         eq(card.parentCardId, result.id), eq(card.projectId, result.projectId), eq(card.type, 'task')
       )).orderBy(asc(card.rank))
     : []
