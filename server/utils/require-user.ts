@@ -3,6 +3,7 @@ import { getRouterParam, type RequestEvent } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
 import { project } from '#server/database/schema/project'
+import { isProjectMember } from '#server/services/projects/project-access'
 import { apiError } from '#server/utils/api-error'
 import type { lookupToken } from '#server/services/tokens/personal-access-tokens'
 import { cardKeySchema } from '#shared/contracts/card'
@@ -27,7 +28,7 @@ async function requireProjectAccess(event: RequestEvent, token: Token) {
     ? project.projectId === id
     : project.prefix === prefix)
 
-  // Hide foreign projects just as the session services do. Only an owned project can be out of scope.
+  // Hide foreign projects just as the session services do. Only a project the person is in can be out of scope.
   if (!scope) {
     if (id !== undefined && !projectResponseSchema.shape.id.safeParse(id).success) throw apiError(404, 'Project not found')
     const target = id !== undefined ? eq(project.id, id) : prefix && eq(project.prefix, prefix)
@@ -35,9 +36,9 @@ async function requireProjectAccess(event: RequestEvent, token: Token) {
       if (rawKey !== undefined) throw apiError(404, 'Card not found')
       throw apiError(403, 'Forbidden')
     }
-    const [owned] = await useDatabase().select({ id: project.id }).from(project)
-      .where(and(eq(project.ownerId, token.ownerId), target))
-    if (!owned) throw apiError(404, id !== undefined ? 'Project not found' : 'Card not found')
+    const [joined] = await useDatabase().select({ id: project.id }).from(project)
+      .where(and(isProjectMember(token.ownerId), target))
+    if (!joined) throw apiError(404, id !== undefined ? 'Project not found' : 'Card not found')
   }
   const capability = ['GET', 'HEAD'].includes(event.req.method) ? 'read' : 'write'
   if (!scope?.[capability]) {

@@ -8,7 +8,8 @@ import { createDatabase } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { personalAccessToken, tokenProject } from '#server/database/schema/personal-access-token'
 import { project } from '#server/database/schema/project'
-import { createToken, lookupToken, revokeToken } from './personal-access-tokens'
+import { projectMember } from '#server/database/schema/project-member'
+import { createToken, listTokens, lookupToken, revokeToken } from './personal-access-tokens'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
@@ -32,6 +33,11 @@ beforeEach(async () => {
     { id: projectId, name: 'First', prefix: firstPrefix, ownerId },
     { id: secondId, name: 'Second', prefix: secondPrefix, ownerId },
     { id: foreignId, name: 'Other', prefix: foreignPrefix, ownerId: otherId }
+  ])
+  await database.insert(projectMember).values([
+    { projectId, userId: ownerId, role: 'owner' },
+    { projectId: secondId, userId: ownerId, role: 'owner' },
+    { projectId: foreignId, userId: otherId, role: 'owner' }
   ])
   return async () => {
     await database.delete(project).where(inArray(project.ownerId, [ownerId, otherId]))
@@ -99,4 +105,25 @@ test('rejects invalid input and mixed ownership without issuing a partial token'
   }
   expect(await database.select().from(personalAccessToken).where(eq(personalAccessToken.ownerId, ownerId))).toEqual([])
   expect(await database.select().from(tokenProject).where(eq(tokenProject.projectId, projectId))).toEqual([])
+})
+
+test('a token never does more than the role: a Viewer write token only reads, and a role change applies at once', async () => {
+  const scope = (id: string) => ({ projectId: id, read: true, write: true })
+  await database.insert(projectMember).values({ projectId: foreignId, userId: ownerId, role: 'viewer' })
+  const { secret } = (await createToken(database, ownerId, { ...input, projects: [scope(projectId), scope(foreignId)] }))!
+  const access = async () => Object.fromEntries((await lookupToken(database, secret))!.projects.map(({ prefix, read, write }) => [prefix, { read, write }]))
+  expect(await access()).toEqual({ [firstPrefix]: { read: true, write: true }, [foreignPrefix]: { read: true, write: false } })
+
+  await database.update(projectMember).set({ role: 'member' }).where(eq(projectMember.projectId, foreignId))
+  await database.update(projectMember).set({ role: 'viewer' }).where(eq(projectMember.projectId, projectId))
+  expect(await access()).toEqual({ [firstPrefix]: { read: true, write: false }, [foreignPrefix]: { read: true, write: true } })
+})
+
+test('lost access drops the project from the token and shows in the list, and a person outside the project cannot add it', async () => {
+  const { id, secret } = (await createToken(database, ownerId, { ...input, projects: [{ projectId, read: true, write: true }] }))!
+  await database.delete(projectMember).where(eq(projectMember.projectId, projectId))
+  expect((await lookupToken(database, secret))?.projects).toEqual([])
+  const [listed] = await listTokens(database, ownerId)
+  expect(listed).toMatchObject({ id, projects: [{ projectId, name: firstPrefix, role: null, read: true, write: true, access: { read: false, write: false } }] })
+  expect(await createToken(database, ownerId, input)).toBeUndefined()
 })

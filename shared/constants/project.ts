@@ -41,3 +41,8 @@ export type ProjectMemberRole = (typeof PROJECT_MEMBER_ROLES)[number]
 export function roleAllows(role: ProjectMemberRole, minimum: ProjectMemberRole) {
   return PROJECT_MEMBER_ROLES.indexOf(role) >= PROJECT_MEMBER_ROLES.indexOf(minimum)
 }
+
+/** What a token may do in a project: what was chosen, limited by the person's role now (null: not in the project). */
+export function tokenCapabilities(chosen: { read: boolean, write: boolean }, role: ProjectMemberRole | null) {
+  return { read: chosen.read && role !== null, write: chosen.write && role !== null && roleAllows(role, 'member') }
+}

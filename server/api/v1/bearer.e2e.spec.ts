@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { describe, expect, inject, test } from 'vitest'
 
 import { user } from '#server/database/schema/auth'
 import { personalAccessToken } from '#server/database/schema/personal-access-token'
 import { project } from '#server/database/schema/project'
+import { projectMember } from '#server/database/schema/project-member'
 import { changeLink } from '#server/services/cards/card-links'
 import { createCard } from '#server/services/cards/create-card'
 import { createDefaultSections } from '#server/services/projects/sections'
@@ -116,6 +117,18 @@ describe('project-scoped bearer credentials', () => {
     } finally {
       await database.delete(project).where(eq(project.id, other))
     }
+  })
+
+  test('follows the owner\'s project role with the next request', async () => {
+    const { projectId, ownerId, issue } = await seed()
+    const { secret } = await issue(true, true)
+    const cards = `projects/${projectId}/cards`
+    expect((await request(secret, cards, 'POST', { title: 'As owner' })).status).toBe(201)
+    await database.update(projectMember).set({ role: 'viewer' }).where(eq(projectMember.projectId, projectId))
+    expect((await request(secret, cards)).status).toBe(200)
+    expect((await request(secret, cards, 'POST', { title: 'As viewer' })).status).toBe(403)
+    await database.delete(projectMember).where(and(eq(projectMember.projectId, projectId), eq(projectMember.userId, ownerId)))
+    expect((await request(secret, cards)).status).toBe(404)
   })
 
   test('hides cross-project blockers and link activity from a token that cannot read the other project', async () => {
