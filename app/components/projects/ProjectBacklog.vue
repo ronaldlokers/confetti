@@ -877,6 +877,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                         />
                       </NuxtLink>
                     </template>
+                    <template #assignees-cell="{ row }">
+                      <CardAssigneeStack
+                        :assignees="row.original.assignees"
+                        class="[--stack-ring:var(--ui-bg-elevated)]"
+                      />
+                    </template>
                     <template #status-cell="{ row }">
                       <UDropdownMenu
                         :items="statusItems(row.original)"

@@ -320,6 +320,10 @@ async function remove(task: CardSummaryResponse) {
         >
           {{ task.title }}
         </button>
+        <CardAssigneeStack
+          :assignees="task.assignees"
+          class="[--stack-ring:var(--ui-bg)]"
+        />
         <UDropdownMenu
           :items="[[{
             label: $t('cards.detail.tasks.moveUp', { key: task.key }),

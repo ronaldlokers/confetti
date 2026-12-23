@@ -1210,6 +1210,9 @@
     "assignees": {
       "title": "Assignees",
       "none": "Unassigned",
+      "stack": "Assigned to {names}",
+      "stackMore": "Assigned to {names} and {count} more",
+      "agentName": "{name} (agent)",
       "change": "Assignees of {key}: {names}. Change assignees",
       "search": "Search people and agents",
       "people": "People",

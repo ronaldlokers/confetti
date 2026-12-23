@@ -51,6 +51,11 @@ export function useProjectBacklog(projectId: string) {
       meta: { class: { th: 'hidden w-px @xl:table-cell', td: 'hidden w-px px-0 pe-2.5 py-0 text-right whitespace-nowrap @xl:table-cell' } }
     },
     {
+      id: 'assignees',
+      header: t('cards.assignees.title'),
+      meta: { class: { th: 'hidden w-px @md:table-cell', td: 'hidden w-px px-0 pe-2.5 py-0 text-right whitespace-nowrap @md:table-cell' } }
+    },
+    {
       id: 'status',
       header: t('cards.detail.statusLabel'),
       meta: { class: { th: 'w-px', td: 'relative w-px ps-0 pe-2.5 py-0 text-right whitespace-nowrap max-md:col-start-5 max-md:row-start-1 max-md:w-auto max-md:p-0' } }

@@ -517,7 +517,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
                 data-board-card-fields
               />
               <span
-                v-if="card.epic || card.dueDate || card.estimate"
+                v-if="card.epic || card.dueDate || card.estimate || card.assignees?.length"
                 class="flex flex-wrap items-center justify-between gap-2"
               >
                 <CardEpicLabel
@@ -526,7 +526,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
                   data-card-epic
                 />
                 <span
-                  v-if="card.dueDate || card.estimate"
+                  v-if="card.dueDate || card.estimate || card.assignees?.length"
                   class="ms-auto flex items-center gap-2"
                 >
                   <CardDueDate
@@ -537,6 +537,9 @@ void store.loadBoard(props.projectId).catch(() => undefined)
                   <CardEstimate
                     v-if="card.estimate"
                     :points="card.estimate"
+                  />
+                  <CardAssigneeStack
+                    :assignees="card.assignees"
                   />
                 </span>
               </span>
