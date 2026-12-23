@@ -11,6 +11,7 @@ import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
 import { statusIdOf } from '~~/test/helpers/status'
 import { project } from '~~/server/database/schema/project'
+import { projectMember } from '~~/server/database/schema/project-member'
 import { createDefaultSections } from '~~/server/services/projects/sections'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { openPage, reloadPage } from '~~/test/helpers/page'
@@ -23,6 +24,8 @@ const shortcutPrefix = uniquePrefix()
 const countedPrefix = uniquePrefix()
 const quietPrefix = uniquePrefix()
 const longPrefix = uniquePrefix()
+const sharedPrefix = uniquePrefix()
+const ownPrefix = uniquePrefix()
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -109,6 +112,35 @@ describe('project list', { timeout: 30000 }, async () => {
     await expect.poll(
       () => navigation.getByText('Hidden project').count()
     ).toBe(0)
+  })
+  test('groups projects shared with the user and says who shared them', async () => {
+    const page = await openPage('/login')
+    const me = await createTestAccount({ name: 'Sanne Visser' })
+    const sharer = await createTestAccount({ name: 'Mila Bakker' })
+    emails.push(me.email, sharer.email)
+    await loginTestAccount(page, me)
+    const people = await database.select({ id: user.id, email: user.email }).from(user).where(inArray(user.email, emails))
+    const meId = people.find(person => person.email === me.email)!.id
+    const sharerId = people.find(person => person.email === sharer.email)!.id
+    const [shared] = await database.insert(project).values({ ownerId: sharerId, name: 'Shared project', prefix: sharedPrefix }).returning({ id: project.id })
+    projectIds.push(shared!.id)
+    await syncProjectOwners(database)
+    await database.insert(projectMember).values({ projectId: shared!.id, userId: meId, role: 'viewer' })
+
+    // Only shared projects: no headings, but still the person who shared it.
+    await page.goto(new URL('/', page.url()).href, { waitUntil: 'hydration' })
+    await expect.poll(() => page.locator(`[data-project="${sharedPrefix}"] [data-shared-by]`).textContent()).toContain('Mila Bakker')
+    expect(await page.locator('[data-project-group] h2').count()).toBe(0)
+
+    // Own and shared projects: two headings with their counts, own first.
+    const [own] = await database.insert(project).values({ ownerId: meId, name: 'Own project', prefix: ownPrefix }).returning({ id: project.id })
+    projectIds.push(own!.id)
+    await syncProjectOwners(database)
+    await reloadPage(page)
+    await expect.poll(() => page.locator('[data-project-group] h2').allInnerTexts()).toEqual(['Your projects · 1 project', 'Shared with me · 1 project'])
+    expect(await page.locator('[data-project-group="own"] [data-project]').getAttribute('data-project')).toBe(ownPrefix)
+    expect(await page.locator('[data-project-group="shared"] [data-project]').getAttribute('data-project')).toBe(sharedPrefix)
+    expect(await page.locator(`[data-project="${ownPrefix}"] [data-shared-by]`).count()).toBe(0)
   })
   test('the header New project button and C lead to the new project page', async () => {
     const page = await openPage('/login')

@@ -17,6 +17,7 @@ export default defineEventHandler(async (event) => {
     mode: project.mode,
     archivedAt: project.archivedAt?.toISOString() ?? null,
     role: project.role,
+    owner: { name: project.ownerName },
     createdAt: project.createdAt.toISOString(),
     updatedAt: project.updatedAt.toISOString(),
     openIssues: project.openIssues,

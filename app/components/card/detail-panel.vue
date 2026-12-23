@@ -4,7 +4,7 @@ import { useProjectStore } from '~/stores/project'
 const props = defineProps<{ cardKey: string }>()
 const emit = defineEmits<{ close: [] }>()
 const projectStore = useProjectStore()
-const { canEdit } = useProjectAccess()
+const { role, canEdit } = useProjectAccess()
 const cardLink = useContextualCardLink()
 const card = computed(() => projectStore.cardDetailByKey(props.cardKey))
 const error = ref<unknown>()
@@ -59,6 +59,7 @@ watch(() => props.cardKey, loadCard, { immediate: true })
         <span>{{ $t(`cards.detail.type.${card.type}`) }}</span>
       </span>
       <span class="flex-1" />
+      <ProjectsViewerTag v-if="role === 'viewer'" />
       <NuxtLink
         :to="`/cards/${cardKey}`"
         class="box-content inline-flex h-7 items-center gap-1.5 rounded-lg border border-default bg-elevated px-2 text-xs font-medium text-primary focus-visible:outline-2 focus-visible:outline-primary"

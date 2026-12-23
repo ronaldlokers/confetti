@@ -1,6 +1,7 @@
 import { and, asc, eq, getTableColumns, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
+import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { projectMember } from '#server/database/schema/project-member'
@@ -18,24 +19,26 @@ export const issueCounts = {
   doneIssues: issueCount(sql`${cardCategory} = 'done'`)
 }
 
-/** Active projects the person is a member of (or, with `archived`, only the archived ones) with their role and issue and epic counts, computed in one grouped query. */
+/** Active projects the person is a member of (or, with `archived`, only the archived ones) with their role, owner name and issue and epic counts, computed in one grouped query. */
 export async function listProjects(database: ProjectDatabase, actorId: string, readableProjectIds?: string[], archived = false) {
   const projects = await database
     .select({
       ...getTableColumns(project),
       role: projectMember.role,
+      ownerName: user.name,
       ...issueCounts,
       epics: sql<number>`count(*) filter (where ${card.type} = 'epic')`.mapWith(Number),
       lastActivityAt: sql<Date>`greatest(${project.updatedAt}, max(${card.updatedAt}))`.mapWith(value => new Date(value))
     })
     .from(project)
     .innerJoin(projectMember, and(eq(projectMember.projectId, project.id), eq(projectMember.userId, actorId)))
+    .innerJoin(user, eq(user.id, project.ownerId))
     .leftJoin(card, eq(card.projectId, project.id))
     .where(and(
       archived ? isNotNull(project.archivedAt) : isNull(project.archivedAt),
       readableProjectIds && inArray(project.id, readableProjectIds)
     ))
-    .groupBy(project.id, projectMember.role)
+    .groupBy(project.id, projectMember.role, user.name)
     .orderBy(asc(project.name), asc(project.id))
 
   if (!projects.length) return []
