@@ -27,10 +27,10 @@ export const auth = betterAuth({
     user: {
       // Every sign-in method creates people through here: email and password, and a first OpenID Connect sign-in.
       create: {
-        before: async (_user, context) => {
+        before: async (newUser, context) => {
           // Not FORBIDDEN: with autoSignIn off, sign-up turns a 403 into a fake success.
           // A working invite link, remembered in a cookie by the invitation page, lets a new account in.
-          if (!await registrationOpen(undefined, context?.getCookie(INVITE_COOKIE) ?? undefined)) {
+          if (!await registrationOpen(undefined, context?.getCookie(INVITE_COOKIE) ?? undefined, newUser.email)) {
             throw new APIError('BAD_REQUEST', { code: 'registration_closed', message: 'Registration is closed' })
           }
         }

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, index, integer, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
+import { check, index, integer, pgTable, primaryKey, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
 
 import { user } from './auth'
 import { project } from './project'
@@ -30,3 +30,14 @@ export const projectInvite = pgTable('project_invite', {
   check('project_invite_hash_format', sql`${table.secretHash} ~ '^[0-9a-f]{64}$'`),
   check('project_invite_uses_valid', sql`${table.maxUses} >= 1 and ${table.uses} >= 0 and ${table.uses} <= ${table.maxUses}`)
 ])
+
+/**
+ * A place held on a link for someone who registered through it while registration was closed. It counts against the
+ * link's uses until that person joins (which turns it into a use), so a link cannot create more accounts than it has uses.
+ */
+export const projectInviteReservation = pgTable('project_invite_reservation', {
+  inviteId: uuid('invite_id').notNull().references(() => projectInvite.id, { onDelete: 'cascade' }),
+  // Lowercase email of the new account; the account does not exist yet when the place is held.
+  email: text('email').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+}, table => [primaryKey({ name: 'project_invite_reservation_pk', columns: [table.inviteId, table.email] })])

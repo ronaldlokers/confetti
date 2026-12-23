@@ -9,7 +9,7 @@ import { user } from './database/schema/auth.ts'
 import { project } from './database/schema/project.ts'
 import { projectMember } from './database/schema/project-member.ts'
 import { createInvite, revokeInvite } from './services/projects/invites.ts'
-import { INVITE_COOKIE } from './services/projects/join-invite.ts'
+import { INVITE_COOKIE, joinInvite } from './services/projects/join-invite.ts'
 import { uniquePrefix } from '../test/helpers/prefix.ts'
 import { registrationOpen } from './registration.ts'
 
@@ -64,11 +64,17 @@ test('a working invite link lets a new account in while registration is closed, 
   env.CONFETTI_ALLOW_REGISTRATION = 'false'
 
   const person = newcomer()
-  const withCookie = (value: string) => ({ body: person, headers: new Headers({ cookie: `${INVITE_COOKIE}=${value}` }) })
+  const withCookie = (value: string, body = person) => ({ body, headers: new Headers({ cookie: `${INVITE_COOKIE}=${value}` }) })
   await expect(auth.api.signUpEmail({ body: person })).rejects.toMatchObject({ body: { code: 'registration_closed' } })
   await expect(auth.api.signUpEmail(withCookie('not-a-link'))).rejects.toMatchObject({ body: { code: 'registration_closed' } })
   await auth.api.signUpEmail(withCookie(secret))
   expect(await database.select().from(user).where(eq(user.email, person.email))).toHaveLength(1)
+
+  // The link had one use and the first account holds it: a second registration is refused, the first can still join.
+  const second = newcomer()
+  await expect(auth.api.signUpEmail(withCookie(secret, second))).rejects.toMatchObject({ body: { code: 'registration_closed' } })
+  const [first] = await database.select().from(user).where(eq(user.email, person.email))
+  expect(await joinInvite(database, first!.id, secret)).toEqual({ projectId: created!.id, joined: true })
 
   await revokeInvite(database, owner.user.id, created!.id, invite!.id)
   const later = newcomer()

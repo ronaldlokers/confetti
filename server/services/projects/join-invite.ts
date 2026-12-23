@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto'
 
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 
 import type { Database } from '../../database/index.ts'
 import { user } from '../../database/schema/auth.ts'
 import { project } from '../../database/schema/project.ts'
-import { projectInvite } from '../../database/schema/project-invite.ts'
+import { projectInvite, projectInviteReservation } from '../../database/schema/project-invite.ts'
 import { projectMember } from '../../database/schema/project-member.ts'
 import type { InvitePreview } from '../../../shared/contracts/invite.ts'
 
@@ -23,13 +23,14 @@ export class InviteUnavailableError extends Error {
   }
 }
 
-type Row = Pick<typeof projectInvite.$inferSelect, 'revokedAt' | 'uses' | 'maxUses' | 'expiresAt'> & { archivedAt: Date | null }
+type Row = Pick<typeof projectInvite.$inferSelect, 'revokedAt' | 'uses' | 'maxUses' | 'expiresAt'> & { archivedAt: Date | null, held: number }
 
 /** Why a link does not work, in the order revoked, used up, expired; a link of an archived project counts as invalid. */
 function unavailable(row: Row | undefined, now: Date): Exclude<InvitePreview['state'], 'active'> | undefined {
   if (!row || row.archivedAt) return 'invalid'
   if (row.revokedAt) return 'revoked'
-  if (row.uses >= row.maxUses) return 'used'
+  // Places held for people who registered through the link count as used.
+  if (row.uses + row.held >= row.maxUses) return 'used'
   return row.expiresAt <= now ? 'expired' : undefined
 }
 
@@ -41,7 +42,8 @@ const columns = {
   uses: projectInvite.uses,
   maxUses: projectInvite.maxUses,
   expiresAt: projectInvite.expiresAt,
-  archivedAt: project.archivedAt
+  archivedAt: project.archivedAt,
+  held: sql<number>`(select count(*)::int from project_invite_reservation r where r.invite_id = ${projectInvite.id})`.as('held')
 }
 
 /** Whether a link works right now. Registration calls this to let a new account in while registration is closed. */
@@ -50,6 +52,22 @@ export async function inviteWorks(database: Pick<Database, 'select'>, secret: st
     .innerJoin(project, eq(project.id, projectInvite.projectId))
     .where(eq(projectInvite.secretHash, inviteSecretHash(secret)))
   return !unavailable(row, new Date())
+}
+
+/**
+ * Holds a place on a working link for a new account, so registration through a link cannot outgrow its uses.
+ * False when the link does not work or is full. Registration calls this while it is closed.
+ */
+export async function reserveInviteSeat(database: Pick<Database, 'transaction'>, secret: string, email: string) {
+  return database.transaction(async (transaction) => {
+    const [row] = await transaction.select(columns).from(projectInvite)
+      .innerJoin(project, eq(project.id, projectInvite.projectId))
+      .where(eq(projectInvite.secretHash, inviteSecretHash(secret)))
+      .for('update', { of: projectInvite })
+    if (unavailable(row, new Date())) return false
+    await transaction.insert(projectInviteReservation).values({ inviteId: row!.id, email: email.toLowerCase() }).onConflictDoNothing()
+    return true
+  })
 }
 
 /**
@@ -91,6 +109,15 @@ export async function joinInvite(database: Pick<Database, 'transaction'>, userId
       .where(eq(projectInvite.secretHash, inviteSecretHash(secret)))
       .for('update', { of: projectInvite })
     if (!row) throw new InviteUnavailableError('invalid')
+
+    // The place this person's registration held, if any, turns into the use below.
+    const [person] = await transaction.select({ email: user.email }).from(user).where(eq(user.id, userId))
+    const [held] = person
+      ? await transaction.delete(projectInviteReservation)
+          .where(and(eq(projectInviteReservation.inviteId, row.id), eq(projectInviteReservation.email, person.email.toLowerCase())))
+          .returning({ email: projectInviteReservation.email })
+      : []
+    if (held) row.held -= 1
 
     const [membership] = await transaction.select({ id: projectMember.userId }).from(projectMember)
       .where(and(eq(projectMember.projectId, row.projectId), eq(projectMember.userId, userId)))
