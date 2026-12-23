@@ -9,7 +9,7 @@ const eventFields = {
   id: z.uuid(),
   version: z.literal(1),
   occurredAt: z.iso.datetime(),
-  actor: z.object({ id: z.string().min(1), name: z.string() })
+  actor: z.object({ id: z.string().min(1), name: z.string(), agent: z.boolean().optional() })
 }
 
 const changesSchema = cardResponseSchema.pick({ estimate: true, dueDate: true, priority: true, issueKind: true, title: true, description: true, status: true, statusName: true })

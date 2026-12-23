@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { buildActivity, type ActivityInput } from './card-activity'
 
-const actor = { id: 'u1', name: 'Ada' }
+const actor: { id: string, name: string, agent?: boolean } = { id: 'u1', name: 'Ada' }
 let n = 0
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 1, 10, minute)).toISOString()
 // Newest first, like the API: callers list events in chronological order and `feed` reverses them.
@@ -23,6 +23,15 @@ describe('buildActivity', () => {
     )
     expect(entries.map(entry => entry.key)).toEqual(['descriptionChanged', 'titleChanged'])
     expect(entries[0]).toMatchObject({ actor: 'Ada', occurredAt: at(1) })
+  })
+
+  test('passes the agent mark of the actor on', () => {
+    const [agent, person] = feed(
+      event('card.updated', { key: 'CF-1', changes: { title: 'A' } }, 1, { ...actor, agent: true }),
+      event('card.updated', { key: 'CF-1', changes: { title: 'B' } }, 2)
+    )
+    expect(agent!.agent).toBe(true)
+    expect(person!.agent).toBeUndefined()
   })
 
   test('describes card creation, with and without an epic type', () => {

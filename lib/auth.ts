@@ -1,5 +1,6 @@
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import { env } from 'node:process'
+import { eq } from 'drizzle-orm'
 import { betterAuth } from 'better-auth'
 import { APIError } from 'better-auth/api'
 import { genericOAuth } from 'better-auth/plugins/generic-oauth'
@@ -9,6 +10,7 @@ import { INVITE_COOKIE } from '../server/services/projects/join-invite.ts'
 import { displayNameSchema } from '../shared/contracts/profile.ts'
 import { useDatabase } from '../server/database/index.ts'
 import * as schema from '../server/database/schema/auth.ts'
+import { projectAgent } from '../server/database/schema/project-agent.ts'
 
 const oidc = oidcConfig(env)
 
@@ -24,6 +26,15 @@ export const auth = betterAuth({
     schema
   }),
   databaseHooks: {
+    // Agents work through their API token only. They have no account, and this refuses a session for them anyway.
+    session: {
+      create: {
+        before: async (session) => {
+          const [agent] = await useDatabase().select({ userId: projectAgent.userId }).from(projectAgent).where(eq(projectAgent.userId, session.userId))
+          if (agent) throw new APIError('FORBIDDEN', { message: 'Agents cannot sign in' })
+        }
+      }
+    },
     user: {
       // Every sign-in method creates people through here: email and password, and a first OpenID Connect sign-in.
       create: {

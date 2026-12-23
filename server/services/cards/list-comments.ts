@@ -5,6 +5,7 @@ import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { cardComment, cardCommentReaction, cardCommentVersion } from '#server/database/schema/comment'
 import { project } from '#server/database/schema/project'
+import { projectAgent } from '#server/database/schema/project-agent'
 import { requireProjectRole } from '#server/services/projects/project-access'
 import type { ProjectMemberRole } from '#shared/constants/project'
 import { cardKeySchema } from '#shared/contracts/card'
@@ -45,7 +46,7 @@ const reactions = sql<CommentReaction[]>`(
 export function selectComments(database: Query) {
   return database.select({
     id: cardComment.id,
-    author: { id: user.id, name: user.name },
+    author: { id: user.id, name: user.name, agent: sql<boolean>`${projectAgent.userId} is not null` },
     body: cardCommentVersion.body,
     latestVersion: cardComment.latestVersion,
     createdAt: cardComment.createdAt,
@@ -59,6 +60,7 @@ export function selectComments(database: Query) {
       eq(cardCommentVersion.version, cardComment.latestVersion)
     ))
     .innerJoin(user, eq(cardComment.authorId, user.id))
+    .leftJoin(projectAgent, eq(projectAgent.userId, user.id))
     .orderBy(asc(cardComment.createdAt), asc(cardComment.id))
     .$dynamic()
 }

@@ -7,6 +7,8 @@ export type ActivitySubject = 'issue' | 'epic' | 'task'
 export type ActivityEntry = {
   id: string
   actor: string
+  /** The actor is an AI agent. */
+  agent?: boolean
   occurredAt: string
   icon: string
   /** Badge tint: a move into progress, a move to done (or a completed task), or neither. */
@@ -23,7 +25,7 @@ export type ActivityInput = {
   type: string
   version?: number
   occurredAt: string
-  actor: { id: string, name: string }
+  actor: { id: string, name: string, agent?: boolean }
   payload?: unknown
 }
 
@@ -161,6 +163,7 @@ export function buildActivity(events: readonly ActivityInput[], subject: Activit
         tone,
         id: index ? `${event.id}:${index}` : event.id,
         actor: event.actor.name,
+        agent: event.actor.agent,
         actorId: event.actor.id,
         occurredAt: event.occurredAt,
         group

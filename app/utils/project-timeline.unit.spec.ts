@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { buildProjectTimeline, type TimelineInput } from './project-timeline'
 
-const ada = { id: 'u1', name: 'Ada' }
+const ada: { id: string, name: string, agent?: boolean } = { id: 'u1', name: 'Ada' }
 const bob = { id: 'u2', name: 'Bob' }
 let n = 0
 
@@ -141,6 +141,11 @@ describe('buildProjectTimeline', () => {
     const [entry] = entriesOf([unknown])
     expect(entry).toMatchObject({ keypath: 'cards.activity.generic' })
     expect(JSON.stringify(entry)).not.toContain('SECRET-PAYLOAD')
+  })
+
+  test('passes the agent mark of the actor on to the start of the project', () => {
+    const start = event('project.created', { name: 'Confetti', prefix: 'CF' }, '2026-12-01T09:00:00Z', null, { ...ada, agent: true })
+    expect(build([start]).start!.agent).toBe(true)
   })
 
   test('takes the project creation out of the days as the start of the project', () => {

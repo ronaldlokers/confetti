@@ -22,7 +22,7 @@ export const commentReactionSchema = z.object({
 /** A deleted comment is a tombstone: body is null, reactions are empty and its retained versions stay hidden. */
 export const commentResponseSchema = z.object({
   id: z.uuid(),
-  author: userSchema,
+  author: userSchema.extend({ agent: z.boolean().optional() }),
   body: commentBodySchema.nullable(),
   createdAt: z.iso.datetime(),
   editedAt: z.iso.datetime().nullable(),

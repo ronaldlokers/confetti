@@ -6,6 +6,7 @@ import { card } from '#server/database/schema/card'
 import { customField, customFieldOption } from '#server/database/schema/custom-field'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { projectAgent } from '#server/database/schema/project-agent'
 import { isProjectMember } from '#server/services/projects/project-access'
 import { readableLinkEvents } from './card-links'
 import { cardTimelineEventSchema, type CardTimelineResponse } from '#shared/contracts/card-timeline'
@@ -58,7 +59,7 @@ export async function listCardEvents(database: Pick<Database, 'select'>, key: st
         payload: domainEvent.payload,
         occurredAt: domainEvent.occurredAt
       },
-      actor: { id: user.id, name: user.name }
+      actor: { id: user.id, name: user.name, agent: sql<boolean>`${projectAgent.userId} is not null` }
     })
     .from(card)
     .innerJoin(project, eq(card.projectId, project.id))
@@ -72,6 +73,7 @@ export async function listCardEvents(database: Pick<Database, 'select'>, key: st
       )
     ))
     .leftJoin(user, eq(domainEvent.actorId, user.id))
+    .leftJoin(projectAgent, eq(projectAgent.userId, user.id))
     .where(and(isProjectMember(ownerId), eq(project.prefix, prefix), eq(card.number, number)))
     .orderBy(desc(domainEvent.occurredAt), desc(domainEvent.id))
 

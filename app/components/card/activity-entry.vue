@@ -6,6 +6,7 @@ import { useProjectStore } from '~/stores/project'
 // param (`subject`, `cards`, ...) replace that param's plain text, so callers can render links.
 const props = defineProps<{
   actor: string
+  agent?: boolean
   icon: string
   tone: ActivityEntry['tone']
   keypath: string
@@ -98,7 +99,7 @@ const badgeTone = {
       class="min-w-0 flex-1 break-words"
       data-activity-text
     >
-      <b class="font-semibold text-highlighted">{{ actor }}</b>{{ ' ' }}
+      <b class="font-semibold text-highlighted">{{ actor }}</b>{{ ' ' }}<AgentBadge v-if="agent" />{{ ' ' }}
       <i18n-t
         :keypath="keypath"
         :plural="count ?? 1"
