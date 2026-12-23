@@ -131,6 +131,9 @@ describe('project members', { timeout: 90000 }, async () => {
     const { page, projectId } = await seed('member')
     const owner = await account('Olga Owner')
     await database.insert(projectMember).values({ projectId, userId: owner.id, role: 'owner' })
+    // Other specs' syncProjectOwners gives a project's owner_id an Owner row again, which would undo the leave below.
+    await database.update(project).set({ ownerId: owner.id }).where(eq(project.id, projectId))
+    extraProjects.push(projectId)
     await reloadPage(page)
 
     await expect.poll(() => row(page, owner.id).isVisible()).toBe(true)
