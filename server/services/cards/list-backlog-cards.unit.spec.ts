@@ -7,8 +7,10 @@ import { afterAll, expect, test } from 'vitest'
 import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
+import { cardAssignee } from '#server/database/schema/card-assignee'
 import { cardLabel, label } from '#server/database/schema/label'
 import { project } from '#server/database/schema/project'
+import { projectMember } from '#server/database/schema/project-member'
 import { listBacklogCards } from './list-backlog-cards'
 import { listBoardCards } from './list-board-cards'
 import { createDefaultSections } from '#server/services/projects/sections'
@@ -149,6 +151,49 @@ test('returns each card\'s labels, and with labels only the cards carrying any o
       expect((await listBacklogCards(transaction, projectId, ownerId, { label: [ui!.id, old!.id] }))!.map(item => item.key))
         .toEqual(['CF-1', 'CF-2'])
       expect((await listBacklogCards(transaction, projectId, ownerId, { label: [old!.id] }))!.map(item => item.key)).toEqual(['CF-2'])
+      transaction.rollback()
+    })
+  } catch (error) {
+    if (error instanceof TransactionRollbackError) return
+    throw error
+  }
+
+  throw new Error('Test transaction was not rolled back')
+})
+
+test('with assignees, keeps the cards assigned to any of them, me being the caller and unassigned the cards with nobody', async () => {
+  try {
+    await database.transaction(async (transaction: DatabaseTransaction) => {
+      const ownerId = randomUUID()
+      const otherId = randomUUID()
+      await transaction.insert(user).values([
+        { id: ownerId, name: 'Owner', email: `${ownerId}@example.com` },
+        { id: otherId, name: 'Other', email: `${otherId}@example.com` }
+      ])
+      const [created] = await transaction.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' }).returning()
+      await syncProjectOwners(transaction)
+      const projectId = created!.id
+      await transaction.insert(projectMember).values({ projectId, userId: otherId, role: 'member' })
+      await createDefaultSections(transaction, projectId)
+      // CF-1 (owner), CF-2 (other), CF-3 (owner and other), CF-4 (nobody).
+      const cards = await transaction.insert(card).values([1, 2, 3, 4].map(number => ({
+        projectId, number, rank: number, title: `Card ${number}`, backlogSection: 'inbox' as const
+      }))).returning()
+      await transaction.insert(cardAssignee).values([
+        { projectId, cardId: cards[0]!.id, userId: ownerId },
+        { projectId, cardId: cards[1]!.id, userId: otherId },
+        { projectId, cardId: cards[2]!.id, userId: ownerId },
+        { projectId, cardId: cards[2]!.id, userId: otherId }
+      ])
+      const keys = async (filters: Parameters<typeof listBacklogCards>[3]) =>
+        (await listBacklogCards(transaction, projectId, ownerId, filters))!.map(item => item.key)
+
+      expect(await keys({ assignee: [otherId] })).toEqual(['CF-2', 'CF-3'])
+      expect(await keys({ assignee: ['me'] })).toEqual(['CF-1', 'CF-3'])
+      expect(await keys({ assignee: ['unassigned'] })).toEqual(['CF-4'])
+      expect(await keys({ assignee: ['unassigned', 'me'] })).toEqual(['CF-1', 'CF-3', 'CF-4'])
+      expect(await keys({ assignee: [randomUUID()] })).toEqual([])
+      expect(await keys({ assignee: [] })).toEqual(['CF-1', 'CF-2', 'CF-3', 'CF-4'])
       transaction.rollback()
     })
   } catch (error) {

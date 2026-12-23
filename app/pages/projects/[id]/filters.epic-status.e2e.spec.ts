@@ -57,12 +57,12 @@ describe('filter cards by epic and status', { timeout: 60_000 }, async () => {
     await open('backlog')
 
     await page.locator('[data-label-filter]').click()
-    await page.locator('[data-epic-filter] summary').click()
+    await page.locator('[data-epic-filter]').click()
     await page.locator(`[data-epic-filter-option="${prefix}-10"]`).click()
     await expect.poll(() => backlogKeys(page)).toEqual(keys([1, 2]))
     expect(params(page, 'epic')).toEqual([`${prefix}-10`])
 
-    await page.locator('[data-status-filter] summary').click()
+    await page.locator('[data-status-filter]').click()
     expect(await page.locator('[data-status-filter-option]').evaluateAll(found => found.map(item => item.getAttribute('data-status-filter-option'))))
       .toEqual(['todo', 'in_progress'])
     await page.locator('[data-status-filter-option="in_progress"]').click()
@@ -109,6 +109,7 @@ describe('filter cards by epic and status', { timeout: 60_000 }, async () => {
     await page.locator('[data-label-filter]').click()
     expect(await page.locator('[data-epic-filter]').count()).toBe(1)
     expect(await page.locator('[data-status-filter]').count()).toBe(0)
+    await page.locator('[data-epic-filter]').click()
     await page.locator(`[data-epic-filter-option="${prefix}-10"]`).click()
     await expect.poll(() => params(page, 'epic')).toEqual([])
   })

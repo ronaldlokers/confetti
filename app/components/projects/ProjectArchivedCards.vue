@@ -27,6 +27,7 @@ const cards = computed(() => (data.value ?? []).filter(card => matchesBacklogSea
     :project-id="projectId"
     :shown="cards.length"
     :total="cards.length"
+    :assignees="(data ?? []).flatMap(card => card.assignees ?? [])"
   />
   <UAlert
     v-if="status === 'error'"

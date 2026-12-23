@@ -50,7 +50,7 @@ describe('filter cards by kind', { timeout: 60_000 }, async () => {
     await open('backlog')
 
     await page.locator('[data-label-filter]').click()
-    await page.locator('[data-kind-filter] summary').click()
+    await page.locator('[data-kind-filter]').click()
     await page.locator('[data-kind-filter-option="bug"]').click()
     await expect.poll(() => backlogKeys(page)).toEqual(keys([2, 4]))
     expect(params(page)).toEqual(['bug'])

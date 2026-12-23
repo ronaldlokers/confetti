@@ -1,7 +1,8 @@
-import { type AnyColumn, and, inArray, sql } from 'drizzle-orm'
+import { type AnyColumn, and, inArray, not, or, sql } from 'drizzle-orm'
 
 import { card } from '#server/database/schema/card'
 import { cardCategory } from './card-status'
+import { cardAssignee } from '#server/database/schema/card-assignee'
 import { cardLabel, label } from '#server/database/schema/label'
 import type { CardStatus } from '#shared/constants/card'
 import type { CardLabelResponse } from '#shared/contracts/card'
@@ -20,11 +21,23 @@ export const hasAnyLabel = (labelIds: string[]) => labelIds.length
       and ${cardLabel.projectId} = ${card.projectId} and ${inArray(cardLabel.labelId, labelIds)})`
   : undefined
 
-export type CardFilters = { label?: string[], epic?: string[], status?: CardStatus[] }
+// Cards assigned to any of the people (`me` is `actorId`), or with nobody assigned for `unassigned`; empty means no filter.
+export function hasAnyAssignee(assignees: string[], actorId: string) {
+  if (!assignees.length) return undefined
+  const ids = assignees.filter(id => id !== 'unassigned').map(id => id === 'me' ? actorId : id)
+  const assigned = (people: string[]) => sql`exists (select 1 from ${cardAssignee} where ${cardAssignee.cardId} = ${card.id}
+    ${people.length ? sql`and ${inArray(cardAssignee.userId, people)}` : sql``})`
+  const anyOf = ids.length ? assigned(ids) : undefined
+  if (!assignees.includes('unassigned')) return anyOf
+  return anyOf ? or(anyOf, not(assigned([]))) : not(assigned([]))
+}
 
-// The list filters: any of the labels, any of the epics (by key; a key of another project matches nothing) and any
-// of the statuses; an empty or missing list is no filter. `epicNumber` is the joined epic's number.
-export function cardFilters(filters: CardFilters, prefix: string, epicNumber: AnyColumn) {
+export type CardFilters = { label?: string[], epic?: string[], status?: CardStatus[], assignee?: string[] }
+
+// The list filters: any of the labels, any of the epics (by key; a key of another project matches nothing), any of
+// the statuses and any of the assignees; an empty or missing list is no filter. `epicNumber` is the joined epic's
+// number, `actorId` who `me` stands for.
+export function cardFilters(filters: CardFilters, prefix: string, epicNumber: AnyColumn, actorId: string) {
   const epicNumbers = (filters.epic ?? []).flatMap((key) => {
     const separator = key.lastIndexOf('-')
     return key.slice(0, separator) === prefix ? [Number(key.slice(separator + 1))] : []
@@ -32,6 +45,7 @@ export function cardFilters(filters: CardFilters, prefix: string, epicNumber: An
   return and(
     hasAnyLabel(filters.label ?? []),
     filters.epic?.length ? (epicNumbers.length ? inArray(epicNumber, epicNumbers) : sql`false`) : undefined,
-    filters.status?.length ? inArray(cardCategory, filters.status) : undefined
+    filters.status?.length ? inArray(cardCategory, filters.status) : undefined,
+    hasAnyAssignee(filters.assignee ?? [], actorId)
   )
 }

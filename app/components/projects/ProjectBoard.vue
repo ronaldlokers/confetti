@@ -39,6 +39,7 @@ let resultTimer: ReturnType<typeof setTimeout> | undefined
 // Labels and epics filter the loaded cards; moves and keyboard positions count among the cards shown.
 const cardFilter = useCardFilters(props.projectId)
 const shownCards = computed(() => boardCards.value.filter(cardFilter.matches))
+const cardAssignees = computed(() => boardCards.value.flatMap(card => card.assignees ?? []))
 
 const othersIn = (status: string, key: string) => shownCards.value.filter(card => card.statusId === status && card.key !== key)
 
@@ -330,6 +331,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
       <ProjectsProjectCardFilter
         class="ms-auto"
         :project-id="projectId"
+        :assignees="cardAssignees"
       />
     </div>
     <ProjectsProjectFilterSummary
@@ -337,6 +339,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
       :project-id="projectId"
       :shown="shownCards.length"
       :total="boardCards.length"
+      :assignees="cardAssignees"
     />
 
     <p

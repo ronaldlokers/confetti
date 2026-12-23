@@ -89,24 +89,24 @@ test('lists ready board cards, including completed cards', async () => {
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString()
   }])
-  expect(listBoardCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, 'recent', undefined, { label: [], epic: [], done: 'recent' })
+  expect(listBoardCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, 'recent', undefined, { label: [], epic: [], assignee: [], done: 'recent' })
 })
 
 test('passes done=all on to the service', async () => {
   vi.mocked(listBoardCards).mockResolvedValue([])
 
   await expect(handler(createEvent(projectId, '?done=all'))).resolves.toEqual([])
-  expect(listBoardCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, 'all', undefined, { label: [], epic: [], done: 'all' })
+  expect(listBoardCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, 'all', undefined, { label: [], epic: [], assignee: [], done: 'all' })
 })
 
-test('passes the labels on to the service, with done', async () => {
+test('passes the labels, epics and assignees on to the service, with done', async () => {
   vi.mocked(listBoardCards).mockResolvedValue([])
   const labelId = 'b3f1c1de-2f7e-4f43-9d0a-1d2f3e4a5b6c'
   const otherLabelId = '0d6c3c55-6a0e-4d4c-8c1b-3f2b9a7e1c42'
 
-  await handler(createEvent(projectId, `?done=all&label=${labelId}&label=${otherLabelId}&epic=CF-12`))
+  await handler(createEvent(projectId, `?done=all&label=${labelId}&label=${otherLabelId}&epic=CF-12&assignee=me`))
   expect(listBoardCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, 'all', undefined, {
-    label: [labelId, otherLabelId], epic: ['CF-12'], done: 'all'
+    label: [labelId, otherLabelId], epic: ['CF-12'], assignee: ['me'], done: 'all'
   })
 })
 

@@ -43,7 +43,7 @@ export async function listBacklogCards(
     .leftJoin(epic, and(eq(epic.id, card.epicId), eq(epic.projectId, card.projectId), eq(epic.type, 'epic')))
     .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'),
       filters.archived ? isNotNull(card.archivedAt) : and(isNull(card.archivedAt), sql`${cardCategory} <> 'done'`),
-      cardFilters(filters, ownedProject.prefix, epic.number)))
+      cardFilters(filters, ownedProject.prefix, epic.number, ownerId)))
     .orderBy(...filters.archived ? [desc(card.archivedAt), asc(card.rank)] : [asc(card.rank)])
 
   const assignees = await listCardAssignees(database, cards.map(item => item.id))

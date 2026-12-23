@@ -6,6 +6,11 @@ import type { ProjectSummaryResponse } from '~~/shared/contracts/project'
 const { t } = useI18n()
 const route = useRoute()
 const session = await authClient.useSession(useFetch)
+const sessionUser = useSessionUser()
+watchEffect(() => {
+  const user = session.data.value?.user
+  sessionUser.value = user ? { id: user.id, name: user.name, image: user.image ?? null } : null
+})
 const { data: projects, refresh } = await useFetch<ProjectSummaryResponse[]>('/api/v1/projects', {
   key: 'sidebar-projects',
   default: () => []
