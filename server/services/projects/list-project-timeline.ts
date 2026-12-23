@@ -5,6 +5,7 @@ import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { projectAgent } from '#server/database/schema/project-agent'
 import { isProjectMember } from '#server/services/projects/project-access'
 import {
   projectTimelineEventSchema,
@@ -64,11 +65,12 @@ export async function listProjectTimeline(
         occurredAt: domainEvent.occurredAt
       },
       occurredAtText,
-      actor: { id: user.id, name: user.name },
+      actor: { id: user.id, name: user.name, agent: sql<boolean>`${projectAgent.userId} is not null` },
       card: { type: card.type, title: card.title, number: card.number }
     })
     .from(domainEvent)
     .innerJoin(user, eq(domainEvent.actorId, user.id))
+    .leftJoin(projectAgent, eq(projectAgent.userId, user.id))
     .leftJoin(card, and(
       eq(domainEvent.aggregateType, 'card'),
       eq(domainEvent.projectId, card.projectId),

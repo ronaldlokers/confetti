@@ -248,7 +248,10 @@
       "membersDescription": "People with access to this project, and what each of them can do.",
       "invites": "Invite links",
       "invitesDescription": "Anyone with an active link can join this project, even when registration is closed. Links give the Member or Viewer role, never Owner.",
-      "invitesOwnerOnly": "Only Owners manage invite links."
+      "invitesOwnerOnly": "Only Owners manage invite links.",
+      "agents": "Agents",
+      "agentsDescription": "AI agents that work in this project through the API.",
+      "agentsOwnerOnly": "Only Owners manage agents."
     },
     "statuses": {
       "boardOrder": "Board order",
@@ -707,6 +710,46 @@
       "error": "We couldn’t change the invite links",
       "errorDescription": "Try again.",
       "people": "{n} person | {n} people"
+    },
+    "agents": {
+      "new": "Add agent",
+      "emptyTitle": "No agents yet",
+      "emptyDescription": "Add an AI agent to let it read or change cards in this project through the API. Its work shows up in the history as done “by an agent”.",
+      "listTitle": "Agents",
+      "addDescription": "The agent becomes a member of this project only, with its own API token.",
+      "name": "Name",
+      "nameHint": "Shown in the history, for example “Claude moved this to Done · by an agent”.",
+      "nameRequired": "Enter a name.",
+      "role": "Role",
+      "create": "Add agent",
+      "cancel": "Cancel",
+      "addedBy": "Added by {name}, {date}",
+      "addedBySomeone": "Added by someone who left, {date}",
+      "lastUsed": "token last used {date}",
+      "neverUsed": "token never used",
+      "tokenExpires": "token expires {date}",
+      "roleOf": "Role of {name}",
+      "regenerate": "Regenerate token",
+      "regenerateNamed": "Regenerate token for {name}",
+      "remove": "Remove",
+      "removeNamed": "Remove {name}",
+      "tokenAdded": "{name} is added",
+      "tokenNew": "New token for {name}",
+      "tokenDescription": "Give this token to the agent. This is the only time it’s shown. If you lose it, regenerate it here.",
+      "tokenLabel": "API token",
+      "copy": "Copy",
+      "copied": "Token copied",
+      "copyFailed": "We couldn’t copy the token. Select it and copy it yourself.",
+      "saved": "I’ve saved it",
+      "regenTitle": "Regenerate {name}’s token?",
+      "regenDescription": "The current token stops working right away. Anything that uses it needs the new one.",
+      "regenConfirm": "Regenerate",
+      "removeTitle": "Remove {name}?",
+      "removeDescription": "Its token stops working with the next request. Its cards and history stay, marked “by an agent”.",
+      "removeConfirm": "Remove",
+      "note": "Agents work only through the API, with their own token. They can’t sign in to the web UI, can never do more than their role allows, and the history marks their work “by an agent”.",
+      "error": "We couldn’t change the agents",
+      "errorDescription": "Try again."
     }
   },
   "cards": {
@@ -1368,5 +1411,8 @@
       "objects": "Objects",
       "symbols": "Symbols"
     }
+  },
+  "agents": {
+    "mark": "Agent"
   }
 }

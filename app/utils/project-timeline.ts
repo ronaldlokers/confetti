@@ -22,6 +22,7 @@ export type TimelineSubject = { key?: string, label?: string, href?: string }
 export type TimelineEntry = {
   id: string
   actor: string
+  agent?: boolean
   actorId: string
   occurredAt: string
   icon: string
@@ -40,7 +41,7 @@ export type TimelineDay = { key: string, entries: TimelineEntry[] }
 export type ProjectTimeline = {
   days: TimelineDay[]
   /** The creation of the project, kept apart because it closes the timeline. */
-  start?: { id: string, actor: string, occurredAt: string, name: string, prefix: string }
+  start?: { id: string, actor: string, agent?: boolean, occurredAt: string, name: string, prefix: string }
 }
 
 // Only the key and title are read, never the rest of the payload.
@@ -126,7 +127,7 @@ export function buildProjectTimeline(events: readonly TimelineInput[], timeZone?
     if (event.type === 'project.created') {
       const payload = createProjectSchema.safeParse(event.payload)
       if (payload.success) {
-        start = { id: event.id, actor: event.actor.name, occurredAt: event.occurredAt, ...payload.data }
+        start = { id: event.id, actor: event.actor.name, agent: event.actor.agent, occurredAt: event.occurredAt, ...payload.data }
         continue
       }
     }
@@ -135,6 +136,7 @@ export function buildProjectTimeline(events: readonly TimelineInput[], timeZone?
       entries.push({
         id: event.id,
         actor: event.actor.name,
+        agent: event.actor.agent,
         actorId: event.actor.id,
         occurredAt: event.occurredAt,
         icon: sectionLine.icon,
@@ -155,6 +157,7 @@ export function buildProjectTimeline(events: readonly TimelineInput[], timeZone?
       const entry: TimelineEntry = {
         id: index ? `${event.id}:${index}` : event.id,
         actor: event.actor.name,
+        agent: event.actor.agent,
         actorId: event.actor.id,
         occurredAt: event.occurredAt,
         icon,

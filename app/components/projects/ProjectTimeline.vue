@@ -102,6 +102,7 @@ const rail = 'relative flex flex-col gap-3.5 px-4 pb-3 before:absolute before:in
             v-for="entry in group.entries"
             :key="entry.id"
             :actor="entry.actor"
+            :agent="entry.agent"
             :icon="entry.icon"
             :tone="entry.tone"
             :keypath="entry.keypath"
@@ -166,7 +167,7 @@ const rail = 'relative flex flex-col gap-3.5 px-4 pb-3 before:absolute before:in
               aria-hidden="true"
             />
             <span class="min-w-0 flex-1 break-words">
-              <b class="font-semibold text-highlighted">{{ start.actor }}</b>{{ ' ' }}
+              <b class="font-semibold text-highlighted">{{ start.actor }}</b>{{ ' ' }}<AgentBadge v-if="start.agent" />{{ ' ' }}
               <i18n-t
                 keypath="projects.timeline.start"
                 scope="global"

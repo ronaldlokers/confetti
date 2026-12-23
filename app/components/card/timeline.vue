@@ -269,6 +269,7 @@ const deleteOpen = computed({
             <CardActivityEntry
               v-if="item.kind === 'activity'"
               :actor="item.entry.actor"
+              :agent="item.entry.agent"
               :icon="item.entry.icon"
               :tone="item.entry.tone"
               :keypath="`cards.activity.${item.entry.key}`"
@@ -305,6 +306,7 @@ const deleteOpen = computed({
               >
                 <div class="flex items-center gap-2 border-b border-default bg-accented px-3 py-2 text-[13px]">
                   <span class="font-semibold text-highlighted">{{ item.comment.author.name }}</span>
+                  <AgentBadge v-if="item.comment.author.agent" />
                   <time
                     :datetime="item.comment.createdAt"
                     :title="formatTime(item.comment.createdAt, locale, timeZone)"

@@ -1,8 +1,9 @@
-import { and, asc, desc, eq, ilike, notExists, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, ilike, isNull, notExists, or, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { project } from '#server/database/schema/project'
+import { projectAgent } from '#server/database/schema/project-agent'
 import { projectMember } from '#server/database/schema/project-member'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { requireProjectRole } from '#server/services/projects/project-access'
@@ -53,8 +54,10 @@ async function changeMembership(
       await assertProjectNotArchived(transaction, projectId)
     }
 
+    // Agents have their own pages and routes; a person's route never changes one.
     const [member] = await transaction.select({ role: projectMember.role }).from(projectMember)
-      .where(and(eq(projectMember.projectId, projectId), eq(projectMember.userId, userId)))
+      .leftJoin(projectAgent, eq(projectAgent.userId, projectMember.userId))
+      .where(and(eq(projectMember.projectId, projectId), eq(projectMember.userId, userId), isNull(projectAgent.userId)))
     if (!member) return false
 
     if (member.role === 'owner' && nextRole !== 'owner') {
@@ -96,7 +99,8 @@ export async function listMembers(database: Pick<Database, 'select'>, actorId: s
   if (!actor) return undefined
   const rows = await database.select({ userId: user.id, name: user.name, email: user.email, role: projectMember.role }).from(projectMember)
     .innerJoin(user, eq(user.id, projectMember.userId))
-    .where(eq(projectMember.projectId, projectId))
+    .leftJoin(projectAgent, eq(projectAgent.userId, user.id))
+    .where(and(eq(projectMember.projectId, projectId), isNull(projectAgent.userId)))
     .orderBy(desc(sql`${projectMember.role} = 'owner'`), asc(sql`lower(${user.name})`), asc(user.id))
   return rows.map(row => ({ ...row, email: actor.role === 'owner' ? row.email : null, you: row.userId === actorId }))
 }
@@ -106,7 +110,9 @@ export async function addMember(database: TransactionalDatabase, actorId: string
   return database.transaction(async (transaction) => {
     if (!await requireProjectRole(transaction, actorId, { id: projectId }, 'owner', true)) return undefined
     await assertProjectNotArchived(transaction, projectId)
-    const [person] = await transaction.select({ id: user.id }).from(user).where(eq(user.id, userId))
+    const [person] = await transaction.select({ id: user.id }).from(user)
+      .leftJoin(projectAgent, eq(projectAgent.userId, user.id))
+      .where(and(eq(user.id, userId), isNull(projectAgent.userId)))
     if (!person) throw new PersonNotFoundError()
     const added = await transaction.insert(projectMember).values({ projectId, userId, role }).onConflictDoNothing().returning({ userId: projectMember.userId })
     if (!added.length) throw new AlreadyMemberError()
@@ -132,6 +138,7 @@ export async function searchPeople(database: Pick<Database, 'select'>, actorId: 
   const pattern = `%${escapeLike(term)}%`
   const rows = await database.select({ userId: user.id, name: user.name, email: user.email, sharedProject }).from(user)
     .where(and(
+      notExists(database.select({ one: sql`1` }).from(projectAgent).where(eq(projectAgent.userId, user.id))),
       notExists(database.select({ one: sql`1` }).from(projectMember).where(and(eq(projectMember.projectId, projectId), eq(projectMember.userId, user.id)))),
       or(
         sql`lower(${user.email}) = lower(${term})`,
