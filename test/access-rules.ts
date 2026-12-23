@@ -1,0 +1,164 @@
+import type { ProjectMemberRole } from '#shared/constants/project'
+
+/** What a rule's request builder can use. Everything is made through the API as the project's Owner. */
+export interface AccessFixture {
+  projectId: string
+  /** A new card, epic, task, section and so on: the key or id of what a route acts on. */
+  card: () => Promise<string>
+  epic: () => Promise<string>
+  task: () => Promise<string>
+  comment: () => Promise<{ key: string, id: string }>
+  label: () => Promise<string>
+  field: () => Promise<string>
+  status: () => Promise<string>
+  section: () => Promise<string>
+  invite: () => Promise<string>
+  agent: () => Promise<string>
+  link: () => Promise<{ key: string, id: string }>
+  /** The id of an account that is a member of the project with the Viewer role. */
+  member: () => Promise<string>
+  /** The id of an account that is not in the project. */
+  stranger: string
+  /** Every active custom field id of the project. */
+  fieldIds: () => Promise<string[]>
+  /** Every status id of the project, in board order. */
+  statusIds: () => Promise<string[]>
+}
+
+export interface AccessRequest {
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
+  /** After /api/. */
+  path: string
+  body?: object
+}
+
+type Build = (f: AccessFixture) => AccessRequest | Promise<AccessRequest>
+
+export type AccessRule
+  /** Answers without signing in. */
+  = | { access: 'public', request: Build }
+  /** Any signed-in person; the role of a project plays no part. `token`: an API token may call it too. */
+    | { access: 'account', token: boolean, request: Build }
+  /**
+   * A project route: `minimum` is the lowest role that may call it. `session`: an API token never may, whatever its scope.
+   * `accept`: statuses besides 2xx that the first allowed call may answer, because the fixture cannot be in the right state.
+   */
+    | { access: 'project', minimum: ProjectMemberRole, session?: true, accept?: number[], emptyForStrangers?: true, request: Build }
+
+const project = (f: AccessFixture, rest = '') => `v1/projects/${f.projectId}${rest}`
+const viewer = (request: Build, emptyForStrangers?: true): AccessRule => ({ access: 'project', minimum: 'viewer', emptyForStrangers, request })
+const member = (request: Build, accept?: number[]): AccessRule => ({ access: 'project', minimum: 'member', accept, request })
+const owner = (request: Build, session?: true): AccessRule => ({ access: 'project', minimum: 'owner', session, request })
+
+/**
+ * The access rule of every API handler, keyed by its file under server/api. access-rules.unit.spec.ts fails for a handler
+ * without a rule here, and access.e2e.spec.ts calls each one as every role, with a session and with an API token.
+ */
+export const accessRules: Record<string, AccessRule> = {
+  'auth/[...all].ts': { access: 'public', request: () => ({ method: 'GET', path: 'auth/ok' }) },
+  'health.get.ts': { access: 'public', request: () => ({ method: 'GET', path: 'health' }) },
+  'sign-in-options.get.ts': { access: 'public', request: () => ({ method: 'GET', path: 'sign-in-options' }) },
+  'v1/invites/[secret]/index.get.ts': { access: 'public', request: () => ({ method: 'GET', path: 'v1/invites/no-such-secret' }) },
+
+  'v1/projects/index.get.ts': { access: 'account', token: true, request: () => ({ method: 'GET', path: 'v1/projects' }) },
+  'v1/projects/index.post.ts': { access: 'account', token: false, request: () => ({ method: 'POST', path: 'v1/projects', body: { name: 'Access', prefix: 'ACCX' } }) },
+  'v1/card-references.get.ts': { access: 'account', token: true, request: () => ({ method: 'GET', path: 'v1/card-references?keys=ACC-1' }) },
+  'v1/tokens/index.get.ts': { access: 'account', token: false, request: () => ({ method: 'GET', path: 'v1/tokens' }) },
+  'v1/tokens/index.post.ts': { access: 'account', token: false, request: () => ({ method: 'POST', path: 'v1/tokens', body: {} }) },
+  'v1/tokens/[id].delete.ts': { access: 'account', token: false, request: () => ({ method: 'DELETE', path: 'v1/tokens/00000000-0000-4000-8000-000000000000' }) },
+  'v1/invites/[secret]/join.post.ts': { access: 'account', token: false, request: () => ({ method: 'POST', path: 'v1/invites/no-such-secret/join' }) },
+
+  'v1/projects/[id].get.ts': viewer(f => ({ method: 'GET', path: project(f) })),
+  'v1/projects/[id]/overview.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/overview') })),
+  'v1/projects/[id]/estimates.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/estimates') })),
+  'v1/projects/[id]/past-sprints.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/past-sprints') })),
+  'v1/projects/[id]/timeline.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/timeline') })),
+  'v1/projects/[id]/board/cards/index.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/board/cards') })),
+  'v1/projects/[id]/cards/index.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/cards') })),
+  'v1/projects/[id]/cards/search.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/cards/search?q=a') }), true),
+  'v1/projects/[id]/custom-fields/index.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/custom-fields') })),
+  'v1/projects/[id]/epics/index.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/epics') })),
+  'v1/projects/[id]/labels/index.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/labels') })),
+  'v1/projects/[id]/members/index.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/members') })),
+  'v1/projects/[id]/sections.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/sections') })),
+  'v1/projects/[id]/statuses.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/statuses') })),
+  'v1/cards/[key].get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}` })),
+  'v1/cards/[key]/comments/index.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/comments` })),
+  'v1/cards/[key]/events.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/events` })),
+  'v1/cards/[key]/links/index.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/links` })),
+
+  'v1/projects/[id]/cards/index.post.ts': member(f => ({ method: 'POST', path: project(f, '/cards'), body: { title: 'Made' } })),
+  'v1/projects/[id]/epics/index.post.ts': member(f => ({ method: 'POST', path: project(f, '/epics'), body: { title: 'Made' } })),
+  'v1/projects/[id]/backlog/cards.patch.ts': member(async f => ({ method: 'PATCH', path: project(f, '/backlog/cards'), body: { fromSection: 'inbox', toSection: 'refined', cardKeys: [await f.card()] } }), [409]),
+  'v1/projects/[id]/labels/index.post.ts': member(f => ({ method: 'POST', path: project(f, '/labels'), body: { name: `Made ${Math.random()}` } })),
+  'v1/projects/[id]/labels/[labelId].patch.ts': member(async f => ({ method: 'PATCH', path: project(f, `/labels/${await f.label()}`), body: { color: 'blue' } })),
+  'v1/projects/[id]/sections.post.ts': member(f => ({ method: 'POST', path: project(f, '/sections'), body: { name: `Made ${Math.random()}` } })),
+  'v1/projects/[id]/sections/[key].patch.ts': member(async f => ({ method: 'PATCH', path: project(f, `/sections/${await f.section()}`), body: { name: `Renamed ${Math.random()}` } })),
+  'v1/projects/[id]/sections/[key].delete.ts': member(async f => ({ method: 'DELETE', path: project(f, `/sections/${await f.section()}`), body: {} })),
+  'v1/projects/[id]/sections/[key]/position.patch.ts': member(async f => ({ method: 'PATCH', path: project(f, `/sections/${await f.section()}/position`), body: { beforeKey: null } })),
+  'v1/projects/[id]/sections/[key]/type.patch.ts': member(async f => ({ method: 'PATCH', path: project(f, `/sections/${await f.section()}/type`), body: { type: 'list' } })),
+  'v1/projects/[id]/sections/[key]/start.post.ts': member(async f => ({ method: 'POST', path: project(f, `/sections/${await f.section()}/start`), body: { endDate: '2099-01-01' } }), [409, 422]),
+  'v1/projects/[id]/sections/[key]/complete.post.ts': member(async f => ({ method: 'POST', path: project(f, `/sections/${await f.section()}/complete`), body: {} }), [409, 422]),
+  'v1/cards/[key].patch.ts': member(async f => ({ method: 'PATCH', path: `v1/cards/${await f.card()}`, body: { title: 'Renamed' } })),
+  'v1/cards/[key].delete.ts': member(async f => ({ method: 'DELETE', path: `v1/cards/${await f.card()}` }), [409, 422]),
+  'v1/cards/[key]/archive.post.ts': member(async f => ({ method: 'POST', path: `v1/cards/${await f.card()}/archive` }), [422]),
+  'v1/cards/[key]/restore.post.ts': member(async f => ({ method: 'POST', path: `v1/cards/${await f.card()}/restore` }), [422]),
+  'v1/cards/[key]/epic.patch.ts': member(async f => ({ method: 'PATCH', path: `v1/cards/${await f.card()}/epic`, body: { epicKey: await f.epic() } })),
+  'v1/cards/[key]/position.patch.ts': member(async f => ({ method: 'PATCH', path: `v1/cards/${await f.card()}/position`, body: { backlogSection: 'refined', beforeCardKey: null } })),
+  'v1/cards/[key]/comments/index.post.ts': member(async f => ({ method: 'POST', path: `v1/cards/${await f.card()}/comments`, body: { body: 'Hello' } })),
+  // The comment is the Owner's: a Member may only change their own, which comment unit specs cover.
+  'v1/cards/[key]/comments/[commentId].patch.ts': owner(async (f) => {
+    const comment = await f.comment()
+    return { method: 'PATCH', path: `v1/cards/${comment.key}/comments/${comment.id}`, body: { body: 'Edited' } }
+  }),
+  'v1/cards/[key]/comments/[commentId].delete.ts': owner(async (f) => {
+    const comment = await f.comment()
+    return { method: 'DELETE', path: `v1/cards/${comment.key}/comments/${comment.id}` }
+  }),
+  'v1/cards/[key]/comments/[commentId]/reactions/[emoji].put.ts': member(async (f) => {
+    const comment = await f.comment()
+    return { method: 'PUT', path: `v1/cards/${comment.key}/comments/${comment.id}/reactions/${encodeURIComponent('👍')}` }
+  }),
+  'v1/cards/[key]/comments/[commentId]/reactions/[emoji].delete.ts': member(async (f) => {
+    const comment = await f.comment()
+    return { method: 'DELETE', path: `v1/cards/${comment.key}/comments/${comment.id}/reactions/${encodeURIComponent('👍')}` }
+  }),
+  'v1/cards/[key]/labels/[labelId].put.ts': member(async f => ({ method: 'PUT', path: `v1/cards/${await f.card()}/labels/${await f.label()}` })),
+  'v1/cards/[key]/labels/[labelId].delete.ts': member(async f => ({ method: 'DELETE', path: `v1/cards/${await f.card()}/labels/${await f.label()}` })),
+  'v1/cards/[key]/links/index.post.ts': member(async f => ({ method: 'POST', path: `v1/cards/${await f.card()}/links`, body: { target: await f.card(), kind: 'relates_to' } })),
+  'v1/cards/[key]/links/[linkId].delete.ts': member(async (f) => {
+    const link = await f.link()
+    return { method: 'DELETE', path: `v1/cards/${link.key}/links/${link.id}` }
+  }),
+  'v1/cards/[key]/tasks/index.post.ts': member(async f => ({ method: 'POST', path: `v1/cards/${await f.card()}/tasks`, body: { title: 'Made' } })),
+  'v1/cards/[key]/tasks/position.patch.ts': member(async f => ({ method: 'PATCH', path: `v1/cards/${await f.task()}/tasks/position`, body: { beforeTaskKey: null } })),
+
+  'v1/projects/[id].patch.ts': owner(f => ({ method: 'PATCH', path: project(f), body: { name: 'Renamed' } })),
+  // Restore comes right after archive, so the rest of the table finds the project as it was.
+  'v1/projects/[id]/archive.post.ts': owner(f => ({ method: 'POST', path: project(f, '/archive') })),
+  'v1/projects/[id]/restore.post.ts': owner(f => ({ method: 'POST', path: project(f, '/restore') })),
+  'v1/projects/[id]/board.patch.ts': owner(f => ({ method: 'PATCH', path: project(f, '/board'), body: { sectionKey: 'inbox' } })),
+  'v1/projects/[id]/mode.patch.ts': owner(f => ({ method: 'PATCH', path: project(f, '/mode'), body: { mode: 'kanban' } })),
+  'v1/projects/[id]/custom-fields/index.post.ts': owner(f => ({ method: 'POST', path: project(f, '/custom-fields'), body: { name: `Made ${Math.random()}`.slice(0, 20), type: 'text' } })),
+  'v1/projects/[id]/custom-fields/[fieldId].patch.ts': owner(async f => ({ method: 'PATCH', path: project(f, `/custom-fields/${await f.field()}`), body: { showOnCard: false } })),
+  'v1/projects/[id]/custom-fields/order.put.ts': owner(async (f) => {
+    await f.field()
+    return { method: 'PUT', path: project(f, '/custom-fields/order'), body: { ids: await f.fieldIds() } }
+  }),
+  'v1/projects/[id]/statuses.post.ts': owner(f => ({ method: 'POST', path: project(f, '/statuses'), body: { name: `Made ${Math.random()}`.slice(0, 30), category: 'todo' } })),
+  'v1/projects/[id]/statuses/[statusId].patch.ts': owner(async f => ({ method: 'PATCH', path: project(f, `/statuses/${await f.status()}`), body: { category: 'in_progress' } })),
+  'v1/projects/[id]/statuses/[statusId].delete.ts': owner(async f => ({ method: 'DELETE', path: project(f, `/statuses/${await f.status()}`) })),
+  'v1/projects/[id]/statuses/order.put.ts': owner(async f => ({ method: 'PUT', path: project(f, '/statuses/order'), body: { ids: await f.statusIds() } })),
+  'v1/projects/[id]/members/index.post.ts': owner(f => ({ method: 'POST', path: project(f, '/members'), body: { userId: f.stranger, role: 'viewer' } }), true),
+  'v1/projects/[id]/members/[userId].patch.ts': owner(async f => ({ method: 'PATCH', path: project(f, `/members/${await f.member()}`), body: { role: 'member' } }), true),
+  'v1/projects/[id]/members/[userId].delete.ts': owner(async f => ({ method: 'DELETE', path: project(f, `/members/${await f.member()}`) }), true),
+  'v1/projects/[id]/people.get.ts': owner(f => ({ method: 'GET', path: project(f, '/people?q=nobody@example.com') }), true),
+  'v1/projects/[id]/invites/index.get.ts': owner(f => ({ method: 'GET', path: project(f, '/invites') }), true),
+  'v1/projects/[id]/invites/index.post.ts': owner(f => ({ method: 'POST', path: project(f, '/invites'), body: { role: 'viewer', expiresInDays: 7, maxUses: 1 } }), true),
+  'v1/projects/[id]/invites/[inviteId].delete.ts': owner(async f => ({ method: 'DELETE', path: project(f, `/invites/${await f.invite()}`) }), true),
+  'v1/projects/[id]/agents/index.get.ts': owner(f => ({ method: 'GET', path: project(f, '/agents') }), true),
+  'v1/projects/[id]/agents/index.post.ts': owner(f => ({ method: 'POST', path: project(f, '/agents'), body: { name: 'Bot', role: 'viewer' } }), true),
+  'v1/projects/[id]/agents/[agentId].patch.ts': owner(async f => ({ method: 'PATCH', path: project(f, `/agents/${await f.agent()}`), body: { role: 'member' } }), true),
+  'v1/projects/[id]/agents/[agentId].delete.ts': owner(async f => ({ method: 'DELETE', path: project(f, `/agents/${await f.agent()}`) }), true),
+  'v1/projects/[id]/agents/[agentId]/token.post.ts': owner(async f => ({ method: 'POST', path: project(f, `/agents/${await f.agent()}/token`), body: {} }), true)
+}

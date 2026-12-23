@@ -6,8 +6,8 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { cardLabel, label } from '#server/database/schema/label'
-import { project } from '#server/database/schema/project'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
+import { requireProjectRole } from '#server/services/projects/project-access'
 import { cardKeySchema } from '#shared/contracts/card'
 import { cardLabelAddedEventSchema, cardLabelRemovedEventSchema } from '#shared/events/card'
 import { getCard } from './get-card'
@@ -31,7 +31,7 @@ export class ArchivedLabelError extends Error {
 /**
  * Adds (assigned true) or removes a label of the card's own project, writing card.label.added or card.label.removed
  * in the same transaction. Adding an assigned label or removing a missing one changes nothing and writes no event.
- * Throws CardNotFoundError for a card the actor does not own, LabelNotFoundError for a label outside its project,
+ * Throws CardNotFoundError for a card in a project the actor is not in, ProjectForbiddenError below the Member role, LabelNotFoundError for a label outside its project,
  * and ArchivedLabelError when adding an archived label.
  */
 export async function setCardLabel(database: Pick<Database, 'transaction'>, actorId: string, key: string, labelId: string, assigned: boolean) {
@@ -41,9 +41,10 @@ export async function setCardLabel(database: Pick<Database, 'transaction'>, acto
   const number = Number(key.slice(separator + 1))
 
   return database.transaction(async (transaction) => {
+    const access = await requireProjectRole(transaction, actorId, { prefix }, 'member')
+    if (!access) throw new CardNotFoundError()
     const [owned] = await transaction.select({ id: card.id, projectId: card.projectId, archivedAt: card.archivedAt }).from(card)
-      .innerJoin(project, eq(card.projectId, project.id))
-      .where(and(eq(project.ownerId, actorId), eq(project.prefix, prefix), eq(card.number, number)))
+      .where(and(eq(card.projectId, access.id), eq(card.number, number)))
       .limit(1)
       .for('update', { of: card })
     if (!owned) throw new CardNotFoundError()
