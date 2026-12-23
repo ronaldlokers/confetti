@@ -3,7 +3,7 @@ import type { AssignableListResponse, AssignablePerson, CardDetailResponse } fro
 import { authClient } from '~~/lib/auth-client'
 import { useProjectStore } from '~/stores/project'
 
-const props = defineProps<{ card: CardDetailResponse, readOnly?: boolean }>()
+const props = defineProps<{ card: CardDetailResponse, readOnly?: boolean, stacked?: boolean }>()
 const { t } = useI18n()
 const toast = useToast()
 const store = useProjectStore()
@@ -72,7 +72,8 @@ const toggleMe = () => me.value
 
 <template>
   <div class="contents">
-    <dt class="text-dimmed">
+    <!-- Top-aligned with the first assignee: the list can be several rows tall. -->
+    <dt :class="['self-start pt-1.5 text-dimmed', stacked && 'md:pt-0']">
       {{ $t('cards.assignees.title') }}
     </dt>
     <dd

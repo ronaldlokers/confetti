@@ -422,6 +422,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
             :key="currentCard.id"
             :card="currentCard"
             :read-only="archived"
+            :stacked="!panel"
           />
           <template v-if="currentCard.type === 'issue'">
             <dt class="text-dimmed">
