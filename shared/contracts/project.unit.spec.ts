@@ -59,6 +59,7 @@ test('defines the project summary with real counts', () => {
     mode: 'kanban',
     archivedAt: null,
     role: 'member',
+    owner: { name: 'Mila Bakker' },
     createdAt: '2026-11-19T12:00:00.000Z',
     updatedAt: '2026-11-19T12:00:00.000Z',
     openIssues: 4,
@@ -72,6 +73,7 @@ test('defines the project summary with real counts', () => {
   expect(projectSummaryResponseSchema.parse(summary)).toEqual(summary)
   expect(projectSummaryResponseSchema.safeParse({ ...summary, openIssues: -1 }).success).toBe(false)
   expect(projectSummaryResponseSchema.safeParse({ ...summary, inProgressCard: undefined }).success).toBe(false)
+  expect(projectSummaryResponseSchema.safeParse({ ...summary, owner: undefined }).success).toBe(false)
 })
 
 describe('updateProjectSchema', () => {
