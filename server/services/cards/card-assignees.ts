@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
+import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { cardAssignee } from '#server/database/schema/card-assignee'
 import { domainEvent } from '#server/database/schema/domain-event'
@@ -38,6 +39,54 @@ const assigneeEvent = (added: boolean, actorId: string, projectId: string, cardI
     occurredAt: new Date()
   })
 
+type OwnedCard = { id: string, projectId: string, key: string }
+
+// Adds or removes one assignee of a card the caller has locked, with the event when something changed.
+async function applyAssignee(transaction: Transaction, actorId: string, owned: OwnedCard, userId: string, assigned: boolean) {
+  let changed
+  if (assigned) {
+    // A share lock keeps the person from being demoted or removed between this check and the insert.
+    const [member] = await transaction.select({ role: projectMember.role }).from(projectMember)
+      .where(and(eq(projectMember.projectId, owned.projectId), eq(projectMember.userId, userId)))
+      .for('share')
+    if (!member || !roleAllows(member.role, 'member')) throw new NotAssignableError()
+    changed = await transaction.insert(cardAssignee).values({ projectId: owned.projectId, cardId: owned.id, userId })
+      .onConflictDoNothing().returning({ userId: cardAssignee.userId })
+  } else {
+    changed = await transaction.delete(cardAssignee)
+      .where(and(eq(cardAssignee.cardId, owned.id), eq(cardAssignee.userId, userId)))
+      .returning({ userId: cardAssignee.userId })
+  }
+  if (changed.length > 0) {
+    await transaction.insert(domainEvent).values(assigneeEvent(assigned, actorId, owned.projectId, owned.id, owned.key, userId))
+  }
+}
+
+/**
+ * Makes `userIds` the card's assignees: takes off who is missing, adds who is new, one event each. The caller has
+ * locked the card and checked the actor's role and that the card and project are not archived. Throws NotAssignableError
+ * (before anything is kept, as the caller's transaction rolls back) for a person who is not an Owner or Member.
+ */
+export async function replaceCardAssignees(transaction: Transaction, actorId: string, owned: OwnedCard, userIds: string[]) {
+  const current = (await transaction.select({ userId: cardAssignee.userId }).from(cardAssignee)
+    .where(eq(cardAssignee.cardId, owned.id))).map(row => row.userId)
+  for (const userId of current.filter(id => !userIds.includes(id))) await applyAssignee(transaction, actorId, owned, userId, false)
+  for (const userId of userIds.filter(id => !current.includes(id))) await applyAssignee(transaction, actorId, owned, userId, true)
+}
+
+/** The assignees (id, name, image) of each of the cards, first assigned first. One query for any number of cards. */
+export async function listCardAssignees(database: Pick<Database, 'select'>, cardIds: string[]) {
+  const assignees = new Map<string, { id: string, name: string, image: string | null }[]>()
+  if (cardIds.length === 0) return assignees
+  const rows = await database.select({ cardId: cardAssignee.cardId, id: user.id, name: user.name, image: user.image })
+    .from(cardAssignee)
+    .innerJoin(user, eq(user.id, cardAssignee.userId))
+    .where(inArray(cardAssignee.cardId, cardIds))
+    .orderBy(cardAssignee.createdAt, cardAssignee.userId)
+  for (const { cardId, ...person } of rows) assignees.set(cardId, [...assignees.get(cardId) ?? [], person])
+  return assignees
+}
+
 /**
  * Adds (assigned true) or removes one assignee of a card, writing card.assignee.added or card.assignee.removed in the
  * same transaction. Adding an assignee or removing a missing one changes nothing and writes no event. Returns the
@@ -63,23 +112,7 @@ export async function setCardAssignee(database: Pick<Database, 'transaction'>, a
     assertNotArchived(owned)
     await assertProjectNotArchived(transaction, owned.projectId)
 
-    let changed
-    if (assigned) {
-      // A share lock keeps the person from being demoted or removed between this check and the insert.
-      const [member] = await transaction.select({ role: projectMember.role }).from(projectMember)
-        .where(and(eq(projectMember.projectId, owned.projectId), eq(projectMember.userId, userId)))
-        .for('share')
-      if (!member || !roleAllows(member.role, 'member')) throw new NotAssignableError()
-      changed = await transaction.insert(cardAssignee).values({ projectId: owned.projectId, cardId: owned.id, userId })
-        .onConflictDoNothing().returning({ userId: cardAssignee.userId })
-    } else {
-      changed = await transaction.delete(cardAssignee)
-        .where(and(eq(cardAssignee.cardId, owned.id), eq(cardAssignee.userId, userId)))
-        .returning({ userId: cardAssignee.userId })
-    }
-    if (changed.length > 0) {
-      await transaction.insert(domainEvent).values(assigneeEvent(assigned, actorId, owned.projectId, owned.id, key, userId))
-    }
+    await applyAssignee(transaction, actorId, { ...owned, key }, userId, assigned)
 
     const rows = await transaction.select({ userId: cardAssignee.userId }).from(cardAssignee)
       .where(eq(cardAssignee.cardId, owned.id))

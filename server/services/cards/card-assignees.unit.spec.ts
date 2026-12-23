@@ -22,7 +22,12 @@ import { ProjectForbiddenError } from '../projects/project-access'
 import { createDefaultSections } from '../projects/sections'
 import { ArchivedCardError } from './archive-card'
 import { NotAssignableError, setCardAssignee } from './card-assignees'
-import { CardNotFoundError } from './update-card'
+import { createCard } from './create-card'
+import { getCard } from './get-card'
+import { listBacklogCards } from './list-backlog-cards'
+import { listBoardCards } from './list-board-cards'
+import { listEpics } from './list-epics'
+import { CardNotFoundError, updateCard } from './update-card'
 
 const databaseUrl = env.CONFETTI_DATABASE_URL
 
@@ -165,5 +170,88 @@ test('an agent comes off its cards when it is made a Viewer or removed', async (
     expect((await assigneeEvents(transaction, projectId)).map(event => event.type)).toEqual([
       'card.assignee.added', 'card.assignee.removed', 'card.assignee.added', 'card.assignee.removed'
     ])
+  })
+})
+
+const assigneeIdsOf = async (transaction: DatabaseTransaction, key: string, actorId: string) =>
+  (await getCard(transaction as never, key, actorId))?.assignees.map(person => person.id).sort()
+
+test('update replaces the assignees: adds the new, removes the missing, one event each', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, memberId, projectId, key } = await seed(transaction)
+
+    await updateCard(transaction as never, ownerId, key, { assigneeIds: [ownerId, memberId] })
+    expect(await assigneeIdsOf(transaction, key, ownerId)).toEqual([ownerId, memberId].sort())
+
+    await updateCard(transaction as never, memberId, key, { assigneeIds: [memberId] })
+    expect(await assigneeIdsOf(transaction, key, ownerId)).toEqual([memberId])
+    // Same set again, and a request without assigneeIds, change nothing.
+    await updateCard(transaction as never, ownerId, key, { assigneeIds: [memberId] })
+    await updateCard(transaction as never, ownerId, key, { title: 'Renamed' })
+    expect(await assigneeIdsOf(transaction, key, ownerId)).toEqual([memberId])
+
+    await updateCard(transaction as never, ownerId, key, { assigneeIds: [] })
+    expect(await assigneeIdsOf(transaction, key, ownerId)).toEqual([])
+
+    const events = (await assigneeEvents(transaction, projectId)).filter(event => event.type.startsWith('card.assignee.'))
+    expect(events.map(event => `${event.type} ${event.actorId === ownerId ? 'owner' : 'member'} ${(event.payload as { userId: string }).userId === ownerId ? 'owner' : 'member'}`).sort()).toEqual([
+      'card.assignee.added owner member',
+      'card.assignee.added owner owner',
+      'card.assignee.removed member owner',
+      'card.assignee.removed owner member'
+    ])
+  })
+})
+
+test('update with someone who cannot be assigned fails and keeps the old assignees', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, memberId, viewerId, outsiderId, projectId, key } = await seed(transaction)
+    await updateCard(transaction as never, ownerId, key, { assigneeIds: [memberId] })
+
+    for (const bad of [viewerId, outsiderId, randomUUID()]) {
+      await expect(transaction.transaction(inner => updateCard(inner as never, ownerId, key, { assigneeIds: [ownerId, bad] })))
+        .rejects.toBeInstanceOf(NotAssignableError)
+    }
+    // A Viewer cannot assign at all.
+    await expect(updateCard(transaction as never, viewerId, key, { assigneeIds: [] })).rejects.toBeInstanceOf(ProjectForbiddenError)
+
+    expect(await assigneeIdsOf(transaction, key, ownerId)).toEqual([memberId])
+    expect(await assigneeEvents(transaction, projectId)).toHaveLength(1)
+  })
+})
+
+test('create assigns the people with the card, or makes no card for someone who cannot be assigned', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, memberId, viewerId, projectId } = await seed(transaction)
+
+    const created = await createCard(transaction as never, ownerId, projectId, { title: 'New', description: null, backlogSection: 'inbox', assigneeIds: [memberId, ownerId] })
+    expect(await assigneeIdsOf(transaction, created.key, ownerId)).toEqual([memberId, ownerId].sort())
+    expect((await assigneeEvents(transaction, projectId)).filter(event => event.type === 'card.assignee.added')).toHaveLength(2)
+
+    await expect(transaction.transaction(inner => createCard(inner as never, ownerId, projectId, { title: 'Bad', description: null, backlogSection: 'inbox', assigneeIds: [viewerId] })))
+      .rejects.toBeInstanceOf(NotAssignableError)
+    expect(await transaction.select({ title: card.title }).from(card).where(eq(card.title, 'Bad'))).toEqual([])
+  })
+})
+
+test('detail, backlog, board and epic lists carry the assignees with name and image, first assigned first', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, memberId, projectId, key, otherKey } = await seed(transaction)
+    await transaction.update(user).set({ image: 'https://example.com/ada.png' }).where(eq(user.id, memberId))
+    await transaction.update(card).set({ backlogSection: 'ready' }).where(eq(card.projectId, projectId))
+    await transaction.insert(card).values({ projectId, number: 3, rank: 3, title: 'Epic', type: 'epic' })
+    const epicKey = `${key.split('-')[0]}-3`
+    await assign(transaction, ownerId, key, memberId)
+    await assign(transaction, ownerId, key, ownerId)
+    // One transaction shares one now(): back-date the member's assignment so it is the first one.
+    await transaction.update(cardAssignee).set({ createdAt: new Date('2026-01-01') }).where(eq(cardAssignee.userId, memberId))
+    await assign(transaction, ownerId, epicKey, ownerId)
+
+    const expected = [{ id: memberId, name: 'memberId', image: 'https://example.com/ada.png' }, { id: ownerId, name: 'ownerId', image: null }]
+    expect((await getCard(transaction as never, key, ownerId))?.assignees).toEqual(expected)
+    expect((await getCard(transaction as never, otherKey, ownerId))?.assignees).toEqual([])
+    expect((await listBacklogCards(transaction as never, projectId, ownerId))?.map(item => [item.key, item.assignees.length])).toEqual([[key, 2], [otherKey, 0]])
+    expect((await listBoardCards(transaction as never, projectId, ownerId))?.find(item => item.key === key)?.assignees).toEqual(expected)
+    expect((await listEpics(transaction as never, projectId, ownerId))?.[0]?.assignees.map(person => person.id)).toEqual([ownerId])
   })
 })

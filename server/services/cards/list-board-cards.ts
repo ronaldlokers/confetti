@@ -2,6 +2,7 @@ import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
 import { listBoardCardFields } from './card-custom-fields'
+import { listCardAssignees } from './card-assignees'
 import { blockersFor } from './card-links'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
@@ -63,10 +64,12 @@ export async function listBoardCards(
     .orderBy(sql`${completedAt} desc nulls last`, asc(card.rank))
 
   const fields = await listBoardCardFields(database, projectId, cards.map(item => item.id))
+  const assignees = await listCardAssignees(database, cards.map(item => item.id))
 
   return cards.map(({ epic, completedAt: _completedAt, ...card }) => ({
     ...card,
     customFields: fields.get(card.id) ?? [],
+    assignees: assignees.get(card.id) ?? [],
     key: `${ownedProject.prefix}-${card.number}`,
     epic: epic ? { key: `${ownedProject.prefix}-${epic.number}`, title: epic.title } : null
   }))

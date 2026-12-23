@@ -34,6 +34,7 @@ export default defineEventHandler(async (event) => {
     hasSubtasks: card.hasSubtasks,
     epic: card.epic,
     labels: card.labels,
+    assignees: card.assignees,
     blockers: visibleBlockers(card, user.readablePrefixes).blockers,
     estimate: card.estimate,
     dueDate: card.dueDate,

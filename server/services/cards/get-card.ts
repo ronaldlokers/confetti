@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 
 import { listCardCustomFields } from './card-custom-fields'
+import { listCardAssignees } from './card-assignees'
 import { blockersFor } from './card-links'
 import type { Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
@@ -89,6 +90,8 @@ export async function getCard(
     .where(and(eq(cardLabel.cardId, result.id), eq(cardLabel.projectId, result.projectId)))
     .orderBy(asc(sql`lower(${label.name})`), asc(label.id))
 
+  const assignees = await listCardAssignees(database, [result.id, ...tasks.map(task => task.id), ...issues.map(issue => issue.id)])
+
   const customFields = result.type === 'issue' ? await listCardCustomFields(database, result.id, result.projectId) : undefined
 
   // Done now, and the latest status change (not updated_at, which any edit moves) was the move to done.
@@ -134,9 +137,10 @@ export async function getCard(
     createdBy: creator ? { name: creator.name } : null,
     archivedBy: archiver ? { name: archiver.name } : null,
     parentCardKey: parent ? keyFor(parent.number) : null,
-    tasks: tasks.map(task => ({ ...task, key: keyFor(task.number) })),
+    assignees: assignees.get(result.id) ?? [],
+    tasks: tasks.map(task => ({ ...task, key: keyFor(task.number), assignees: assignees.get(task.id) ?? [] })),
     epic: epic ? { key: keyFor(epic.number), title: epic.title } : null,
-    issues: issues.map(issue => ({ ...issue, key: keyFor(issue.number) })),
+    issues: issues.map(issue => ({ ...issue, key: keyFor(issue.number), assignees: assignees.get(issue.id) ?? [] })),
     labels,
     customFields
   }

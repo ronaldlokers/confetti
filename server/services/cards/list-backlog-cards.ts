@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
+import { listCardAssignees } from './card-assignees'
 import { blockersFor } from './card-links'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
@@ -45,8 +46,11 @@ export async function listBacklogCards(
       cardFilters(filters, ownedProject.prefix, epic.number)))
     .orderBy(...filters.archived ? [desc(card.archivedAt), asc(card.rank)] : [asc(card.rank)])
 
+  const assignees = await listCardAssignees(database, cards.map(item => item.id))
+
   return cards.map(({ epic, ...card }) => ({
     ...card,
+    assignees: assignees.get(card.id) ?? [],
     key: `${ownedProject.prefix}-${card.number}`,
     epic: epic ? { key: `${ownedProject.prefix}-${epic.number}`, title: epic.title } : null
   }))

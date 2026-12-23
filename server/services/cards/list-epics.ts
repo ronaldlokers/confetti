@@ -4,6 +4,7 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { isProjectMember } from '#server/services/projects/project-access'
+import { listCardAssignees } from './card-assignees'
 import { cardCategory, cardColumns } from './card-status'
 
 export async function listEpics(database: Pick<Database, 'select'>, projectId: string, ownerId: string, includeArchived = false) {
@@ -31,10 +32,12 @@ export async function listEpics(database: Pick<Database, 'select'>, projectId: s
     .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), isNotNull(card.epicId), isNull(card.archivedAt)))
     .groupBy(card.epicId)
   const byEpic = new Map(progress.map(row => [row.epicId, row]))
+  const assignees = await listCardAssignees(database, epics.map(epic => epic.id))
 
   return epics.map(epic => ({
     ...epic,
     key: `${ownedProject.prefix}-${epic.number}`,
+    assignees: assignees.get(epic.id) ?? [],
     issueCount: byEpic.get(epic.id)?.issueCount ?? 0,
     doneCount: byEpic.get(epic.id)?.doneCount ?? 0,
     inProgressCount: byEpic.get(epic.id)?.inProgressCount ?? 0
