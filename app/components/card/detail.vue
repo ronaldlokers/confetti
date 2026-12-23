@@ -25,7 +25,8 @@ const projectReadOnly = computed(() => !canEdit.value)
 const archived = computed(() => !!currentCard.value.archivedAt || projectReadOnly.value)
 const archive = useCardArchive()
 // The details split into several lists around the custom Fields block, each laid out alike.
-const listClass = computed(() => ['grid grid-cols-[88px_minmax(0,1fr)] items-center gap-y-2.5', !props.panel && 'md:grid-cols-1 md:items-stretch md:gap-y-0'])
+// A label sits at the top, level with the first row of its value (rows are at least 32px tall: `leading-8`).
+const listClass = computed(() => ['grid grid-cols-[88px_minmax(0,1fr)] items-center gap-y-2.5 [&_dt]:self-start [&_dt]:leading-8', !props.panel && 'md:grid-cols-1 md:items-stretch md:gap-y-0 md:[&_dt]:self-auto md:[&_dt]:leading-[inherit]'])
 
 function cardLink(key: string) {
   if (!route.path.startsWith('/projects/')) return `/cards/${key}`
@@ -422,7 +423,6 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
             :key="currentCard.id"
             :card="currentCard"
             :read-only="archived"
-            :stacked="!panel"
           />
           <template v-if="currentCard.type === 'issue'">
             <dt class="text-dimmed">
