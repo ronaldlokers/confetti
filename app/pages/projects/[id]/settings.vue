@@ -62,7 +62,8 @@ const tabs = computed(() => [
   { value: 'statuses', label: t('projects.settings.statuses'), minimum: 'owner' },
   { value: 'fields', label: t('projects.settings.fields'), minimum: 'owner' },
   { value: 'labels', label: t('projects.settings.labels'), minimum: 'member' },
-  { value: 'members', label: t('projects.settings.members'), minimum: 'viewer' }
+  { value: 'members', label: t('projects.settings.members'), minimum: 'viewer' },
+  { value: 'invites', label: t('projects.settings.invites'), minimum: 'owner' }
 ].filter(entry => roleAllows(role, entry.minimum as ProjectMemberRole)))
 const tab = computed(() => tabs.value.find(entry => entry.value === route.query.tab)?.value ?? tabs.value[0]!.value)
 const breadcrumb = computed(() => [
@@ -241,6 +242,24 @@ useSeoMeta({ title: () => `${t('projects.detail.settings')} · ${currentProject.
             :project-id="currentProject.id"
             :role="role"
           />
+        </template>
+        <template v-else-if="tab === 'invites'">
+          <div class="flex flex-col gap-1">
+            <h1 class="text-[22px] font-semibold">
+              {{ $t('projects.settings.invites') }}
+            </h1>
+            <p class="text-[13px] text-muted">
+              {{ $t('projects.settings.invitesDescription') }}
+            </p>
+            <p class="flex items-center gap-1.5 text-xs text-dimmed">
+              <UIcon
+                name="i-tabler-lock"
+                class="size-3.5"
+              />
+              {{ $t('projects.settings.invitesOwnerOnly') }}
+            </p>
+          </div>
+          <ProjectsProjectInviteSettings :project-id="currentProject.id" />
         </template>
       </fieldset>
     </div>

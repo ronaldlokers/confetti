@@ -98,7 +98,7 @@ describe('project members', { timeout: 90000 }, async () => {
 
     await search(page).fill(stranger.email.slice(0, 12))
     await expect.poll(() => page.locator('[data-member-empty]').isVisible()).toBe(true)
-    expect(await page.getByRole('button', { name: 'Create an invite link' }).isDisabled()).toBe(true)
+    expect(await page.getByRole('link', { name: 'Create an invite link', exact: true }).getAttribute('href')).toContain('tab=invites')
     expect(await page.getByRole('option', { name: /Sam Stranger/ }).count()).toBe(0)
 
     await search(page).fill(stranger.email)

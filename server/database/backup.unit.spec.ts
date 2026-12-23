@@ -72,6 +72,8 @@ test('a backup of an older version restores into an empty installation, which th
     const { rows: [project] } = await source.$client.query(
       `INSERT INTO project (owner_id, name, prefix) VALUES ($1, 'Backed up', 'BK') RETURNING id`, [userId]
     )
+    // The source already has project members (migration 0035), so the owner needs a row; only the newest migration is missing.
+    await source.$client.query(`INSERT INTO project_member (project_id, user_id, role) VALUES ($1, $2, 'owner')`, [project.id, userId])
     await createDefaultSections(source, project.id)
     // The card too: the newest migration added a card column.
     await source.$client.query(`INSERT INTO card (project_id, number, rank, title) VALUES ($1, 1, 1, 'Survives the restore')`, [project.id])

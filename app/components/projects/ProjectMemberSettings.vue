@@ -235,21 +235,15 @@ async function remove() {
               data-member-empty
             >
               <span>{{ $t('projects.members.nobody', { term: searched }) }}</span>
-              <!-- Invite links come with their own card; the offer is here so the page already tells people about them. -->
               <UButton
                 color="neutral"
                 variant="outline"
                 size="sm"
                 icon="i-tabler-link"
-                disabled
-                :aria-describedby="'invite-soon'"
+                :to="{ query: { tab: 'invites' } }"
               >
                 {{ $t('projects.members.createInvite') }}
               </UButton>
-              <span
-                id="invite-soon"
-                class="text-xs text-muted"
-              >{{ $t('projects.members.inviteSoon') }}</span>
             </div>
             <span v-else>{{ $t('projects.members.typeToSearch') }}</span>
           </template>
@@ -404,7 +398,12 @@ async function remove() {
         name="i-tabler-link"
         class="size-3.5"
       />
-      {{ $t('projects.members.noAccount') }}
+      <NuxtLink
+        :to="{ query: { tab: 'invites' } }"
+        :aria-current="undefined"
+        class="underline underline-offset-2 hover:text-highlighted"
+        data-member-invite-link
+      >{{ $t('projects.members.noAccount') }}</NuxtLink>
     </p>
 
     <UModal
