@@ -57,7 +57,7 @@ export async function listBoardCards(
     .from(card)
     .leftJoin(epic, and(eq(epic.id, card.epicId), eq(epic.projectId, card.projectId), eq(epic.type, 'epic')))
     .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), eq(card.backlogSection, feedKey), isNull(card.archivedAt),
-      cardFilters(filters, ownedProject.prefix, epic.number),
+      cardFilters(filters, ownedProject.prefix, epic.number, ownerId),
       ownedProject.mode === 'sprints' || done === 'all' ? undefined : sql`(${cardCategory} <> 'done' or ${completedAt} >= ${cutoff.toISOString()}::timestamptz)`
     ))
     // Done: most recently completed first (cards without a date last); the other columns keep their rank.

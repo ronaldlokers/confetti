@@ -81,13 +81,15 @@ const repeatable = <T extends z.ZodType>(item: T) => z.preprocess(
   z.array(item).max(50)
 )
 
-// `?label=<id>`, `?epic=<key>`, `?status=<status>`, each repeatable: cards with any of the values of each filter.
+// `?label=<id>`, `?epic=<key>`, `?status=<status>`, `?assignee=<user id|me|unassigned>`, each repeatable: cards with
+// any of the values of each filter. `me` is the caller; `unassigned` the cards with nobody assigned.
 // `?archived=true`: the archived issues instead, done ones included, most recently archived first.
 /** Query of GET /cards (the backlog). */
 export const cardListQuerySchema = z.strictObject({
   label: repeatable(z.uuid()),
   epic: repeatable(cardKeySchema),
   status: repeatable(cardStatusSchema),
+  assignee: repeatable(z.string().min(1).max(100)),
   archived: z.stringbool().default(false)
 })
 

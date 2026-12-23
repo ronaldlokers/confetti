@@ -1,11 +1,24 @@
 <script setup lang="ts">
 import type { CardStatus } from '#shared/constants/card'
+import type { CardAssignee } from '#shared/contracts/card'
 
 // "Showing 7 of 60 with any of [a11y ×] [api ×] [Epic: Sprints ×] · Clear filters", under the toolbar while filters
-// narrow the cards.
-const props = defineProps<{ projectId: string, shown: number, total: number }>()
-const { selected, selectedEpics, statuses, kinds, archived, toggle, toggleEpic, toggleStatus, toggleKind, toggleArchived, clear } = useCardFilters(props.projectId)
+// narrow the cards. `assignees`: the people on the loaded cards, for the assignee chips.
+const props = defineProps<{ projectId: string, shown: number, total: number, assignees?: CardAssignee[] }>()
+const {
+  selected, selectedEpics, statuses, kinds, assignees: selectedAssignees, me, archived, people,
+  toggle, toggleEpic, toggleStatus, toggleKind, toggleAssignee, toggleArchived, clear
+} = useCardFilters(props.projectId)
 const { t } = useI18n()
+// "Unassigned", "Me" (with the signed-in person's avatar), or the person by name; a stale link's person who left is a former member.
+const assigneeChips = computed(() => {
+  const known = people(props.assignees ?? [])
+  return selectedAssignees.value.map((value) => {
+    const person = value === 'me' ? me.value && { ...me.value, agent: false } : known.get(value)
+    const name = value === 'unassigned' ? t('cards.assignees.none') : value === 'me' ? t('cards.filters.me') : person?.name ?? t('cards.filters.formerMember')
+    return { value, name, person: value === 'unassigned' ? undefined : person }
+  })
+})
 const chips = computed(() => [
   ...archived.value ? [{ key: 'archived', name: t('cards.filters.archivedCards'), remove: () => toggleArchived() }] : [],
   ...selectedEpics.value.map(epic => ({ key: `epic-${epic.key}`, name: t('cards.filters.epicChip', { title: epic.title }), remove: () => toggleEpic(epic.key) })),
@@ -47,6 +60,38 @@ const chips = computed(() => [
         class="grid size-6 cursor-pointer place-items-center rounded-md text-dimmed hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
         :aria-label="$t('cards.filters.remove', { name: label.name })"
         @click="toggle(label.id)"
+      >
+        <UIcon
+          name="i-tabler-x"
+          class="size-3"
+          aria-hidden="true"
+        />
+      </button>
+    </span>
+    <span v-if="assigneeChips.length">{{ $t('cards.filters.assigneeChips') }}</span>
+    <span
+      v-for="chip in assigneeChips"
+      :key="`assignee-${chip.value}`"
+      class="inline-flex h-6 items-center gap-1.5 rounded-md border border-default bg-elevated ps-1 text-xs font-medium text-highlighted"
+      :data-filter-chip="chip.name"
+    >
+      <CardAssigneeAvatar
+        v-if="chip.person"
+        :person="chip.person"
+        class="size-4.5!"
+      />
+      <UIcon
+        v-else
+        name="i-tabler-user"
+        class="size-3.5 text-dimmed"
+        aria-hidden="true"
+      />
+      <span class="max-w-35 truncate">{{ chip.name }}</span>
+      <button
+        type="button"
+        class="grid size-6 cursor-pointer place-items-center rounded-md text-dimmed hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
+        :aria-label="$t('cards.filters.removeAssignee', { name: chip.name })"
+        @click="toggleAssignee(chip.value)"
       >
         <UIcon
           name="i-tabler-x"

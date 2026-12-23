@@ -97,6 +97,7 @@ const sortItems = computed<DropdownMenuItem[]>(() => BACKLOG_SORTS.map(value => 
 // Search, filters or a sort other than rank lock reordering: the rows shown are not the stored order.
 const reorderLocked = computed(() => filtering.value || sort.value !== 'rank')
 // Every key takes the width of the longest one, so titles line up across sections however long the numbers get.
+const cardAssignees = computed(() => Object.values(cardsBySection.value).flat().flatMap(card => card.assignees ?? []))
 const longestKey = computed(() => Object.values(cardsBySection.value).flat()
   .reduce((longest, card) => card.key.length > longest.length ? card.key : longest, ''))
 const reorderReason = computed(() => t(query.value ? 'cards.backlog.search.reorderReason' : cardFilter.active.value ? 'cards.filters.reorderReason' : 'cards.backlog.sort.reorderReason'))
@@ -355,6 +356,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
       <ProjectsProjectCardFilter
         :project-id="projectId"
         :statuses="backlogStatuses"
+        :assignees="cardAssignees"
       />
       <UDropdownMenu
         :items="sortItems"
@@ -393,6 +395,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
       :project-id="projectId"
       :shown="matchCount"
       :total="totalCount"
+      :assignees="cardAssignees"
     />
     <UAlert
       v-if="backlogError"

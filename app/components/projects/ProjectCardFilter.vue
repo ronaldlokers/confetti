@@ -1,21 +1,50 @@
 <script setup lang="ts">
 import type { CardStatus } from '#shared/constants/card'
+import type { CardAssignee } from '#shared/contracts/card'
 import type { KindFilter } from '~/composables/useCardFilters'
 
 // `statuses`: the status filter, on the backlog only (it holds no done cards; the board's columns are statuses).
-const props = defineProps<{ projectId: string, statuses?: CardStatus[] }>()
-const { ids, epicKeys, statuses: selectedStatuses, kinds, archived, count, labels, epics, status, refresh, toggle, toggleEpic, toggleStatus, toggleKind, toggleArchived } = useCardFilters(props.projectId)
+// `assignees`: the people on the loaded cards, the assignee filter's list for Viewers (who cannot load the assignable ones).
+const props = defineProps<{ projectId: string, statuses?: CardStatus[], assignees?: CardAssignee[] }>()
+const {
+  ids, epicKeys, statuses: selectedStatuses, kinds, assignees: selectedAssignees, me, archived, count, labels, epics, status, people,
+  refresh, toggle, toggleEpic, toggleStatus, toggleKind, toggleAssignee, toggleArchived
+} = useCardFilters(props.projectId)
+const { t } = useI18n()
 // Archived labels only while still assigned (or selected): an unused one filters nothing.
 const options = computed(() => labels.value.filter(label => !label.archived || label.cardCount > 0 || ids.value.includes(label.id)))
 const open = ref(false)
-// A group opens with the menu when it has a filter set; it then stays as the user leaves it, also on unchecking.
 const kindValues: KindFilter[] = ['story', 'bug', 'unspecified']
-const expanded = ref({ epic: false, kind: false, status: false })
-watch(open, (isOpen) => {
-  if (!isOpen) return
-  expanded.value = { epic: epicKeys.value.length > 0, kind: kinds.value.length > 0, status: selectedStatuses.value.length > 0 }
-  void refresh()
+// One group's popover open at a time; all close with the menu.
+const group = ref<'assignee' | 'epic' | 'kind' | 'status'>()
+const groupOpen = (name: NonNullable<typeof group.value>) => computed({
+  get: () => group.value === name,
+  set: (value) => {
+    group.value = value ? name : group.value === name ? undefined : group.value
+  }
 })
+const assigneeOpen = groupOpen('assignee')
+const epicOpen = groupOpen('epic')
+const kindOpen = groupOpen('kind')
+const statusOpen = groupOpen('status')
+const search = ref('')
+watch(open, (isOpen) => {
+  group.value = undefined
+  search.value = ''
+  if (isOpen) void refresh()
+})
+
+const known = computed(() => people(props.assignees ?? []))
+const shown = (name: string) => name.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase())
+const others = computed(() => [...known.value.values()].filter(person => person.id !== me.value?.id && shown(person.name)))
+const assigneeGroups = computed(() => [
+  { key: 'people', label: t('cards.assignees.people'), items: others.value.filter(person => !person.agent) },
+  { key: 'agents', label: t('cards.assignees.agents'), items: others.value.filter(person => person.agent) }
+].filter(item => item.items.length))
+const assigneeName = (value: string) => value === 'unassigned'
+  ? t('cards.assignees.none')
+  : value === 'me' ? t('cards.filters.me') : known.value.get(value)?.name ?? t('cards.filters.formerMember')
+const any = (values: unknown[]) => values.length ? String(values.length) : t('cards.filters.any')
 </script>
 
 <template>
@@ -86,25 +115,88 @@ watch(open, (isOpen) => {
           >{{ $t('cards.filters.archived') }}</span>
         </label>
       </fieldset>
-      <details
-        class="group mt-1 border-t border-default pt-1"
-        data-epic-filter
-        :open="expanded.epic"
-        @toggle="expanded.epic = ($event.target as HTMLDetailsElement).open"
-      >
-        <summary class="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-md px-2 text-[13px] text-highlighted hover:bg-tint focus-visible:outline-2 focus-visible:outline-primary">
-          <span class="flex-1">{{ $t('cards.filters.epic') }}</span>
-          <span class="text-xs text-dimmed">{{ epicKeys.length ? epicKeys.length : $t('cards.filters.any') }}</span>
-          <UIcon
-            name="i-tabler-chevron-down"
-            class="size-3.5 text-dimmed transition-transform group-open:rotate-180"
-            aria-hidden="true"
+      <div class="mt-1 flex flex-col border-t border-default pt-1">
+        <ProjectsProjectFilterGroup
+          v-model:open="assigneeOpen"
+          :label="$t('cards.filters.assignee')"
+          :summary="selectedAssignees.length ? selectedAssignees.map(assigneeName).join(', ') : $t('cards.filters.any')"
+          :active="selectedAssignees.length > 0"
+          data-assignee-filter
+        >
+          <UInput
+            v-model="search"
+            icon="i-tabler-search"
+            :placeholder="$t('cards.filters.findAssignee')"
+            :aria-label="$t('cards.filters.findAssignee')"
+            class="m-0.5 mb-1"
+            autofocus
+            data-assignee-filter-search
           />
-        </summary>
-        <fieldset class="m-0 flex max-h-56 flex-col overflow-y-auto border-0 p-0">
-          <legend class="sr-only">
-            {{ $t('cards.filters.epic') }}
-          </legend>
+          <label
+            v-if="shown($t('cards.assignees.none'))"
+            class="flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-2 text-[13px] text-highlighted hover:bg-tint has-focus-visible:outline-2 has-focus-visible:outline-primary"
+            data-assignee-filter-option="unassigned"
+          >
+            <input
+              type="checkbox"
+              class="size-3.5 accent-(--ui-primary)"
+              :checked="selectedAssignees.includes('unassigned')"
+              @change="toggleAssignee('unassigned')"
+            >
+            <UAvatar
+              icon="i-tabler-user"
+              alt=""
+              aria-hidden="true"
+              class="size-6 flex-none border border-dashed border-(--ui-text-dimmed) bg-transparent text-dimmed"
+            />
+            <span class="min-w-0 flex-1 truncate">{{ $t('cards.assignees.none') }}</span>
+          </label>
+          <label
+            v-if="me && (shown($t('cards.filters.me')) || shown(me.name))"
+            class="flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-2 text-[13px] text-highlighted hover:bg-tint has-focus-visible:outline-2 has-focus-visible:outline-primary"
+            data-assignee-filter-option="me"
+          >
+            <input
+              type="checkbox"
+              class="size-3.5 accent-(--ui-primary)"
+              :checked="selectedAssignees.includes('me')"
+              @change="toggleAssignee('me')"
+            >
+            <CardAssigneeAvatar :person="{ ...me, agent: false }" />
+            <span class="min-w-0 flex-1 truncate">{{ $t('cards.filters.me') }} <span class="text-muted">({{ me.name }})</span></span>
+          </label>
+          <template
+            v-for="item in assigneeGroups"
+            :key="item.key"
+          >
+            <span class="px-2 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-dimmed uppercase">{{ item.label }}</span>
+            <label
+              v-for="person in item.items"
+              :key="person.id"
+              class="flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-2 text-[13px] text-highlighted hover:bg-tint has-focus-visible:outline-2 has-focus-visible:outline-primary"
+              :data-assignee-filter-option="person.name"
+            >
+              <input
+                type="checkbox"
+                class="size-3.5 accent-(--ui-primary)"
+                :checked="selectedAssignees.includes(person.id)"
+                @change="toggleAssignee(person.id)"
+              >
+              <CardAssigneeAvatar :person="person" />
+              <span class="min-w-0 flex-1 truncate">{{ person.agent ? $t('cards.assignees.agentName', { name: person.name }) : person.name }}</span>
+            </label>
+          </template>
+          <p class="px-2 pt-1.5 pb-1 text-[11px] leading-4 text-muted">
+            {{ $t('cards.filters.assigneeNote') }}
+          </p>
+        </ProjectsProjectFilterGroup>
+        <ProjectsProjectFilterGroup
+          v-model:open="epicOpen"
+          :label="$t('cards.filters.epic')"
+          :summary="any(epicKeys)"
+          :active="epicKeys.length > 0"
+          data-epic-filter
+        >
           <p
             v-if="!epics.length"
             class="px-2 py-1.5 text-[13px] text-muted"
@@ -125,27 +217,14 @@ watch(open, (isOpen) => {
             >
             <span class="min-w-0 flex-1 truncate">{{ epic.title }}</span>
           </label>
-        </fieldset>
-      </details>
-      <details
-        class="group border-t border-default pt-1"
-        data-kind-filter
-        :open="expanded.kind"
-        @toggle="expanded.kind = ($event.target as HTMLDetailsElement).open"
-      >
-        <summary class="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-md px-2 text-[13px] text-highlighted hover:bg-tint focus-visible:outline-2 focus-visible:outline-primary">
-          <span class="flex-1">{{ $t('cards.filters.kind') }}</span>
-          <span class="text-xs text-dimmed">{{ kinds.length ? kinds.length : $t('cards.filters.any') }}</span>
-          <UIcon
-            name="i-tabler-chevron-down"
-            class="size-3.5 text-dimmed transition-transform group-open:rotate-180"
-            aria-hidden="true"
-          />
-        </summary>
-        <fieldset class="m-0 flex flex-col border-0 p-0">
-          <legend class="sr-only">
-            {{ $t('cards.filters.kind') }}
-          </legend>
+        </ProjectsProjectFilterGroup>
+        <ProjectsProjectFilterGroup
+          v-model:open="kindOpen"
+          :label="$t('cards.filters.kind')"
+          :summary="any(kinds)"
+          :active="kinds.length > 0"
+          data-kind-filter
+        >
           <label
             v-for="value in kindValues"
             :key="value"
@@ -161,28 +240,15 @@ watch(open, (isOpen) => {
             <CardKindIcon :kind="value === 'unspecified' ? null : value" />
             <span class="min-w-0 flex-1 truncate">{{ $t(`cards.kind.${value}`) }}</span>
           </label>
-        </fieldset>
-      </details>
-      <details
-        v-if="props.statuses"
-        class="group border-t border-default pt-1"
-        data-status-filter
-        :open="expanded.status"
-        @toggle="expanded.status = ($event.target as HTMLDetailsElement).open"
-      >
-        <summary class="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-md px-2 text-[13px] text-highlighted hover:bg-tint focus-visible:outline-2 focus-visible:outline-primary">
-          <span class="flex-1">{{ $t('cards.filters.status') }}</span>
-          <span class="text-xs text-dimmed">{{ selectedStatuses.length ? selectedStatuses.length : $t('cards.filters.any') }}</span>
-          <UIcon
-            name="i-tabler-chevron-down"
-            class="size-3.5 text-dimmed transition-transform group-open:rotate-180"
-            aria-hidden="true"
-          />
-        </summary>
-        <fieldset class="m-0 flex flex-col border-0 p-0">
-          <legend class="sr-only">
-            {{ $t('cards.filters.status') }}
-          </legend>
+        </ProjectsProjectFilterGroup>
+        <ProjectsProjectFilterGroup
+          v-if="props.statuses"
+          v-model:open="statusOpen"
+          :label="$t('cards.filters.status')"
+          :summary="any(selectedStatuses)"
+          :active="selectedStatuses.length > 0"
+          data-status-filter
+        >
           <label
             v-for="value in props.statuses"
             :key="value"
@@ -198,8 +264,8 @@ watch(open, (isOpen) => {
             <CardStatusIcon :status="value" />
             <span class="min-w-0 flex-1 truncate">{{ $t(`cards.detail.status.${value}`) }}</span>
           </label>
-        </fieldset>
-      </details>
+        </ProjectsProjectFilterGroup>
+      </div>
       <!-- Backlog only, with the status filter: the archived issues in place of the sections. -->
       <label
         v-if="props.statuses"
