@@ -143,7 +143,7 @@ async function confirmDelete() {
   <div class="flex flex-col gap-6">
     <section
       aria-labelledby="statuses-heading"
-      class="overflow-hidden rounded-xl border border-default bg-muted"
+      class="overflow-hidden rounded-xl border border-default bg-elevated"
       data-statuses
     >
       <div class="flex flex-col gap-0.5 px-4 py-3">
@@ -171,7 +171,7 @@ async function confirmDelete() {
           v-for="item in rows"
           :key="item.id"
           class="grid grid-cols-[28px_minmax(0,1fr)_150px_80px_36px] items-start gap-3 border-t border-default px-4 py-2 max-sm:grid-cols-[28px_minmax(0,1fr)_36px]"
-          :class="{ 'bg-elevated': dragging === item.id || lifted?.id === item.id }"
+          :class="{ 'bg-accented': dragging === item.id || lifted?.id === item.id }"
           :data-status-row="item.id"
           :draggable="dragging === item.id || undefined"
           @dragstart="dragStart($event, item.id)"
@@ -181,7 +181,7 @@ async function confirmDelete() {
         >
           <button
             type="button"
-            class="mt-1 grid size-7 cursor-grab place-items-center rounded-md text-dimmed hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary"
+            class="mt-1 grid size-7 cursor-grab place-items-center rounded-md text-dimmed hover:bg-accented focus-visible:outline-2 focus-visible:outline-primary"
             :aria-label="$t('projects.statuses.reorder', { name: item.name })"
             aria-describedby="statuses-help"
             :aria-pressed="lifted?.id === item.id"
@@ -266,7 +266,7 @@ async function confirmDelete() {
     </section>
 
     <form
-      class="flex flex-wrap items-start gap-4 rounded-xl border border-default bg-muted p-4"
+      class="flex flex-wrap items-start gap-4 rounded-xl border border-default bg-elevated p-4"
       :aria-label="$t('projects.statuses.add')"
       novalidate
       data-status-create

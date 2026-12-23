@@ -462,7 +462,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
           v-if="showSection(section)"
           class="flex flex-col transition-colors"
           :class="[
-            sprintMode ? 'border bg-muted max-md:border-x-0 md:rounded-xl' : 'rounded-lg',
+            sprintMode ? 'border bg-elevated max-md:border-x-0 md:rounded-xl' : 'rounded-lg',
             sprintMode && (isPinnedSection(section) ? 'border-primary' : 'border-default'),
             { 'bg-primary/5 ring-2 ring-primary/50 ring-inset': draggedSectionKey && sectionDropTarget === section }
           ]"

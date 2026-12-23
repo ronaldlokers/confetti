@@ -8,7 +8,7 @@ export default defineAppConfig({
       }, {
         color: 'neutral',
         variant: 'outline',
-        class: 'enabled:hover:bg-tint enabled:hover:ring-primary'
+        class: 'bg-elevated enabled:hover:bg-tint enabled:hover:ring-primary'
       }]
     },
     // The design's kbd: 11px/1, 3px 5px padding, 1px border, raised background, no uppercase.

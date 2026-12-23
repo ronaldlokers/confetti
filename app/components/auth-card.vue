@@ -52,7 +52,7 @@ const tabs = [
       </div>
     </div>
 
-    <div class="flex w-full flex-col gap-5 rounded-2xl border border-default bg-muted p-6">
+    <div class="flex w-full flex-col gap-5 rounded-2xl border border-default bg-elevated p-6">
       <nav
         v-if="mode && registration"
         :aria-label="$t('auth.switch')"
@@ -62,7 +62,7 @@ const tabs = [
           v-for="tab in tabs"
           :key="tab.key"
           :to="{ path: tab.to, query: redirect }"
-          class="grid h-8.5 flex-1 place-items-center rounded-lg text-[13px] font-medium text-muted no-underline aria-[current=page]:bg-muted aria-[current=page]:text-highlighted aria-[current=page]:ring-1 aria-[current=page]:ring-default"
+          class="grid h-8.5 flex-1 place-items-center rounded-lg text-[13px] font-medium text-muted no-underline aria-[current=page]:bg-elevated aria-[current=page]:text-highlighted aria-[current=page]:ring-1 aria-[current=page]:ring-default"
         >
           {{ $t(`auth.${tab.key}.tab`) }}
         </NuxtLink>

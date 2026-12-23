@@ -110,7 +110,7 @@ useSeoMeta({ title: () => `${t('projects.detail.settings')} · ${currentProject.
             </p>
           </div>
           <form
-            class="flex flex-col gap-5 rounded-xl border border-default bg-muted p-5"
+            class="flex flex-col gap-5 rounded-xl border border-default bg-elevated p-5"
             novalidate
             data-settings-general
             @submit.prevent="saveName"
