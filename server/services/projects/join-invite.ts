@@ -46,6 +46,19 @@ const columns = {
   held: sql<number>`(select count(*)::int from project_invite_reservation r where r.invite_id = ${projectInvite.id})`.as('held')
 }
 
+/**
+ * Locks the link row, then reads it in a second statement. The count of held places is a subquery, and a statement that
+ * waited for the lock would still count with the snapshot it started with, missing a place held in the meantime.
+ */
+async function lockAndReadInvite(transaction: Pick<Database, 'select'>, secret: string) {
+  const hash = inviteSecretHash(secret)
+  await transaction.select({ id: projectInvite.id }).from(projectInvite).where(eq(projectInvite.secretHash, hash)).for('update')
+  const [row] = await transaction.select(columns).from(projectInvite)
+    .innerJoin(project, eq(project.id, projectInvite.projectId))
+    .where(eq(projectInvite.secretHash, hash))
+  return row
+}
+
 /** Whether a link works right now. Registration calls this to let a new account in while registration is closed. */
 export async function inviteWorks(database: Pick<Database, 'select'>, secret: string) {
   const [row] = await database.select(columns).from(projectInvite)
@@ -60,10 +73,7 @@ export async function inviteWorks(database: Pick<Database, 'select'>, secret: st
  */
 export async function reserveInviteSeat(database: Pick<Database, 'transaction'>, secret: string, email: string) {
   return database.transaction(async (transaction) => {
-    const [row] = await transaction.select(columns).from(projectInvite)
-      .innerJoin(project, eq(project.id, projectInvite.projectId))
-      .where(eq(projectInvite.secretHash, inviteSecretHash(secret)))
-      .for('update', { of: projectInvite })
+    const row = await lockAndReadInvite(transaction, secret)
     if (unavailable(row, new Date())) return false
     await transaction.insert(projectInviteReservation).values({ inviteId: row!.id, email: email.toLowerCase() }).onConflictDoNothing()
     return true
@@ -104,10 +114,7 @@ export async function previewInvite(database: Pick<Database, 'select'>, secret: 
  */
 export async function joinInvite(database: Pick<Database, 'transaction'>, userId: string, secret: string) {
   return database.transaction(async (transaction) => {
-    const [row] = await transaction.select(columns).from(projectInvite)
-      .innerJoin(project, eq(project.id, projectInvite.projectId))
-      .where(eq(projectInvite.secretHash, inviteSecretHash(secret)))
-      .for('update', { of: projectInvite })
+    const row = await lockAndReadInvite(transaction, secret)
     if (!row) throw new InviteUnavailableError('invalid')
 
     // The place this person's registration held, if any, turns into the use below.
