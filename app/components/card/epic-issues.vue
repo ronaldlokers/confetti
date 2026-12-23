@@ -376,6 +376,9 @@ function onKeydown(event: KeyboardEvent) {
             />
             <CardKey :card-key="issue.key" />
             <span class="min-w-0 flex-1 break-words">{{ issue.title }}<span class="text-[0px]">, {{ $t(`cards.detail.status.${issue.status}`) }}</span></span>
+            <CardAssigneeStack
+              :assignees="issue.assignees"
+            />
             <UIcon
               name="i-tabler-chevron-right"
               class="size-3.5 shrink-0 text-dimmed opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 max-sm:hidden"

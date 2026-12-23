@@ -147,6 +147,10 @@ const panelId = (epic: EpicSummaryResponse) => `${uid}-${epic.id}-panel`
               data-epic-in-progress
             >{{ $t('projects.epics.inProgress', { count: progress(epic).inProgressCount }) }}</span>
           </span>
+          <CardAssigneeStack
+            :assignees="epic.assignees"
+            class="[--stack-ring:var(--ui-bg-elevated)]"
+          />
           <span
             class="flex w-[280px] max-w-full items-center gap-3 text-xs tabular-nums text-muted"
             data-epic-progress
