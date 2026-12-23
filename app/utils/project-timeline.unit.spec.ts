@@ -198,6 +198,25 @@ describe('buildProjectTimeline', () => {
       expect(merged([update('CF-1', { title: 'A' }, '2026-12-09T11:00:00Z'), update('CF-2', { title: 'B' }, '2026-12-09T11:01:00Z')])).toHaveLength(2)
     })
 
+    test('assignee changes merge per save and card, the actor first', () => {
+      const assignee = (type: 'added' | 'removed', key: string, person: { id: string, name: string }, at: string) =>
+        event(`card.assignee.${type}`, { key, userId: person.id, assignee: { agent: false, ...person } }, at, cardOf(key))
+      const save = '2026-12-09T11:00:00.000Z'
+      const entries = entriesOf([
+        assignee('added', 'CF-1', bob, save),
+        assignee('removed', 'CF-1', { id: 'u3', name: 'Cyd' }, save),
+        assignee('added', 'CF-1', ada, save),
+        assignee('added', 'CF-2', bob, save),
+        assignee('removed', 'CF-2', bob, '2026-12-09T11:01:00.000Z')
+      ])
+      expect(entries.map(entry => [entry.keypath, entry.subjects[0]?.key, entry.people?.map(person => person.self ? 'self' : person.name)])).toEqual([
+        ['projects.timeline.unassigned', 'CF-2', ['Bob']],
+        ['projects.timeline.unassigned', 'CF-1', ['Cyd']],
+        ['projects.timeline.assigned', 'CF-1', ['self', 'Bob']],
+        ['projects.timeline.assigned', 'CF-2', ['Bob']]
+      ])
+    })
+
     test('several events on one card stay a single line', () => {
       const [entry] = entriesOf([update('CF-1', { description: 'a' }, '2026-12-09T11:00:00Z'), update('CF-1', { description: 'b' }, '2026-12-09T11:01:00Z')])
       expect(entry).toMatchObject({ keypath: 'cards.activity.descriptionChanged', count: 1 })

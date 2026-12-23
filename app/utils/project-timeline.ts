@@ -4,7 +4,7 @@ import { PROJECT_MODES, SECTION_TYPES } from '#shared/constants/project'
 import { createProjectSchema } from '#shared/contracts/project'
 import { sectionResponseSchema } from '#shared/contracts/section'
 
-import { draftsFor, type ActivityEntry, type ActivityInput } from './card-activity'
+import { draftsFor, type ActivityEntry, type ActivityInput, type ActivityPerson } from './card-activity'
 import { dayKey } from './format-date'
 
 /** Consecutive same-kind events by one actor merge while each is at most this far from the previous one. */
@@ -34,6 +34,8 @@ export type TimelineEntry = {
   subjects: TimelineSubject[]
   count: number
   kind: string
+  /** The people an assign or unassign line names. */
+  people?: ActivityPerson[]
 }
 
 export type TimelineDay = { key: string, entries: TimelineEntry[] }
@@ -151,7 +153,7 @@ export function buildProjectTimeline(events: readonly TimelineInput[], timeZone?
     }
     const subject = subjectOf(event)
     for (const [index, draft] of draftsFor(event, event.card?.type === 'epic' ? 'epic' : 'issue').entries()) {
-      const { params, key, icon, tone = 'neutral' } = draft
+      const { params, key, icon, tone = 'neutral', people } = draft
       // Same kind: same sentence with the same section or status change.
       const kind = [key, params.section, params.fromStatus, params.fromStatusName, params.toStatus, params.toStatusName].join('|')
       const entry: TimelineEntry = {
@@ -162,13 +164,20 @@ export function buildProjectTimeline(events: readonly TimelineInput[], timeZone?
         occurredAt: event.occurredAt,
         icon,
         tone,
-        keypath: `cards.activity.${key}`,
+        keypath: people ? `projects.timeline.${key}` : `cards.activity.${key}`,
         params,
         subjects: params.task ? [] : [subject],
         count: 1,
-        kind
+        kind,
+        people
       }
       const last = entries.at(-1)
+      // One save that assigns (or unassigns) several people on one card: one line, as on the card.
+      const sameSave = people && entries.findLast(other => other.people && other.kind === kind && other.actorId === entry.actorId && other.occurredAt === entry.occurredAt && other.subjects[0]?.label === subject.label)
+      if (sameSave) {
+        sameSave.people = [...sameSave.people!, ...people].sort((a, b) => Number(b.self) - Number(a.self))
+        continue
+      }
       const mergeable = MERGEABLE.has(key)
         && last?.kind === kind
         && last.actorId === entry.actorId

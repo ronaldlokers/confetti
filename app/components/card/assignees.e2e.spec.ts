@@ -1,12 +1,14 @@
 import { url } from '@nuxt/test-utils/e2e'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterEach, describe, expect, test } from 'vitest'
 
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
 import { cardAssignee } from '~~/server/database/schema/card-assignee'
+import { domainEvent } from '~~/server/database/schema/domain-event'
 import { projectAgent } from '~~/server/database/schema/project-agent'
 import { projectMember } from '~~/server/database/schema/project-member'
+import { updateCard } from '~~/server/services/cards/update-card'
 import { addAgent } from '~~/server/services/projects/agents'
 import { setupE2e } from '~~/test/e2e'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
@@ -28,6 +30,11 @@ registerCleanup(() => {
 let extraUsers: string[] = []
 afterEach(async () => {
   if (extraUsers.length) {
+    // Events by an agent keep it from being deleted; domain events are append-only, hence the replica role.
+    await database.transaction(async (transaction) => {
+      await transaction.execute(sql`set local session_replication_role = replica`)
+      await transaction.delete(domainEvent).where(inArray(domainEvent.actorId, extraUsers))
+    })
     await database.delete(cardAssignee).where(inArray(cardAssignee.userId, extraUsers))
     await database.delete(projectAgent).where(inArray(projectAgent.userId, extraUsers))
     await database.delete(user).where(inArray(user.id, extraUsers))
@@ -113,5 +120,43 @@ describe('assignees on a card', { timeout: 120000 }, async () => {
     expect(await viewerPage.locator('[data-card-assignees-trigger]').count()).toBe(0)
     await viewerPage.keyboard.press('a')
     expect(await viewerPage.getByRole('listbox').count()).toBe(0)
+  })
+
+  test('show in the card timeline, one line per save, agents marked', async () => {
+    const key = `${uniquePrefix()}-1`
+    const { page, projectId } = await seedCardPage(created => (rows = created), { prefix: key.slice(0, -2) })
+    const [owner] = await database.select({ id: projectMember.userId }).from(projectMember).where(eq(projectMember.projectId, projectId))
+    const { agent } = (await addAgent(database, owner!.id, projectId, { name: 'Claude', role: 'member', expiresInDays: 30 }))!
+    extraUsers.push(agent.userId)
+    await database.insert(card).values({ projectId, number: 1, rank: 1, title: 'Watch me', backlogSection: 'ready' })
+    // One save assigns two: one line, the owner first as "themselves". Then the agent takes the owner off.
+    await updateCard(database, owner!.id, key, { assigneeIds: [agent.userId, owner!.id] })
+    await updateCard(database, agent.userId, key, { assigneeIds: [agent.userId] })
+
+    await page.goto(url(`/cards/${key}`), { waitUntil: 'hydration' })
+    const lines = async () => (await page.locator('[data-activity-text]').allInnerTexts())
+      .map(text => text.replace(/\s+/g, ' ').trim()).filter(text => text.includes('assigned'))
+    await expect.poll(lines).toEqual([
+      'Claude Agent unassigned Project Owner',
+      'Project Owner assigned themselves and Claude Agent'
+    ])
+    expect(await page.locator('[data-activity-person] [data-agent-badge]').count()).toBe(1)
+
+    // A change in the picker shows up without a reload.
+    await page.getByRole('button', { name: /Change assignees/ }).click()
+    await page.getByRole('option', { name: /Claude/ }).click()
+    await expect.poll(lines).toEqual([
+      'Project Owner unassigned Claude Agent',
+      'Claude Agent unassigned Project Owner',
+      'Project Owner assigned themselves and Claude Agent'
+    ])
+
+    // The project overview has the same lines, with the card they are about.
+    await page.goto(url(`/projects/${projectId}`), { waitUntil: 'hydration' })
+    await expect.poll(lines).toEqual([
+      `Project Owner unassigned Claude Agent from ${key} Watch me`,
+      `Claude Agent unassigned Project Owner from ${key} Watch me`,
+      `Project Owner assigned themselves and Claude Agent to ${key} Watch me`
+    ])
   })
 })

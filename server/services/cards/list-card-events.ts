@@ -42,6 +42,21 @@ async function customFieldDescriber(database: Pick<Database, 'select'>, projectI
   }
 }
 
+/** Adds the assignee's current name and agent flag to assignee events. An event about a user that no longer exists is left out, as events by one are. */
+export async function assigneeDescriber(database: Pick<Database, 'select'>, payloads: Record<string, unknown>[]) {
+  const userIds = [...new Set(payloads.map(payload => String(payload.userId)))]
+  if (!userIds.length) return (payload: Record<string, unknown>) => payload
+  const people = new Map((await database
+    .select({ id: user.id, name: user.name, agent: sql<boolean>`${projectAgent.userId} is not null` })
+    .from(user)
+    .leftJoin(projectAgent, eq(projectAgent.userId, user.id))
+    .where(inArray(user.id, userIds))
+  ).map(person => [person.id, person]))
+  return (payload: Record<string, unknown>) => ({ ...payload, assignee: people.get(String(payload.userId)) })
+}
+
+export const isAssigneeEvent = (type: string) => type === 'card.assignee.added' || type === 'card.assignee.removed'
+
 export async function listCardEvents(database: Pick<Database, 'select'>, key: string, ownerId: string, readablePrefixes?: string[]): Promise<CardTimelineResponse | undefined> {
   const separator = key.lastIndexOf('-')
   const prefix = key.slice(0, separator)
@@ -79,10 +94,13 @@ export async function listCardEvents(database: Pick<Database, 'select'>, key: st
 
   if (!rows.length) return undefined
   const describe = await customFieldDescriber(database, rows[0]!.projectId, rows.flatMap(({ event }) => event?.type === 'card.custom_field.changed' ? [event.payload] : []))
+  const describeAssignee = await assigneeDescriber(database, rows.flatMap(({ event }) => event && isAssigneeEvent(event.type) ? [event.payload] : []))
 
   return rows.flatMap(({ cardId, event, actor }) => {
     if (!event || !actor) return []
-    const described = event.type === 'card.custom_field.changed' ? describe(event.payload) : event.payload
+    const described = event.type === 'card.custom_field.changed'
+      ? describe(event.payload)
+      : isAssigneeEvent(event.type) ? describeAssignee(event.payload) : event.payload
     const parsed = cardTimelineEventSchema.safeParse({ ...event, payload: described, actor, occurredAt: event.occurredAt.toISOString() })
     if (!parsed.success || parsed.data.type === 'card.subtask.changed') return []
     const entry = parsed.data

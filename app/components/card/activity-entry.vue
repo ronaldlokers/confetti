@@ -12,6 +12,7 @@ const props = defineProps<{
   keypath: string
   params: ActivityEntry['params']
   count?: number
+  people?: ActivityPerson[]
   datetime: string
   time: string
 }>()
@@ -60,7 +61,15 @@ const plain = computed(() => {
   if (props.params.section) named.section = projectStore.sectionName(String(props.params.section))
   return named
 })
-const names = computed(() => [...new Set([...Object.keys(plain.value), ...Object.keys(slots)])])
+const names = computed(() => [...new Set([...Object.keys(plain.value), ...Object.keys(slots), ...props.people ? ['people'] : []])])
+
+// "themselves and Sanne Visser": the list's own words and separators, with a slot for each person.
+const peopleParts = computed(() => {
+  const people = props.people ?? []
+  let index = 0
+  return new Intl.ListFormat(locale.value, { type: 'conjunction' }).formatToParts(people.map((_, at) => String(at)))
+    .map(part => part.type === 'element' ? { person: people[index++]! } : { text: part.value })
+})
 
 const badgeTone = {
   progress: 'bg-progress-soft text-progress',
@@ -115,6 +124,22 @@ const badgeTone = {
             v-if="slots[name]"
             :name="name"
           />
+          <template v-else-if="name === 'people'">
+            <template
+              v-for="(part, at) in peopleParts"
+              :key="at"
+            >
+              <span v-if="'text' in part">{{ part.text }}</span>
+              <span v-else-if="part.person.self">{{ $t('cards.activity.themselves') }}</span>
+              <span
+                v-else
+                data-activity-person
+              ><b class="font-semibold text-highlighted">{{ part.person.name }}</b><AgentBadge
+                v-if="part.person.agent"
+                class="ml-1"
+              /></span>
+            </template>
+          </template>
           <CardReferenceChip
             v-else-if="name === 'otherKey' && linkedCard"
             :card="linkedCard"

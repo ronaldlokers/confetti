@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { cardResponseSchema } from './card'
-import { cardTimelineEventSchema } from './card-timeline'
+import { assigneeAddedEventSchema, assigneeRemovedEventSchema, cardTimelineEventSchema } from './card-timeline'
 import { sprintStartedEventSchema } from '../events/section'
 import { PROJECT_MODES, SECTION_TYPES } from '../constants/project'
 import { createProjectSchema, projectResponseSchema } from './project'
@@ -87,6 +87,8 @@ export const projectTimelineEventSchema = z.discriminatedUnion('type', [
   updated.extend(entryFields),
   deleted.extend(entryFields),
   subtask.extend(entryFields),
+  assigneeAddedEventSchema.extend(entryFields),
+  assigneeRemovedEventSchema.extend(entryFields),
   projectCreatedEventSchema.extend(entryFields),
   boardSectionChangedEventSchema.extend(entryFields),
   projectRenamedEventSchema.extend(entryFields),

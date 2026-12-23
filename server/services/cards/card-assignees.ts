@@ -29,7 +29,7 @@ export class NotAssignableError extends Error {
   }
 }
 
-const assigneeEvent = (added: boolean, actorId: string, projectId: string, cardId: string, key: string, userId: string) =>
+const assigneeEvent = (added: boolean, actorId: string, projectId: string, cardId: string, key: string, userId: string, occurredAt = new Date()) =>
   (added ? cardAssigneeAddedEventSchema : cardAssigneeRemovedEventSchema).parse({
     id: randomUUID(),
     type: added ? 'card.assignee.added' : 'card.assignee.removed',
@@ -39,7 +39,7 @@ const assigneeEvent = (added: boolean, actorId: string, projectId: string, cardI
     aggregateType: 'card',
     aggregateId: cardId,
     payload: { key, userId },
-    occurredAt: new Date()
+    occurredAt
   })
 
 type CardAssignee = z.output<typeof cardAssigneeSchema>
@@ -47,7 +47,7 @@ type CardAssignee = z.output<typeof cardAssigneeSchema>
 type OwnedCard = { id: string, projectId: string, key: string }
 
 // Adds or removes one assignee of a card the caller has locked, with the event when something changed.
-async function applyAssignee(transaction: Transaction, actorId: string, owned: OwnedCard, userId: string, assigned: boolean) {
+async function applyAssignee(transaction: Transaction, actorId: string, owned: OwnedCard, userId: string, assigned: boolean, occurredAt?: Date) {
   let changed
   if (assigned) {
     // A share lock keeps the person from being demoted or removed between this check and the insert.
@@ -63,7 +63,7 @@ async function applyAssignee(transaction: Transaction, actorId: string, owned: O
       .returning({ userId: cardAssignee.userId })
   }
   if (changed.length > 0) {
-    await transaction.insert(domainEvent).values(assigneeEvent(assigned, actorId, owned.projectId, owned.id, owned.key, userId))
+    await transaction.insert(domainEvent).values(assigneeEvent(assigned, actorId, owned.projectId, owned.id, owned.key, userId, occurredAt))
   }
 }
 
@@ -75,8 +75,10 @@ async function applyAssignee(transaction: Transaction, actorId: string, owned: O
 export async function replaceCardAssignees(transaction: Transaction, actorId: string, owned: OwnedCard, userIds: string[]) {
   const current = (await transaction.select({ userId: cardAssignee.userId }).from(cardAssignee)
     .where(eq(cardAssignee.cardId, owned.id))).map(row => row.userId)
-  for (const userId of current.filter(id => !userIds.includes(id))) await applyAssignee(transaction, actorId, owned, userId, false)
-  for (const userId of userIds.filter(id => !current.includes(id))) await applyAssignee(transaction, actorId, owned, userId, true)
+  // One moment for the whole change, so the timeline shows it as one line per direction.
+  const occurredAt = new Date()
+  for (const userId of current.filter(id => !userIds.includes(id))) await applyAssignee(transaction, actorId, owned, userId, false, occurredAt)
+  for (const userId of userIds.filter(id => !current.includes(id))) await applyAssignee(transaction, actorId, owned, userId, true, occurredAt)
 }
 
 /** The assignees (id, name, image, agent) of each of the cards, first assigned first. One query for any number of cards. */

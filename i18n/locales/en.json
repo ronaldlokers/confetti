@@ -448,6 +448,8 @@
       "sprintCreated": "added the sprint {name}",
       "sectionDeleted": "deleted the section {name}",
       "sectionDeletedMoved": "deleted the section {name} and moved its cards to {destination}",
+      "assigned": "assigned {people} to {subject}",
+      "unassigned": "unassigned {people} from {subject}",
       "merged": {
         "created": "created {count} cards in {section}: {cards}",
         "createdEpic": "created {count} epics: {cards}",
@@ -1205,7 +1207,10 @@
       "customFieldChanged": "changed {field} from {fromValue} to {toValue}",
       "customFieldCleared": "cleared {field}, was {fromValue}",
       "deletedOption": "a deleted option",
-      "generic": "made a change to {subject}"
+      "generic": "made a change to {subject}",
+      "assigned": "assigned {people}",
+      "unassigned": "unassigned {people}",
+      "themselves": "themselves"
     },
     "assignees": {
       "title": "Assignees",

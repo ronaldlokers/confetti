@@ -6,6 +6,7 @@ import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { projectAgent } from '#server/database/schema/project-agent'
+import { assigneeDescriber, isAssigneeEvent } from '#server/services/cards/list-card-events'
 import { isProjectMember } from '#server/services/projects/project-access'
 import {
   projectTimelineEventSchema,
@@ -89,9 +90,12 @@ export async function listProjectTimeline(
   const page = rows.slice(0, limit)
   const last = page.at(-1)
 
+  const describeAssignee = await assigneeDescriber(database, page.flatMap(({ event }) => isAssigneeEvent(event.type) ? [event.payload] : []))
+
   const events = page.flatMap(({ event, actor, card: current }) => {
     const parsed = projectTimelineEventSchema.safeParse({
       ...event,
+      payload: isAssigneeEvent(event.type) ? describeAssignee(event.payload) : event.payload,
       actor,
       occurredAt: event.occurredAt.toISOString(),
       aggregate: { type: event.aggregateType, id: event.aggregateId },
