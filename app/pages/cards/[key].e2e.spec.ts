@@ -192,7 +192,7 @@ describe('card details', async () => {
 
     await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
     await page.locator('[data-card-fields]').waitFor()
-    expect((await labels()).map(label => label.trim())).toEqual(['Status', 'Kind', 'Priority', 'Due date', 'Estimate', 'Backlog section', 'Epic', 'Labels', 'Created', 'Updated'])
+    expect((await labels()).map(label => label.trim())).toEqual(['Status', 'Assignees', 'Kind', 'Priority', 'Due date', 'Estimate', 'Backlog section', 'Epic', 'Labels', 'Created', 'Updated'])
     await expect.poll(() => page.locator('[data-card-type]').textContent()).toBe('Issue')
     await expect.poll(() => page.locator('[data-card-fields] time').count()).toBe(2)
     expect(await page.locator('select').count()).toBe(0)
@@ -202,7 +202,7 @@ describe('card details', async () => {
 
     await page.goto(new URL(`/cards/${prefix}-2`, page.url()).href, { waitUntil: 'hydration' })
     await expect.poll(() => page.locator('[data-card-type]').textContent()).toBe('Epic')
-    expect((await labels()).map(label => label.trim())).toEqual(['Status', 'Due date', 'Labels', 'Created', 'Updated'])
+    expect((await labels()).map(label => label.trim())).toEqual(['Status', 'Assignees', 'Due date', 'Labels', 'Created', 'Updated'])
   })
 
   test('uses the designed tasks list and description box on the page', { timeout: 60_000 }, async () => {
