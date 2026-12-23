@@ -112,11 +112,11 @@ const toggleMe = () => me.value
         :search-input="{ placeholder: $t('cards.assignees.search'), icon: 'i-tabler-search' }"
         :trailing-icon="false"
         :content="{ align: 'end' }"
-        :ui="{ base: 'h-auto min-h-8 w-full py-1', content: 'min-w-72' }"
+        :ui="{ base: 'h-auto min-h-8 w-[calc(100%+0.625rem)] -ms-2.5 py-1 text-[13px] md:text-[13px]', content: 'min-w-72' }"
         variant="ghost"
         :aria-label="$t('cards.assignees.change', { key: card.key, names: names || $t('cards.assignees.none') })"
         :aria-keyshortcuts="shortcuts ? 'A' : undefined"
-        class="cursor-pointer text-[13px] hover:bg-wash"
+        class="cursor-pointer hover:bg-wash"
         data-card-assignees-trigger
         @update:model-value="change"
       >
