@@ -128,6 +128,7 @@ function onSelect(ids: string[]) {
         size="xs"
         :aria-label="$t('cards.labels.change', { key: card.key })"
         class="h-6 cursor-pointer px-1.5 text-xs text-dimmed hover:bg-wash hover:text-highlighted focus:bg-wash focus:text-highlighted"
+        :class="!card.labels.length && '-ms-1.5'"
         data-card-label-trigger
         @update:model-value="onSelect"
         @create="create"
