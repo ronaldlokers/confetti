@@ -234,7 +234,8 @@ export const useProjectStore = defineStore('project', () => {
       updatedAt: card.updatedAt,
       ...('tasks' in card ? { hasSubtasks: card.tasks.length > 0 } : {}),
       ...('epic' in card ? { epic: card.epic } : {}),
-      ...('labels' in card ? { labels: card.labels } : {})
+      ...('labels' in card ? { labels: card.labels } : {}),
+      ...('assignees' in card ? { assignees: card.assignees } : {})
     }
     const index = cards.value.findIndex(item => item.id === card.id)
     const boardIndex = boardCards.value.findIndex(item => item.id === card.id)

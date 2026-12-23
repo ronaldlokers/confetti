@@ -1,7 +1,7 @@
 import { url } from '@nuxt/test-utils/e2e'
 import { eq, inArray } from 'drizzle-orm'
 import { afterEach, describe, expect, test } from 'vitest'
-import type { E2ePage as Page } from '~~/test/helpers/page'
+import { type E2ePage as Page, waitForIdle } from '~~/test/helpers/page'
 
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
@@ -114,5 +114,22 @@ describe('assignees on lists', { timeout: 120_000 }, async () => {
     await page.goto(url(`/cards/${prefix}-1`), { waitUntil: 'hydration' })
     await page.locator('[data-card-tasks]').waitFor()
     expect(await label(page, '[data-card-tasks]')).toBe('Assigned to Mila Bakker')
+  })
+
+  test('follow an assignment made in the card panel without a reload', async () => {
+    const { page, projectId } = await seed()
+    await page.goto(url(`/projects/${projectId}/backlog`), { waitUntil: 'hydration' })
+    const row = `tr:has([data-card-row="${prefix}-3"])`
+    await page.locator(row).waitFor()
+    expect(await stack(page, row).count()).toBe(0)
+
+    await page.locator(`[data-card-row="${prefix}-3"]`).click()
+    await page.getByRole('button', { name: /Change assignees/ }).click()
+    await page.getByRole('option', { name: /Sanne Visser/ }).click()
+    await waitForIdle(page)
+    await expect.poll(() => label(page, row)).toBe('Assigned to Sanne Visser')
+    await page.getByRole('option', { name: /Sanne Visser/ }).click()
+    await waitForIdle(page)
+    await expect.poll(() => stack(page, row).count()).toBe(0)
   })
 })
