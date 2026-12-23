@@ -32,9 +32,9 @@ This describes the intended product model. The current scope is listed below.
 
 ### Members and roles
 
-Members come after the first release, apart from installation-wide unique prefixes.
+Members shipped in v1.5.0. The rules below describe what was built.
 
-- Viewers read everything in the project. Members also create, edit, move and delete cards, and manage sprints and sections. Owners also manage project settings, members, invite links and agents, and archive or delete the project.
+- Viewers read everything in the project. Members also create, edit, move and delete cards, and manage sprints and sections. Owners also manage project settings, members, invite links and agents, and archive the project.
 - A project can have several Owners and always has at least one. The last Owner cannot leave, be removed or get a lower role.
 - Owners add people by name or email address. The search suggests people they already share a project with; anyone else is found only by their full email address, so people cannot look up strangers.
 - Invite links give the Member or Viewer role, never Owner. They expire, can be revoked and work once or several times. A valid link allows registration even when open registration is off.
@@ -42,7 +42,7 @@ Members come after the first release, apart from installation-wide unique prefix
 - AI agents are members of one project, with the Member or Viewer role and their own API token. They cannot sign in to the web UI, and the history marks their work as done by an agent.
 - Membership lives in Confetti's own table, with fixed roles in code and one shared permission check. Better Auth organizations were rejected because they are built around email invitations and would still need separate work for agents and reusable links. Permissions that each project can configure were rejected as needless complexity for now.
 
-### Current scope (v1.2.0)
+### Current scope (v1.5.0)
 
 - V1 delivers the core workflow defined in [the roadmap](roadmap.md).
 - Each project has one implicit board showing active cards by status. A project has its own ordered statuses (new projects start with `To Do`, `In Progress` and `Done`), each in one category: to do, in progress or done. Overviews, sprint progress and completion dates work from the category. A project always keeps at least one status in the to do and one in the done category.
@@ -51,11 +51,12 @@ Members come after the first release, apart from installation-wide unique prefix
 - English is the only locale, while Nuxt i18n remains in place.
 - A small authenticated, versioned REST API uses the same application services as the web UI.
 - Typed domain events are stored transactionally and appear alongside editable comments and emoji reactions in the card timeline. Descriptions and comments support inline card references.
+- Projects are shared with people and AI agents through members, invite links and the fixed roles above; every API token is capped by the role of the person or agent it belongs to.
 - The application and PostgreSQL have a reproducible deployment path.
 
 ### Planned work
 
-- Project memberships beyond the initial owner, groups and scoped permissions.
+- Groups and scoped permissions.
 - Multiple boards, saved board filters, board templates and configurable statuses.
 - MCP, complete OpenAPI coverage and persistent idempotency infrastructure.
 - Cross-project transfers, historical key aliases, structured card relationships.

@@ -14,6 +14,10 @@ Projects have labels, epics, backlog sorting and filters on the backlog and boar
 
 Issues, epics and projects can be archived and restored. Undo is available for six seconds after archiving.
 
+## Available in v1.5.0
+
+Projects are shared. Owners add people by name or email address, or share invite links that expire and can be revoked, and give each person the Owner, Member or Viewer role. AI agents join a project as members with their own token and role. API tokens never do more than the role of the person or agent they belong to, and the projects page groups the projects shared with you under the people who shared them.
+
 ## After V1 — Organize expansion
 
 ### Custom fields MVP (CF-564)
@@ -28,7 +32,7 @@ This expansion also brings cross-project transfers with historical key aliases, 
 
 ## Phase 2 — Collaborate & Deliver
 
-Collaboration adds project membership for people and AI agents, invite links, fixed project roles, groups, resource-scoped permission policies, multiple assignees, watchers, mentions and in-app notifications.
+Project membership for people and AI agents, invite links and fixed project roles shipped in v1.5.0. Collaboration continues with groups, resource-scoped permission policies, multiple assignees, watchers, mentions and in-app notifications.
 
 Releases and milestones remain independent of board and sprint membership. An internal integration SDK prototype uses real application services and events.
 
