@@ -25,7 +25,11 @@ const projectReadOnly = computed(() => !canEdit.value)
 const archived = computed(() => !!currentCard.value.archivedAt || projectReadOnly.value)
 const archive = useCardArchive()
 // The details split into several lists around the custom Fields block, each laid out alike.
-const listClass = computed(() => ['grid grid-cols-[88px_minmax(0,1fr)] items-center gap-y-2.5', !props.panel && 'md:grid-cols-1 md:items-stretch md:gap-y-0'])
+// The panel and, from `md`, the page put a label above its value. Otherwise (mobile) the label sits in front, at the top, level
+// with the first row of its value (rows are at least 32px tall: `leading-8`).
+const listClass = computed(() => props.panel
+  ? 'grid grid-cols-1'
+  : 'grid grid-cols-[88px_minmax(0,1fr)] items-center gap-y-2.5 [&_dt]:self-start [&_dt]:leading-8 md:grid-cols-1 md:items-stretch md:gap-y-0 md:[&_dt]:self-auto md:[&_dt]:leading-[inherit]')
 
 function cardLink(key: string) {
   if (!route.path.startsWith('/projects/')) return `/cards/${key}`
@@ -383,7 +387,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
     >
       <div
         class="flex flex-col gap-y-2.5 text-[13px]"
-        :class="!panel && 'md:col-start-2 md:row-span-2 md:row-start-1 md:gap-y-0 md:self-start md:rounded-xl md:border md:border-default md:bg-elevated md:p-4 md:pb-0.5 md:[&_dd]:mb-3.5 md:[&_dt]:text-xs/[18px]'"
+        :class="panel ? '[&_dd]:mb-3.5 [&_dt]:text-xs/[18px]' : 'md:col-start-2 md:row-span-2 md:row-start-1 md:gap-y-0 md:self-start md:rounded-xl md:border md:border-default md:bg-elevated md:p-4 md:pb-0.5 md:[&_dd]:mb-3.5 md:[&_dt]:text-xs/[18px]'"
         data-card-fields
       >
         <dl :class="listClass">
@@ -418,6 +422,11 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
               </button>
             </UDropdownMenu>
           </dd>
+          <CardAssigneePicker
+            :key="currentCard.id"
+            :card="currentCard"
+            :read-only="archived"
+          />
           <template v-if="currentCard.type === 'issue'">
             <dt class="text-dimmed">
               {{ $t('cards.kind.label') }}

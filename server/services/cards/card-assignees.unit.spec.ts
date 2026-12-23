@@ -21,7 +21,7 @@ import { removeMemberAs, setMemberRoleAs } from '../projects/members'
 import { ProjectForbiddenError } from '../projects/project-access'
 import { createDefaultSections } from '../projects/sections'
 import { ArchivedCardError } from './archive-card'
-import { NotAssignableError, setCardAssignee } from './card-assignees'
+import { listAssignable, NotAssignableError, setCardAssignee } from './card-assignees'
 import { createCard } from './create-card'
 import { getCard } from './get-card'
 import { listBacklogCards } from './list-backlog-cards'
@@ -247,11 +247,32 @@ test('detail, backlog, board and epic lists carry the assignees with name and im
     await transaction.update(cardAssignee).set({ createdAt: new Date('2026-01-01') }).where(eq(cardAssignee.userId, memberId))
     await assign(transaction, ownerId, epicKey, ownerId)
 
-    const expected = [{ id: memberId, name: 'memberId', image: 'https://example.com/ada.png' }, { id: ownerId, name: 'ownerId', image: null }]
+    const expected = [{ id: memberId, name: 'memberId', image: 'https://example.com/ada.png', agent: false }, { id: ownerId, name: 'ownerId', image: null, agent: false }]
     expect((await getCard(transaction as never, key, ownerId))?.assignees).toEqual(expected)
     expect((await getCard(transaction as never, otherKey, ownerId))?.assignees).toEqual([])
     expect((await listBacklogCards(transaction as never, projectId, ownerId))?.map(item => [item.key, item.assignees.length])).toEqual([[key, 2], [otherKey, 0]])
     expect((await listBoardCards(transaction as never, projectId, ownerId))?.find(item => item.key === key)?.assignees).toEqual(expected)
     expect((await listEpics(transaction as never, projectId, ownerId))?.[0]?.assignees.map(person => person.id)).toEqual([ownerId])
+  })
+})
+
+test('lists who can be assigned: Owners then Members by name, agents flagged, no Viewers or outsiders', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, memberId, projectId, key, viewerId, outsiderId } = await seed(transaction)
+    const { agent } = (await addAgent(transaction as never, ownerId, projectId, { name: 'Claude', role: 'member' }))!
+    // A Viewer agent is left out too.
+    await addAgent(transaction as never, ownerId, projectId, { name: 'Reader', role: 'viewer' })
+
+    expect(await listAssignable(transaction as never, memberId, projectId)).toEqual([
+      { id: ownerId, name: 'ownerId', image: null, role: 'owner', agent: false },
+      { id: agent.userId, name: 'Claude', image: null, role: 'member', agent: true },
+      { id: memberId, name: 'memberId', image: null, role: 'member', agent: false }
+    ])
+    // The agent flag also shows on the assignees of a card.
+    await assign(transaction, ownerId, key, agent.userId)
+    expect((await getCard(transaction as never, key, ownerId))?.assignees).toMatchObject([{ id: agent.userId, agent: true }])
+
+    await expect(listAssignable(transaction as never, viewerId, projectId)).rejects.toBeInstanceOf(ProjectForbiddenError)
+    expect(await listAssignable(transaction as never, outsiderId, projectId)).toBeUndefined()
   })
 })
