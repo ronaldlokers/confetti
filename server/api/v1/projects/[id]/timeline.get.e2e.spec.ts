@@ -156,7 +156,7 @@ describe('project timeline API', async () => {
     const { events } = await fetchTimeline(ownerPage, id)
     expect(events[0]).toEqual({
       id: eventId(1), type: 'card.updated', version: 1, occurredAt: occurredAt.toISOString(),
-      actor: { id: owner.id, name: owner.name },
+      actor: { id: owner.id, name: owner.name, agent: false },
       aggregate: { type: 'card', id: live?.id },
       card: { key: `${prefix}-1`, title: 'Current title', type: 'epic' },
       payload: { key: `${prefix}-1`, changes: { title: 'Change 1' } }
@@ -178,7 +178,7 @@ describe('project timeline API', async () => {
     expect(events.map(entry => entry.id)).toEqual([eventId(2), eventId(1)])
     expect(events[1]).toMatchObject({
       type: 'project.created', aggregate: { type: 'project', id }, card: null,
-      actor: { id: owner.id, name: owner.name }, payload: { name: prefix, prefix }
+      actor: { id: owner.id, name: owner.name, agent: false }, payload: { name: prefix, prefix }
     })
   })
 
