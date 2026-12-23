@@ -11,7 +11,7 @@ const model = defineModel<LabelColor>({ required: true })
     <label
       v-for="color in LABEL_COLORS"
       :key="color"
-      class="grid size-6 cursor-pointer place-items-center rounded-full has-checked:ring-2 has-checked:ring-(--ui-text-highlighted) has-checked:ring-offset-2 has-checked:ring-offset-(--ui-bg-muted) has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-primary"
+      class="grid size-6 cursor-pointer place-items-center rounded-full has-checked:ring-2 has-checked:ring-(--ui-text-highlighted) has-checked:ring-offset-2 has-checked:ring-offset-(--ui-bg-elevated) has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-primary"
       :data-label-swatch-option="color"
     >
       <input

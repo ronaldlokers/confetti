@@ -171,7 +171,7 @@ describe('login page', async () => {
     for (const mode of ['dark', 'light'] as const) {
       await page.emulateMedia({ colorScheme: mode })
       await page.locator(`html.${mode}`).waitFor({ state: 'attached' })
-      await expect.poll(() => style(card, 'background-color')).toBe(await themeColor(page, '--ui-bg-muted'))
+      await expect.poll(() => style(card, 'background-color')).toBe(await themeColor(page, '--ui-bg-elevated'))
       await expect.poll(() => style(card, 'border-top-color')).toBe(await themeColor(page, '--ui-border'))
       await expect.poll(() => style(card, 'border-top-left-radius')).toBe('16px')
       await expect.poll(() => style(page.getByLabel('Email address'), 'background-color')).toBe(await themeColor(page, '--ui-bg'))

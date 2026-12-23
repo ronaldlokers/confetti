@@ -36,7 +36,7 @@ const cards = computed(() => (data.value ?? []).filter(card => matchesBacklogSea
   />
   <section
     v-else
-    class="flex flex-col rounded-xl border border-default bg-muted"
+    class="flex flex-col rounded-xl border border-default bg-elevated"
     aria-labelledby="backlog-archived"
     data-archived-list
   >

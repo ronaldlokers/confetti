@@ -17,7 +17,7 @@ async function archive() {
 
 <template>
   <section
-    class="flex flex-col gap-3 rounded-xl border border-default bg-muted p-5"
+    class="flex flex-col gap-3 rounded-xl border border-default bg-elevated p-5"
     data-project-archive
   >
     <h2 class="text-[15px] font-semibold text-highlighted">

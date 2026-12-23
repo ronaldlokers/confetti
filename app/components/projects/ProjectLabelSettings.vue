@@ -114,7 +114,7 @@ const swatch = (color: LabelColor) => ({ backgroundColor: `var(--swatch-${color}
 <template>
   <div class="flex flex-col gap-6">
     <form
-      class="flex flex-wrap items-start gap-4 rounded-xl border border-default bg-muted p-4"
+      class="flex flex-wrap items-start gap-4 rounded-xl border border-default bg-elevated p-4"
       :aria-label="$t('projects.labels.create')"
       novalidate
       data-label-create
@@ -178,7 +178,7 @@ const swatch = (color: LabelColor) => ({ backgroundColor: `var(--swatch-${color}
     <template v-else>
       <section
         aria-labelledby="labels-active"
-        class="overflow-hidden rounded-xl border border-default bg-muted"
+        class="overflow-hidden rounded-xl border border-default bg-elevated"
         data-labels-active
       >
         <h2
@@ -199,7 +199,7 @@ const swatch = (color: LabelColor) => ({ backgroundColor: `var(--swatch-${color}
           >
             <button
               type="button"
-              class="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-elevated"
+              class="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-accented"
               :aria-label="$t('projects.labels.colorOf', { name: item.name })"
               data-label-color
             >

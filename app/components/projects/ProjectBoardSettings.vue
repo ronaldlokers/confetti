@@ -34,7 +34,7 @@ async function save() {
 
 <template>
   <form
-    class="flex flex-col gap-5 rounded-xl border border-default bg-muted p-5"
+    class="flex flex-col gap-5 rounded-xl border border-default bg-elevated p-5"
     data-settings-board
     @submit.prevent="save"
   >

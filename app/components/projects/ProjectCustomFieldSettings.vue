@@ -151,7 +151,7 @@ async function act(action: 'edit' | 'up' | 'down' | 'archive') {
     <section
       v-else
       aria-labelledby="fields-heading"
-      class="overflow-hidden rounded-xl border border-default bg-muted"
+      class="overflow-hidden rounded-xl border border-default bg-elevated"
       data-fields
     >
       <div class="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
@@ -192,7 +192,7 @@ async function act(action: 'edit' | 'up' | 'down' | 'archive') {
           v-for="item in rows"
           :key="item.id"
           class="grid grid-cols-[28px_minmax(0,1fr)_180px_72px_72px] items-center gap-3 border-t border-default px-4 py-2 max-sm:grid-cols-[28px_minmax(0,1fr)_auto_36px]"
-          :class="{ 'bg-elevated': dragging === item.id || lifted?.id === item.id }"
+          :class="{ 'bg-accented': dragging === item.id || lifted?.id === item.id }"
           :data-field-row="item.id"
           :draggable="dragging === item.id || undefined"
           @dragstart="dragStart($event, item.id)"
@@ -202,7 +202,7 @@ async function act(action: 'edit' | 'up' | 'down' | 'archive') {
         >
           <button
             type="button"
-            class="grid size-7 cursor-grab place-items-center rounded-md text-dimmed hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary"
+            class="grid size-7 cursor-grab place-items-center rounded-md text-dimmed hover:bg-accented focus-visible:outline-2 focus-visible:outline-primary"
             :aria-label="$t('projects.customFields.reorder', { name: item.name })"
             aria-describedby="fields-help"
             :aria-pressed="lifted?.id === item.id"

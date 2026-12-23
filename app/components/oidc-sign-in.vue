@@ -54,7 +54,7 @@ async function signIn() {
       variant="outline"
       icon="i-tabler-login-2"
       block
-      class="h-11 rounded-[10px] bg-muted text-sm font-semibold ring-default"
+      class="h-11 rounded-[10px] text-sm font-semibold ring-default"
       :loading="pending"
       @click="signIn"
     >
