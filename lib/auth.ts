@@ -5,6 +5,7 @@ import { APIError } from 'better-auth/api'
 import { genericOAuth } from 'better-auth/plugins/generic-oauth'
 import { oidcConfig } from '../server/config.ts'
 import { registrationOpen } from '../server/registration.ts'
+import { INVITE_COOKIE } from '../server/services/projects/join-invite.ts'
 import { displayNameSchema } from '../shared/contracts/profile.ts'
 import { useDatabase } from '../server/database/index.ts'
 import * as schema from '../server/database/schema/auth.ts'
@@ -26,9 +27,10 @@ export const auth = betterAuth({
     user: {
       // Every sign-in method creates people through here: email and password, and a first OpenID Connect sign-in.
       create: {
-        before: async () => {
+        before: async (_user, context) => {
           // Not FORBIDDEN: with autoSignIn off, sign-up turns a 403 into a fake success.
-          if (!await registrationOpen()) {
+          // A working invite link, remembered in a cookie by the invitation page, lets a new account in.
+          if (!await registrationOpen(undefined, context?.getCookie(INVITE_COOKIE) ?? undefined)) {
             throw new APIError('BAD_REQUEST', { code: 'registration_closed', message: 'Registration is closed' })
           }
         }

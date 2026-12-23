@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { authClient } from '~~/lib/auth-client'
 
 const { t } = useI18n()
+const route = useRoute()
 
 const schema = z.object({
   name: z.string().trim().min(1, t('auth.register.nameRequired')),
@@ -54,7 +55,7 @@ async function register(event: FormSubmitEvent<Schema>) {
       return
     }
 
-    await navigateTo('/')
+    await navigateTo(safeRedirect(route.query.redirect))
   } finally {
     pending.value = false
   }
