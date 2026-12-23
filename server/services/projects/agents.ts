@@ -8,6 +8,7 @@ import { user } from '#server/database/schema/auth'
 import { personalAccessToken } from '#server/database/schema/personal-access-token'
 import { projectAgent } from '#server/database/schema/project-agent'
 import { projectMember } from '#server/database/schema/project-member'
+import { unassignPerson } from '#server/services/cards/card-assignees'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { requireProjectRole } from '#server/services/projects/project-access'
 import { createToken } from '#server/services/tokens/personal-access-tokens'
@@ -104,6 +105,7 @@ export async function setAgentRole(database: TransactionalDatabase, actorId: str
   const { role } = agentUpdateInputSchema.parse({ role: input })
   return asOwner(database, actorId, projectId, async (transaction) => {
     if (!await activeAgent(transaction, projectId, agentId)) return false
+    if (role === 'viewer') await unassignPerson(transaction, actorId, projectId, agentId)
     await transaction.update(projectMember).set({ role }).where(and(eq(projectMember.projectId, projectId), eq(projectMember.userId, agentId)))
     return true
   })
@@ -113,6 +115,7 @@ export async function setAgentRole(database: TransactionalDatabase, actorId: str
 export function removeAgent(database: TransactionalDatabase, actorId: string, projectId: string, agentId: string) {
   return asOwner(database, actorId, projectId, async (transaction) => {
     if (!await activeAgent(transaction, projectId, agentId)) return false
+    await unassignPerson(transaction, actorId, projectId, agentId)
     await transaction.delete(projectMember).where(and(eq(projectMember.projectId, projectId), eq(projectMember.userId, agentId)))
     await revokeTokens(transaction, agentId)
     return true

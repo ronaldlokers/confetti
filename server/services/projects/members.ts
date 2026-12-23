@@ -6,6 +6,7 @@ import { project } from '#server/database/schema/project'
 import { projectAgent } from '#server/database/schema/project-agent'
 import { projectMember } from '#server/database/schema/project-member'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
+import { unassignPerson } from '#server/services/cards/card-assignees'
 import { requireProjectRole } from '#server/services/projects/project-access'
 import type { ProjectMemberRole } from '#shared/constants/project'
 import type { MemberResponse, PersonResponse } from '#shared/contracts/member'
@@ -65,6 +66,9 @@ async function changeMembership(
         .where(and(eq(projectMember.projectId, projectId), eq(projectMember.role, 'owner')))
       if ((counted?.owners ?? 0) <= 1) throw new LastOwnerError()
     }
+
+    // A Viewer, or someone gone, is on no card. Without an actor the person is the one who made the change.
+    if (nextRole !== 'owner' && nextRole !== 'member') await unassignPerson(transaction, actorId ?? userId, projectId, userId)
 
     const target = and(eq(projectMember.projectId, projectId), eq(projectMember.userId, userId))
     if (nextRole) await transaction.update(projectMember).set({ role: nextRole }).where(target)
