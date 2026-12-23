@@ -28,8 +28,28 @@ export const inviteResponseSchema = z.object({
   path: z.string().nullable()
 })
 
+/** What GET /invites/:secret tells whoever holds the link. Only a working link names the project. */
+export const invitePreviewSchema = z.discriminatedUnion('state', [
+  z.object({
+    state: z.literal('active'),
+    // The id only for someone already in the project, so they can open it.
+    project: z.object({ id: z.uuid().nullable(), name: z.string(), prefix: z.string() }),
+    role: z.enum(INVITE_ROLES),
+    createdBy: z.string().nullable(),
+    expiresAt: z.string(),
+    member: z.boolean()
+  }),
+  z.object({ state: z.enum(['expired', 'revoked', 'used', 'invalid']) })
+])
+
+/** The secret in the link, as a path segment. */
+export const inviteSecretSchema = z.string().min(1).max(100)
+
+export const inviteJoinResponseSchema = z.object({ projectId: z.uuid(), joined: z.boolean() })
+
 export const inviteListResponseSchema = z.object({ items: z.array(inviteResponseSchema) })
 
 export type InviteCreateInput = z.output<typeof inviteCreateInputSchema>
 export type InviteResponse = z.output<typeof inviteResponseSchema>
+export type InvitePreview = z.output<typeof invitePreviewSchema>
 export type InviteListResponse = z.output<typeof inviteListResponseSchema>

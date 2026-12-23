@@ -7,6 +7,7 @@ import type { Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { projectInvite } from '#server/database/schema/project-invite'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
+import { inviteSecretHash } from '#server/services/projects/join-invite'
 import { requireProjectRole } from '#server/services/projects/project-access'
 import type { InviteCreateInput, InviteResponse } from '#shared/contracts/invite'
 
@@ -16,8 +17,6 @@ const DAY = 86_400_000
 // Ended links stay listed this long. Links last at most 30 days, so one ended longer ago was created before 60 days ago.
 const LISTED_AFTER_END = 30 * DAY
 const NEVER_ENDED_BEFORE = LISTED_AFTER_END + 30 * DAY
-
-const secretHash = (secret: string) => createHash('sha256').update(secret).digest('hex')
 
 // The secret is encrypted with a key derived from the auth secret, so a database dump alone does not give out links.
 function cipherKey() {
@@ -90,7 +89,7 @@ export async function createInvite(database: TransactionalDatabase, actorId: str
       createdBy: actorId,
       role: input.role,
       hint: secret.slice(0, 4),
-      secretHash: secretHash(secret),
+      secretHash: inviteSecretHash(secret),
       secretCipher: encrypt(secret),
       maxUses: input.maxUses,
       expiresAt: new Date(now.getTime() + input.expiresInDays * DAY)

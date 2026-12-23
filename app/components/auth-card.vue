@@ -1,7 +1,12 @@
 <script setup lang="ts">
-const props = defineProps<{ mode: 'login' | 'register' }>()
+// Without a mode it is a plain card around the slot: no tabs, no other sign-in methods (the invitation page).
+const props = defineProps<{ mode?: 'login' | 'register' }>()
+const route = useRoute()
+// A sign-in started from an invitation comes back to it.
+const redirect = computed(() => typeof route.query.redirect === 'string' ? { redirect: route.query.redirect } : undefined)
 
-const { data: options } = await useFetch('/api/sign-in-options')
+// Not on the invitation page: it sets the cookie that changes the answer, and a cached one would hide the register tab.
+const { data: options } = await useFetch('/api/sign-in-options', { immediate: !!props.mode })
 const registration = computed(() => options.value?.registration !== false)
 
 const otherMode = computed(() => props.mode === 'login' ? 'register' : 'login')
@@ -49,23 +54,27 @@ const tabs = [
 
     <div class="flex w-full flex-col gap-5 rounded-2xl border border-default bg-muted p-6">
       <nav
-        v-if="registration"
+        v-if="mode && registration"
         :aria-label="$t('auth.switch')"
         class="flex gap-1 rounded-[10px] bg-accented p-1"
       >
         <NuxtLink
           v-for="tab in tabs"
           :key="tab.key"
-          :to="tab.to"
+          :to="{ path: tab.to, query: redirect }"
           class="grid h-8.5 flex-1 place-items-center rounded-lg text-[13px] font-medium text-muted no-underline aria-[current=page]:bg-muted aria-[current=page]:text-highlighted aria-[current=page]:ring-1 aria-[current=page]:ring-default"
         >
           {{ $t(`auth.${tab.key}.tab`) }}
         </NuxtLink>
       </nav>
-      <h1 class="sr-only">
+      <h1
+        v-if="mode"
+        class="sr-only"
+      >
         {{ $t(`auth.${mode}.title`) }}
       </h1>
-      <template v-if="mode === 'login' || registration">
+      <slot v-if="!mode" />
+      <template v-else-if="mode === 'login' || registration">
         <slot />
         <OidcSignIn />
       </template>
@@ -80,12 +89,12 @@ const tabs = [
     </div>
 
     <p
-      v-if="mode === 'register' || registration"
+      v-if="mode && (mode === 'register' || registration)"
       class="text-[13px] text-muted"
     >
       {{ $t(`auth.${mode}.switchPrompt`) }}
       <NuxtLink
-        :to="`/${otherMode}`"
+        :to="{ path: `/${otherMode}`, query: redirect }"
         class="text-primary hover:text-highlighted"
       >
         {{ $t(`auth.${mode}.switchLink`) }}

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { authClient } from '~~/lib/auth-client'
 
 const { t } = useI18n()
+const route = useRoute()
 
 const schema = z.object({
   email: z.email(t('auth.login.emailInvalid')),
@@ -45,7 +46,7 @@ async function login(event: FormSubmitEvent<Schema>) {
       return
     }
 
-    await navigateTo('/')
+    await navigateTo(safeRedirect(route.query.redirect))
   } finally {
     pending.value = false
   }

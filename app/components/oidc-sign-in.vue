@@ -25,7 +25,7 @@ async function signIn() {
   startError.value = ''
 
   // On success the client follows the redirect to the provider, so the button stays busy.
-  const result = await authClient.signIn.social({ provider: provider.value.id, callbackURL: '/', errorCallbackURL: '/login' })
+  const result = await authClient.signIn.social({ provider: provider.value.id, callbackURL: safeRedirect(route.query.redirect), errorCallbackURL: '/login' })
 
   if (result.error) {
     startError.value = t('auth.oidc.unreachable', { provider: provider.value.name })
