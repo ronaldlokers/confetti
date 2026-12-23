@@ -38,6 +38,8 @@ export const projectDetailResponseSchema = projectResponseSchema.extend({
 })
 
 export const projectSummaryResponseSchema = projectDetailResponseSchema.extend({
+  // The project's owner, shown as "shared by" on projects shared with the signed-in person.
+  owner: z.object({ name: z.string() }),
   epics: count,
   lastActivityAt: z.iso.datetime(),
   inProgressCard: z.object({ key: z.string(), title: z.string() }).nullable()

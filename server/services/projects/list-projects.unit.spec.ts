@@ -80,6 +80,8 @@ test('lists projects shared with the user, each with the user\'s own role', asyn
         { name: 'Private', role: 'owner' },
         { name: 'Shared', role: 'owner' }
       ])
+      // Each project carries its owner's name, for "shared by".
+      expect((await listProjects(transaction, viewerId)).map(({ ownerName }) => ownerName)).toEqual(['Owner'])
       transaction.rollback()
     })
   } catch (error) {

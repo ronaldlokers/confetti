@@ -19,7 +19,8 @@ const allTasksDone = computed(() => currentCard.value.tasks.length > 0
   && currentCard.value.tasks.every(task => task.status === 'done'))
 // Archived cards are read-only except Restore and Delete: the fieldsets below disable every control in them.
 // An archived project, or a Viewer, makes all its cards read-only, with nothing to restore or delete here.
-const { canEdit, canManage } = useProjectAccess()
+const { role, canEdit, canManage } = useProjectAccess()
+const viewer = computed(() => role.value === 'viewer')
 const projectReadOnly = computed(() => !canEdit.value)
 const archived = computed(() => !!currentCard.value.archivedAt || projectReadOnly.value)
 const archive = useCardArchive()
@@ -228,6 +229,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           <span>{{ $t(`cards.detail.type.${currentCard.type}`) }}</span>
         </span>
         <span class="flex-1" />
+        <ProjectsViewerTag v-if="viewer" />
         <CardArchive
           v-if="currentCard.type !== 'task' && !archived"
           :card-key="currentCard.key"
@@ -546,6 +548,13 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
             </dd>
           </template>
         </dl>
+        <p
+          v-if="viewer"
+          class="text-xs text-dimmed md:mb-3.5"
+          data-viewer-details
+        >
+          {{ $t('projects.roles.viewerDetails') }}
+        </p>
       </div>
     </fieldset>
 

@@ -57,6 +57,8 @@ describe('project roles in the UI', { timeout: 60000 }, async () => {
     await page.goto(url(`/cards/${prefix}-1?timeline=comments`), { waitUntil: 'hydration' })
     await expect.poll(() => page.locator('[data-viewer-note]').isVisible()).toBe(true)
     expect(await page.locator('[data-comment-composer]').count()).toBe(0)
+    expect(await page.locator('[data-viewer-tag]').textContent()).toContain('Viewer')
+    expect(await page.locator('[data-viewer-details]').textContent()).toContain('You’re a viewer, so these details are read-only.')
     // Only the navigation and the timeline view switch stay usable: every control that changes the card is disabled.
     const usable = page.locator('main').locator('button:enabled, input:enabled, textarea, [contenteditable=true], [draggable=true]')
     await expect.poll(() => usable.allInnerTexts()).toEqual(['', 'Mixed', 'Comments', 'Activity'])

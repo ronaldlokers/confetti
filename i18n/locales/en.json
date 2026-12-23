@@ -153,6 +153,7 @@
       "viewer": "Viewer",
       "label": "Your role: {role}",
       "viewerComments": "Viewers can read comments but can’t write them.",
+      "viewerDetails": "You’re a viewer, so these details are read-only.",
       "refused": {
         "title": "Your role does not allow this",
         "description": "Your role in this project has changed. The page now shows what you can do."
@@ -177,6 +178,10 @@
       "progress": "{done} of {total} issues done",
       "progressPercent": "{percent}% of issues done",
       "views": "{name} views",
+      "own": "Your projects",
+      "shared": "Shared with me",
+      "count": "{count} projects | {count} project | {count} projects",
+      "sharedBy": "shared by",
       "jumpHint": "Press {shortcut} anywhere to jump between projects."
     },
     "detail": {
