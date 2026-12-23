@@ -418,6 +418,11 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
               </button>
             </UDropdownMenu>
           </dd>
+          <CardAssigneePicker
+            :key="currentCard.id"
+            :card="currentCard"
+            :read-only="archived"
+          />
           <template v-if="currentCard.type === 'issue'">
             <dt class="text-dimmed">
               {{ $t('cards.kind.label') }}

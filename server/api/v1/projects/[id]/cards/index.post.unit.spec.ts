@@ -124,7 +124,7 @@ test('creates a card in an owned project', async () => {
 })
 
 test('creates the card with assignees and returns them, or answers 422 for someone who cannot be assigned', async () => {
-  const person = { id: 'user-1', name: 'Ada', image: null }
+  const person = { id: 'user-1', name: 'Ada', image: null, agent: false }
   vi.mocked(createCard).mockResolvedValue({
     id: cardId, projectId, type: 'issue', estimate: null, dueDate: null, priority: null, issueKind: null, parentCardId: null,
     number: 1, epicId: null, archivedAt: null, rank: 1, key: 'CF-1', title: 'Assigned', description: null, backlogSection: 'inbox',

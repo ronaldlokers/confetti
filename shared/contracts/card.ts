@@ -33,8 +33,15 @@ export const assigneeIdsSchema = z.array(z.string().min(1).max(100)).max(50).tra
 export const cardAssigneeSchema = z.object({
   id: z.string(),
   name: z.string(),
-  image: z.string().nullable()
+  image: z.string().nullable(),
+  // An AI agent of the project rather than a person.
+  agent: z.boolean()
 })
+
+/** Who can be assigned in a project: its Owners and Members, agents included. */
+export const assignablePersonSchema = cardAssigneeSchema.extend({ role: z.enum(['owner', 'member']) })
+
+export const assignableListResponseSchema = z.object({ items: z.array(assignablePersonSchema) })
 
 export const createEpicSchema = z.strictObject({
   dueDate: dueDateSchema.optional(),
@@ -204,6 +211,9 @@ export type MoveCardInput = z.output<typeof moveCardSchema>
 export type UpdateCardInput = z.output<typeof updateCardSchema>
 export type MoveBacklogCardsInput = z.output<typeof moveBacklogCardsSchema>
 export type CardResponse = z.output<typeof cardResponseSchema>
+export type CardAssignee = z.output<typeof cardAssigneeSchema>
+export type AssignablePerson = z.output<typeof assignablePersonSchema>
+export type AssignableListResponse = z.output<typeof assignableListResponseSchema>
 export type CardDetailResponse = z.output<typeof cardDetailResponseSchema>
 export type CardLabelResponse = z.output<typeof cardLabelSchema>
 export type EpicSummaryResponse = z.output<typeof epicSummaryResponseSchema>

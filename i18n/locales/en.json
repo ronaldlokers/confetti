@@ -1207,6 +1207,24 @@
       "deletedOption": "a deleted option",
       "generic": "made a change to {subject}"
     },
+    "assignees": {
+      "title": "Assignees",
+      "none": "Unassigned",
+      "change": "Assignees of {key}: {names}. Change assignees",
+      "search": "Search people and agents",
+      "people": "People",
+      "agents": "Agents",
+      "you": "(you)",
+      "assignMe": "Assign to me",
+      "unassignMe": "Unassign me",
+      "noMatch": "No matching people or agents",
+      "loadError": "We couldn't load the people of this project.",
+      "viewersNote": "Viewers can’t be assigned. {members}",
+      "manageMembers": "Manage members",
+      "added": "Assigned {name}",
+      "removed": "Unassigned {name}",
+      "saveError": "We couldn't change the assignees. Try again."
+    },
     "labels": {
       "title": "Labels",
       "add": "Add label",

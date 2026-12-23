@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import type { z } from 'zod'
 
 import type { Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
@@ -8,10 +9,12 @@ import { card } from '#server/database/schema/card'
 import { cardAssignee } from '#server/database/schema/card-assignee'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { projectAgent } from '#server/database/schema/project-agent'
 import { projectMember } from '#server/database/schema/project-member'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { requireProjectRole } from '#server/services/projects/project-access'
 import { roleAllows } from '#shared/constants/project'
+import type { cardAssigneeSchema } from '#shared/contracts/card'
 import { cardKeySchema } from '#shared/contracts/card'
 import { cardAssigneeAddedEventSchema, cardAssigneeRemovedEventSchema } from '#shared/events/card'
 import { assertNotArchived } from './archive-card'
@@ -38,6 +41,8 @@ const assigneeEvent = (added: boolean, actorId: string, projectId: string, cardI
     payload: { key, userId },
     occurredAt: new Date()
   })
+
+type CardAssignee = z.output<typeof cardAssigneeSchema>
 
 type OwnedCard = { id: string, projectId: string, key: string }
 
@@ -74,13 +79,14 @@ export async function replaceCardAssignees(transaction: Transaction, actorId: st
   for (const userId of userIds.filter(id => !current.includes(id))) await applyAssignee(transaction, actorId, owned, userId, true)
 }
 
-/** The assignees (id, name, image) of each of the cards, first assigned first. One query for any number of cards. */
+/** The assignees (id, name, image, agent) of each of the cards, first assigned first. One query for any number of cards. */
 export async function listCardAssignees(database: Pick<Database, 'select'>, cardIds: string[]) {
-  const assignees = new Map<string, { id: string, name: string, image: string | null }[]>()
+  const assignees = new Map<string, CardAssignee[]>()
   if (cardIds.length === 0) return assignees
-  const rows = await database.select({ cardId: cardAssignee.cardId, id: user.id, name: user.name, image: user.image })
+  const rows = await database.select({ cardId: cardAssignee.cardId, id: user.id, name: user.name, image: user.image, agent: sql<boolean>`${projectAgent.userId} is not null` })
     .from(cardAssignee)
     .innerJoin(user, eq(user.id, cardAssignee.userId))
+    .leftJoin(projectAgent, eq(projectAgent.userId, user.id))
     .where(inArray(cardAssignee.cardId, cardIds))
     .orderBy(cardAssignee.createdAt, cardAssignee.userId)
   for (const { cardId, ...person } of rows) assignees.set(cardId, [...assignees.get(cardId) ?? [], person])
@@ -138,4 +144,19 @@ export async function unassignPerson(transaction: Transaction, actorId: string, 
   await transaction.delete(cardAssignee).where(and(eq(cardAssignee.projectId, projectId), eq(cardAssignee.userId, userId)))
   await transaction.insert(domainEvent).values(rows.map(row =>
     assigneeEvent(false, actorId, projectId, row.cardId, `${row.prefix}-${row.number}`, userId)))
+}
+
+/**
+ * The people and agents the actor can assign in a project: its Owners and Members, Owners first, then by name.
+ * Undefined when the actor is not in the project; ProjectForbiddenError below the Member role, who cannot assign.
+ */
+export async function listAssignable(database: Pick<Database, 'select'>, actorId: string, projectId: string) {
+  if (!await requireProjectRole(database, actorId, { id: projectId }, 'member')) return undefined
+  const rows = await database.select({ id: user.id, name: user.name, image: user.image, role: projectMember.role, agent: sql<boolean>`${projectAgent.userId} is not null` })
+    .from(projectMember)
+    .innerJoin(user, eq(user.id, projectMember.userId))
+    .leftJoin(projectAgent, eq(projectAgent.userId, user.id))
+    .where(eq(projectMember.projectId, projectId))
+    .orderBy(asc(sql`${projectMember.role} <> 'owner'`), asc(sql`lower(${user.name})`), asc(user.id))
+  return rows.filter(row => roleAllows(row.role, 'member')).map(row => ({ ...row, role: row.role as 'owner' | 'member' }))
 }

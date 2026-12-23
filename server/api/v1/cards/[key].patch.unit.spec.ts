@@ -134,7 +134,7 @@ test.each([
 })
 
 test('passes assigneeIds on, returns the card\'s assignees, and refuses people who cannot be assigned', async () => {
-  const person = { id: 'user-1', name: 'Ada', image: null }
+  const person = { id: 'user-1', name: 'Ada', image: null, agent: false }
   vi.mocked(updateCard).mockResolvedValue({
     id: cardId, projectId: '1a8c4cb2-bcaa-45e9-930b-81a46cc86319', type: 'issue', estimate: null, dueDate: null, priority: null,
     issueKind: null, parentCardId: null, epicId: null, archivedAt: null, number: 1, rank: 2, key: 'CF-1', title: 'Card',
