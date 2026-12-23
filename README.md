@@ -23,11 +23,13 @@ Confetti is an open source project-management application for small teams and so
 - **Archiving.** Archive an issue with its tasks, an epic without moving its issues, or a project with no active sprint. Choose **Undo** within six seconds or restore it later from the backlog’s **Archived** filter or **Show archived** on the epics or projects page.
 - **Labels, filters and sorting.** Colour-coded project labels on the card page and the board. Filter the backlog and the board by label, and both also by issue kind, and the backlog by epic and status; sort the backlog by key, status or most recently updated. Filters and sort live in the URL, so a view can be bookmarked or shared.
 - **Keyboard first.** Shortcuts for the common actions, visible focus everywhere, and light and dark themes that meet WCAG 2.2 AA contrast.
-- **A REST API.** Personal access tokens scoped to read or write per project, with stable JSON errors.
-- **Your own sign-in.** Email and password, or your identity provider through OpenID Connect. Registration can be closed once your team has joined.
+- **Shared projects.** Add people to a project as Owner, Member or Viewer, or share an invite link that expires and can be revoked. Projects you share with someone are grouped on the projects page.
+- **AI agents as members.** Give a script or AI agent its own name, role and API token in one project. The history shows what it did.
+- **A REST API.** Personal access tokens scoped to read or write per project, never above the role of the person or agent they belong to, with stable JSON errors.
+- **Your own sign-in.** Email and password, or your identity provider through OpenID Connect. Registration can be closed once your team has joined; an invite link still lets its person register.
 - **Easy to run.** One image for amd64 and arm64, migrations on start, a health endpoint, and backups with the standard PostgreSQL tools.
 
-Confetti is young: V1 covers one person's projects. See [Known limitations](#known-limitations) for what it does not do yet, and [the roadmap](docs/roadmap.md) and [the project decisions](docs/project-decisions.md) for what is planned.
+Confetti is young: it covers a team's projects, with fixed roles and no notifications yet. See [Known limitations](#known-limitations) for what it does not do yet, and [the roadmap](docs/roadmap.md) and [the project decisions](docs/project-decisions.md) for what is planned.
 
 <table>
   <tr>
@@ -42,7 +44,7 @@ The screenshots follow your GitHub theme: switch between light and dark to see b
 
 See the [roadmap](docs/roadmap.md) for planned improvements.
 
-- **Projects belong to one person.** There are no project members, roles or invite links, so you cannot share a project with someone else. Each person who registers gets their own private projects.
+- **Fixed project roles.** Owner, Member and Viewer are the only roles. There are no groups, per-project permission settings, multiple assignees, mentions or notifications; Confetti sends no email, so people find out they were added when they open Confetti.
 - **No password reset or change.** Confetti sends no email. Someone who forgets their password cannot reset it, and a signed-in person cannot change it; sign in with OpenID Connect if your team needs recovery through its identity provider.
 - **No administrator.** Registration is open or closed for everyone through `CONFETTI_ALLOW_REGISTRATION`; there is no administrator role, user list or way to remove an account from the web UI.
 - **Deleting is permanent.** Only archiving offers Undo. Recovering a deleted issue or epic requires a [backup](#back-up-and-restore). Projects cannot be deleted.
@@ -50,6 +52,41 @@ See the [roadmap](docs/roadmap.md) for planned improvements.
 - **Large backlogs load at once.** The backlog is not paginated, so a project with thousands of cards loads slowly.
 - **Text-only descriptions.** Markdown descriptions cannot hold images.
 - **No export, OpenAPI document or MCP server.** Back up the database to keep your data; the REST API is described in this README and [API errors](docs/api-errors.md).
+
+## Share a project
+
+A project starts private to the person who created it. Its Owners can add people, share a link and add agents under **Project settings**; everyone in the project sees it on their projects page, grouped under the people who shared it.
+
+| Role | Can |
+| --- | --- |
+| Viewer | Read everything in the project: cards, backlog, board, members and history. |
+| Member | Everything a Viewer can, and create, edit, move and delete cards; manage sprints, sections and labels; comment. |
+| Owner | Everything a Member can, and manage project settings, members, invite links and agents, and archive the project. |
+
+A project can have several Owners and always keeps at least one: the last Owner cannot leave, be removed or get a lower role. Anyone can leave a project themselves; an Owner can change or remove other people. Access ends with the next request, also through API tokens. A person's cards and history stay under their name.
+
+- **Members.** Under **Members**, an Owner searches for a person by name or email address. The search suggests people the Owner already shares a project with; anyone else is found only by their full email address, so nobody can look up strangers. Only Owners see email addresses.
+- **Invite links.** Under **Invite links**, an Owner creates a link for the Member or Viewer role (never Owner) that works for 1, 7 or 30 days and for 1 to 1000 people. Anyone who opens it signs in or registers and joins. A valid link allows registration even when `CONFETTI_ALLOW_REGISTRATION` is `false`. Revoke a link at any time; the list keeps ended links for 30 days.
+- **Agents.** Under **Agents**, an Owner adds a script or AI agent with a name, the Member or Viewer role and a token that works for 30, 90 or 365 days (default 365). The token is shown once; regenerate it to replace it. An agent cannot sign in to the web UI, appears under its own name in the history, and its token follows its role like every other token.
+
+All of this is also available over the REST API, from a browser session only: an API token can never manage members, invite links or agents, whatever its scope.
+
+| Method | Path | Result |
+| --- | --- | --- |
+| GET | `/api/v1/projects/{id}/members` | The people in the project, Owners first, with their role |
+| GET | `/api/v1/projects/{id}/people?q=` | Find a person to add: part of a name or email address, or a full email address |
+| POST | `/api/v1/projects/{id}/members` | Send `{"userId":"…","role":"member"}` to add a person. Returns 201 |
+| PATCH | `/api/v1/projects/{id}/members/{userId}` | Send `{"role":"viewer"}` to change a role |
+| DELETE | `/api/v1/projects/{id}/members/{userId}` | Remove a person, or leave the project yourself. Returns 204 |
+| GET, POST | `/api/v1/projects/{id}/invites` | List links, or send `{"role":"member","expiresInDays":7,"maxUses":1}` to create one. Returns 201 |
+| DELETE | `/api/v1/projects/{id}/invites/{inviteId}` | Revoke a link. Returns 204 |
+| GET | `/api/v1/invites/{secret}` | Public: what the link offers. It names the project only while the link works |
+| POST | `/api/v1/invites/{secret}/join` | Join the project as the signed-in person |
+| GET, POST | `/api/v1/projects/{id}/agents` | List agents, or send `{"name":"Reviewer","role":"member","expiresInDays":365}` to add one. The response includes the token secret once |
+| PATCH, DELETE | `/api/v1/projects/{id}/agents/{agentId}` | Change an agent's role, or remove it |
+| POST | `/api/v1/projects/{id}/agents/{agentId}/token` | Send `{"expiresInDays":90}` to replace the agent's token |
+
+Removing or lowering the last Owner returns 409. A role that does not allow an action returns 403; a project the person is not in returns 404.
 
 ## Quickstart
 
@@ -86,11 +123,11 @@ The database starts first; Confetti waits until it is healthy, applies its migra
 
 ### Close registration
 
-By default anyone who can open Confetti can create an account. Once your own account exists, set `CONFETTI_ALLOW_REGISTRATION=false` and restart: the server then refuses new accounts through every sign-in method, including a first OpenID Connect sign-in, while existing people still log in. The register page says registration is closed, and the login page no longer links to it. On an empty installation the first account can still be created, so you can set it before the first start. To add someone later, turn registration on for as long as they need to register.
+By default anyone who can open Confetti can create an account. Once your own account exists, set `CONFETTI_ALLOW_REGISTRATION=false` and restart: the server then refuses new accounts through every sign-in method, including a first OpenID Connect sign-in, while existing people still log in. The one exception is a working [invite link](#share-a-project): the person who opens it can register to join that project. The register page says registration is closed, and the login page no longer links to it. On an empty installation the first account can still be created, so you can set it before the first start. To add someone later, turn registration on for as long as they need to register.
 
 ### Upgrade
 
-For v1.3.0, set `CONFETTI_VERSION=1.3.0`. The upgrade from v1.2.0 adds issue kinds, priorities, due dates, estimates, card links and per-project statuses. Each project gets To Do, In Progress and Done statuses, and every card keeps its status. It requires no new configuration.
+For v1.5.0, set `CONFETTI_VERSION=1.5.0`. The upgrade from v1.4.0 adds project members, roles, invite links and agents. Every existing project keeps its creator as its Owner and stays private until they share it. It requires no new configuration. Invite links are stored encrypted with a key derived from `CONFETTI_AUTH_SECRET`, so keep that value when you upgrade, move or restore an installation.
 
 Change `CONFETTI_VERSION` in `.env` and run `docker compose up -d`. The new version migrates the database on start. Read the release notes first; back up before a major version.
 
@@ -248,7 +285,7 @@ Use `psql` with your own connection details for another PostgreSQL server. The p
 
 Routes under `/api/v1/` accept a browser session or an `Authorization: Bearer <personal-access-token>` header. The header takes precedence over cookies. Invalid, expired, revoked or query-string credentials return `401`.
 
-Read and write permissions are independent per project. The project list includes only readable projects. Access to an owned project outside a token’s scope returns `403`. Projects belonging to other owners return `404`. Creating a project requires a session.
+Read and write permissions are independent per project, and a token never does more than the person or agent it belongs to: a Viewer's token only reads, even with write permission, and a token stops working in a project as soon as its person leaves it. The project list includes only readable projects. Access to a project outside a token’s scope, or an action the role does not allow, returns `403`. Projects the person is not a member of return `404`. Creating a project, and managing members, invite links, agents and tokens (see [Share a project](#share-a-project)), requires a session.
 
 Manage personal access tokens under **Account → API tokens**. Creating, listing and revoking tokens requires a browser session. Choose read and write permissions per project and copy the secret when it appears. It cannot be recovered. Tokens expire after 90 days by default. A custom date can extend beyond one year. Revocation takes effect on the next request.
 
