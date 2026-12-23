@@ -12,6 +12,7 @@ import { withStatus } from './card-status'
 import { allocateCardNumberAndRank } from './allocate-card-number-and-rank'
 import { sectionPositions } from '../projects/sections'
 import { resolveEpicId } from './update-card-epic'
+import { replaceCardAssignees } from './card-assignees'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -28,8 +29,8 @@ export async function createCard(
   projectId: string,
   input: CreateCardInput
 ) {
-  const { epicKey, ...values } = createCardSchema.parse(input)
-  return createProjectCard(database, actorId, projectId, 'issue', values, epicKey)
+  const { epicKey, assigneeIds, ...values } = createCardSchema.parse(input)
+  return createProjectCard(database, actorId, projectId, 'issue', values, epicKey, assigneeIds)
 }
 
 export async function createEpic(database: TransactionalDatabase, actorId: string, projectId: string, input: CreateEpicInput) {
@@ -41,8 +42,9 @@ async function createProjectCard(
   actorId: string,
   projectId: string,
   type: 'issue' | 'epic',
-  values: Omit<CreateCardInput, 'epicKey'> | CreateEpicInput,
-  epicKey?: string | null
+  values: Omit<CreateCardInput, 'epicKey' | 'assigneeIds'> | CreateEpicInput,
+  epicKey?: string | null,
+  assigneeIds: string[] = []
 ) {
   return database.transaction(async (transaction) => {
     const ownedProject = await requireProjectRole(transaction, actorId, { id: projectId }, 'member')
@@ -93,6 +95,7 @@ async function createProjectCard(
     })
 
     await transaction.insert(domainEvent).values(event)
+    await replaceCardAssignees(transaction, actorId, { id: created.id, projectId, key }, assigneeIds)
 
     return { ...created, key }
   })

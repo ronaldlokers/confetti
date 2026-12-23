@@ -7,6 +7,7 @@ import {
 import { useDatabase } from '#server/database'
 import { LinkError } from '#server/services/cards/card-links'
 import { ArchivedCardError } from '#server/services/cards/archive-card'
+import { listCardAssignees, NotAssignableError } from '#server/services/cards/card-assignees'
 import { CustomFieldValueError } from '#server/services/cards/card-custom-fields'
 import { CardNotFoundError, EpicStatusUpdateError, InvalidCustomFieldsError, InvalidEstimateError, InvalidIssueKindError, InvalidPriorityError, updateCard } from '#server/services/cards/update-card'
 import { apiError } from '#server/utils/api-error'
@@ -32,7 +33,7 @@ export default defineEventHandler(async (event) => {
       throw apiError(404, error.message)
     }
 
-    if (error instanceof EpicStatusUpdateError || error instanceof StatusNotFoundError || error instanceof InvalidEstimateError || error instanceof InvalidIssueKindError || error instanceof InvalidPriorityError || error instanceof InvalidCustomFieldsError || error instanceof CustomFieldValueError) {
+    if (error instanceof EpicStatusUpdateError || error instanceof StatusNotFoundError || error instanceof InvalidEstimateError || error instanceof InvalidIssueKindError || error instanceof InvalidPriorityError || error instanceof InvalidCustomFieldsError || error instanceof CustomFieldValueError || error instanceof NotAssignableError) {
       throw apiError(422, error.message)
     }
 
@@ -41,8 +42,11 @@ export default defineEventHandler(async (event) => {
     throw error
   }
 
+  const assignees = await listCardAssignees(useDatabase(), [updated.id])
+
   return cardResponseSchema.parse({
     ...updated,
+    assignees: assignees.get(updated.id) ?? [],
     createdAt: updated.createdAt.toISOString(),
     updatedAt: updated.updatedAt.toISOString()
   })

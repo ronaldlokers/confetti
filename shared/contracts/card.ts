@@ -26,6 +26,16 @@ export const cardKeySchema = z.string().refine((value) => {
     && Number(value.slice(separator + 1)) <= 2_147_483_647
 })
 
+/** The people to assign: user ids of Owners and Members of the project. A repeated id counts once. */
+export const assigneeIdsSchema = z.array(z.string().min(1).max(100)).max(50).transform(ids => [...new Set(ids)])
+
+/** A person on a card: first assigned first. */
+export const cardAssigneeSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  image: z.string().nullable()
+})
+
 export const createEpicSchema = z.strictObject({
   dueDate: dueDateSchema.optional(),
   title: cardTitleSchema,
@@ -40,7 +50,8 @@ export const createCardSchema = createEpicSchema.extend({
   estimate: estimateSchema.optional(),
   issueKind: issueKindSchema.optional(),
   backlogSection: cardBacklogSectionSchema.default('inbox'),
-  epicKey: cardKeySchema.nullable().optional()
+  epicKey: cardKeySchema.nullable().optional(),
+  assigneeIds: assigneeIdsSchema.optional()
 })
 
 export const updateCardEpicSchema = z.strictObject({
@@ -97,7 +108,9 @@ export const updateCardSchema = z.strictObject({
   ),
   status: cardStatusInputSchema.optional(),
   // Issues only: by field id, a value sets it and null clears it.
-  customFields: customFieldValuesInputSchema.optional()
+  customFields: customFieldValuesInputSchema.optional(),
+  // Replaces the card's assignees: a person missing from the list is unassigned, `[]` clears.
+  assigneeIds: assigneeIdsSchema.optional()
 }).refine(value => Object.values(value).some(value => value !== undefined), 'At least one card field is required')
 
 export const moveBacklogCardsSchema = z.strictObject({
@@ -125,6 +138,8 @@ export const cardResponseSchema = z.object({
   statusId: z.uuid(),
   statusName: z.string(),
   rank: z.int().positive(),
+  // On every card a response lists or returns after a change (not on references or search results).
+  assignees: z.array(cardAssigneeSchema).optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime()
 })
@@ -161,6 +176,7 @@ export const cardDetailResponseSchema = cardResponseSchema.extend({
   epic: epicReferenceSchema.default(null),
   issues: z.array(cardSummaryResponseSchema).default([]),
   labels: z.array(cardLabelSchema).default([]),
+  assignees: z.array(cardAssigneeSchema).default([]),
   // Issues only: the fields that hold a value.
   customFields: z.array(cardCustomFieldValueResponseSchema).optional()
 })

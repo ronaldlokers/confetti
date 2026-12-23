@@ -11,6 +11,7 @@ import {
   CardProjectNotFoundError,
   createCard
 } from '#server/services/cards/create-card'
+import { listCardAssignees, NotAssignableError } from '#server/services/cards/card-assignees'
 import { CardEpicValidationError } from '#server/services/cards/update-card-epic'
 import { SectionNotFoundError } from '#server/services/projects/sections'
 import { apiError } from '#server/utils/api-error'
@@ -39,7 +40,7 @@ export default defineEventHandler(async (event) => {
       throw apiError(422, error.message)
     }
 
-    if (error instanceof CardEpicValidationError) {
+    if (error instanceof CardEpicValidationError || error instanceof NotAssignableError) {
       throw apiError(422, error.message)
     }
 
@@ -47,6 +48,7 @@ export default defineEventHandler(async (event) => {
   }
 
   setResponseStatus(event, 201)
+  const assignees = await listCardAssignees(useDatabase(), [created.id])
 
   return cardResponseSchema.parse({
     id: created.id,
@@ -62,6 +64,7 @@ export default defineEventHandler(async (event) => {
     statusId: created.statusId,
     statusName: created.statusName,
     rank: created.rank,
+    assignees: assignees.get(created.id) ?? [],
     createdAt: created.createdAt.toISOString(),
     updatedAt: created.updatedAt.toISOString()
   })

@@ -2,12 +2,17 @@ import type { RequestEvent } from 'nuxt/server'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { useDatabase } from '#server/database'
+import { listCardAssignees, NotAssignableError } from '#server/services/cards/card-assignees'
 import { CustomFieldValueError } from '#server/services/cards/card-custom-fields'
 import { CardNotFoundError, EpicStatusUpdateError, InvalidCustomFieldsError, updateCard } from '#server/services/cards/update-card'
 import { requireUser } from '#server/utils/require-user'
 import handler from './[key].patch'
 
 vi.mock('#server/database', () => ({ useDatabase: vi.fn() }))
+vi.mock('#server/services/cards/card-assignees', () => ({
+  listCardAssignees: vi.fn(),
+  NotAssignableError: class NotAssignableError extends Error {}
+}))
 vi.mock('#server/services/cards/update-card', () => ({
   updateCard: vi.fn(),
   CardNotFoundError: class CardNotFoundError extends Error {},
@@ -42,6 +47,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   vi.mocked(useDatabase).mockReturnValue(database as never)
   vi.mocked(requireUser).mockResolvedValue(authenticatedUser as never)
+  vi.mocked(listCardAssignees).mockResolvedValue(new Map())
 })
 
 test('preserves the epic type when updating a card', async () => {
@@ -125,4 +131,23 @@ test.each([
 
   await expect(handler(createEvent({ customFields: { [cardId]: '10.555' } }))).rejects.toMatchObject({ statusCode: 422 })
   expect(updateCard).toHaveBeenCalledWith(database, authenticatedUser.id, 'CF-1', { customFields: { [cardId]: '10.555' } })
+})
+
+test('passes assigneeIds on, returns the card\'s assignees, and refuses people who cannot be assigned', async () => {
+  const person = { id: 'user-1', name: 'Ada', image: null }
+  vi.mocked(updateCard).mockResolvedValue({
+    id: cardId, projectId: '1a8c4cb2-bcaa-45e9-930b-81a46cc86319', type: 'issue', estimate: null, dueDate: null, priority: null,
+    issueKind: null, parentCardId: null, epicId: null, archivedAt: null, number: 1, rank: 2, key: 'CF-1', title: 'Card',
+    description: null, backlogSection: 'ready', status: 'todo', statusId: '0f6d1c2e-0000-4000-8000-000000000001',
+    statusName: 'To Do', createdAt: new Date(), updatedAt: new Date()
+  })
+  vi.mocked(listCardAssignees).mockResolvedValue(new Map([[cardId, [person]]]))
+
+  await expect(handler(createEvent({ assigneeIds: ['user-1', 'user-1'] }))).resolves.toMatchObject({ assignees: [person] })
+  expect(updateCard).toHaveBeenCalledWith(database, authenticatedUser.id, 'CF-1', { assigneeIds: ['user-1'] })
+  expect(listCardAssignees).toHaveBeenCalledWith(database, [cardId])
+
+  vi.mocked(updateCard).mockRejectedValue(new NotAssignableError())
+  await expect(handler(createEvent({ assigneeIds: ['viewer'] }))).rejects.toMatchObject({ statusCode: 422 })
+  await expect(handler(createEvent({ assigneeIds: 'user-1' }))).rejects.toMatchObject({ statusCode: 400 })
 })

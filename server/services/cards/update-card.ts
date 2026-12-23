@@ -10,6 +10,7 @@ import { requireProjectRole } from '#server/services/projects/project-access'
 import { section } from '#server/database/schema/section'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { assertNotArchived } from './archive-card'
+import { replaceCardAssignees } from './card-assignees'
 import { setCardCustomFields } from './card-custom-fields'
 import { moveCard } from './move-card'
 import type { UpdateCardInput } from '#shared/contracts/card'
@@ -114,6 +115,7 @@ export async function updateCard(
       .filter(field => values[field] !== undefined && values[field] !== existing[field])
     const statusChanged = status !== undefined && status.id !== existing.statusId
     const now = new Date()
+    if (values.assigneeIds) await replaceCardAssignees(transaction, actorId, { id: existing.id, projectId: existing.projectId, key }, values.assigneeIds)
     const customFieldsChanged = await setCardCustomFields(transaction, actorId, { id: existing.id, projectId: existing.projectId, key }, values.customFields ?? {}, now)
 
     if (!fields.length && !statusChanged && !customFieldsChanged) {

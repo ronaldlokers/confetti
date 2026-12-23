@@ -6,6 +6,7 @@ import {
   CardProjectNotFoundError,
   createCard
 } from '#server/services/cards/create-card'
+import { listCardAssignees, NotAssignableError } from '#server/services/cards/card-assignees'
 import { CardEpicValidationError } from '#server/services/cards/update-card-epic'
 import { SectionNotFoundError } from '#server/services/projects/sections'
 import { requireUser } from '#server/utils/require-user'
@@ -18,6 +19,11 @@ vi.mock('#server/database', () => ({
 vi.mock('#server/services/cards/create-card', () => ({
   createCard: vi.fn(),
   CardProjectNotFoundError: class CardProjectNotFoundError extends Error {}
+}))
+
+vi.mock('#server/services/cards/card-assignees', () => ({
+  listCardAssignees: vi.fn(),
+  NotAssignableError: class NotAssignableError extends Error {}
 }))
 
 vi.mock('#server/utils/require-user', () => ({
@@ -51,6 +57,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   vi.mocked(useDatabase).mockReturnValue(database as never)
   vi.mocked(requireUser).mockResolvedValue(authenticatedUser as never)
+  vi.mocked(listCardAssignees).mockResolvedValue(new Map())
 })
 
 test('creates a card in an owned project', async () => {
@@ -100,6 +107,7 @@ test('creates a card in an owned project', async () => {
     statusId: '0f6d1c2e-0000-4000-8000-000000000001',
     statusName: 'To Do',
     rank: 1,
+    assignees: [],
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString()
   })
@@ -113,6 +121,24 @@ test('creates a card in an owned project', async () => {
     description: null,
     backlogSection: 'inbox'
   })
+})
+
+test('creates the card with assignees and returns them, or answers 422 for someone who cannot be assigned', async () => {
+  const person = { id: 'user-1', name: 'Ada', image: null }
+  vi.mocked(createCard).mockResolvedValue({
+    id: cardId, projectId, type: 'issue', estimate: null, dueDate: null, priority: null, issueKind: null, parentCardId: null,
+    number: 1, epicId: null, archivedAt: null, rank: 1, key: 'CF-1', title: 'Assigned', description: null, backlogSection: 'inbox',
+    status: 'todo', statusId: '0f6d1c2e-0000-4000-8000-000000000001', statusName: 'To Do', createdAt: new Date(), updatedAt: new Date()
+  })
+  vi.mocked(listCardAssignees).mockResolvedValue(new Map([[cardId, [person]]]))
+
+  await expect(handler(createEvent({ title: 'Assigned', assigneeIds: ['user-1', 'user-1'] }))).resolves.toMatchObject({ assignees: [person] })
+  expect(createCard).toHaveBeenCalledWith(database, authenticatedUser.id, projectId, expect.objectContaining({ assigneeIds: ['user-1'] }))
+  expect(listCardAssignees).toHaveBeenCalledWith(database, [cardId])
+
+  vi.mocked(createCard).mockRejectedValue(new NotAssignableError())
+  await expect(handler(createEvent({ title: 'Assigned', assigneeIds: ['viewer'] }))).rejects.toMatchObject({ statusCode: 422 })
+  await expect(handler(createEvent({ title: 'Assigned', assigneeIds: 'user-1' }))).rejects.toMatchObject({ statusCode: 400 })
 })
 
 test('rejects anonymous requests before reading input', async () => {
