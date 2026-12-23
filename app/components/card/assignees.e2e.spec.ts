@@ -150,5 +150,13 @@ describe('assignees on a card', { timeout: 120000 }, async () => {
       'Claude Agent unassigned Project Owner',
       'Project Owner assigned themselves and Claude Agent'
     ])
+
+    // The project overview has the same lines, with the card they are about.
+    await page.goto(url(`/projects/${projectId}`), { waitUntil: 'hydration' })
+    await expect.poll(lines).toEqual([
+      `Project Owner unassigned Claude Agent from ${key} Watch me`,
+      `Claude Agent unassigned Project Owner from ${key} Watch me`,
+      `Project Owner assigned themselves and Claude Agent to ${key} Watch me`
+    ])
   })
 })

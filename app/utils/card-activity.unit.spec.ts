@@ -253,15 +253,15 @@ describe('buildActivity', () => {
 
     test('one save by one actor is one line per direction, themselves first', () => {
       const entries = feed(
-        assignee('removed', claude, 1),
         assignee('added', sanne, 1),
+        assignee('removed', claude, 1),
         assignee('added', person('u1', 'Ada'), 1),
         assignee('added', claude, 2),
         assignee('added', sanne, 2, { id: 'u9', name: 'Bo' })
       )
       expect(entries.map(({ key, actor, people }) => [key, actor, people?.map(who => who.self ? 'self' : who.name)])).toEqual([
-        ['unassigned', 'Ada', ['Claude']],
         ['assigned', 'Ada', ['self', 'Sanne']],
+        ['unassigned', 'Ada', ['Claude']],
         ['assigned', 'Ada', ['Claude']],
         ['assigned', 'Bo', ['Sanne']]
       ])

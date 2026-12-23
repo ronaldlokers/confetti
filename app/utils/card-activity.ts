@@ -183,9 +183,10 @@ export function buildActivity(events: readonly ActivityInput[], subject: Activit
         group
       }
       const last = entries.at(-1)
-      // One save that assigns (or unassigns) several people writes its events at one moment: one line for them.
-      if (entry.people && last?.people && last.key === entry.key && last.actorId === entry.actorId && last.occurredAt === entry.occurredAt) {
-        last.people = [...last.people, ...entry.people].sort((a, b) => Number(b.self) - Number(a.self))
+      // One save that assigns (or unassigns) several people writes its events at one moment, in no fixed order: one line for them.
+      const sameSave = entry.people && entries.findLast(other => other.people && other.key === entry.key && other.actorId === entry.actorId && other.occurredAt === entry.occurredAt)
+      if (sameSave) {
+        sameSave.people = [...sameSave.people!, ...entry.people!].sort((a, b) => Number(b.self) - Number(a.self))
         continue
       }
       if (group && last?.group === group && last.actorId === event.actor.id) {

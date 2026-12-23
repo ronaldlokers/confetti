@@ -17,6 +17,7 @@ import { uniquePrefix } from '~~/test/helpers/prefix'
 import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { addAgent, removeAgent, setAgentRole } from '../projects/agents'
 import { ArchivedProjectError, setProjectArchived } from '../projects/archive-project'
+import { listProjectTimeline } from '../projects/list-project-timeline'
 import { removeMemberAs, setMemberRoleAs } from '../projects/members'
 import { ProjectForbiddenError } from '../projects/project-access'
 import { createDefaultSections } from '../projects/sections'
@@ -223,6 +224,12 @@ test('the card timeline carries assignee changes with the assignee named, one mo
     expect(new Set(added.map(event => event.occurredAt)).size).toBe(1)
     expect(events.filter(event => event.type === 'card.assignee.removed').map(event => [event.actor.agent, event.payload.assignee.id]))
       .toEqual([[true, memberId]])
+
+    // The project overview names the same people.
+    const overview = (await listProjectTimeline(transaction as never, projectId, ownerId, { limit: 100 }))!.events.flatMap(event =>
+      event.type === 'card.assignee.added' || event.type === 'card.assignee.removed' ? [event] : [])
+    expect(overview.map(event => [event.id, event.card?.key, event.payload.assignee]).sort())
+      .toEqual(events.map(event => [event.id, key, event.payload.assignee]).sort())
   })
 })
 

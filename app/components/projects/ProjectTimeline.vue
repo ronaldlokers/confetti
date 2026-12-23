@@ -108,6 +108,7 @@ const rail = 'relative flex flex-col gap-3.5 px-4 pb-3 before:absolute before:in
             :keypath="entry.keypath"
             :params="entry.params"
             :count="entry.count"
+            :people="entry.people"
             :datetime="entry.occurredAt"
             :time="time(entry.occurredAt)"
           >

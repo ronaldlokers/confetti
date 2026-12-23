@@ -43,7 +43,7 @@ async function customFieldDescriber(database: Pick<Database, 'select'>, projectI
 }
 
 /** Adds the assignee's current name and agent flag to assignee events. An event about a user that no longer exists is left out, as events by one are. */
-async function assigneeDescriber(database: Pick<Database, 'select'>, payloads: Record<string, unknown>[]) {
+export async function assigneeDescriber(database: Pick<Database, 'select'>, payloads: Record<string, unknown>[]) {
   const userIds = [...new Set(payloads.map(payload => String(payload.userId)))]
   if (!userIds.length) return (payload: Record<string, unknown>) => payload
   const people = new Map((await database
@@ -55,7 +55,7 @@ async function assigneeDescriber(database: Pick<Database, 'select'>, payloads: R
   return (payload: Record<string, unknown>) => ({ ...payload, assignee: people.get(String(payload.userId)) })
 }
 
-const isAssigneeEvent = (type: string) => type === 'card.assignee.added' || type === 'card.assignee.removed'
+export const isAssigneeEvent = (type: string) => type === 'card.assignee.added' || type === 'card.assignee.removed'
 
 export async function listCardEvents(database: Pick<Database, 'select'>, key: string, ownerId: string, readablePrefixes?: string[]): Promise<CardTimelineResponse | undefined> {
   const separator = key.lastIndexOf('-')

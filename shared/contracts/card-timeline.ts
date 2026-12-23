@@ -23,6 +23,9 @@ const assigneePayloadSchema = cardResponseSchema.pick({ key: true }).extend({
 
 const subtaskChangesSchema = changesSchema.omit({ estimate: true, issueKind: true, epicKey: true })
 
+export const assigneeAddedEventSchema = z.object({ ...eventFields, type: z.literal('card.assignee.added'), payload: assigneePayloadSchema })
+export const assigneeRemovedEventSchema = z.object({ ...eventFields, type: z.literal('card.assignee.removed'), payload: assigneePayloadSchema })
+
 export const cardTimelineEventSchema = z.discriminatedUnion('type', [
   z.object({
     ...eventFields,
@@ -98,8 +101,8 @@ export const cardTimelineEventSchema = z.discriminatedUnion('type', [
       otherKey: cardResponseSchema.shape.key, relationship: relationshipSchema, removed: z.boolean()
     })
   }),
-  z.object({ ...eventFields, type: z.literal('card.assignee.added'), payload: assigneePayloadSchema }),
-  z.object({ ...eventFields, type: z.literal('card.assignee.removed'), payload: assigneePayloadSchema })
+  assigneeAddedEventSchema,
+  assigneeRemovedEventSchema
 ])
 
 export const cardTimelineResponseSchema = z.array(cardTimelineEventSchema)
