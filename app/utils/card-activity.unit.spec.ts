@@ -230,4 +230,45 @@ describe('buildActivity', () => {
     })
     expect(feed(changed)[0]).toMatchObject({ key: 'customFieldChanged', icon: 'i-tabler-pencil', params: { field: 'Stage', fromValue: '', toValue: 'Interview' } })
   })
+
+  describe('assignees', () => {
+    const person = (id: string, name: string, agent = false) => ({ id, name, agent })
+    const assignee = (type: 'added' | 'removed', who: ReturnType<typeof person>, minute: number, by = actor) =>
+      event(`card.assignee.${type}`, { key: 'CF-1', userId: who.id, assignee: who }, minute, by)
+    const people = (entries: ReturnType<typeof buildActivity>) => entries.map(({ key, icon, people }) => ({ key, icon, people }))
+    const sanne = person('u2', 'Sanne')
+    const claude = person('u3', 'Claude', true)
+
+    test('says who was assigned or unassigned, themselves for the actor, and marks agents', () => {
+      expect(people(feed(
+        assignee('added', sanne, 1),
+        assignee('removed', person('u1', 'Ada'), 2),
+        assignee('added', claude, 3, { ...claude })
+      ))).toEqual([
+        { key: 'assigned', icon: 'i-tabler-user-plus', people: [{ name: 'Sanne', agent: false, self: false }] },
+        { key: 'unassigned', icon: 'i-tabler-user-minus', people: [{ name: 'Ada', agent: false, self: true }] },
+        { key: 'assigned', icon: 'i-tabler-user-plus', people: [{ name: 'Claude', agent: true, self: true }] }
+      ])
+    })
+
+    test('one save by one actor is one line per direction, themselves first', () => {
+      const entries = feed(
+        assignee('removed', claude, 1),
+        assignee('added', sanne, 1),
+        assignee('added', person('u1', 'Ada'), 1),
+        assignee('added', claude, 2),
+        assignee('added', sanne, 2, { id: 'u9', name: 'Bo' })
+      )
+      expect(entries.map(({ key, actor, people }) => [key, actor, people?.map(who => who.self ? 'self' : who.name)])).toEqual([
+        ['unassigned', 'Ada', ['Claude']],
+        ['assigned', 'Ada', ['self', 'Sanne']],
+        ['assigned', 'Ada', ['Claude']],
+        ['assigned', 'Bo', ['Sanne']]
+      ])
+    })
+
+    test('an event without the assignee falls back to a generic line', () => {
+      expect(feed(event('card.assignee.added', { key: 'CF-1', userId: 'u2' }))[0]?.key).toBe('generic')
+    })
+  })
 })

@@ -275,6 +275,7 @@ const deleteOpen = computed({
               :keypath="`cards.activity.${item.entry.key}`"
               :params="item.entry.params"
               :count="item.entry.count"
+              :people="item.entry.people"
               :datetime="item.entry.occurredAt"
               :time="formatDate(item.entry.occurredAt, locale, timeZone)"
               class="relative"

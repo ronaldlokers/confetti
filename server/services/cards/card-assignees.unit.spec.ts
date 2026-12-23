@@ -26,6 +26,7 @@ import { createCard } from './create-card'
 import { getCard } from './get-card'
 import { listBacklogCards } from './list-backlog-cards'
 import { listBoardCards } from './list-board-cards'
+import { listCardEvents } from './list-card-events'
 import { listEpics } from './list-epics'
 import { CardNotFoundError, updateCard } from './update-card'
 
@@ -200,6 +201,28 @@ test('update replaces the assignees: adds the new, removes the missing, one even
       'card.assignee.removed member owner',
       'card.assignee.removed owner member'
     ])
+  })
+})
+
+test('the card timeline carries assignee changes with the assignee named, one moment per save', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, memberId, projectId, key } = await seed(transaction)
+    const agentId = (await addAgent(transaction as never, ownerId, projectId, { name: 'Claude', role: 'member' }))!.agent.userId
+
+    await updateCard(transaction as never, ownerId, key, { assigneeIds: [ownerId, memberId, agentId] })
+    await assign(transaction, agentId, key, memberId, false)
+
+    const events = (await listCardEvents(transaction as never, key, ownerId))!.flatMap(event =>
+      event.type === 'card.assignee.added' || event.type === 'card.assignee.removed' ? [event] : [])
+    const added = events.filter(event => event.type === 'card.assignee.added')
+    expect(added.map(event => event.payload.assignee).sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+      { id: agentId, name: 'Claude', agent: true },
+      { id: memberId, name: 'memberId', agent: false },
+      { id: ownerId, name: 'ownerId', agent: false }
+    ])
+    expect(new Set(added.map(event => event.occurredAt)).size).toBe(1)
+    expect(events.filter(event => event.type === 'card.assignee.removed').map(event => [event.actor.agent, event.payload.assignee.id]))
+      .toEqual([[true, memberId]])
   })
 })
 

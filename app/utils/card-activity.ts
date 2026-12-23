@@ -17,7 +17,11 @@ export type ActivityEntry = {
   /** Enum-like params (`subject`, `section`, `fromStatus`, `toStatus`) hold raw codes; the rest are display text. */
   params: Record<string, string | number | undefined>
   count?: number
+  /** Who was assigned or unassigned; `self` is the actor. */
+  people?: ActivityPerson[]
 }
+
+export type ActivityPerson = { name: string, agent: boolean, self: boolean }
 
 /** The shape the API sends; `type` stays a plain string so unknown events still reach the fallback. */
 export type ActivityInput = {
@@ -85,6 +89,16 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
     if (value === null) return [{ key: 'customFieldCleared', icon: 'i-tabler-x', params }]
     if (previous === null) return [{ key: 'customFieldSet', icon: 'i-tabler-plus', params }]
     return [{ key: 'customFieldChanged', icon: 'i-tabler-pencil', params }]
+  }
+  if (entry.type === 'card.assignee.added' || entry.type === 'card.assignee.removed') {
+    const { assignee } = entry.payload
+    const added = entry.type === 'card.assignee.added'
+    return [{
+      key: added ? 'assigned' : 'unassigned',
+      icon: added ? 'i-tabler-user-plus' : 'i-tabler-user-minus',
+      params: {},
+      people: [{ name: assignee.name, agent: assignee.agent, self: assignee.id === entry.actor.id }]
+    }]
   }
   if (entry.type === 'card.deleted') return [{ key: 'deleted', icon: 'i-tabler-trash', params: { subject } }]
   if (entry.type === 'card.archived') return [{ key: 'archived', icon: 'i-tabler-archive', params: { subject } }]
@@ -169,6 +183,11 @@ export function buildActivity(events: readonly ActivityInput[], subject: Activit
         group
       }
       const last = entries.at(-1)
+      // One save that assigns (or unassigns) several people writes its events at one moment: one line for them.
+      if (entry.people && last?.people && last.key === entry.key && last.actorId === entry.actorId && last.occurredAt === entry.occurredAt) {
+        last.people = [...last.people, ...entry.people].sort((a, b) => Number(b.self) - Number(a.self))
+        continue
+      }
       if (group && last?.group === group && last.actorId === event.actor.id) {
         last.count = (last.count ?? 1) + 1
         last.params = { task: entry.params.task, count: last.count }

@@ -1205,7 +1205,10 @@
       "customFieldChanged": "changed {field} from {fromValue} to {toValue}",
       "customFieldCleared": "cleared {field}, was {fromValue}",
       "deletedOption": "a deleted option",
-      "generic": "made a change to {subject}"
+      "generic": "made a change to {subject}",
+      "assigned": "assigned {people}",
+      "unassigned": "unassigned {people}",
+      "themselves": "themselves"
     },
     "assignees": {
       "title": "Assignees",

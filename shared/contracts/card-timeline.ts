@@ -15,6 +15,12 @@ const eventFields = {
 const changesSchema = cardResponseSchema.pick({ estimate: true, dueDate: true, priority: true, issueKind: true, title: true, description: true, status: true, statusName: true })
   .extend({ epicKey: cardResponseSchema.shape.key.nullable() }).partial()
 
+// The assignee as they are now: name and whether they are an AI agent.
+const assigneePayloadSchema = cardResponseSchema.pick({ key: true }).extend({
+  userId: z.string().min(1),
+  assignee: z.object({ id: z.string().min(1), name: z.string(), agent: z.boolean() })
+})
+
 const subtaskChangesSchema = changesSchema.omit({ estimate: true, issueKind: true, epicKey: true })
 
 export const cardTimelineEventSchema = z.discriminatedUnion('type', [
@@ -91,7 +97,9 @@ export const cardTimelineEventSchema = z.discriminatedUnion('type', [
     payload: cardResponseSchema.pick({ key: true, title: true }).extend({
       otherKey: cardResponseSchema.shape.key, relationship: relationshipSchema, removed: z.boolean()
     })
-  })
+  }),
+  z.object({ ...eventFields, type: z.literal('card.assignee.added'), payload: assigneePayloadSchema }),
+  z.object({ ...eventFields, type: z.literal('card.assignee.removed'), payload: assigneePayloadSchema })
 ])
 
 export const cardTimelineResponseSchema = z.array(cardTimelineEventSchema)
