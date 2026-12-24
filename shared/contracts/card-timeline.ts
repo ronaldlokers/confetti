@@ -31,7 +31,7 @@ export const cardTimelineEventSchema = z.discriminatedUnion('type', [
     ...eventFields,
     type: z.literal('card.created'),
     payload: cardResponseSchema.pick({ key: true, estimate: true, dueDate: true, priority: true, title: true, description: true, backlogSection: true, status: true, rank: true })
-      .extend({ type: z.literal('epic').optional() })
+      .extend({ type: z.literal('epic').optional(), statusName: cardResponseSchema.shape.statusName.optional(), statusSet: z.literal(true).optional() })
   }),
   z.object({
     ...eventFields,

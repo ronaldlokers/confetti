@@ -7,6 +7,8 @@ import {
   createCard
 } from '#server/services/cards/create-card'
 import { listCardAssignees, NotAssignableError } from '#server/services/cards/card-assignees'
+import { ArchivedLabelError, LabelNotFoundError } from '#server/services/cards/card-labels'
+import { StatusNotFoundError } from '#server/services/cards/card-status'
 import { CardEpicValidationError } from '#server/services/cards/update-card-epic'
 import { SectionNotFoundError } from '#server/services/projects/sections'
 import { requireUser } from '#server/utils/require-user'
@@ -85,7 +87,8 @@ test('creates a card in an owned project', async () => {
     statusId: '0f6d1c2e-0000-4000-8000-000000000001',
     statusName: 'To Do',
     createdAt,
-    updatedAt
+    updatedAt,
+    labels: []
   })
 
   const event = createEvent({ title: ' Create a card ', estimate: 5, dueDate: '2028-02-29', priority: 'high', issueKind: 'bug' })
@@ -108,6 +111,7 @@ test('creates a card in an owned project', async () => {
     statusName: 'To Do',
     rank: 1,
     assignees: [],
+    labels: [],
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString()
   })
@@ -128,7 +132,7 @@ test('creates the card with assignees and returns them, or answers 422 for someo
   vi.mocked(createCard).mockResolvedValue({
     id: cardId, projectId, type: 'issue', estimate: null, dueDate: null, priority: null, issueKind: null, parentCardId: null,
     number: 1, epicId: null, archivedAt: null, rank: 1, key: 'CF-1', title: 'Assigned', description: null, backlogSection: 'inbox',
-    status: 'todo', statusId: '0f6d1c2e-0000-4000-8000-000000000001', statusName: 'To Do', createdAt: new Date(), updatedAt: new Date()
+    status: 'todo', statusId: '0f6d1c2e-0000-4000-8000-000000000001', statusName: 'To Do', createdAt: new Date(), updatedAt: new Date(), labels: []
   })
   vi.mocked(listCardAssignees).mockResolvedValue(new Map([[cardId, [person]]]))
 
@@ -154,7 +158,9 @@ test('rejects anonymous requests before reading input', async () => {
 test.each([
   { id: 'not-a-project-id', body: { title: 'Create a card' }, statusCode: 404 },
   { id: projectId, body: { title: '' }, statusCode: 400 },
-  { id: projectId, body: { title: 'Create a card', status: 'done' }, statusCode: 400 }
+  { id: projectId, body: { title: 'Create a card', rank: 1 }, statusCode: 400 },
+  { id: projectId, body: { title: 'Create a card', status: '' }, statusCode: 400 },
+  { id: projectId, body: { title: 'Create a card', labelIds: ['bug'] }, statusCode: 400 }
 ])('rejects an invalid project or body', async ({ id, body, statusCode }) => {
   await expect(handler(createEvent(body, id))).rejects.toMatchObject({ statusCode })
   expect(createCard).not.toHaveBeenCalled()
@@ -172,6 +178,14 @@ test('answers 422 for a section that is not in the project', async () => {
   vi.mocked(createCard).mockRejectedValue(new SectionNotFoundError())
 
   await expect(handler(createEvent({ title: 'Create a card', backlogSection: 'nope' }))).rejects.toMatchObject({ statusCode: 422 })
+})
+
+test.each([new StatusNotFoundError(), new LabelNotFoundError(), new ArchivedLabelError()])('answers 422 for $name', async (error) => {
+  vi.mocked(createCard).mockRejectedValue(error)
+
+  await expect(handler(createEvent({ title: 'Create a card', status: 'Nope', labelIds: [cardId, cardId] })))
+    .rejects.toMatchObject({ statusCode: 422, message: error.message })
+  expect(createCard).toHaveBeenCalledWith(database, authenticatedUser.id, projectId, expect.objectContaining({ status: 'Nope', labelIds: [cardId] }))
 })
 
 test('passes the epic key through and answers 422 for an invalid epic', async () => {

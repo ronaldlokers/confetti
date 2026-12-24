@@ -8,10 +8,10 @@ import type { Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
-import { cardLabel, label } from '#server/database/schema/label'
 import { project } from '#server/database/schema/project'
 import { isProjectMember } from '#server/services/projects/project-access'
 import { statusEvents } from '../projects/status-events'
+import { listCardLabels } from './card-filter-sql'
 import { cardColumns, cardStatusColumns } from './card-status'
 
 type CardDatabase = Pick<Database, 'select' | 'execute'>
@@ -84,12 +84,7 @@ export async function getCard(
       )).orderBy(asc(card.rank))
     : []
 
-  const labels = await database
-    .select({ id: label.id, name: label.name, color: label.color, archived: sql<boolean>`${label.archivedAt} is not null` })
-    .from(cardLabel)
-    .innerJoin(label, eq(cardLabel.labelId, label.id))
-    .where(and(eq(cardLabel.cardId, result.id), eq(cardLabel.projectId, result.projectId)))
-    .orderBy(asc(sql`lower(${label.name})`), asc(label.id))
+  const labels = await listCardLabels(database, result.projectId, result.id)
 
   const assignees = await listCardAssignees(database, [result.id, ...tasks.map(task => task.id), ...issues.map(issue => issue.id)])
 

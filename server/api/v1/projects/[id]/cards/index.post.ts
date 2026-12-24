@@ -12,11 +12,13 @@ import {
   createCard
 } from '#server/services/cards/create-card'
 import { listCardAssignees, NotAssignableError } from '#server/services/cards/card-assignees'
+import { ArchivedLabelError, LabelNotFoundError } from '#server/services/cards/card-labels'
+import { StatusNotFoundError } from '#server/services/cards/card-status'
 import { CardEpicValidationError } from '#server/services/cards/update-card-epic'
 import { SectionNotFoundError } from '#server/services/projects/sections'
 import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
-import { cardResponseSchema, createCardSchema } from '#shared/contracts/card'
+import { createCardSchema, createdCardResponseSchema } from '#shared/contracts/card'
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
@@ -40,7 +42,7 @@ export default defineEventHandler(async (event) => {
       throw apiError(422, error.message)
     }
 
-    if (error instanceof CardEpicValidationError || error instanceof NotAssignableError) {
+    if (error instanceof CardEpicValidationError || error instanceof NotAssignableError || error instanceof StatusNotFoundError || error instanceof LabelNotFoundError || error instanceof ArchivedLabelError) {
       throw apiError(422, error.message)
     }
 
@@ -50,7 +52,7 @@ export default defineEventHandler(async (event) => {
   setResponseStatus(event, 201)
   const assignees = await listCardAssignees(useDatabase(), [created.id])
 
-  return cardResponseSchema.parse({
+  return createdCardResponseSchema.parse({
     id: created.id,
     key: created.key,
     estimate: created.estimate,
@@ -65,6 +67,7 @@ export default defineEventHandler(async (event) => {
     statusName: created.statusName,
     rank: created.rank,
     assignees: assignees.get(created.id) ?? [],
+    labels: created.labels,
     createdAt: created.createdAt.toISOString(),
     updatedAt: created.updatedAt.toISOString()
   })

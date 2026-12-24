@@ -30,6 +30,9 @@ export const cardKeySchema = z.string().refine((value) => {
 export const assigneeIdsSchema = z.array(z.string().min(1).max(100)).max(50).transform(ids => [...new Set(ids)])
   .describe('The people to assign: user ids of Owners and Members of the project. A repeated id counts once.')
 
+export const labelIdsSchema = z.array(z.uuid()).max(50).transform(ids => [...new Set(ids)])
+  .describe('The labels to add: ids of active labels of the project. A repeated id counts once.')
+
 /** A person on a card: first assigned first. */
 export const cardAssigneeSchema = z.object({
   id: z.string(),
@@ -67,7 +70,10 @@ export const createCardSchema = createEpicSchema.extend({
   issueKind: issueKindSchema.optional(),
   backlogSection: cardBacklogSectionSchema.default('inbox'),
   epicKey: cardKeySchema.nullable().optional(),
-  assigneeIds: assigneeIdsSchema.optional()
+  assigneeIds: assigneeIdsSchema.optional(),
+  labelIds: labelIdsSchema.optional(),
+  status: cardStatusInputSchema.optional()
+    .describe('A status name of the project (any case), or a category: todo, in_progress or done. Left out, the card starts in the first to do status.')
 })
 
 export const updateCardEpicSchema = z.strictObject({
@@ -160,6 +166,8 @@ const epicReferenceSchema = cardResponseSchema.pick({ key: true, title: true }).
 
 // A label on a card: active or archived, by name ignoring case.
 const cardLabelSchema = labelResponseSchema.omit({ cardCount: true })
+
+export const createdCardResponseSchema = cardResponseSchema.extend({ labels: z.array(cardLabelSchema) })
 
 export const cardSummaryResponseSchema = cardResponseSchema.omit({
   description: true

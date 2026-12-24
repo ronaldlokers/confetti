@@ -24,6 +24,8 @@ export const cardCreatedEventSchema = z.strictObject({
     // Newer events carry the project's own status next to its category; older ones have the category only.
     statusId: cardResponseSchema.shape.statusId.optional(),
     statusName: cardResponseSchema.shape.statusName.optional(),
+    // Set when the card was created in another status than the project's default one.
+    statusSet: z.literal(true).optional(),
     rank: cardResponseSchema.shape.rank
   }),
   occurredAt: z.date()

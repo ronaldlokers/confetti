@@ -9,6 +9,7 @@ import { createDatabase } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
+import { label } from '#server/database/schema/label'
 import { project } from '#server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
@@ -133,5 +134,24 @@ describe('create card API', async () => {
       projectId,
       payload: { key: `${prefix}-1`, title: 'Create the card API' }
     })
+
+    const [bug] = await database.insert(label).values({ projectId, name: 'bug', color: 'slate' }).returning()
+    const create = (body: object) => page.evaluate(async ({ projectId, body }) => {
+      const response = await fetch(`/api/v1/projects/${projectId}/cards`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body)
+      })
+
+      return { status: response.status, body: await response.json() }
+    }, { projectId, body })
+
+    expect(await create({ title: 'Complete card', status: 'in progress', labelIds: [bug!.id] })).toMatchObject({
+      status: 201,
+      body: { key: `${prefix}-2`, status: 'in_progress', statusName: 'In Progress', labels: [{ id: bug!.id, name: 'bug' }] }
+    })
+    expect((await create({ title: 'Refused', status: 'Nope' })).status).toBe(422)
+    expect((await create({ title: 'Refused', labelIds: [projectId] })).status).toBe(422)
+    expect(await database.select().from(card).where(eq(card.projectId, projectId))).toHaveLength(2)
   })
 })

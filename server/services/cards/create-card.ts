@@ -8,7 +8,9 @@ import { assertProjectNotArchived } from '#server/services/projects/archive-proj
 import type { CreateCardInput, CreateEpicInput } from '#shared/contracts/card'
 import { createCardSchema, createEpicSchema } from '#shared/contracts/card'
 import { cardCreatedEventSchema } from '#shared/events/card'
-import { withStatus } from './card-status'
+import { listCardLabels } from './card-filter-sql'
+import { applyLabel } from './card-labels'
+import { defaultStatusId, resolveStatus, withStatus } from './card-status'
 import { allocateCardNumberAndRank } from './allocate-card-number-and-rank'
 import { sectionPositions } from '../projects/sections'
 import { resolveEpicId } from './update-card-epic'
@@ -30,22 +32,24 @@ export async function createCard(
   projectId: string,
   input: CreateCardInput
 ) {
-  const { epicKey, assigneeIds, ...values } = createCardSchema.parse(input)
-  return createProjectCard(database, actorId, projectId, 'issue', values, epicKey, assigneeIds)
+  const { epicKey, assigneeIds, labelIds, status, ...values } = createCardSchema.parse(input)
+  return createProjectCard(database, actorId, projectId, 'issue', values, { epicKey, assigneeIds, labelIds, status })
 }
 
 export async function createEpic(database: TransactionalDatabase, actorId: string, projectId: string, input: CreateEpicInput) {
   return createProjectCard(database, actorId, projectId, 'epic', createEpicSchema.parse(input))
 }
 
+// The input that is not a plain column of the card.
+type IssueOnly = 'epicKey' | 'assigneeIds' | 'labelIds' | 'status'
+
 async function createProjectCard(
   database: TransactionalDatabase,
   actorId: string,
   projectId: string,
   type: 'issue' | 'epic',
-  values: Omit<CreateCardInput, 'epicKey' | 'assigneeIds'> | CreateEpicInput,
-  epicKey?: string | null,
-  assigneeIds: string[] = []
+  values: Omit<CreateCardInput, IssueOnly> | CreateEpicInput,
+  { epicKey, assigneeIds = [], labelIds = [], status }: Pick<CreateCardInput, IssueOnly> = {}
 ) {
   return database.transaction(async (transaction) => {
     const ownedProject = await requireProjectRole(transaction, actorId, { id: projectId }, 'member')
@@ -59,9 +63,12 @@ async function createProjectCard(
     const allocation = await allocateCardNumberAndRank(transaction, projectId)
     if ('backlogSection' in values) await sectionPositions(transaction, projectId, values.backlogSection)
 
+    const statusId = status === undefined ? undefined : (await resolveStatus(transaction, projectId, status)).id
+    const statusSet = statusId !== undefined && statusId !== await defaultStatusId(transaction, projectId)
+
     const [createdRow] = await transaction
       .insert(card)
-      .values({ projectId, type, ...values, ...allocation, ...(epicId ? { epicId } : {}) })
+      .values({ projectId, type, ...values, ...allocation, ...(epicId ? { epicId } : {}), ...(statusId ? { statusId } : {}) })
       .returning()
 
     if (!createdRow) {
@@ -90,6 +97,7 @@ async function createProjectCard(
         status: created.status,
         statusId: created.statusId,
         statusName: created.statusName,
+        ...(statusSet ? { statusSet } : {}),
         rank: created.rank
       },
       occurredAt: new Date()
@@ -99,6 +107,9 @@ async function createProjectCard(
     const assigneeEvents = await replaceCardAssignees(transaction, actorId, { id: created.id, projectId, key }, assigneeIds)
     await notifyCardChange(transaction, created.id, [event, ...assigneeEvents], addedMentions(created.description))
 
-    return { ...created, key }
+    // In a fixed order, so two calls with the same labels lock them alike.
+    for (const labelId of [...labelIds].sort()) await applyLabel(transaction, actorId, { id: created.id, projectId, key }, labelId, true)
+
+    return { ...created, key, labels: await listCardLabels(transaction, projectId, created.id) }
   })
 }
