@@ -29,7 +29,7 @@ Confetti is an open source project-management application for small teams and so
 - **Your own sign-in.** Email and password, or your identity provider through OpenID Connect. Registration can be closed once your team has joined; an invite link still lets its person register.
 - **Easy to run.** One image for amd64 and arm64, migrations on start, a health endpoint, and backups with the standard PostgreSQL tools.
 
-Confetti is young: it covers a team's projects, with fixed roles and no notifications yet. See [Known limitations](#known-limitations) for what it does not do yet, and [the roadmap](docs/roadmap.md) and [the project decisions](docs/project-decisions.md) for what is planned.
+Confetti is young: it covers a team's projects, with fixed roles and notifications inside the app only. See [Known limitations](#known-limitations) for what it does not do yet, and [the roadmap](docs/roadmap.md) and [the project decisions](docs/project-decisions.md) for what is planned.
 
 <table>
   <tr>
@@ -44,7 +44,8 @@ The screenshots follow your GitHub theme: switch between light and dark to see b
 
 See the [roadmap](docs/roadmap.md) for planned improvements.
 
-- **Fixed project roles.** Owner, Member and Viewer are the only roles. There are no groups, per-project permission settings or notifications; Confetti sends no email, so people find out they were added when they open Confetti.
+- **Fixed project roles.** Owner, Member and Viewer are the only roles. There are no groups or per-project permission settings.
+- **Notifications stay in Confetti.** Mentions, assignments and changes on watched cards show up under the bell and in the inbox. Confetti sends no email, so people find out they were added to a project when they open Confetti.
 - **No password reset or change.** Confetti sends no email. Someone who forgets their password cannot reset it, and a signed-in person cannot change it; sign in with OpenID Connect if your team needs recovery through its identity provider.
 - **No administrator.** Registration is open or closed for everyone through `CONFETTI_ALLOW_REGISTRATION`; there is no administrator role, user list or way to remove an account from the web UI.
 - **Deleting is permanent.** Only archiving offers Undo. Recovering a deleted issue or epic requires a [backup](#back-up-and-restore). Projects cannot be deleted.

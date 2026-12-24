@@ -12,6 +12,7 @@ import { cardComment, cardCommentReaction, cardCommentVersion } from '~~/server/
 import { customField, customFieldOption } from '~~/server/database/schema/custom-field'
 import { domainEvent } from '~~/server/database/schema/domain-event'
 import { cardLabel, label } from '~~/server/database/schema/label'
+import { notification } from '~~/server/database/schema/notification'
 import { project } from '~~/server/database/schema/project'
 import { section } from '~~/server/database/schema/section'
 import { settleOpenPages } from '~~/test/helpers/page'
@@ -58,6 +59,7 @@ export function registerCleanup(take: () => CreatedRows) {
           await transaction.delete(cardCommentVersion).where(inArray(cardCommentVersion.commentId, comments))
           await transaction.delete(cardComment).where(inArray(cardComment.cardId, cards))
           await transaction.delete(cardLink).where(or(inArray(cardLink.source, cards), inArray(cardLink.target, cards)))
+          await transaction.delete(notification).where(eq(notification.projectId, projectId))
           await transaction.delete(cardLabel).where(eq(cardLabel.projectId, projectId))
           await transaction.delete(label).where(eq(label.projectId, projectId))
           await transaction.delete(card).where(eq(card.projectId, projectId))

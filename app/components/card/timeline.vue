@@ -39,6 +39,26 @@ const items = computed(() => comments.value && events.value
   : undefined)
 const failed = computed(() => status.value === 'error' || eventsStatus.value === 'error')
 
+// A link to a comment (a notification's) scrolls to it once it is there. Without it, a deleted one, the page stays at the top.
+const jumpedTo = ref<string>()
+let jumpEnds: ReturnType<typeof setTimeout> | undefined
+// The link already followed, so a refresh of the timeline does not jump again.
+let followed = ''
+watch([() => route.hash, items], ([hash]) => {
+  if (hash === followed) return
+  followed = ''
+  const id = commentIdOf(hash)
+  const comment = id && document.querySelector<HTMLElement>(`[data-comment="${id}"]`)
+  if (!comment) return
+  followed = hash
+  comment.scrollIntoView({ block: 'center' })
+  comment.focus({ preventScroll: true })
+  jumpedTo.value = id
+  clearTimeout(jumpEnds)
+  jumpEnds = setTimeout(() => (jumpedTo.value = undefined), 2500)
+}, { flush: 'post' })
+onBeforeUnmount(() => clearTimeout(jumpEnds))
+
 function validate(body: string) {
   if (!body.trim()) return t('cards.comments.errors.blank')
   if (body.length > COMMENT_BODY_MAX_LENGTH) return t('cards.comments.errors.tooLong', { max: COMMENT_BODY_MAX_LENGTH })
@@ -275,8 +295,10 @@ const deleteOpen = computed({
             />
             <li
               v-else
-              class="relative flex gap-3.5"
+              class="relative flex gap-3.5 outline-none"
+              tabindex="-1"
               :data-comment="item.comment.id"
+              :data-comment-target="jumpedTo === item.comment.id || undefined"
             >
               <UAvatar
                 :text="initials(item.comment.author.name)"
@@ -296,7 +318,8 @@ const deleteOpen = computed({
               </p>
               <article
                 v-else
-                class="min-w-0 flex-1 overflow-hidden rounded-xl border border-default bg-elevated"
+                class="min-w-0 flex-1 overflow-hidden rounded-xl border border-default bg-elevated outline-2 outline-transparent transition-[outline-color] duration-500"
+                :class="jumpedTo === item.comment.id && 'outline-primary'"
               >
                 <div class="flex items-center gap-2 border-b border-default bg-accented px-3 py-2 text-[13px]">
                   <span class="font-semibold text-highlighted">{{ item.comment.author.name }}</span>

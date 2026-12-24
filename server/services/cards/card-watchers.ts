@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, sql, type SQLWrapper } from 'drizzle-orm'
 import type { z } from 'zod'
 
 import type { Database } from '#server/database'
@@ -20,19 +20,24 @@ import { CardNotFoundError } from './update-card'
 type WatchReason = z.output<typeof cardWatcherSchema>['reason']
 
 /**
+ * The first reason that holds for a person to watch a card, null without one. The query must join their card_watch row; a
+ * stored choice to stop (`watching` false) wins over the reason, which is up to the caller.
+ */
+export const watchReason = (projectId: string | SQLWrapper, cardId: string | SQLWrapper, userId: SQLWrapper) => sql<WatchReason | null>`case
+  when exists (select 1 from ${domainEvent} where ${domainEvent.projectId} = ${projectId} and ${domainEvent.aggregateType} = 'card'
+    and ${domainEvent.aggregateId} = ${cardId}::text and ${domainEvent.type} = 'card.created' and ${domainEvent.actorId} = ${userId}) then 'author'
+  when exists (select 1 from ${cardAssignee} where ${cardAssignee.cardId} = ${cardId} and ${cardAssignee.userId} = ${userId}) then 'assignee'
+  when exists (select 1 from ${cardComment} where ${cardComment.cardId} = ${cardId} and ${cardComment.authorId} = ${userId}
+    and ${cardComment.deletedAt} is null) then 'commented'
+  when ${cardWatch.watching} then 'watching'
+end`
+
+/**
  * Who watches a card, and why: the project's people and agents who chose to, plus its author, assignees and commenters
  * (deleted comments do not count) unless they chose to stop. By reason, then by name.
  */
 export async function listCardWatchers(database: Pick<Database, 'select'>, projectId: string, cardId: string) {
-  // The first reason that holds is the one shown.
-  const reason = sql<WatchReason | null>`case
-    when exists (select 1 from ${domainEvent} where ${domainEvent.projectId} = ${projectId} and ${domainEvent.aggregateType} = 'card'
-      and ${domainEvent.aggregateId} = ${cardId} and ${domainEvent.type} = 'card.created' and ${domainEvent.actorId} = ${projectMember.userId}) then 'author'
-    when exists (select 1 from ${cardAssignee} where ${cardAssignee.cardId} = ${cardId} and ${cardAssignee.userId} = ${projectMember.userId}) then 'assignee'
-    when exists (select 1 from ${cardComment} where ${cardComment.cardId} = ${cardId} and ${cardComment.authorId} = ${projectMember.userId}
-      and ${cardComment.deletedAt} is null) then 'commented'
-    when ${cardWatch.watching} then 'watching'
-  end`
+  const reason = watchReason(projectId, cardId, projectMember.userId)
   const rows = await database
     .select({ id: user.id, name: user.name, image: user.image, agent: sql<boolean>`${projectAgent.userId} is not null`, reason })
     .from(projectMember)

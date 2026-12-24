@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import MarkdownIt from 'markdown-it'
+import type { Token } from 'markdown-it'
 
 import type { Database } from '#server/database'
 import { domainEvent } from '#server/database/schema/domain-event'
@@ -15,15 +16,30 @@ type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
 
 const markdown = new MarkdownIt({ html: false })
 
-// The people a Markdown text mentions, by the same rule as renderMarkdown: a link to a person whose text starts with @.
-// The text is parsed, so a mention inside code is only code.
-function mentionedIds(text: string | null) {
-  return markdown.parse(text ?? '', {}).flatMap(({ children }) => (children ?? []).flatMap((token, index, tokens) => {
+// The people one block of parsed Markdown mentions, by the same rule as renderMarkdown: a link to a person whose text starts
+// with @. A mention inside code is only code.
+function mentionsIn(block: Token) {
+  return (block.children ?? []).flatMap((token, index, tokens) => {
     const id = token.type === 'link_open' && MENTION_HREF.exec(String(token.attrGet('href')))?.[1]
     if (!id) return []
     const close = tokens.findIndex((other, at) => at > index && other.type === 'link_close')
     return tokens.slice(index + 1, close).map(part => part.content).join('').startsWith('@') ? [id] : []
-  }))
+  })
+}
+
+const mentionedIds = (text: string | null) => markdown.parse(text ?? '', {}).flatMap(mentionsIn)
+
+const EXCERPT_LENGTH = 200
+
+/** A line of plain text from Markdown: the block that mentions `userId`, else the first with any text; null without text. */
+export function excerpt(text: string | null, userId?: string) {
+  const blocks = markdown.parse(text ?? '', {}).flatMap((block) => {
+    const content = block.children ? block.children.map(part => part.content || (part.type.endsWith('break') ? ' ' : '')).join('') : block.content
+    const plain = content.replace(/\s+/g, ' ').trim()
+    return plain ? [{ plain, mentions: mentionsIn(block) }] : []
+  })
+  const { plain } = blocks.find(block => userId && block.mentions.includes(userId)) ?? blocks[0] ?? { plain: null }
+  return plain && plain.length > EXCERPT_LENGTH ? `${plain.slice(0, EXCERPT_LENGTH).trimEnd()}…` : plain
 }
 
 /** The ids of the people `text` mentions and `previous` does not. */

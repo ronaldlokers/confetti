@@ -25,7 +25,8 @@ export class InvalidTimelineCursorError extends Error {
   }
 }
 
-function decodeCursor(cursor: string): { occurredAt: string, id: string } {
+/** Reads a cursor of encodeCursor; throws InvalidTimelineCursorError when it is not one. */
+export function decodeCursor(cursor: string): { occurredAt: string, id: string } {
   try {
     const [occurredAt, id] = JSON.parse(Buffer.from(cursor, 'base64url').toString()) as unknown[]
     if (typeof occurredAt === 'string' && typeof id === 'string' && timestampPattern.test(occurredAt) && uuidPattern.test(id)) {
@@ -35,7 +36,8 @@ function decodeCursor(cursor: string): { occurredAt: string, id: string } {
   throw new InvalidTimelineCursorError()
 }
 
-const encodeCursor = (occurredAt: string, id: string) => Buffer.from(JSON.stringify([occurredAt, id])).toString('base64url')
+/** The place of a row in a list ordered by time, then id. `occurredAt` is the raw timestamp text. */
+export const encodeCursor = (occurredAt: string, id: string) => Buffer.from(JSON.stringify([occurredAt, id])).toString('base64url')
 
 export async function listProjectTimeline(
   database: Pick<Database, 'select'>,
