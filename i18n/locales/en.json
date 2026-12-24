@@ -1544,5 +1544,13 @@
   },
   "agents": {
     "mark": "Agent"
+  },
+  "apiReference": {
+    "title": "API reference",
+    "version": "v1",
+    "download": "Download openapi.json",
+    "open": "Open Confetti",
+    "see": "See the {link}.",
+    "newTab": "(opens in a new tab)"
   }
 }

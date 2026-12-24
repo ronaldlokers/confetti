@@ -367,6 +367,9 @@ async function remove() {
               {{ $t('projects.agents.copy') }}
             </UButton>
           </div>
+          <p class="text-xs text-dimmed">
+            <ApiReferenceLink new-tab />
+          </p>
           <div class="flex justify-end">
             <UButton
               color="neutral"

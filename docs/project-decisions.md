@@ -95,7 +95,7 @@ Confetti remains one repository and one Nuxt application. All external input is 
 
 Retain business records for history and audits, except for what a user deletes on purpose. Deactivate users instead of deleting them, and preserve their references in historical activity. Transient authentication data such as sessions and verification tokens may be deleted. Personal data may be anonymised when required without removing the related business history.
 
-Shared application services support both the web application and versioned REST API. External clients use hashed, revocable, project-scoped personal access tokens. The app serves an OpenAPI document generated from the shared contracts at `/api/v1/openapi.json`. MCP and persistent idempotency follow when the implemented API surface justifies them.
+Shared application services support both the web application and versioned REST API. External clients use hashed, revocable, project-scoped personal access tokens. The app serves an OpenAPI document generated from the shared contracts at `/api/v1/openapi.json`, and a public page at `/docs/api` renders it with Scalar. Scalar's request proxy, telemetry and AI features stay off, so tokens typed into the page never leave the instance. MCP and persistent idempotency follow when the implemented API surface justifies them.
 
 Current state lives in ordinary relational tables. Small, typed and versioned domain events are appended in the same transaction as each completed business operation. Events are immutable and power activity timelines, internal reactions and later integrations; Confetti is not event sourced. Consumers use at-least-once delivery and deduplicate with stable event IDs.
 

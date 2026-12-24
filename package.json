@@ -24,6 +24,7 @@
     "@internationalized/date": "3.12.4",
     "@nuxt/ui": "~4.12.2",
     "@nuxtjs/i18n": "10.6.0",
+    "@scalar/api-reference": "1.89.0",
     "@tiptap/core": "3.33.0",
     "@tiptap/extension-emoji": "3.33.0",
     "@tiptap/extension-table": "3.33.0",

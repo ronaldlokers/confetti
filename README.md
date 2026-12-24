@@ -300,6 +300,8 @@ Manage personal access tokens under **Account → API tokens**. Creating, listin
 
 [`GET /api/v1/openapi.json`](http://localhost:3000/api/v1/openapi.json) returns an OpenAPI 3.1 document of the whole API, with the parameters, bodies and errors of each endpoint, and the token scope it needs or that it only accepts a browser session. It needs no login, so API clients and AI tools can load it by URL from your own instance.
 
+Read the same document as a searchable API reference at [`/docs/api`](http://localhost:3000/docs/api) on your instance, without logging in. You can send requests from it with your own token. They go straight to your instance, and the page loads nothing from other hosts.
+
 See [API errors](docs/api-errors.md) for the JSON response format and stable error codes.
 
 ### Card links
