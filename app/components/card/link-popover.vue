@@ -208,6 +208,7 @@ onMounted(async () => {
     char: '#',
     // A space typed at the end of a paragraph can arrive as a non-breaking one.
     allowedPrefixes: [' ', '\u00A0'],
+    allow: triggerOutsideCode,
     items: () => [],
     render: () => suggestion
   }), (plugin, plugins) => [plugin, ...plugins]) // First, so ↵ picks a match before the keymaps split the paragraph.

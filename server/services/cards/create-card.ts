@@ -13,6 +13,7 @@ import { allocateCardNumberAndRank } from './allocate-card-number-and-rank'
 import { sectionPositions } from '../projects/sections'
 import { resolveEpicId } from './update-card-epic'
 import { replaceCardAssignees } from './card-assignees'
+import { addedMentions, notifyCardChange } from './notify'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -95,7 +96,8 @@ async function createProjectCard(
     })
 
     await transaction.insert(domainEvent).values(event)
-    await replaceCardAssignees(transaction, actorId, { id: created.id, projectId, key }, assigneeIds)
+    const assigneeEvents = await replaceCardAssignees(transaction, actorId, { id: created.id, projectId, key }, assigneeIds)
+    await notifyCardChange(transaction, created.id, [event, ...assigneeEvents], addedMentions(created.description))
 
     return { ...created, key }
   })

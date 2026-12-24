@@ -13,6 +13,7 @@ import { assertNotArchived } from './archive-card'
 import { replaceCardAssignees } from './card-assignees'
 import { setCardCustomFields } from './card-custom-fields'
 import { moveCard } from './move-card'
+import { addedMentions, notifyCardChange } from './notify'
 import type { UpdateCardInput } from '#shared/contracts/card'
 import { updateCardSchema } from '#shared/contracts/card'
 import { cardUpdatedEventSchema } from '#shared/events/card'
@@ -115,9 +116,12 @@ export async function updateCard(
       .filter(field => values[field] !== undefined && values[field] !== existing[field])
     const statusChanged = status !== undefined && status.id !== existing.statusId
     const now = new Date()
-    if (values.assigneeIds) await replaceCardAssignees(transaction, actorId, { id: existing.id, projectId: existing.projectId, key }, values.assigneeIds)
+    const assigneeEvents = values.assigneeIds
+      ? await replaceCardAssignees(transaction, actorId, { id: existing.id, projectId: existing.projectId, key }, values.assigneeIds)
+      : []
     const customFieldsChanged = await setCardCustomFields(transaction, actorId, { id: existing.id, projectId: existing.projectId, key }, values.customFields ?? {}, now)
 
+    if (!fields.length && !statusChanged) await notifyCardChange(transaction, existing.id, assigneeEvents)
     if (!fields.length && !statusChanged && !customFieldsChanged) {
       return { ...existing, key }
     }
@@ -163,6 +167,7 @@ export async function updateCard(
     })
 
     await transaction.insert(domainEvent).values(event)
+    await notifyCardChange(transaction, updated.id, [event, ...assigneeEvents], addedMentions(updated.description, existing.description))
 
     if (existing.type === 'issue' && existing.status === 'done' && updated.status !== 'done') {
       const [past] = await transaction.select({ id: section.id }).from(section)

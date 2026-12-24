@@ -134,6 +134,48 @@ describe('mentions', async () => {
     await expect.poll(() => edit.count()).toBe(0)
   })
 
+  test('no @ or # picker inside code, typed or from the toolbar', { timeout: 60_000 }, async () => {
+    const { page } = await seed(() => 'Plain\n\n`inline code`\n\n```\nblock code\n```')
+    await page.locator('[data-description-edit]').click()
+    const editor = page.locator('.ProseMirror').first()
+    const mentions = page.locator('[data-mention-popover]')
+    const links = page.locator('[data-link-popover]')
+    const buttons = ['Mention someone', 'Link'].map(name => page.getByRole('button', { name, exact: true }).first())
+    const enabled = () => Promise.all(buttons.map(button => button.isEnabled()))
+    // The cursor goes right after `text`, through the editor, so no click position decides where it lands.
+    const cursorAfter = (text: string) => editor.evaluate((element, text) => {
+      const { editor } = element as unknown as { editor: {
+        state: { doc: { descendants: (visit: (node: { text?: string }, position: number) => void) => void } }
+        commands: { focus: (position: number) => void }
+      } }
+      editor.state.doc.descendants((node, position) => {
+        const at = node.text?.indexOf(text) ?? -1
+        if (at >= 0) editor.commands.focus(position + at + text.length)
+      })
+    }, text)
+
+    for (const text of ['inline', 'block']) {
+      await cursorAfter(text)
+      await expect.poll(enabled).toEqual([false, false])
+      for (const trigger of ['@', '#']) {
+        await editor.pressSequentially(` ${trigger}`)
+        await expect.poll(() => editor.innerText()).toContain(trigger)
+        // Longer than a picker takes to open: the people are loaded with a delayed request.
+        await page.waitForTimeout(700)
+        expect(await mentions.count() + await links.count()).toBe(0)
+      }
+    }
+
+    // The same keys in ordinary text open both.
+    await cursorAfter('Plain')
+    await expect.poll(enabled).toEqual([true, true])
+    await editor.pressSequentially(' @')
+    await expect.poll(() => mentions.count()).toBe(1)
+    await editor.press('Escape')
+    await editor.pressSequentially(' #')
+    await expect.poll(() => links.count()).toBe(1)
+  })
+
   test('shows who a mention names now, and opens their page', { timeout: 60_000 }, async () => {
     const { page, projectId, mila } = await seed(({ mila, gone, me }) =>
       `[@Old name](/people/${mila}) [@Joris](/people/${gone}) [@Me](/people/${me})`)

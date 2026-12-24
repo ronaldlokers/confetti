@@ -288,6 +288,13 @@
       "when": 1798069265845,
       "tag": "0040_certain_odin",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798073426881,
+      "tag": "0041_red_thundra",
+      "breakpoints": true
     }
   ]
 }

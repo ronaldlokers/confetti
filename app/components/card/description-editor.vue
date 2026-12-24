@@ -86,7 +86,24 @@ watch(() => editorRef.value?.editor, (editor, _, onCleanup) => {
   }))
   onCleanup(() => editor.isDestroyed || editor.unregisterPlugin(cardRefsKey))
 }, { immediate: true })
-const tableHandlers = {
+const customHandlers = {
+  // Off inside code, where a link or a mention is only text.
+  linkPicker: {
+    canExecute: editor => !inCode(editor),
+    execute: (editor) => {
+      linkPopover.value?.openFromToolbar()
+      return editor.chain()
+    },
+    isActive: () => false
+  },
+  mentionPicker: {
+    canExecute: editor => !inCode(editor),
+    execute: (editor) => {
+      mentionPopover.value?.openFromToolbar()
+      return editor.chain()
+    },
+    isActive: () => false
+  },
   insertTable: {
     canExecute: editor => !editor.isActive('table')
       && editor.can().insertTable({ rows: 3, cols: 3, withHeaderRow: true }),
@@ -188,17 +205,17 @@ const toolbarItems = [[
     tooltip: { text: t('cards.create.editor.inlineCode') }
   },
   {
+    'kind': 'linkPicker' as const,
     'icon': 'i-tabler-link',
     'tooltip': { text: t('cards.create.editor.link') },
-    'aria-label': t('cards.create.editor.link'),
-    'onClick': () => linkPopover.value?.openFromToolbar()
+    'aria-label': t('cards.create.editor.link')
   },
   ...props.projectId
     ? [{
+        'kind': 'mentionPicker' as const,
         'icon': 'i-tabler-at',
         'tooltip': { text: t('cards.mentions.mention') },
-        'aria-label': t('cards.mentions.mention'),
-        'onClick': () => mentionPopover.value?.openFromToolbar()
+        'aria-label': t('cards.mentions.mention')
       }]
     : [],
   {
@@ -220,7 +237,7 @@ const toolbarItems = [[
       { kind: 'deleteTable', icon: 'i-tabler-table-off', label: t('cards.create.editor.deleteTable') }
     ]
   }
-]] satisfies EditorToolbarItem<typeof tableHandlers>[][]
+]] satisfies EditorToolbarItem<typeof customHandlers>[][]
 </script>
 
 <template>
@@ -233,7 +250,7 @@ const toolbarItems = [[
       :model-value="props.modelValue"
       content-type="markdown"
       :extensions="editorExtensions"
-      :handlers="tableHandlers"
+      :handlers="customHandlers"
       :image="false"
       :mention="false"
       :editable="!props.disabled"

@@ -15,6 +15,7 @@ import { cardMovedEventSchema, cardUpdatedEventSchema } from '#shared/events/car
 import { SectionNotFoundError, sectionPositions } from '../projects/sections'
 import { assertNotArchived } from './archive-card'
 import { cardColumns, resolveStatus, withStatus } from './card-status'
+import { notifyCardChange } from './notify'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -212,6 +213,7 @@ export async function moveCard(
         occurredAt: now
       })
       await transaction.insert(domainEvent).values(event)
+      await notifyCardChange(transaction, moved.id, [event])
     }
 
     return { ...updated, key }
