@@ -7,9 +7,8 @@ export const NOTIFICATION_PAGE_SIZE = 50
 
 export const notificationQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(NOTIFICATION_PAGE_SIZE).default(NOTIFICATION_PAGE_SIZE),
-  before: z.string().min(1).max(200).optional(),
-  /** Only the unread ones. */
-  unread: z.literal('true').optional()
+  before: z.string().min(1).max(200).optional().describe('The `nextCursor` of the page before.'),
+  unread: z.literal('true').optional().describe('`true` for only the unread ones.')
 })
 
 const person = z.object({ id: z.string(), name: z.string() })

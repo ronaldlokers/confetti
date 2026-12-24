@@ -7,7 +7,7 @@ export const PROJECT_OVERVIEW_RECENT = 5
 
 export const projectOverviewQuerySchema = z.object({
   // Validated and defaulted to UTC by resolveTimeZone, so any string is accepted here.
-  tz: z.string().max(100).optional()
+  tz: z.string().max(100).optional().describe('IANA time zone the weeks are counted in; UTC when left out or unknown.')
 })
 
 export const projectOverviewResponseSchema = z.object({

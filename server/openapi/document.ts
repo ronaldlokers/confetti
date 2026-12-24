@@ -2,6 +2,9 @@ import { z } from 'zod'
 
 import type { apiErrorCodes } from '#shared/contracts/api-error'
 import { cardKeySchema } from '#shared/contracts/card'
+import { inviteSecretSchema } from '#shared/contracts/invite'
+import { memberResponseSchema } from '#shared/contracts/member'
+import { sectionResponseSchema } from '#shared/contracts/section'
 import { operations, requestSchemas, responseSchemas, type Operation } from './operations'
 
 type JsonSchema = Record<string, unknown>
@@ -22,19 +25,33 @@ function jsonSchema(schema: z.ZodType, io: 'input' | 'output'): JsonSchema {
 const errorDescriptions: Partial<Record<ErrorStatus, string>> = {
   400: 'Invalid JSON, fields or query parameters. `details` lists the paths of the invalid fields.',
   401: 'Missing, invalid, expired or revoked credentials.',
-  403: 'The token lacks the scope, or the role in the project does not allow this.',
+  403: 'The token lacks the scope, the operation needs a session, or the role in the project does not allow this.',
   404: 'Not found, or not in a project the caller is a member of.',
   409: 'In conflict with the current state, such as an archived card or project.',
-  422: 'The input breaks a business rule.'
+  422: 'The input breaks a business rule.',
+  429: 'Too many requests; try again in a minute.'
 }
 
+const uuid = { type: 'string', format: 'uuid' }
+const userId = { schema: jsonSchema(memberResponseSchema.shape.userId, 'input') }
+
+// By the path segment before it too: an `id` or `key` is not always the same thing.
 const pathParameters: Record<string, JsonSchema> = {
-  id: { schema: { type: 'string', format: 'uuid' }, description: 'The project id.' },
-  key: { schema: jsonSchema(cardKeySchema, 'input') },
-  commentId: { schema: { type: 'string', format: 'uuid' } },
-  linkId: { schema: { type: 'string', format: 'uuid' } },
-  labelId: { schema: { type: 'string', format: 'uuid' } },
-  emoji: { schema: { type: 'string' }, description: 'One emoji, percent-encoded.' }
+  'projects/{id}': { schema: uuid, description: 'The project id.' },
+  'cards/{key}': { schema: jsonSchema(cardKeySchema, 'input') },
+  'comments/{commentId}': { schema: uuid },
+  'links/{linkId}': { schema: uuid },
+  'labels/{labelId}': { schema: uuid },
+  'reactions/{emoji}': { schema: { type: 'string' }, description: 'One emoji, percent-encoded.' },
+  'sections/{key}': { schema: jsonSchema(sectionResponseSchema.shape.key, 'input'), description: 'The section key: `inbox`, `refined`, `ready` or a UUID.' },
+  'statuses/{statusId}': { schema: uuid },
+  'custom-fields/{fieldId}': { schema: uuid },
+  'members/{userId}': userId,
+  'agents/{agentId}': { ...userId, description: 'The `userId` of the agent.' },
+  'invites/{inviteId}': { schema: uuid },
+  'invites/{secret}': { schema: jsonSchema(inviteSecretSchema, 'input'), description: 'The last part of the invite link.' },
+  'notifications/{id}': { schema: uuid },
+  'tokens/{id}': { schema: uuid }
 }
 
 const reference = (kind: 'schemas' | 'responses', name: string | number) => ({ $ref: `#/components/${kind}/${name}` })
@@ -54,9 +71,12 @@ export function route(file: string) {
 }
 
 /** Every status an operation can answer with, besides 5xx: the first one is the success. */
-export function statuses(file: string, { access, body, errors = [], query, response, status }: Operation) {
+export function statuses(file: string, { access, body, errors = [], query, response, session, status }: Operation) {
   const inProject = !access
-  const all: number[] = [401, ...errors]
+  const all: number[] = [...errors]
+  // The bearer middleware refuses a bad token on every versioned route, public ones included.
+  if (file.startsWith('v1/')) all.push(401)
+  if (session) all.push(403)
   if (query || body) all.push(400)
   if (inProject) all.push(403, 404)
   // Every write refuses an archived project.
@@ -67,7 +87,7 @@ export function statuses(file: string, { access, body, errors = [], query, respo
 function parameters(path: string, query?: z.ZodObject) {
   const fields = query ? jsonSchema(query, 'input') as { properties: Record<string, JsonSchema> } : { properties: {} }
   return [
-    ...[...path.matchAll(/\{(\w+)\}/g)].map(([, name]) => ({ name, in: 'path', required: true, ...pathParameters[name!] })),
+    ...[...path.matchAll(/[\w-]+\/\{(\w+)\}/g)].map(([segment, name]) => ({ name, in: 'path', required: true, ...pathParameters[segment] })),
     // A preprocessed field counts as required in JSON Schema, so ask the contract itself.
     ...Object.entries(fields.properties).map(([name, { description, ...schema }]) => ({
       name, in: 'query', required: !query!.shape[name]!.safeParse(undefined).success, description, schema
@@ -75,8 +95,10 @@ function parameters(path: string, query?: z.ZodObject) {
   ]
 }
 
+const content = (schema: keyof typeof responseSchemas, type = 'application/json') => ({ [type]: { schema: reference('schemas', schema) } })
+
 function describeOperation(file: string, operation: Operation) {
-  const { access, body, description, id, query, response, summary, tag } = operation
+  const { access, body, contentType, description, failure, id, query, response, session, summary, tag } = operation
   const { method, path } = route(file)
   const [success, ...errors] = statuses(file, operation)
   return {
@@ -84,20 +106,20 @@ function describeOperation(file: string, operation: Operation) {
     tags: [tag],
     summary,
     description,
-    security: access === 'public' ? [] : [{ token: [method === 'get' ? 'read' : 'write'] }, { session: [] }],
+    security: access === 'public' ? [] : [...session ? [] : [{ token: [method === 'get' ? 'read' : 'write'] }], { session: [] }],
     parameters: parameters(path, query),
     requestBody: body && { required: true, content: { 'application/json': { schema: reference('schemas', body) } } },
     responses: {
       [success!]: response
-        ? { description: 'Success', content: { 'application/json': { schema: reference('schemas', response) } } }
+        ? { description: 'Success', content: content(response, contentType) }
         : { description: 'Success, without a body' },
       ...Object.fromEntries(errors.map(status => [status, reference('responses', status)])),
-      '5XX': reference('responses', '5XX')
+      '5XX': failure ? { description: 'Unexpected failure', content: content(failure) } : reference('responses', '5XX')
     }
   }
 }
 
-const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: reference('schemas', 'Error') } } })
+const errorResponse = (description: string) => ({ description, content: content('Error') })
 
 /** The OpenAPI 3.1 document of the endpoints in operations.ts, with schemas generated from the shared contracts. */
 export function openApiDocument(version: string) {
@@ -113,7 +135,7 @@ export function openApiDocument(version: string) {
     info: {
       title: 'Confetti API',
       version,
-      description: 'Read and change the cards of a Confetti project. Errors use an HTTP status and one JSON object: branch on `error.code`, since the English `error.message` can change. This document does not cover every endpoint yet.'
+      description: 'Read and change Confetti projects and their cards. Errors use an HTTP status and one JSON object: branch on `error.code`, since the English `error.message` can change. An operation that lists only `session` under its security refuses API tokens.'
     },
     servers: [{ url: '/' }],
     paths,

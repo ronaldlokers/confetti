@@ -7,70 +7,18 @@ import { accessRules } from '~~/test/access-rules'
 import { openApiDocument, route } from './document'
 import { operations } from './operations'
 
-// Handlers the document does not describe yet. Document a new handler in operations.ts instead of adding it here.
-const notYetDocumented = [
-  'v1/invites/[secret]/index.get.ts',
-  'v1/invites/[secret]/join.post.ts',
-  'v1/live.get.ts',
-  'v1/notifications/[id]/read.delete.ts',
-  'v1/notifications/[id]/read.put.ts',
-  'v1/notifications/index.get.ts',
-  'v1/notifications/read.post.ts',
-  'v1/projects/[id].get.ts',
-  'v1/projects/[id].patch.ts',
-  'v1/projects/[id]/agents/[agentId].delete.ts',
-  'v1/projects/[id]/agents/[agentId].patch.ts',
-  'v1/projects/[id]/agents/[agentId]/token.post.ts',
-  'v1/projects/[id]/agents/index.get.ts',
-  'v1/projects/[id]/agents/index.post.ts',
-  'v1/projects/[id]/archive.post.ts',
-  'v1/projects/[id]/assignees.get.ts',
-  'v1/projects/[id]/board.patch.ts',
-  'v1/projects/[id]/custom-fields/[fieldId].patch.ts',
-  'v1/projects/[id]/custom-fields/index.get.ts',
-  'v1/projects/[id]/custom-fields/index.post.ts',
-  'v1/projects/[id]/custom-fields/order.put.ts',
-  'v1/projects/[id]/estimates.get.ts',
-  'v1/projects/[id]/invites/[inviteId].delete.ts',
-  'v1/projects/[id]/invites/index.get.ts',
-  'v1/projects/[id]/invites/index.post.ts',
-  'v1/projects/[id]/members/[userId].delete.ts',
-  'v1/projects/[id]/members/[userId].patch.ts',
-  'v1/projects/[id]/members/index.get.ts',
-  'v1/projects/[id]/members/index.post.ts',
-  'v1/projects/[id]/mentionable.get.ts',
-  'v1/projects/[id]/mode.patch.ts',
-  'v1/projects/[id]/overview.get.ts',
-  'v1/projects/[id]/past-sprints.get.ts',
-  'v1/projects/[id]/people.get.ts',
-  'v1/projects/[id]/restore.post.ts',
-  'v1/projects/[id]/sections.get.ts',
-  'v1/projects/[id]/sections.post.ts',
-  'v1/projects/[id]/sections/[key].delete.ts',
-  'v1/projects/[id]/sections/[key].patch.ts',
-  'v1/projects/[id]/sections/[key]/complete.post.ts',
-  'v1/projects/[id]/sections/[key]/position.patch.ts',
-  'v1/projects/[id]/sections/[key]/start.post.ts',
-  'v1/projects/[id]/sections/[key]/type.patch.ts',
-  'v1/projects/[id]/statuses.get.ts',
-  'v1/projects/[id]/statuses.post.ts',
-  'v1/projects/[id]/statuses/[statusId].delete.ts',
-  'v1/projects/[id]/statuses/[statusId].patch.ts',
-  'v1/projects/[id]/statuses/order.put.ts',
-  'v1/projects/[id]/timeline.get.ts',
-  'v1/projects/index.get.ts',
-  'v1/projects/index.post.ts',
-  'v1/tokens/[id].delete.ts',
-  'v1/tokens/index.get.ts',
-  'v1/tokens/index.post.ts'
-]
+// Handlers the document leaves out on purpose, with the reason. Document any other handler in operations.ts.
+const deliberatelyNotDocumented = {
+  'auth/[...all].ts': 'better-auth owns these routes',
+  'sign-in-options.get.ts': 'internal to the login page'
+}
 
 const document = openApiDocument('1.2.3')
 
-test('every versioned API handler is in the document or on the not-yet-documented list, and never both', () => {
+test('every API handler is in the document or deliberately not documented, and never both', () => {
   const handlers = readdirSync('server/api', { recursive: true, encoding: 'utf8' })
-    .filter(file => file.startsWith('v1/') && file.endsWith('.ts') && !file.endsWith('.spec.ts'))
-  expect([...Object.keys(operations), ...notYetDocumented].sort()).toEqual(handlers.sort())
+    .filter(file => file.endsWith('.ts') && !file.endsWith('.spec.ts'))
+  expect([...Object.keys(operations), ...Object.keys(deliberatelyNotDocumented)].sort()).toEqual(handlers.sort())
 })
 
 test('the document passes the OpenAPI 3.1 schema, and every reference resolves', async () => {
@@ -83,12 +31,15 @@ test('the document asks for the credentials the access rules ask for', () => {
   for (const [file, { access }] of Object.entries(operations)) {
     const rule = accessRules[file]!
     expect(access ?? 'project', file).toBe(rule.access)
-    // No documented operation needs a browser session yet; one that does has to say so.
-    if (rule.access === 'account') expect(rule.token, file).toBe(true)
-    if (rule.access === 'project') expect(rule.session, file).toBeUndefined()
+    const { method, path } = route(file)
+    const sessionOnly = rule.access === 'account' ? !rule.token : rule.access === 'project' && rule.session === true
+    const token = { token: [method === 'get' ? 'read' : 'write'] }
+    expect(document.paths[path][method].security, file).toEqual(rule.access === 'public' ? [] : sessionOnly ? [{ session: [] }] : [token, { session: [] }])
+    if (sessionOnly) expect(document.paths[path][method].responses, file).toHaveProperty('403')
   }
   expect(document.paths['/api/v1/cards/{key}'].get.security).toEqual([{ token: ['read'] }, { session: [] }])
   expect(document.paths['/api/v1/cards/{key}'].patch.security).toEqual([{ token: ['write'] }, { session: [] }])
+  expect(document.paths['/api/v1/tokens'].get.security).toEqual([{ session: [] }])
   expect(document.paths['/api/v1/openapi.json'].get.security).toEqual([])
 })
 
@@ -111,4 +62,19 @@ test('paths, parameters and schemas follow from the handler files and the contra
   expect(CreateCard).toMatchObject({ required: ['title'], additionalProperties: false })
   // A later version may add fields to a response.
   expect(CardSummary).not.toHaveProperty('additionalProperties')
+})
+
+test('the same parameter name is described by what it is the id of', () => {
+  const [id, key] = document.paths['/api/v1/projects/{id}/sections/{key}'].patch.parameters
+  expect(id).toMatchObject({ name: 'id', description: 'The project id.' })
+  expect(key.schema).toEqual({ type: 'string', minLength: 1, maxLength: 36 })
+  expect(document.paths['/api/v1/cards/{key}'].get.parameters[0].schema).toHaveProperty('pattern')
+  expect(document.paths['/api/v1/tokens/{id}'].delete.parameters[0]).not.toHaveProperty('description')
+})
+
+test('answers that are not JSON or not an error object say so', () => {
+  expect(Object.keys(document.paths['/api/v1/live'].get.responses[200].content)).toEqual(['text/event-stream'])
+  const { responses } = document.paths['/api/health'].get
+  expect(Object.keys(responses)).toEqual(['200', '5XX'])
+  expect(responses['5XX'].content['application/json'].schema).toEqual({ $ref: '#/components/schemas/Health' })
 })

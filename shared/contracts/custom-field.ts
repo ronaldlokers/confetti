@@ -13,7 +13,7 @@ export const customFieldNameSchema = z.string().trim().min(1).max(CUSTOM_FIELD_N
 export const customFieldOptionNameSchema = z.string().trim().min(1).max(CUSTOM_FIELD_OPTION_NAME_MAX_LENGTH)
 // Only codes the runtime knows as ISO 4217 currencies, so EUR passes and XYZ does not.
 const currencyCodes = new Set(Intl.supportedValuesOf('currency'))
-export const currencyCodeSchema = z.string().refine(code => currencyCodes.has(code), { message: 'Unknown currency code' })
+export const currencyCodeSchema = z.string().refine(code => currencyCodes.has(code), { message: 'Unknown currency code' }).describe('An ISO 4217 code, such as EUR.')
 
 export const customFieldOptionSchema = z.object({ id: z.uuid(), name: customFieldOptionNameSchema })
 
@@ -33,7 +33,7 @@ export const customFieldResponseSchema = z.object({
 export const customFieldListResponseSchema = z.object({ items: z.array(customFieldResponseSchema) })
 
 /** Query of GET /custom-fields: archived fields are left out unless `archived=true`, and then come after active ones. */
-export const customFieldListQuerySchema = z.object({ archived: z.enum(['true', 'false']).optional() })
+export const customFieldListQuerySchema = z.object({ archived: z.enum(['true', 'false']).optional().describe('`true` adds the archived fields, after the active ones.') })
 
 /** Body of PUT /custom-fields/order: every active field of the project, once, in the new order. */
 export const customFieldOrderInputSchema = z.strictObject({ ids: z.array(z.uuid()).min(1) })

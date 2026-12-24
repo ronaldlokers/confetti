@@ -12,7 +12,7 @@ export const memberAddInputSchema = z.strictObject({ userId: userIdSchema, role:
 export const memberUpdateInputSchema = z.strictObject({ role: roleSchema })
 
 /** Query of GET /projects/:id/people: part of a name or email address, or a full email address. */
-export const personSearchQuerySchema = z.object({ q: z.string().trim().min(2).max(254) })
+export const personSearchQuerySchema = z.object({ q: z.string().trim().min(2).max(254).describe('Part of a name or email address, or a full email address.') })
 
 export const memberResponseSchema = z.object({
   userId: userIdSchema,
@@ -23,6 +23,9 @@ export const memberResponseSchema = z.object({
   // True for the signed-in person.
   you: z.boolean()
 })
+
+/** What adding a member or changing a role answers. */
+export const memberRoleResponseSchema = memberResponseSchema.pick({ userId: true, role: true })
 
 export const memberListResponseSchema = z.object({ items: z.array(memberResponseSchema) })
 

@@ -5,7 +5,7 @@ import { deleteSection, SectionDestinationError, SectionProtectedError } from '#
 import { apiError } from '#server/utils/api-error'
 import { requireUser } from '#server/utils/require-user'
 import { projectResponseSchema } from '#shared/contracts/project'
-import { closeSectionInputSchema, sectionListResponseSchema, sectionResponseSchema } from '#shared/contracts/section'
+import { closeSectionInputSchema, sectionDeleteResponseSchema, sectionResponseSchema } from '#shared/contracts/section'
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
@@ -37,5 +37,5 @@ export default defineEventHandler(async (event) => {
     throw apiError(404, 'Section not found')
   }
 
-  return { ...sectionListResponseSchema.parse({ items: deleted.items }), movedCards: deleted.movedCards }
+  return sectionDeleteResponseSchema.parse(deleted)
 })
