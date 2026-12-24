@@ -12,7 +12,7 @@ export const PROJECT_TIMELINE_MAX_LIMIT = 100
 
 export const projectTimelineQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(PROJECT_TIMELINE_MAX_LIMIT).default(PROJECT_TIMELINE_DEFAULT_LIMIT),
-  before: z.string().min(1).max(200).optional()
+  before: z.string().min(1).max(200).optional().describe('The `nextCursor` of the page before.')
 })
 
 const projectCreatedEventSchema = cardTimelineEventSchema.options[0].extend({

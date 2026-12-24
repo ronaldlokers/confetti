@@ -24,6 +24,9 @@ export const sectionListResponseSchema = z.object({
   mode: z.enum(PROJECT_MODES).optional()
 })
 
+/** Answer of DELETE /sections/:key: the sections that are left, and how many cards moved. */
+export const sectionDeleteResponseSchema = sectionListResponseSchema.extend({ movedCards: z.int().nonnegative() })
+
 export type SectionResponse = z.output<typeof sectionResponseSchema>
 export type SectionListResponse = z.output<typeof sectionListResponseSchema>
 
@@ -50,7 +53,9 @@ export const moveSectionInputSchema = z.object({ beforeKey: sectionResponseSchem
 export type MoveSectionInput = z.output<typeof moveSectionInputSchema>
 
 /** Destination for cards leaving a deleted section or a completed sprint. */
-export const closeSectionInputSchema = z.object({ destinationKey: sectionResponseSchema.shape.key.optional() })
+export const closeSectionInputSchema = z.object({
+  destinationKey: sectionResponseSchema.shape.key.optional().describe('The section the cards go to; required when there are cards to move.')
+})
 
 export type CloseSectionInput = z.output<typeof closeSectionInputSchema>
 

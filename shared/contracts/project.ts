@@ -7,7 +7,7 @@ const projectPrefixSchema = z.string().regex(PROJECT_PREFIX_REGEX)
 
 export const createProjectSchema = z.strictObject({
   name: projectNameSchema,
-  prefix: z.string().trim().toUpperCase().pipe(projectPrefixSchema)
+  prefix: z.string().trim().toUpperCase().pipe(projectPrefixSchema).describe('2 to 4 letters and digits, starting with a letter; made upper case.')
 })
 
 /** Body of PATCH /projects/:id. The prefix is not accepted: it is part of every card key. */
@@ -52,6 +52,17 @@ export const boardSectionInputSchema = z.object({ sectionKey: z.string().min(1).
 export const projectModeInputSchema = z.object({ mode: z.enum(PROJECT_MODES) })
 
 export const projectListResponseSchema = z.array(projectSummaryResponseSchema)
+
+/** Query of GET /projects. Anything but `true` lists the active projects. */
+export const projectListQuerySchema = z.object({
+  archived: z.enum(['true', 'false']).optional().catch(undefined).describe('`true` for the archived projects instead.')
+})
+
+/** Answer of GET /projects/:id/estimates, by section key; a section without issues is left out. */
+export const projectEstimatesResponseSchema = z.record(z.string(), z.object({
+  points: z.number().nonnegative(),
+  unestimated: count.describe('How many issues have no estimate.')
+}))
 
 export type ProjectModeInput = z.output<typeof projectModeInputSchema>
 export type BoardSectionInput = z.output<typeof boardSectionInputSchema>

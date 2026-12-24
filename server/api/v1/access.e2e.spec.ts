@@ -211,7 +211,11 @@ describe('access by role', { timeout: 120_000 }, () => {
         if (rule.token) {
           await check(actors[4]!, 'session', 'allowed', true)
           await check(actors[4]!, 'token', 'allowed', true)
-        } else await check(actors[4]!, 'token', 403)
+        } else {
+          await check(actors[4]!, 'token', 403)
+          // For the document's sake; the live stream does not end.
+          if (request.method === 'GET' && file !== 'v1/live.get.ts') await check(actors[4]!, 'session', 'allowed', true)
+        }
       } else {
         await check(anonymous, 'none', 401)
         // What is refused goes first: an allowed call may change what the next one finds.

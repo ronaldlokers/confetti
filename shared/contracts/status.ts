@@ -30,7 +30,7 @@ export const statusUpdateInputSchema = z.strictObject({
 }).refine(value => value.name !== undefined || value.category !== undefined, 'Nothing to change')
 
 /** Query of DELETE /statuses/:statusId; required when cards hold the status. */
-export const statusDeleteQuerySchema = z.object({ moveTo: z.uuid().optional() })
+export const statusDeleteQuerySchema = z.object({ moveTo: z.uuid().optional().describe('The status the cards go to; required when cards hold the deleted one.') })
 
 /** Body of PUT /statuses/order: every status id of the project, in the new board order. */
 export const statusOrderInputSchema = z.strictObject({ ids: z.array(z.uuid()).min(1) })

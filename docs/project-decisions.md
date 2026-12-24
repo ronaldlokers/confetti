@@ -61,7 +61,7 @@ Members shipped in v1.5.0. The rules below describe what was built.
 
 - Groups and scoped permissions.
 - Multiple boards, saved board filters, board templates and configurable statuses.
-- MCP, complete OpenAPI coverage and persistent idempotency infrastructure.
+- MCP and persistent idempotency infrastructure.
 - Cross-project transfers, historical key aliases, structured card relationships.
 - Administrator bootstrap, administrative MFA and recovery codes.
 - Releases, analytics, public extensions and embedded AI.

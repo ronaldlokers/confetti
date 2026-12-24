@@ -30,6 +30,9 @@ export const agentResponseSchema = z.object({
   tokenExpiresAt: z.iso.datetime().nullable()
 })
 
+/** What changing an agent's role answers. */
+export const agentRoleResponseSchema = agentResponseSchema.pick({ userId: true, role: true })
+
 export const agentListResponseSchema = z.object({ items: z.array(agentResponseSchema) })
 
 /** The secret is shown once, when the agent is added or its token regenerated. */

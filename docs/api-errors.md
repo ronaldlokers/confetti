@@ -22,6 +22,7 @@ A request with an empty card title returns HTTP 400.
 | 404 | `not_found` | The resource is missing or the person has no role in its project |
 | 409 | `conflict` | A name or prefix is taken, the backlog changed before a move, a resource is archived, a link repeats or creates a blocking cycle, or a blocker prevents a status change |
 | 422 | `validation` | The input breaks a business rule, such as archiving a task independently or assigning an issue to an archived epic |
+| 429 | `rate_limited` | Too many requests, such as searches for people to add |
 | 5xx | `internal_error` | Unexpected failure with internal details withheld |
 
 An explicit bearer credential takes precedence over session cookies. Listing projects returns only readable projects. Creating projects and managing tokens, members, invite links and agents require a browser session. A token never does more than the role of the person or agent it belongs to: a read or write outside its scope, or one the role does not allow, returns 403. A project the person or agent is not a member of returns 404 for both clients. Removing or lowering the last Owner of a project returns 409.

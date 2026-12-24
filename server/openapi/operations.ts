@@ -1,16 +1,46 @@
 import { z } from 'zod'
 
+import {
+  agentCreatedResponseSchema, agentCreateInputSchema, agentListResponseSchema, agentResponseSchema, agentRoleResponseSchema,
+  agentTokenInputSchema, agentTokenResponseSchema, agentUpdateInputSchema
+} from '#shared/contracts/agent'
 import { apiErrorSchema } from '#shared/contracts/api-error'
 import {
-  boardCardsQuerySchema, cardDetailResponseSchema, cardLinkChangeResponseSchema, cardLinkListResponseSchema, cardLinkSchema,
+  assignableListResponseSchema, boardCardsQuerySchema, cardDetailResponseSchema, cardLinkChangeResponseSchema, cardLinkListResponseSchema, cardLinkSchema,
   cardListQuerySchema, cardListResponseSchema, cardReferenceListResponseSchema, cardReferenceResponseSchema, cardReferencesQuerySchema,
   cardResponseSchema, cardSearchQuerySchema, cardSummaryResponseSchema, createCardSchema, createEpicSchema, createLinkSchema,
-  createTaskSchema, epicListQuerySchema, epicListResponseSchema, epicSummaryResponseSchema, moveBacklogCardsResponseSchema,
+  createTaskSchema, epicListQuerySchema, epicListResponseSchema, epicSummaryResponseSchema, mentionableListResponseSchema, moveBacklogCardsResponseSchema,
   moveBacklogCardsSchema, moveCardSchema, moveTaskSchema, updateCardEpicSchema, updateCardSchema
 } from '#shared/contracts/card'
 import { cardTimelineEventSchema, cardTimelineResponseSchema } from '#shared/contracts/card-timeline'
 import { commentListResponseSchema, commentResponseSchema, createCommentSchema } from '#shared/contracts/comment'
+import {
+  customFieldCreateInputSchema, customFieldListQuerySchema, customFieldListResponseSchema, customFieldOrderInputSchema,
+  customFieldResponseSchema, customFieldUpdateInputSchema
+} from '#shared/contracts/custom-field'
+import { inviteCreateInputSchema, inviteJoinResponseSchema, inviteListResponseSchema, invitePreviewSchema, inviteResponseSchema } from '#shared/contracts/invite'
 import { labelCreateInputSchema, labelListQuerySchema, labelListResponseSchema, labelResponseSchema, labelUpdateInputSchema } from '#shared/contracts/label'
+import {
+  memberAddInputSchema, memberListResponseSchema, memberResponseSchema, memberRoleResponseSchema, memberUpdateInputSchema,
+  personListResponseSchema, personSearchQuerySchema
+} from '#shared/contracts/member'
+import { notificationListSchema, notificationQuerySchema, notificationSchema } from '#shared/contracts/notification'
+import { pastSprintsResponseSchema } from '#shared/contracts/past-sprints'
+import {
+  boardSectionInputSchema, createProjectSchema, projectDetailResponseSchema, projectEstimatesResponseSchema, projectListQuerySchema,
+  projectListResponseSchema, projectModeInputSchema, projectResponseSchema, projectSummaryResponseSchema, updateProjectSchema
+} from '#shared/contracts/project'
+import { projectOverviewQuerySchema, projectOverviewResponseSchema } from '#shared/contracts/project-overview'
+import { projectTimelineEventSchema, projectTimelineQuerySchema, projectTimelineResponseSchema } from '#shared/contracts/project-timeline'
+import {
+  closeSectionInputSchema, moveSectionInputSchema, sectionCreateInputSchema, sectionDeleteResponseSchema, sectionListResponseSchema,
+  sectionNameInputSchema, sectionResponseSchema, sectionTypeInputSchema, startSprintInputSchema
+} from '#shared/contracts/section'
+import {
+  projectStatusListResponseSchema, projectStatusResponseSchema, statusCreateInputSchema, statusDeleteQuerySchema, statusOrderInputSchema,
+  statusUpdateInputSchema
+} from '#shared/contracts/status'
+import { issueTokenSchema, tokenCreatedResponseSchema, tokenListResponseSchema } from '#shared/contracts/token'
 
 /** The contracts under components/schemas, by name. A response and a request never share a name. */
 export const responseSchemas = {
@@ -32,6 +62,43 @@ export const responseSchemas = {
   CardLinkChange: cardLinkChangeResponseSchema,
   Label: labelResponseSchema,
   LabelList: labelListResponseSchema,
+  Project: projectResponseSchema,
+  ProjectDetail: projectDetailResponseSchema,
+  ProjectSummary: projectSummaryResponseSchema,
+  ProjectList: projectListResponseSchema,
+  ProjectOverview: projectOverviewResponseSchema,
+  ProjectEstimates: projectEstimatesResponseSchema,
+  ProjectEvent: projectTimelineEventSchema,
+  ProjectEventPage: projectTimelineResponseSchema,
+  PastSprints: pastSprintsResponseSchema,
+  AssignableList: assignableListResponseSchema,
+  MentionableList: mentionableListResponseSchema,
+  Section: sectionResponseSchema,
+  SectionList: sectionListResponseSchema,
+  DeletedSection: sectionDeleteResponseSchema,
+  Status: projectStatusResponseSchema,
+  StatusList: projectStatusListResponseSchema,
+  CustomField: customFieldResponseSchema,
+  CustomFieldList: customFieldListResponseSchema,
+  Member: memberResponseSchema,
+  MemberList: memberListResponseSchema,
+  MemberRole: memberRoleResponseSchema,
+  PersonList: personListResponseSchema,
+  Invite: inviteResponseSchema,
+  InviteList: inviteListResponseSchema,
+  InvitePreview: invitePreviewSchema,
+  JoinedProject: inviteJoinResponseSchema,
+  Agent: agentResponseSchema,
+  AgentList: agentListResponseSchema,
+  AgentRole: agentRoleResponseSchema,
+  AgentToken: agentTokenResponseSchema,
+  CreatedAgent: agentCreatedResponseSchema,
+  Notification: notificationSchema,
+  NotificationList: notificationListSchema,
+  TokenList: tokenListResponseSchema,
+  CreatedToken: tokenCreatedResponseSchema,
+  LiveEvents: z.string(),
+  Health: z.object({ status: z.enum(['ok', 'unavailable']) }),
   OpenApiDocument: z.looseObject({ openapi: z.string() }),
   Error: apiErrorSchema
 }
@@ -48,12 +115,35 @@ export const requestSchemas = {
   CreateLink: createLinkSchema,
   CreateEpic: createEpicSchema,
   CreateLabel: labelCreateInputSchema,
-  UpdateLabel: labelUpdateInputSchema
+  UpdateLabel: labelUpdateInputSchema,
+  CreateProject: createProjectSchema,
+  UpdateProject: updateProjectSchema,
+  SetBoardSection: boardSectionInputSchema,
+  SetProjectMode: projectModeInputSchema,
+  CreateSection: sectionCreateInputSchema,
+  RenameSection: sectionNameInputSchema,
+  MoveSection: moveSectionInputSchema,
+  SetSectionType: sectionTypeInputSchema,
+  StartSprint: startSprintInputSchema,
+  CompleteSprint: closeSectionInputSchema,
+  CreateStatus: statusCreateInputSchema,
+  UpdateStatus: statusUpdateInputSchema,
+  OrderStatuses: statusOrderInputSchema,
+  CreateCustomField: customFieldCreateInputSchema,
+  UpdateCustomField: customFieldUpdateInputSchema,
+  OrderCustomFields: customFieldOrderInputSchema,
+  AddMember: memberAddInputSchema,
+  UpdateMember: memberUpdateInputSchema,
+  CreateInvite: inviteCreateInputSchema,
+  CreateAgent: agentCreateInputSchema,
+  UpdateAgent: agentUpdateInputSchema,
+  RegenerateAgentToken: agentTokenInputSchema,
+  CreateToken: issueTokenSchema
 }
 
 export interface Operation {
   id: string
-  tag: 'Cards' | 'Tasks' | 'Comments' | 'Links' | 'Labels' | 'Epics' | 'API'
+  tag: 'Projects' | 'Cards' | 'Tasks' | 'Comments' | 'Links' | 'Labels' | 'Epics' | 'Sections' | 'Statuses' | 'Custom fields' | 'Members' | 'Invites' | 'Agents' | 'Notifications' | 'Tokens' | 'API'
   summary: string
   description?: string
   query?: z.ZodObject
@@ -63,13 +153,34 @@ export interface Operation {
   /** Set when a success is not 200. */
   status?: 201
   /** Error statuses besides those that follow from the method, query and body (see document.ts). */
-  errors?: (400 | 422)[]
-  /** Not about one project: no 403 or 404. `public` needs no credentials either. */
+  errors?: (400 | 404 | 409 | 422 | 429)[]
+  /** Not about one project, so no 403 or 404 by itself. `public` needs no credentials either. */
   access?: 'public' | 'account'
+  /** Only for a signed-in browser: an API token gets a 403. */
+  session?: true
+  /** Of the response, when it is not JSON. */
+  contentType?: 'text/event-stream'
+  /** The body of a 5xx, when it is not an Error. */
+  failure?: keyof typeof responseSchemas
 }
 
 /** What the OpenAPI document says about each handler, keyed by its file under server/api like test/access-rules.ts. */
 export const operations: Record<string, Operation> = {
+  'v1/projects/index.get.ts': { id: 'listProjects', tag: 'Projects', summary: 'List your projects', description: 'With a token, only the projects it may read.', query: projectListQuerySchema, response: 'ProjectList', access: 'account' },
+  'v1/projects/index.post.ts': { id: 'createProject', tag: 'Projects', summary: 'Create a project', description: 'You become its Owner. Returns 409 for a prefix that is taken.', body: 'CreateProject', response: 'Project', status: 201, errors: [409], access: 'account', session: true },
+  'v1/projects/[id].get.ts': { id: 'getProject', tag: 'Projects', summary: 'Read a project', response: 'ProjectDetail' },
+  'v1/projects/[id].patch.ts': { id: 'updateProject', tag: 'Projects', summary: 'Rename a project', description: 'The prefix never changes: it is part of every card key.', body: 'UpdateProject', response: 'ProjectDetail' },
+  'v1/projects/[id]/archive.post.ts': { id: 'archiveProject', tag: 'Projects', summary: 'Archive a project', description: 'An archived project is read-only. Returns 409 while a sprint is running.', response: 'ProjectDetail' },
+  'v1/projects/[id]/restore.post.ts': { id: 'restoreProject', tag: 'Projects', summary: 'Restore an archived project', response: 'ProjectDetail' },
+  'v1/projects/[id]/board.patch.ts': { id: 'setBoardSection', tag: 'Projects', summary: 'Choose the section that feeds the board', description: 'Only for a kanban project: with sprints the active sprint feeds the board.', body: 'SetBoardSection', response: 'SectionList', errors: [422] },
+  'v1/projects/[id]/mode.patch.ts': { id: 'setProjectMode', tag: 'Projects', summary: 'Switch between kanban and sprints', description: 'A project with an active sprint cannot go back to kanban.', body: 'SetProjectMode', response: 'SectionList', errors: [422] },
+  'v1/projects/[id]/overview.get.ts': { id: 'getProjectOverview', tag: 'Projects', summary: 'Read the throughput and recent work of a project', query: projectOverviewQuerySchema, response: 'ProjectOverview' },
+  'v1/projects/[id]/estimates.get.ts': { id: 'getProjectEstimates', tag: 'Projects', summary: 'Add up the estimates per backlog section', description: 'By section key, archived issues left out.', response: 'ProjectEstimates' },
+  'v1/projects/[id]/past-sprints.get.ts': { id: 'listPastSprints', tag: 'Projects', summary: 'List the completed sprints with their cards', response: 'PastSprints' },
+  'v1/projects/[id]/timeline.get.ts': { id: 'listProjectEvents', tag: 'Projects', summary: 'Read the history of a project', description: 'Newest first, in pages.', query: projectTimelineQuerySchema, response: 'ProjectEventPage' },
+  'v1/projects/[id]/assignees.get.ts': { id: 'listAssignees', tag: 'Projects', summary: 'List who can be assigned to cards', response: 'AssignableList' },
+  'v1/projects/[id]/mentionable.get.ts': { id: 'listMentionable', tag: 'Projects', summary: 'List who can be mentioned', response: 'MentionableList' },
+
   'v1/projects/[id]/cards/index.get.ts': { id: 'listBacklogCards', tag: 'Cards', summary: 'List the backlog', description: 'The issues of every open backlog section, in order.', query: cardListQuerySchema, response: 'CardList' },
   'v1/projects/[id]/cards/index.post.ts': { id: 'createCard', tag: 'Cards', summary: 'Create an issue', body: 'CreateCard', response: 'Card', status: 201, errors: [422] },
   'v1/projects/[id]/board/cards/index.get.ts': { id: 'listBoardCards', tag: 'Cards', summary: 'List the cards on the board', description: 'In a project with sprints, the cards of the active sprint.', query: boardCardsQuerySchema, response: 'CardList' },
@@ -110,5 +221,54 @@ export const operations: Record<string, Operation> = {
   'v1/projects/[id]/epics/index.get.ts': { id: 'listEpics', tag: 'Epics', summary: 'List the epics of a project', query: epicListQuerySchema, response: 'EpicList' },
   'v1/projects/[id]/epics/index.post.ts': { id: 'createEpic', tag: 'Epics', summary: 'Create an epic', body: 'CreateEpic', response: 'Card', status: 201 },
 
-  'v1/openapi.json.get.ts': { id: 'getOpenApiDocument', tag: 'API', summary: 'Read this document', response: 'OpenApiDocument', access: 'public' }
+  'v1/projects/[id]/sections.get.ts': { id: 'listSections', tag: 'Sections', summary: 'List the backlog sections and sprints', response: 'SectionList' },
+  'v1/projects/[id]/sections.post.ts': { id: 'createSection', tag: 'Sections', summary: 'Add a section or a planned sprint', body: 'CreateSection', response: 'Section', status: 201, errors: [422] },
+  'v1/projects/[id]/sections/[key].patch.ts': { id: 'renameSection', tag: 'Sections', summary: 'Rename a section', body: 'RenameSection', response: 'Section' },
+  'v1/projects/[id]/sections/[key].delete.ts': { id: 'deleteSection', tag: 'Sections', summary: 'Delete a section', description: 'Its cards move to another section. Inbox and the section that feeds the board cannot be deleted.', query: closeSectionInputSchema, response: 'DeletedSection', errors: [422] },
+  'v1/projects/[id]/sections/[key]/position.patch.ts': { id: 'moveSection', tag: 'Sections', summary: 'Reorder a section', description: 'Puts the section above another one, or last when `beforeKey` is null.', body: 'MoveSection', response: 'SectionList', errors: [422] },
+  'v1/projects/[id]/sections/[key]/type.patch.ts': { id: 'setSectionType', tag: 'Sections', summary: 'Make a section a list or a planned sprint', body: 'SetSectionType', response: 'Section', errors: [422] },
+  'v1/projects/[id]/sections/[key]/start.post.ts': { id: 'startSprint', tag: 'Sections', summary: 'Start a planned sprint', description: 'One sprint runs at a time.', body: 'StartSprint', response: 'SectionList', errors: [422] },
+  'v1/projects/[id]/sections/[key]/complete.post.ts': { id: 'completeSprint', tag: 'Sections', summary: 'Complete the active sprint', description: 'Its unfinished cards move to another section.', body: 'CompleteSprint', response: 'SectionList', errors: [422] },
+
+  'v1/projects/[id]/statuses.get.ts': { id: 'listStatuses', tag: 'Statuses', summary: 'List the statuses of a project, in board order', response: 'StatusList' },
+  'v1/projects/[id]/statuses.post.ts': { id: 'createStatus', tag: 'Statuses', summary: 'Add a status, last on the board', description: 'Returns 409 for a name that is taken.', body: 'CreateStatus', response: 'Status', status: 201 },
+  'v1/projects/[id]/statuses/[statusId].patch.ts': { id: 'updateStatus', tag: 'Statuses', summary: 'Rename a status or change its category', description: 'Returns 409 for a name that is taken.', body: 'UpdateStatus', response: 'Status', errors: [422] },
+  'v1/projects/[id]/statuses/[statusId].delete.ts': { id: 'deleteStatus', tag: 'Statuses', summary: 'Delete a status', description: 'Returns the statuses that are left. A project keeps at least one to do and one done status.', query: statusDeleteQuerySchema, response: 'StatusList', errors: [422] },
+  'v1/projects/[id]/statuses/order.put.ts': { id: 'orderStatuses', tag: 'Statuses', summary: 'Reorder the statuses', description: '`ids` lists every status of the project once.', body: 'OrderStatuses', response: 'StatusList', errors: [422] },
+
+  'v1/projects/[id]/custom-fields/index.get.ts': { id: 'listCustomFields', tag: 'Custom fields', summary: 'List the custom fields of a project', query: customFieldListQuerySchema, response: 'CustomFieldList' },
+  'v1/projects/[id]/custom-fields/index.post.ts': { id: 'createCustomField', tag: 'Custom fields', summary: 'Add a custom field', description: 'The type never changes afterwards. Returns 409 for a name that is taken.', body: 'CreateCustomField', response: 'CustomField', status: 201 },
+  'v1/projects/[id]/custom-fields/[fieldId].patch.ts': { id: 'updateCustomField', tag: 'Custom fields', summary: 'Change, archive or restore a custom field', description: '`options` replaces the whole list: an option left out is deleted. Returns 409 for a name that is taken.', body: 'UpdateCustomField', response: 'CustomField' },
+  'v1/projects/[id]/custom-fields/order.put.ts': { id: 'orderCustomFields', tag: 'Custom fields', summary: 'Reorder the custom fields', description: '`ids` lists every active field of the project once.', body: 'OrderCustomFields', response: 'CustomFieldList', errors: [422] },
+
+  'v1/projects/[id]/members/index.get.ts': { id: 'listMembers', tag: 'Members', summary: 'List the members of a project', description: 'Email addresses are null unless you are an Owner.', response: 'MemberList' },
+  'v1/projects/[id]/members/index.post.ts': { id: 'addMember', tag: 'Members', summary: 'Add someone who has an account', description: 'Returns 409 for someone who is a member already.', body: 'AddMember', response: 'MemberRole', status: 201, session: true },
+  'v1/projects/[id]/members/[userId].patch.ts': { id: 'updateMember', tag: 'Members', summary: 'Change the role of a member', description: 'Returns 409 for the last Owner.', body: 'UpdateMember', response: 'MemberRole', session: true },
+  'v1/projects/[id]/members/[userId].delete.ts': { id: 'removeMember', tag: 'Members', summary: 'Remove a member, or leave the project', description: 'Owners remove anyone, everyone can remove themselves. Returns 409 for the last Owner.', session: true },
+  'v1/projects/[id]/people.get.ts': { id: 'searchPeople', tag: 'Members', summary: 'Find people to add', description: 'People who share another project with you, or the one person with exactly that email address.', query: personSearchQuerySchema, response: 'PersonList', errors: [429], session: true },
+
+  'v1/projects/[id]/invites/index.get.ts': { id: 'listInvites', tag: 'Invites', summary: 'List the invite links of a project', description: 'The working links, and those that stopped in the last 30 days.', response: 'InviteList', session: true },
+  'v1/projects/[id]/invites/index.post.ts': { id: 'createInvite', tag: 'Invites', summary: 'Create an invite link', body: 'CreateInvite', response: 'Invite', status: 201, session: true },
+  'v1/projects/[id]/invites/[inviteId].delete.ts': { id: 'revokeInvite', tag: 'Invites', summary: 'Revoke an invite link', session: true },
+  'v1/invites/[secret]/index.get.ts': { id: 'previewInvite', tag: 'Invites', summary: 'See what an invite link is for', description: 'Only a working link names the project. It also sets a cookie that lets a new person register while registration is closed.', response: 'InvitePreview', errors: [404], access: 'public' },
+  'v1/invites/[secret]/join.post.ts': { id: 'joinProject', tag: 'Invites', summary: 'Join a project through an invite link', description: 'Returns 404 for a link that does not work. `joined` is false for someone who was a member already.', response: 'JoinedProject', errors: [404], access: 'account', session: true },
+
+  'v1/projects/[id]/agents/index.get.ts': { id: 'listAgents', tag: 'Agents', summary: 'List the agents of a project', response: 'AgentList', session: true },
+  'v1/projects/[id]/agents/index.post.ts': { id: 'createAgent', tag: 'Agents', summary: 'Add an agent', description: 'The answer holds the secret of its token, which is not shown again.', body: 'CreateAgent', response: 'CreatedAgent', status: 201, session: true },
+  'v1/projects/[id]/agents/[agentId].patch.ts': { id: 'updateAgent', tag: 'Agents', summary: 'Change the role of an agent', body: 'UpdateAgent', response: 'AgentRole', session: true },
+  'v1/projects/[id]/agents/[agentId].delete.ts': { id: 'removeAgent', tag: 'Agents', summary: 'Remove an agent and revoke its token', session: true },
+  'v1/projects/[id]/agents/[agentId]/token.post.ts': { id: 'regenerateAgentToken', tag: 'Agents', summary: 'Give an agent a new token', description: 'The old token stops working at once. The new secret is not shown again.', body: 'RegenerateAgentToken', response: 'AgentToken', session: true },
+
+  'v1/notifications/index.get.ts': { id: 'listNotifications', tag: 'Notifications', summary: 'List your notifications', description: 'Newest first, in pages.', query: notificationQuerySchema, response: 'NotificationList', access: 'account', session: true },
+  'v1/notifications/read.post.ts': { id: 'readAllNotifications', tag: 'Notifications', summary: 'Mark all notifications as read', access: 'account', session: true },
+  'v1/notifications/[id]/read.put.ts': { id: 'readNotification', tag: 'Notifications', summary: 'Mark a notification as read', errors: [404], access: 'account', session: true },
+  'v1/notifications/[id]/read.delete.ts': { id: 'unreadNotification', tag: 'Notifications', summary: 'Mark a notification as unread', errors: [404], access: 'account', session: true },
+
+  'v1/tokens/index.get.ts': { id: 'listTokens', tag: 'Tokens', summary: 'List your personal access tokens', description: 'Expired and revoked ones included, without their secrets.', response: 'TokenList', access: 'account', session: true },
+  'v1/tokens/index.post.ts': { id: 'createToken', tag: 'Tokens', summary: 'Create a personal access token', description: 'The secret is not shown again. Returns 404 when you are not a member of one of the projects.', body: 'CreateToken', response: 'CreatedToken', status: 201, errors: [404], access: 'account', session: true },
+  'v1/tokens/[id].delete.ts': { id: 'revokeToken', tag: 'Tokens', summary: 'Revoke a personal access token', errors: [404], access: 'account', session: true },
+
+  'v1/openapi.json.get.ts': { id: 'getOpenApiDocument', tag: 'API', summary: 'Read this document', response: 'OpenApiDocument', access: 'public' },
+  'v1/live.get.ts': { id: 'streamLiveUpdates', tag: 'API', summary: 'Listen for changes', description: 'Server-sent events that say something changed, not what: `project` has a project id as its data, `user` is about your own account and has none. `ready` opens the stream; a second one means you may have missed changes. The stream ends after an hour, and an `EventSource` reconnects by itself.', response: 'LiveEvents', access: 'account', session: true, contentType: 'text/event-stream' },
+  'health.get.ts': { id: 'getHealth', tag: 'API', summary: 'Check that the app and its database work', description: 'For container health checks and probes. Answers 503 with the status `unavailable` when the database cannot be reached.', response: 'Health', access: 'public', failure: 'Health' }
 }
