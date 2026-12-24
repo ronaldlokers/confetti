@@ -1212,6 +1212,26 @@
       "unassigned": "unassigned {people}",
       "themselves": "themselves"
     },
+    "watch": {
+      "watch": "Watch",
+      "watching": "Watching",
+      "saveError": "We couldn't change whether you watch this card. Try again.",
+      "heading": "Watchers · {count}",
+      "reason": {
+        "author": "Author",
+        "assignee": "Assignee",
+        "commented": "Commented",
+        "watching": "Watching"
+      },
+      "hint": {
+        "none": "Watch to get notified about new comments, status changes and assignments on this card.",
+        "watching": "You get notified about new comments, status changes and assignments on this card.",
+        "author": "You’re watching because you created this card. Click Watching to stop getting notified.",
+        "assignee": "You’re watching because you’re assigned. Click Watching to stop getting notified.",
+        "commented": "You’re watching because you commented. Click Watching to stop getting notified."
+      },
+      "automatic": "The author, assignees and anyone who comments watch automatically."
+    },
     "assignees": {
       "title": "Assignees",
       "none": "Unassigned",

@@ -38,6 +38,9 @@ export const cardAssigneeSchema = z.object({
   agent: z.boolean()
 })
 
+/** Someone who watches a card, and why. The reasons are in the order they apply; `watching` is the person's own choice. */
+export const cardWatcherSchema = cardAssigneeSchema.extend({ reason: z.enum(['author', 'assignee', 'commented', 'watching']) })
+
 /** Who can be assigned in a project: its Owners and Members, agents included. */
 export const assignablePersonSchema = cardAssigneeSchema.extend({ role: z.enum(['owner', 'member']) })
 
@@ -186,6 +189,7 @@ export const cardDetailResponseSchema = cardResponseSchema.extend({
   issues: z.array(cardSummaryResponseSchema).default([]),
   labels: z.array(cardLabelSchema).default([]),
   assignees: z.array(cardAssigneeSchema).default([]),
+  watchers: z.array(cardWatcherSchema).default([]),
   // Issues only: the fields that hold a value.
   customFields: z.array(cardCustomFieldValueResponseSchema).optional()
 })

@@ -3,6 +3,7 @@ import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 import { listCardCustomFields } from './card-custom-fields'
 import { listCardAssignees } from './card-assignees'
 import { blockersFor } from './card-links'
+import { listCardWatchers } from './card-watchers'
 import type { Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
@@ -92,6 +93,8 @@ export async function getCard(
 
   const assignees = await listCardAssignees(database, [result.id, ...tasks.map(task => task.id), ...issues.map(issue => issue.id)])
 
+  const watchers = await listCardWatchers(database, result.projectId, result.id)
+
   const customFields = result.type === 'issue' ? await listCardCustomFields(database, result.id, result.projectId) : undefined
 
   // Done now, and the latest status change (not updated_at, which any edit moves) was the move to done.
@@ -138,6 +141,7 @@ export async function getCard(
     archivedBy: archiver ? { name: archiver.name } : null,
     parentCardKey: parent ? keyFor(parent.number) : null,
     assignees: assignees.get(result.id) ?? [],
+    watchers,
     tasks: tasks.map(task => ({ ...task, key: keyFor(task.number), assignees: assignees.get(task.id) ?? [] })),
     epic: epic ? { key: keyFor(epic.number), title: epic.title } : null,
     issues: issues.map(issue => ({ ...issue, key: keyFor(issue.number), assignees: assignees.get(issue.id) ?? [] })),

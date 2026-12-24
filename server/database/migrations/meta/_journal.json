@@ -281,6 +281,13 @@
       "when": 1798026263413,
       "tag": "0039_magenta_bloodscream",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798069265845,
+      "tag": "0040_certain_odin",
+      "breakpoints": true
     }
   ]
 }
