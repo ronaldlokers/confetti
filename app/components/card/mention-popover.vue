@@ -53,6 +53,11 @@ function choose(index = active.value) {
   close()
 }
 
+/** The editor takes focus back a frame after a toolbar click. On a slow device the picker is open by then, and must stay. */
+function keepOpenInEditor(event: CustomEvent<{ originalEvent: FocusEvent }>) {
+  if (props.editor?.view.dom.contains(event.detail.originalEvent.target as Node)) event.preventDefault()
+}
+
 /** ↑↓ move, ↵ picks, Esc closes. True when the key was handled. */
 function keydown(event: KeyboardEvent) {
   const count = options.value.length
@@ -123,7 +128,8 @@ defineExpose({ open, listboxId, activeId, openFromToolbar, close })
       align: 'start',
       sideOffset: 6,
       onOpenAutoFocus: (event: Event) => event.preventDefault(),
-      onCloseAutoFocus: (event: Event) => event.preventDefault()
+      onCloseAutoFocus: (event: Event) => event.preventDefault(),
+      onFocusOutside: keepOpenInEditor
     }"
     :ui="{ content: 'w-[360px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl p-0' }"
     @update:open="value => !value && close()"
