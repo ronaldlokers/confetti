@@ -1,15 +1,8 @@
 import { readFileSync } from 'node:fs'
-import { env } from 'node:process'
 
 import { sql } from 'drizzle-orm'
-import { afterAll, expect, test } from 'vitest'
-
-import { createDatabase } from '#server/database'
-
-const databaseUrl = env.CONFETTI_DATABASE_URL
-if (!databaseUrl) throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
-const database = createDatabase(databaseUrl)
-afterAll(() => database.$client.end())
+import { expect, test } from 'vitest'
+import { database } from '~~/test/helpers/database'
 
 test('removes task_rank without changing existing subtask order or unrelated ranks', async () => {
   await database.transaction(async (transaction) => {

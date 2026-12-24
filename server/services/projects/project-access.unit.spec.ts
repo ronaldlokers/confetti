@@ -1,13 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
-import { TransactionRollbackError } from 'drizzle-orm/errors'
-import { afterAll, expect, test } from 'vitest'
+import { expect, test } from 'vitest'
 
-import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { projectMember } from '#server/database/schema/project-member'
 import { PROJECT_MEMBER_ROLES, roleAllows } from '#shared/constants/project'
+import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 import { changeLink, listLinks } from '../cards/card-links'
 import { deleteComment } from '../cards/change-comment'
@@ -26,31 +24,8 @@ import { ProjectForbiddenError, requireProjectRole } from './project-access'
 import { addSection, listSections, setProjectMode } from './sections'
 import { renameProject } from './update-project'
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-if (!databaseUrl) throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
-
-const database = createDatabase(databaseUrl)
-type Tx = Parameters<Parameters<Database['transaction']>[0]>[0]
-
-afterAll(async () => {
-  await database.$client.end()
-})
-
-async function inRollbackTransaction(assertions: (transaction: Tx) => Promise<void>) {
-  try {
-    await database.transaction(async (transaction) => {
-      await assertions(transaction)
-      transaction.rollback()
-    })
-  } catch (error) {
-    if (error instanceof TransactionRollbackError) return
-    throw error
-  }
-  throw new Error('Test transaction was not rolled back')
-}
-
 /** One project with an Owner, a Member and a Viewer, and a person who is not in it. */
-async function seed(transaction: Tx) {
+async function seed(transaction: DatabaseTransaction) {
   const ids = { owner: randomUUID(), member: randomUUID(), viewer: randomUUID(), outsider: randomUUID() }
   await transaction.insert(user).values(Object.entries(ids).map(([name, id]) => ({ id, name, email: `${id}@example.com` })))
   const created = await createProject(transaction, ids.owner, { name: 'Roles', prefix: uniquePrefix() })

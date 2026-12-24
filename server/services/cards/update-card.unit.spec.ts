@@ -1,28 +1,19 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
 import { eq } from 'drizzle-orm'
-import { TransactionRollbackError } from 'drizzle-orm/errors'
-import { afterAll, expect, test } from 'vitest'
+import { expect, test } from 'vitest'
 
-import { createDatabase } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { InvalidEstimateError, InvalidIssueKindError, InvalidPriorityError, updateCard } from './update-card'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { inRollbackTransaction } from '~~/test/helpers/database'
 import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') {
-  throw new Error('Card update tests require the isolated confetti_test database')
-}
-const database = createDatabase(databaseUrl)
-afterAll(() => database.$client.end())
-
 test('records persisted before and after values only for fields that change', async () => {
-  await expect(database.transaction(async (tx) => {
+  await inRollbackTransaction(async (tx) => {
     const actorId = randomUUID()
     await tx.insert(user).values({ id: actorId, name: 'Owner', email: `${actorId}@example.com` })
     const [ownedProject] = await tx.insert(project).values({ ownerId: actorId, name: 'Confetti', prefix: 'AU' }).returning()
@@ -55,6 +46,5 @@ test('records persisted before and after values only for fields that change', as
     await expect(updateCard(tx, actorId, 'AU-2', { priority: 'high' })).rejects.toBeInstanceOf(InvalidPriorityError)
     expect(await updateCard(tx, actorId, 'AU-3', { priority: 'low' })).toMatchObject({ priority: 'low' })
     expect(await updateCard(tx, actorId, 'AU-3', { priority: null })).toMatchObject({ priority: null })
-    tx.rollback()
-  })).rejects.toBeInstanceOf(TransactionRollbackError)
+  })
 })

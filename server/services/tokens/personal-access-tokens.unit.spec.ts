@@ -1,20 +1,16 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
 import { eq, inArray } from 'drizzle-orm'
-import { afterAll, beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test } from 'vitest'
 
-import { createDatabase } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { personalAccessToken, tokenProject } from '#server/database/schema/personal-access-token'
 import { project } from '#server/database/schema/project'
 import { projectMember } from '#server/database/schema/project-member'
 import { createToken, listTokens, lookupToken, revokeToken } from './personal-access-tokens'
+import { database } from '~~/test/helpers/database'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') throw new Error('Expected confetti_test')
-const database = createDatabase(databaseUrl)
 const ownerId = randomUUID()
 const otherId = randomUUID()
 const projectId = randomUUID()
@@ -44,8 +40,6 @@ beforeEach(async () => {
     await database.delete(user).where(inArray(user.id, [ownerId, otherId]))
   }
 })
-
-afterAll(() => database.$client.end())
 
 test('stores only the digest and resolves the exact capabilities for each owned project', async () => {
   const projects = [...input.projects, { projectId: secondId, read: true, write: true }]

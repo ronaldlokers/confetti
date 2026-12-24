@@ -1,19 +1,16 @@
-import { randomUUID } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
-import { env } from 'node:process'
 
-import pg from 'pg'
-import { afterAll, expect, test } from 'vitest'
+import type pg from 'pg'
+import { expect, test } from 'vitest'
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-if (!databaseUrl) throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
+import { createScratchDatabase } from '~~/test/helpers/database'
 
 const migrationsDirectory = new URL('./', import.meta.url)
 const migrationFiles = readdirSync(migrationsDirectory).filter(file => /^\d{4}_.*\.sql$/.test(file)).sort()
 const target = '0035_project_members.sql'
 
 // Runs a migration file statement by statement in one transaction, the way drizzle does.
-async function apply(client: pg.Client, file: string) {
+async function apply(client: pg.PoolClient, file: string) {
   await client.query('begin')
   for (const statement of readFileSync(new URL(file, migrationsDirectory), 'utf8').split('--> statement-breakpoint')) {
     await client.query(statement)
@@ -21,21 +18,10 @@ async function apply(client: pg.Client, file: string) {
   await client.query('commit')
 }
 
-const admin = new pg.Client({ connectionString: databaseUrl })
-const scratchName = `confetti_migration_${randomUUID().replaceAll('-', '')}`
-await admin.connect()
-afterAll(async () => {
-  await admin.query(`drop database if exists ${scratchName} with (force)`)
-  await admin.end()
-})
-
-// A scratch database created and dropped by this test, so the shared test database is never migrated back and forth.
+// A scratch database, so this worker's own database is never migrated back and forth.
 test('0035 makes every existing project owner an Owner of that project', async () => {
-  await admin.query(`create database ${scratchName}`)
-  const scratchUrl = new URL(databaseUrl)
-  scratchUrl.pathname = `/${scratchName}`
-  const client = new pg.Client({ connectionString: scratchUrl.toString() })
-  await client.connect()
+  const { database } = await createScratchDatabase()
+  const client = await database.$client.connect()
 
   try {
     for (const file of migrationFiles.filter(file => file < target)) await apply(client, file)
@@ -54,6 +40,6 @@ test('0035 makes every existing project owner an Owner of that project', async (
       { prefix: 'TH', user_id: 'u2', role: 'owner' }
     ])
   } finally {
-    await client.end()
+    client.release()
   }
 })

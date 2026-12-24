@@ -1,12 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { env } from 'node:process'
 
 import { eq, sql } from 'drizzle-orm'
-import { TransactionRollbackError } from 'drizzle-orm/errors'
-import { afterAll, expect, test } from 'vitest'
+import { expect, test } from 'vitest'
 
-import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
@@ -22,41 +19,29 @@ import { deleteCard } from './delete-card'
 import { getCard } from './get-card'
 import { listCardEvents } from './list-card-events'
 import { listProjectTimeline } from '#server/services/projects/list-project-timeline'
+import { database, inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
 import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { updateCard, CardNotFoundError } from './update-card'
 import { updateCardEpic } from './update-card-epic'
 import { statusIdOf } from '~~/test/helpers/status'
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-if (!databaseUrl) throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
-const database = createDatabase(databaseUrl)
-type Tx = Parameters<Parameters<Database['transaction']>[0]>[0]
-
-afterAll(async () => database.$client.end())
-
 // Everything runs in a transaction that is rolled back, so no rows are left behind.
-async function inProject(run: (tx: Tx, ownerId: string, projectId: string) => Promise<void>) {
-  try {
-    await database.transaction(async (tx) => {
-      const ownerId = randomUUID()
-      await tx.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
-      const [created] = await tx.insert(project).values({ ownerId, name: 'Confetti', prefix: randomPrefix() }).returning()
-      await syncProjectOwners(tx)
-      await createDefaultSections(tx, created!.id)
-      await run(tx, ownerId, created!.id)
-      tx.rollback()
-    })
-  } catch (error) {
-    if (error instanceof TransactionRollbackError) return
-    throw error
-  }
+async function inProject(run: (tx: DatabaseTransaction, ownerId: string, projectId: string) => Promise<void>) {
+  await inRollbackTransaction(async (tx) => {
+    const ownerId = randomUUID()
+    await tx.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
+    const [created] = await tx.insert(project).values({ ownerId, name: 'Confetti', prefix: randomPrefix() }).returning()
+    await syncProjectOwners(tx)
+    await createDefaultSections(tx, created!.id)
+    await run(tx, ownerId, created!.id)
+  })
 }
 
 // Prefixes are unique per owner only; a random one keeps a stray committed project from matching.
 const randomPrefix = () => Array.from({ length: 4 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('')
 
-const rows = (tx: Tx, projectId: string) => tx.select().from(card).where(eq(card.projectId, projectId))
-const eventsFor = (tx: Tx, aggregateId: string) => tx.select().from(domainEvent).where(eq(domainEvent.aggregateId, aggregateId))
+const rows = (tx: DatabaseTransaction, projectId: string) => tx.select().from(card).where(eq(card.projectId, projectId))
+const eventsFor = (tx: DatabaseTransaction, aggregateId: string) => tx.select().from(domainEvent).where(eq(domainEvent.aggregateId, aggregateId))
 
 test('deleting an issue removes it and its tasks and records one card.deleted v2 event', () => inProject(async (tx, ownerId, projectId) => {
   const issue = await createCard(tx, ownerId, projectId, { title: 'Doomed', description: null, backlogSection: 'inbox' })

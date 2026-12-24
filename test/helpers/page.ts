@@ -24,16 +24,18 @@ const isWrite = (request: Request) => !['GET', 'HEAD'].includes(request.method()
 const settleFrames = (page: Page) =>
   page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
 
-// Resolves once no API request (or only no write) is in flight, and stays so across a frame.
+// Resolves once two frames have passed with no API request (or only no write) in flight. The frames come after the
+// last response, so the page has rendered it, and a request that this render starts is waited for too.
 async function waitForApi(page: E2ePage, only?: (request: Request) => boolean) {
   const pending = () => [...inFlight.get(page)!].filter(request => !only || only(request))
-  do {
-    await settleFrames(page)
+  await settleFrames(page)
+  while (pending().length) {
     while (pending().length) await new Promise(resolve => setTimeout(resolve, 20))
-  } while (pending().length)
+    await settleFrames(page)
+  }
 }
 
-/** Waits until the app has no API request in flight: its data is loaded and its saves are done. */
+/** Waits until the app has no API request in flight and has rendered the last response: its data is on the page and its saves are done. */
 export const waitForIdle = (page: E2ePage) => waitForApi(page)
 
 /** Waits until every page opened so far has finished its saves. Cleanup calls it, so a late save cannot write rows after the test's rows were deleted. */

@@ -1,38 +1,17 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 import type { Locator } from 'playwright-core'
 import { themeColor, setupE2e } from '~~/test/e2e'
-import { eq } from 'drizzle-orm'
-import { afterAll, afterEach, describe, expect, test } from 'vitest'
-import { createDatabase } from '~~/server/database'
-import { user } from '~~/server/database/schema/auth'
+import { describe, expect, test } from 'vitest'
+import { registerCleanup } from '~~/test/e2e-cleanup'
 import { createTestAccount } from '~~/test/fixtures/auth'
 import { openPage } from '~~/test/helpers/page'
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-
-if (!databaseUrl) {
-  throw new Error('CONFETTI_DATABASE_URL is required for E2E tests')
-}
-
-if (new URL(databaseUrl).pathname !== '/confetti_test') {
-  throw new Error('E2E tests require the confetti_test database')
-}
-
-const database = createDatabase(databaseUrl)
 let registeredEmail: string | undefined
 
-afterEach(async () => {
+registerCleanup(() => {
   const email = registeredEmail
   registeredEmail = undefined
-
-  if (email) {
-    await database.delete(user).where(eq(user.email, email))
-  }
-})
-
-afterAll(async () => {
-  await database.$client.end()
+  return { email }
 })
 
 describe('login page', async () => {

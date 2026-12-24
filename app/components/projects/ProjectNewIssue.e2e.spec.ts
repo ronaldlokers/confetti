@@ -1,14 +1,12 @@
 /// <reference types="node" />
-import { env } from 'node:process'
 
 import { setupE2e } from '~~/test/e2e'
-import { and, eq, or, sql } from 'drizzle-orm'
-import { afterAll, afterEach, describe, expect, test } from 'vitest'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, test } from 'vitest'
 
-import { createDatabase } from '~~/server/database'
+import { database, registerCleanup } from '~~/test/e2e-cleanup'
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
-import { domainEvent } from '~~/server/database/schema/domain-event'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
@@ -18,49 +16,16 @@ import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const prefix = uniquePrefix()
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-
-if (!databaseUrl) {
-  throw new Error('CONFETTI_DATABASE_URL is required for E2E tests')
-}
-
-if (new URL(databaseUrl).pathname !== '/confetti_test') {
-  throw new Error('E2E tests require the confetti_test database')
-}
-
-const database = createDatabase(databaseUrl)
 let projectId: string | undefined
 let userId: string | undefined
 let email: string | undefined
 
-afterEach(async () => {
-  const createdProjectId = projectId
-  const createdUserId = userId
+registerCleanup(() => {
+  const rows = { projectId, userId, email }
   projectId = undefined
   userId = undefined
-
-  if (createdProjectId || createdUserId) {
-    await database.transaction(async (transaction) => {
-      await transaction.execute(sql`set local session_replication_role = replica`)
-      await transaction.delete(domainEvent).where(or(
-        createdProjectId ? eq(domainEvent.projectId, createdProjectId) : undefined,
-        createdUserId ? eq(domainEvent.actorId, createdUserId) : undefined
-      ))
-      if (createdProjectId) {
-        await transaction.delete(card).where(eq(card.projectId, createdProjectId))
-        await transaction.delete(project).where(eq(project.id, createdProjectId))
-      }
-    })
-  }
-
-  if (email) {
-    await database.delete(user).where(eq(user.email, email))
-    email = undefined
-  }
-})
-
-afterAll(async () => {
-  await database.$client.end()
+  email = undefined
+  return rows
 })
 
 async function openProject(path: 'backlog' | 'board' | 'epics') {

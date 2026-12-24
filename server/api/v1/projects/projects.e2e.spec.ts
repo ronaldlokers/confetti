@@ -1,11 +1,10 @@
 /// <reference types="node" />
-import { env } from 'node:process'
 
 import { setupE2e } from '~~/test/e2e'
-import { eq, inArray } from 'drizzle-orm'
-import { afterAll, afterEach, describe, expect, test } from 'vitest'
+import { eq } from 'drizzle-orm'
+import { describe, expect, test } from 'vitest'
 
-import { createDatabase } from '#server/database'
+import { database, registerCleanup } from '~~/test/e2e-cleanup'
 import { user } from '#server/database/schema/auth'
 import { project } from '#server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
@@ -17,34 +16,14 @@ import { syncProjectOwners } from '~~/test/helpers/project-owners'
 const privatePrefix = uniquePrefix()
 const prefix = uniquePrefix()
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-
-if (!databaseUrl) {
-  throw new Error('CONFETTI_DATABASE_URL is required for E2E tests')
-}
-
-if (new URL(databaseUrl).pathname !== '/confetti_test') {
-  throw new Error('E2E tests require the confetti_test database')
-}
-
-const database = createDatabase(databaseUrl)
 let projectId: string | undefined
 let emails: string[] = []
 
-afterEach(async () => {
-  if (projectId) {
-    await database.delete(project).where(eq(project.id, projectId))
-    projectId = undefined
-  }
-
-  if (emails.length) {
-    await database.delete(user).where(inArray(user.email, emails))
-    emails = []
-  }
-})
-
-afterAll(async () => {
-  await database.$client.end()
+registerCleanup(() => {
+  const rows = { projectId, emails }
+  projectId = undefined
+  emails = []
+  return rows
 })
 
 describe('project privacy', async () => {

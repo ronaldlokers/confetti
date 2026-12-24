@@ -11,18 +11,19 @@ import {
   startServer,
   stopServer
 } from '@nuxt/test-utils/e2e'
+import pg from 'pg'
 import type { TestProject } from 'vitest/node'
 
 import { oidcClient, startOidcProvider } from './oidc-provider'
+import { createRunDatabases } from './run-databases'
 
 // Builds the app once and serves it for every e2e file (see test/e2e.ts).
 // The test-only /test-error page is added to this build only, never to a normal one.
 export default async function setup(project: TestProject) {
   const env = parseEnv(readFileSync('.env.test', 'utf8'))
 
-  if (new URL(env.CONFETTI_DATABASE_URL ?? '').pathname !== '/confetti_test') {
-    throw new Error('E2E tests require the confetti_test database')
-  }
+  // The files share one server, so they share one database too. It belongs to this run and is dropped after it.
+  const { urls, drop } = await createRunDatabases(1)
 
   // Every e2e page offers OpenID Connect sign-in through this stand-in provider.
   const oidc = await startOidcProvider()
@@ -33,6 +34,7 @@ export default async function setup(project: TestProject) {
     // otherwise be shared by every file now that they use one server, and fail them with 429.
     env: {
       ...env,
+      CONFETTI_DATABASE_URL: urls[0],
       NODE_ENV: 'test',
       // The build loads .env, whose CONFETTI_URL is the dev server: the OIDC callback must come back here.
       CONFETTI_URL: '',
@@ -60,21 +62,44 @@ export default async function setup(project: TestProject) {
     await buildFixture()
     await startServer()
   } catch (error) {
-    await teardown()
+    await stop()
     throw error
   }
 
+  project.provide('databaseUrls', urls)
   project.provide('e2eHost', ctx.url!)
   project.provide('oidcIssuer', oidc.issuer)
 
-  // Runs on teardown, also when tests fail. The server process is a child of
-  // this process and is killed here; the build dir is removed by test-utils.
-  async function teardown() {
+  // The server process is a child of this process and is killed here; the build dir is removed by test-utils.
+  async function stop() {
     setTestContext(ctx)
     await stopServer()
     await Promise.all((ctx.teardown ?? []).map(fn => fn()))
     await oidc.close()
+    await drop()
   }
 
-  return teardown
+  // Runs on teardown, also when tests fail.
+  return async () => {
+    const leftovers = await listLeftovers(urls[0]!).finally(stop)
+    // An error in teardown makes the run fail.
+    if (leftovers.length) {
+      throw new Error(`Specs left these rows behind. Register them with registerCleanup() from ~~/test/e2e-cleanup:\n  ${leftovers.join('\n  ')}`)
+    }
+  }
+}
+
+/** The projects and users that no spec removed. */
+async function listLeftovers(databaseUrl: string) {
+  const client = new pg.Client({ connectionString: databaseUrl })
+  await client.connect()
+  try {
+    const { rows } = await client.query<{ leftover: string }>(`
+      SELECT format('project %s "%s" of %s', p.prefix, p.name, u.email) AS leftover FROM project p JOIN "user" u ON u.id = p.owner_id
+      UNION ALL SELECT format('user "%s" %s', name, email) FROM "user"
+      ORDER BY leftover`)
+    return rows.map(row => row.leftover)
+  } finally {
+    await client.end()
+  }
 }

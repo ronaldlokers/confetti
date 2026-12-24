@@ -5,15 +5,15 @@ import { join } from 'node:path'
 import { env } from 'node:process'
 import { randomUUID } from 'node:crypto'
 import { hashPassword } from 'better-auth/crypto'
-import pg from 'pg'
-import { afterAll, beforeAll, expect, test, vi } from 'vitest'
+import { expect, test, vi } from 'vitest'
 
-import { createDatabase, useDatabase } from './index'
+import { useDatabase } from './index'
 import { runMigrations } from './migrate'
 import { createCard } from '#server/services/cards/create-card'
 import { getCard } from '#server/services/cards/get-card'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { listProjects } from '#server/services/projects/list-projects'
+import { createScratchDatabase } from '~~/test/helpers/database'
 
 // The PostgreSQL 18 client tools from the same image as compose.yaml, so the test needs no local install
 // and the client matches the server version. Host networking reaches the server on localhost.
@@ -26,29 +26,6 @@ function postgresTool(args: string[], input?: Buffer) {
   })
 }
 
-const admin = new pg.Client({ connectionString: env.CONFETTI_DATABASE_URL })
-const suffix = randomUUID().replaceAll('-', '')
-const sourceName = `confetti_backup_source_${suffix}`
-const targetName = `confetti_backup_target_${suffix}`
-
-function databaseUrl(name: string) {
-  const url = new URL(env.CONFETTI_DATABASE_URL!)
-  url.pathname = `/${name}`
-  return url.href
-}
-
-beforeAll(async () => {
-  await admin.connect()
-  await admin.query(`CREATE DATABASE ${sourceName}`)
-  await admin.query(`CREATE DATABASE ${targetName}`)
-})
-
-afterAll(async () => {
-  await admin.query(`DROP DATABASE IF EXISTS ${sourceName} WITH (FORCE)`)
-  await admin.query(`DROP DATABASE IF EXISTS ${targetName} WITH (FORCE)`)
-  await admin.end()
-})
-
 test('a backup of an older version restores into an empty installation, which then migrates and works', { timeout: 120_000 }, async () => {
   // The source is an installation one version behind: every migration but the last.
   const folder = mkdtempSync(join(tmpdir(), 'confetti-migrations-'))
@@ -57,11 +34,11 @@ test('a backup of an older version restores into an empty installation, which th
   const journal = JSON.parse(readFileSync(journalPath, 'utf8'))
   writeFileSync(journalPath, JSON.stringify({ ...journal, entries: journal.entries.slice(0, -1) }))
 
-  const source = createDatabase(databaseUrl(sourceName))
-  const target = createDatabase(databaseUrl(targetName))
+  const { url: sourceUrl, database: source } = await createScratchDatabase()
+  const { url: targetUrl, database: target } = await createScratchDatabase()
 
   try {
-    await runMigrations(databaseUrl(sourceName), folder)
+    await runMigrations(sourceUrl, folder)
     const userId = randomUUID()
     await source.$client.query(`INSERT INTO "user" (id, name, email) VALUES ($1, 'Backup', 'backup@example.com')`, [userId])
     await source.$client.query(
@@ -79,11 +56,11 @@ test('a backup of an older version restores into an empty installation, which th
     await source.$client.query(`INSERT INTO card (project_id, number, rank, title) VALUES ($1, 1, 1, 'Survives the restore')`, [project.id])
 
     // The documented commands (README, "Back up and restore"), with a connection URL instead of -U and -d.
-    const dump = postgresTool(['pg_dump', '-Fc', databaseUrl(sourceName)])
-    postgresTool(['pg_restore', '--clean', '--if-exists', '--no-owner', '--single-transaction', '-d', databaseUrl(targetName)], dump)
+    const dump = postgresTool(['pg_dump', '-Fc', sourceUrl])
+    postgresTool(['pg_restore', '--clean', '--if-exists', '--no-owner', '--single-transaction', '-d', targetUrl], dump)
 
     // Starting the new version applies the migrations the backup is missing.
-    await runMigrations(databaseUrl(targetName))
+    await runMigrations(targetUrl)
     const { rows } = await target.$client.query('SELECT count(*)::int AS count FROM drizzle.__drizzle_migrations')
     expect(rows[0].count).toBe(journal.entries.length)
 
@@ -93,16 +70,14 @@ test('a backup of an older version restores into an empty installation, which th
     expect(await createCard(target, userId, project.id, { title: 'After the restore', description: null, backlogSection: 'inbox' })).toMatchObject({ number: 2 })
 
     // The auth module connects to CONFETTI_DATABASE_URL when it is first imported.
-    vi.stubEnv('CONFETTI_DATABASE_URL', databaseUrl(targetName))
+    vi.stubEnv('CONFETTI_DATABASE_URL', targetUrl)
     const { auth } = await import('~~/lib/auth')
     const signIn = await auth.api.signInEmail({ body: { email: 'backup@example.com', password: 'backup-password' } })
     expect(signIn.user.id).toBe(userId)
-    // The pool the auth module opened, so dropping the database does not cut off an idle connection.
+    // The pool that the auth module opened.
     await useDatabase().$client.end()
   } finally {
     vi.unstubAllEnvs()
-    await source.$client.end()
-    await target.$client.end()
     rmSync(folder, { recursive: true, force: true })
   }
 })

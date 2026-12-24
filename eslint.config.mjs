@@ -34,6 +34,19 @@ export default withNuxt(
     }
   },
   {
+    files: ['**/*.unit.spec.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', ...[
+        'ImportSpecifier[imported.name="createDatabase"]',
+        'ImportDeclaration[source.value="pg"][importKind!="type"]',
+        'MemberExpression[property.name="CONFETTI_DATABASE_URL"]:matches([object.name="env"], [object.property.name="env"])'
+      ].map(selector => ({
+        selector,
+        message: 'Take the database from ~~/test/helpers/database: it belongs to this worker alone. inRollbackTransaction() leaves no rows, createScratchDatabase() gives an empty one.'
+      }))]
+    }
+  },
+  {
     settings: {
       'better-tailwindcss': {
         entryPoint: 'app/assets/css/main.css',

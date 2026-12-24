@@ -1,25 +1,17 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
 import { eq } from 'drizzle-orm'
-import { afterAll, afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 
-import { createDatabase } from '..'
 import { user } from './auth'
 import { card } from './card'
 import { project } from './project'
 import { section } from './section'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { database } from '~~/test/helpers/database'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 import { statusIdOf } from '~~/test/helpers/status'
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-
-if (!databaseUrl) {
-  throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
-}
-
-const database = createDatabase(databaseUrl)
 const ownerId = randomUUID()
 const email = `card-${randomUUID()}@example.com`
 let projectId: string
@@ -44,10 +36,6 @@ afterEach(async () => {
   await database.delete(card).where(eq(card.projectId, projectId))
   await database.delete(project).where(eq(project.id, projectId))
   await database.delete(user).where(eq(user.id, ownerId))
-})
-
-afterAll(async () => {
-  await database.$client.end()
 })
 
 test('stores minimal card content with default workflow state', async () => {

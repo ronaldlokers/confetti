@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
 import { asc, eq } from 'drizzle-orm'
-import { afterAll, afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 
-import { createDatabase } from '..'
 import {
   CUSTOM_FIELD_NAME_MAX_LENGTH,
   CUSTOM_FIELD_OPTION_NAME_MAX_LENGTH,
@@ -14,15 +12,9 @@ import {
 import { user } from './auth'
 import { customField, customFieldOption } from './custom-field'
 import { project } from './project'
+import { database } from '~~/test/helpers/database'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-
-if (!databaseUrl) {
-  throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
-}
-
-const database = createDatabase(databaseUrl)
 const ownerId = randomUUID()
 const email = `custom-field-${randomUUID()}@example.com`
 let projectIds: string[] = []
@@ -62,10 +54,6 @@ afterEach(async () => {
   }
   projectIds = []
   await database.delete(user).where(eq(user.id, ownerId))
-})
-
-afterAll(async () => {
-  await database.$client.end()
 })
 
 test('leaves a project without fields until one is added', async () => {

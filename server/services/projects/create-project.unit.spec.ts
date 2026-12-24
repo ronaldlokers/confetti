@@ -1,49 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
 import { and, eq, sql } from 'drizzle-orm'
-import { TransactionRollbackError } from 'drizzle-orm/errors'
-import { afterAll, expect, test } from 'vitest'
+import { expect, test } from 'vitest'
 
-import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { projectMember } from '#server/database/schema/project-member'
 import { section } from '#server/database/schema/section'
 import { createProject, ProjectPrefixConflictError } from './create-project'
-
-const databaseUrl = env.CONFETTI_DATABASE_URL
-
-if (!databaseUrl) {
-  throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
-}
-
-const database = createDatabase(databaseUrl)
-type DatabaseTransaction = Parameters<Parameters<Database['transaction']>[0]>[0]
-
-afterAll(async () => {
-  await database.$client.end()
-})
-
-async function inRollbackTransaction(
-  assertions: (transaction: DatabaseTransaction) => Promise<void>
-) {
-  try {
-    await database.transaction(async (transaction) => {
-      await assertions(transaction)
-      transaction.rollback()
-    })
-  } catch (error) {
-    if (error instanceof TransactionRollbackError) {
-      return
-    }
-
-    throw error
-  }
-
-  throw new Error('Test transaction was not rolled back')
-}
+import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
 
 async function createActor(transaction: DatabaseTransaction) {
   const actorId = randomUUID()

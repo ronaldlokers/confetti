@@ -1,31 +1,16 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
-import { TransactionRollbackError } from 'drizzle-orm/errors'
-import { afterAll, expect, test } from 'vitest'
+import { expect, test } from 'vitest'
 
-import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { getProjectOverview } from './get-project-overview'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
 import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { statusIdOf } from '~~/test/helpers/status'
-
-const databaseUrl = env.CONFETTI_DATABASE_URL
-
-if (!databaseUrl) {
-  throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
-}
-
-const database = createDatabase(databaseUrl)
-type DatabaseTransaction = Parameters<Parameters<Database['transaction']>[0]>[0]
-
-afterAll(async () => {
-  await database.$client.end()
-})
 
 // Wednesday 9 December 2026; in Amsterdam (UTC+1) the week started on Monday 7 December at 00:00 local.
 const now = new Date('2026-12-09T12:00:00Z')
@@ -40,58 +25,50 @@ async function withProject(
   moves: Move[],
   body: (transaction: DatabaseTransaction, ids: { projectId: string, ownerId: string }) => Promise<void>
 ) {
-  try {
-    await database.transaction(async (transaction: DatabaseTransaction) => {
-      const ownerId = randomUUID()
-      await transaction.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
-      const [created] = await transaction.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' }).returning()
-      await syncProjectOwners(transaction)
-      await createDefaultSections(transaction, created!.id)
-      const projectId = created!.id
-      const statusIds = { todo: await statusIdOf(transaction, projectId, 'todo'), in_progress: await statusIdOf(transaction, projectId, 'in_progress'), done: await statusIdOf(transaction, projectId, 'done') }
-      const epics = cards.filter(seed => seed.type === 'epic')
-      const inserted = !epics.length
-        ? []
-        : await transaction.insert(card).values(epics.map(seed => ({
-            projectId, number: seed.number, rank: seed.number, title: seed.title ?? `Card ${seed.number}`, type: 'epic' as const, statusId: statusIds[seed.status]
-          }))).returning({ id: card.id, number: card.number })
-      const parent = cards.find(seed => seed.type !== 'epic' && seed.type !== 'task')
-      const rest = cards.filter(seed => seed.type !== 'epic').map(seed => ({ seed, id: randomUUID() }))
-      const parentId = rest.find(row => row.seed === parent)?.id
-      const issues = rest.filter(row => row.seed.type !== 'task').concat(rest.filter(row => row.seed.type === 'task'))
-      await transaction.insert(card).values(issues.map(({ seed, id }) => ({
-        id,
+  await inRollbackTransaction(async (transaction) => {
+    const ownerId = randomUUID()
+    await transaction.insert(user).values({ id: ownerId, name: 'Owner', email: `${ownerId}@example.com` })
+    const [created] = await transaction.insert(project).values({ ownerId, name: 'Confetti', prefix: 'CF' }).returning()
+    await syncProjectOwners(transaction)
+    await createDefaultSections(transaction, created!.id)
+    const projectId = created!.id
+    const statusIds = { todo: await statusIdOf(transaction, projectId, 'todo'), in_progress: await statusIdOf(transaction, projectId, 'in_progress'), done: await statusIdOf(transaction, projectId, 'done') }
+    const epics = cards.filter(seed => seed.type === 'epic')
+    const inserted = !epics.length
+      ? []
+      : await transaction.insert(card).values(epics.map(seed => ({
+          projectId, number: seed.number, rank: seed.number, title: seed.title ?? `Card ${seed.number}`, type: 'epic' as const, statusId: statusIds[seed.status]
+        }))).returning({ id: card.id, number: card.number })
+    const parent = cards.find(seed => seed.type !== 'epic' && seed.type !== 'task')
+    const rest = cards.filter(seed => seed.type !== 'epic').map(seed => ({ seed, id: randomUUID() }))
+    const parentId = rest.find(row => row.seed === parent)?.id
+    const issues = rest.filter(row => row.seed.type !== 'task').concat(rest.filter(row => row.seed.type === 'task'))
+    await transaction.insert(card).values(issues.map(({ seed, id }) => ({
+      id,
+      projectId,
+      number: seed.number,
+      rank: seed.number,
+      title: seed.title ?? `Card ${seed.number}`,
+      type: seed.type ?? 'issue',
+      statusId: statusIds[seed.status],
+      epicId: seed.epic ? inserted.find(epic => epic.number === seed.epic)!.id : undefined,
+      parentCardId: seed.type === 'task' ? parentId : undefined
+    })))
+    const idOf = (number: number) => [...inserted, ...rest.map(row => ({ id: row.id, number: row.seed.number }))].find(row => row.number === number)!.id
+    if (moves.length) {
+      await transaction.insert(domainEvent).values(moves.map(move => ({
+        type: 'card.updated',
+        version: 1,
+        actorId: ownerId,
         projectId,
-        number: seed.number,
-        rank: seed.number,
-        title: seed.title ?? `Card ${seed.number}`,
-        type: seed.type ?? 'issue',
-        statusId: statusIds[seed.status],
-        epicId: seed.epic ? inserted.find(epic => epic.number === seed.epic)!.id : undefined,
-        parentCardId: seed.type === 'task' ? parentId : undefined
+        aggregateType: 'card',
+        aggregateId: idOf(move.number),
+        payload: { key: `CF-${move.number}`, changes: { status: move.status } },
+        occurredAt: new Date(move.at)
       })))
-      const idOf = (number: number) => [...inserted, ...rest.map(row => ({ id: row.id, number: row.seed.number }))].find(row => row.number === number)!.id
-      if (moves.length) {
-        await transaction.insert(domainEvent).values(moves.map(move => ({
-          type: 'card.updated',
-          version: 1,
-          actorId: ownerId,
-          projectId,
-          aggregateType: 'card',
-          aggregateId: idOf(move.number),
-          payload: { key: `CF-${move.number}`, changes: { status: move.status } },
-          occurredAt: new Date(move.at)
-        })))
-      }
-      await body(transaction, { projectId, ownerId })
-      transaction.rollback()
-    })
-  } catch (error) {
-    if (error instanceof TransactionRollbackError) return
-    throw error
-  }
-
-  throw new Error('Test transaction was not rolled back')
+    }
+    await body(transaction, { projectId, ownerId })
+  })
 }
 
 test('returns nothing for a project of someone else', async () => {

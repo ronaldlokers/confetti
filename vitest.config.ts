@@ -6,15 +6,6 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig(() => {
   const testEnv = parseEnv(readFileSync('.env.test', 'utf8'))
-  const databaseUrl = testEnv.CONFETTI_DATABASE_URL
-
-  if (!databaseUrl) {
-    throw new Error('CONFETTI_DATABASE_URL is required for tests')
-  }
-
-  if (new URL(databaseUrl).pathname !== '/confetti_test') {
-    throw new Error('Tests require the confetti_test database')
-  }
 
   return {
     resolve: {
@@ -31,6 +22,7 @@ export default defineConfig(() => {
           test: {
             name: 'unit',
             globalSetup: ['./test/unit-global-setup.ts'],
+            setupFiles: ['./test/use-run-database.ts'],
             include: ['**/*.unit.spec.ts'],
             environment: 'node'
           }
@@ -46,12 +38,12 @@ export default defineConfig(() => {
             // Parallel browser workers can take more than a second to render on CI.
             expect: { poll: { timeout: 5000 } },
             globalSetup: ['./test/e2e-global-setup.ts'],
+            setupFiles: ['./test/use-run-database.ts'],
             include: ['**/*.e2e.spec.ts'],
             environment: 'node',
             fileParallelism: true,
             maxWorkers: 4,
-            // Its own group, after unit: vitest needs this for a different maxWorkers, and some unit specs
-            // alter shared test-database tables, so they must not overlap with the e2e files.
+            // Its own group, after unit: vitest needs this for a different maxWorkers.
             sequence: { groupOrder: 1 }
           }
         }

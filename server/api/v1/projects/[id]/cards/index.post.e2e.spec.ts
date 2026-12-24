@@ -1,11 +1,10 @@
 /// <reference types="node" />
-import { env } from 'node:process'
 
 import { setupE2e } from '~~/test/e2e'
-import { eq, sql } from 'drizzle-orm'
-import { afterAll, afterEach, describe, expect, test } from 'vitest'
+import { eq } from 'drizzle-orm'
+import { describe, expect, test } from 'vitest'
 
-import { createDatabase } from '#server/database'
+import { database, registerCleanup } from '~~/test/e2e-cleanup'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
@@ -19,42 +18,14 @@ import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const prefix = uniquePrefix()
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-
-if (!databaseUrl) {
-  throw new Error('CONFETTI_DATABASE_URL is required for E2E tests')
-}
-
-if (new URL(databaseUrl).pathname !== '/confetti_test') {
-  throw new Error('E2E tests require the confetti_test database')
-}
-
-const database = createDatabase(databaseUrl)
 let projectId: string | undefined
 let registeredEmail: string | undefined
 
-afterEach(async () => {
-  const createdProjectId = projectId
-  const email = registeredEmail
+registerCleanup(() => {
+  const rows = { projectId, email: registeredEmail }
   projectId = undefined
   registeredEmail = undefined
-
-  if (createdProjectId) {
-    await database.transaction(async (transaction) => {
-      await transaction.execute(sql`set local session_replication_role = replica`)
-      await transaction.delete(domainEvent).where(eq(domainEvent.projectId, createdProjectId))
-    })
-    await database.delete(card).where(eq(card.projectId, createdProjectId))
-    await database.delete(project).where(eq(project.id, createdProjectId))
-  }
-
-  if (email) {
-    await database.delete(user).where(eq(user.email, email))
-  }
-})
-
-afterAll(async () => {
-  await database.$client.end()
+  return rows
 })
 
 describe('create card API', async () => {

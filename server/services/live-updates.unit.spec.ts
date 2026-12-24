@@ -1,25 +1,22 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
 import { sql } from 'drizzle-orm'
-import { afterAll, afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
-import { createDatabase } from '#server/database'
 import { createLiveUpdates } from './live-updates'
+import { database, databaseUrl } from '~~/test/helpers/database'
 
-const database = createDatabase(env.CONFETTI_DATABASE_URL!)
 let live: ReturnType<typeof createLiveUpdates> | undefined
 
 afterEach(async () => {
   await live?.close()
   vi.restoreAllMocks()
 })
-afterAll(() => database.$client.end())
 
 /** Live updates with a database connection of a recognisable name; every project has `members`. */
 function start(members: string[] = []) {
   const name = `live-${randomUUID()}`
-  const url = new URL(env.CONFETTI_DATABASE_URL!)
+  const url = new URL(databaseUrl)
   url.searchParams.set('application_name', name)
   const select = () => ({ from: () => ({ where: () => Promise.resolve(members.map(id => ({ id }))) }) })
   live = createLiveUpdates(url.href, () => ({ select }) as never, 50)

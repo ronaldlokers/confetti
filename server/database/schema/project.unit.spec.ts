@@ -1,21 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
 import { eq, inArray } from 'drizzle-orm'
-import { afterAll, afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test } from 'vitest'
 
-import { createDatabase } from '..'
 import { user } from './auth'
 import { project } from './project'
+import { database } from '~~/test/helpers/database'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-
-if (!databaseUrl) {
-  throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
-}
-
-const database = createDatabase(databaseUrl)
 const email = `project-${randomUUID()}@example.com`
 const ownerId = randomUUID()
 const otherOwnerId = randomUUID()
@@ -24,10 +16,6 @@ const prefix = uniquePrefix()
 afterEach(async () => {
   await database.delete(project).where(inArray(project.ownerId, [ownerId, otherOwnerId]))
   await database.delete(user).where(inArray(user.id, [ownerId, otherOwnerId]))
-})
-
-afterAll(async () => {
-  await database.$client.end()
 })
 
 async function createOwner() {

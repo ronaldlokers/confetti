@@ -371,7 +371,7 @@ The issue detail lists its values under `customFields`, each with the field's ID
 
 ### Local setup
 
-Follow the [Quickstart](#quickstart). `compose.dev.yaml` runs only PostgreSQL on `127.0.0.1:5432`, with a `confetti` database for `pnpm dev` and a `confetti_test` database for the tests; `compose.yaml` is the production setup. `pnpm dev` reads `.env`, which takes the variables under [Configuration](#configuration). Outside production `CONFETTI_URL` is optional: the server uses the address of the request. `.env.test` holds the test settings and is committed; the tests refuse to run against any database but `confetti_test`.
+Follow the [Quickstart](#quickstart). `compose.dev.yaml` runs only PostgreSQL on `127.0.0.1:5432`, with a `confetti` database for `pnpm dev` and an empty `confetti_test` database that the tests connect to first; `compose.yaml` is the production setup. `pnpm dev` reads `.env`, which takes the variables under [Configuration](#configuration). Outside production `CONFETTI_URL` is optional: the server uses the address of the request. `.env.test` holds the test settings and is committed; the tests refuse to run against any database but `confetti_test`.
 
 #### Devcontainer
 
@@ -415,13 +415,33 @@ pnpm test:e2e     # the app in a real browser
 pnpm build
 ```
 
-Both test commands run against `confetti_test` from `compose.dev.yaml` and migrate it first. `pnpm test:unit` also needs Docker itself: the backup test runs the PostgreSQL client tools from the `postgres:18-alpine` image. `pnpm test:e2e` needs Chromium for Playwright, installed once with `pnpm exec playwright-core install chromium`; it builds the app once and shares one server between its files, so run one e2e run at a time. CI runs the same checks, and also builds the image and starts it with `compose.yaml`.
+Both test commands connect to `confetti_test` from `compose.dev.yaml`, create migrated databases for that run only (`confetti_run_*`) and drop them afterwards. If a run is killed, the next one drops its databases. `pnpm test:unit` also needs Docker itself: the backup test runs the PostgreSQL client tools from the `postgres:18-alpine` image. `pnpm test:e2e` needs Chromium for Playwright, installed once with `pnpm exec playwright-core install chromium`; it builds the app once and shares one server between its files, so run one e2e run at a time. CI runs the same checks, and also builds the image and starts it with `compose.yaml`.
+
+#### Database tests
+
+Every unit test worker has its own database, so a spec never meets rows or locks of a file that runs at the same time. Take everything from `test/helpers/database.ts`; ESLint rejects a unit spec that opens a connection itself.
+
+```ts
+import { inRollbackTransaction } from '~~/test/helpers/database'
+
+test('creates a project', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    // Everything written through `transaction` is rolled back, so fixed prefixes such as CF are fine.
+  })
+})
+```
+
+- `inRollbackTransaction()` is the default: the test leaves no rows behind.
+- `database` is for code that needs committed rows or several connections. Delete those rows again, because the next file on the same worker gets the same database.
+- `createScratchDatabase()` gives an extra, empty database to a test that runs migrations itself. It is dropped with the run.
 
 #### Browser tests
 
-`pnpm test:e2e` drives a real browser. Open every page with `openPage()` and reload with `reloadPage()`, both from `test/helpers/page.ts` (ESLint rejects `createPage`, `page.reload()` and `page.keyboard.type()` in specs). `openPage` waits for hydration and for the app's API requests to finish, so a test never acts before its data has arrived. A navigation or `reloadPage` first waits for pending saves, so a reload never cuts off an optimistic save.
+`pnpm test:e2e` drives a real browser. Open every page with `openPage()` and reload with `reloadPage()`, both from `test/helpers/page.ts` (ESLint rejects `createPage`, `page.reload()` and `page.keyboard.type()` in specs). `openPage` waits for hydration, for the app's API requests to finish and for the page to render the last response, so a test never acts before its data is on the page. After an action, `waitForIdle()` waits for the same. A navigation or `reloadPage` first waits for pending saves, so a reload never cuts off an optimistic save.
 
 Every API response is delayed by `E2E_API_DELAY` ms (default 300 for the e2e project, `0` turns it off), so a fast machine behaves like a loaded CI runner and timing races fail locally instead of once in a while on CI. Fix a failing test at its cause: wait for the save or the data through the helper. Do not add retries or longer timeouts.
+
+The browser tests share one server, and so one database per run. A spec uses `uniquePrefix()` for its projects and hands the users and projects it creates to `registerCleanup()` from `test/e2e-cleanup.ts`, which deletes them after each test, also when the test failed. Register the email address of a user as soon as it exists: the projects that the user owns are deleted with it. For an account that a whole file shares, call `deleteCreatedRows()` in `afterAll`. A run that ends with users or projects left behind fails and lists them by name.
 
 ## Contributing
 
