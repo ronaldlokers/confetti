@@ -109,8 +109,15 @@ describe('mentions', async () => {
     await expect.poll(() => editor.locator('.mention').count()).toBe(0)
 
     const popover = page.locator('[data-mention-popover]')
+    // On a slow device the editor takes focus back only after the picker opened. That must not close it.
+    const devtools = await page.context().newCDPSession(page)
+    await devtools.send('Emulation.setCPUThrottlingRate', { rate: 10 })
     await page.getByRole('button', { name: 'Mention someone' }).first().click()
     await expect.poll(() => popover.count()).toBe(1)
+    await expect.poll(() => editor.evaluate(element => element === document.activeElement)).toBe(true)
+    await devtools.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    await editor.press('ArrowDown')
+    await expect.poll(() => popover.getByRole('option').nth(1).getAttribute('aria-selected'), { timeout: 3000 }).toBe('true')
     await editor.press('Escape')
     await expect.poll(() => popover.count()).toBe(0)
     expect(await editor.isVisible()).toBe(true)
