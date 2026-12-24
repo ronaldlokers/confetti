@@ -1,13 +1,11 @@
-import { createRequire } from 'node:module'
-
 import { url } from '@nuxt/test-utils/e2e'
-import type { AxeResults } from 'axe-core'
 import { describe, expect, test } from 'vitest'
 
 import { LABEL_COLORS } from '~~/shared/constants/project'
 import { card } from '~~/server/database/schema/card'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { setupE2e } from '~~/test/e2e'
+import { violations } from '~~/test/helpers/axe'
 import { seedCardPage } from '~~/test/helpers/card-page'
 import { statusIdOf } from '~~/test/helpers/status'
 import { type E2ePage, openPage } from '~~/test/helpers/page'
@@ -24,17 +22,6 @@ registerCleanup(() => {
 
 type ColorScheme = 'light' | 'dark'
 const colorSchemes: ColorScheme[] = ['light', 'dark']
-
-const axePath = createRequire(import.meta.url).resolve('axe-core')
-
-// Axe's WCAG 2.1 A/AA and best-practice rules, colour contrast included, as "rule: selector" lines.
-async function violations(page: E2ePage) {
-  await page.addScriptTag({ path: axePath })
-  const result = await page.evaluate(() => (window as unknown as { axe: { run: (context: Document, options: object) => Promise<AxeResults> } }).axe.run(document, {
-    runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']
-  }))
-  return result.violations.flatMap(violation => violation.nodes.map(node => `${violation.id}: ${node.target.join(' ')}`))
-}
 
 // Colour pairs axe cannot see: non-text contrast (focus ring, status icons), and states not on screen at rest
 // (selected rows, hovered and pressed buttons). [foreground, background, minimum ratio] as CSS colours.

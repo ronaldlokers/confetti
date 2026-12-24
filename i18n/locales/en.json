@@ -130,6 +130,65 @@
     "actions": "Actions",
     "newProject": "New project"
   },
+  "notifications": {
+    "inbox": "Inbox",
+    "title": "Notifications",
+    "bellUnread": "Notifications, {count} unread",
+    "unread": "unread",
+    "latest": "Latest notifications",
+    "subtitle": "Mentions, assignments and changes on cards you watch.",
+    "openInbox": "Open inbox",
+    "markAllRead": "Mark all read",
+    "markRead": "Mark as read",
+    "markUnread": "Mark as unread",
+    "unwatch": "Unwatch card",
+    "unwatched": "You stopped watching {key}",
+    "undo": "Undo",
+    "openCard": "Open card",
+    "show": "Show",
+    "showAll": "Show all",
+    "loadMore": "Load more",
+    "filter": {
+      "all": "All",
+      "unread": "Unread"
+    },
+    "group": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "week": "Earlier this week",
+      "older": "Older"
+    },
+    "caughtUp": "All caught up",
+    "caughtUpBell": "New mentions and changes on cards you watch show up here.",
+    "empty": "New mentions, assignments and changes on cards you watch land here.",
+    "emptyUnread": "Nothing unread. New mentions, assignments and changes on cards you watch land here.",
+    "loadError": "We couldn't load your notifications. Try again.",
+    "saveError": "We couldn't update your notifications. Try again.",
+    "verb": {
+      "mentioned": "mentioned you",
+      "assigned": "assigned you",
+      "assignedSelf": "assigned themselves",
+      "assignedOther": "assigned {name}",
+      "unassigned": "unassigned you",
+      "unassignedSelf": "unassigned themselves",
+      "unassignedOther": "unassigned {name}",
+      "commented": "commented",
+      "status": "changed the status"
+    },
+    "dayTime": "{day}, {time}",
+    "ago": {
+      "now": "just now",
+      "minutes": "{count} min ago",
+      "hours": "{count} hour ago | {count} hours ago",
+      "days": "{count} day ago | {count} days ago"
+    },
+    "short": {
+      "now": "now",
+      "minutes": "{count}m",
+      "hours": "{count}h",
+      "days": "{count}d"
+    }
+  },
   "errors": {
     "notFound": {
       "title": "Uh oh! This page left the party",

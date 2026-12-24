@@ -32,7 +32,7 @@ This expansion also brings cross-project transfers with historical key aliases, 
 
 ## Phase 2 — Collaborate & Deliver
 
-Project membership for people and AI agents, invite links and fixed project roles shipped in v1.5.0, followed by multiple assignees, watchers and mentions. Collaboration continues with groups, resource-scoped permission policies and in-app notifications.
+Project membership for people and AI agents, invite links and fixed project roles shipped in v1.5.0, followed by multiple assignees, watchers, mentions and in-app notifications. Collaboration continues with groups and resource-scoped permission policies.
 
 Releases and milestones remain independent of board and sprint membership. An internal integration SDK prototype uses real application services and events.
 

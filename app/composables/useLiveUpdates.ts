@@ -8,6 +8,7 @@ const RETRY_AFTER = 5000
  */
 export function useLiveUpdates() {
   const store = useProjectStore()
+  const notifications = useNotifications()
   let source: EventSource | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
   // ponytail: a change between loading the page and the first `ready` shows up with the next signal. If that matters,
@@ -20,10 +21,14 @@ export function useLiveUpdates() {
     source = new EventSource('/api/v1/live')
     source.addEventListener('ready', () => {
       // Signals sent while the connection was gone are lost.
-      if (connectedBefore) store.sync()
+      if (connectedBefore) {
+        store.sync()
+        void notifications.refresh()
+      }
       connectedBefore = true
     })
     source.addEventListener('project', event => store.sync(event.data))
+    source.addEventListener('user', () => void notifications.refresh())
     source.addEventListener('error', () => {
       // The browser reconnects by itself after a lost connection, but not after an error answer (a proxy's 502).
       if (source?.readyState === EventSource.CLOSED) retry = setTimeout(connect, RETRY_AFTER)

@@ -9,6 +9,8 @@ export function useCharacterShortcutsEnabled() {
 
 export function useCharacterShortcut(key: string, handler: () => void) {
   const enabled = useCharacterShortcutsEnabled()
-  defineShortcuts(computed(() => enabled.value ? { [key]: handler } : {}))
+  // G starts a sequence (G then I opens the inbox), so a key right after it is not a command of its own.
+  const sequence = key.length === 1 ? { [`g-${key}`]: () => {} } : {}
+  defineShortcuts(computed(() => enabled.value ? { ...sequence, [key]: handler } : {}))
   return enabled
 }

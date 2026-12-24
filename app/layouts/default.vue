@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ButtonProps, CommandPaletteGroup, CommandPaletteItem, DropdownMenuItem, NavigationMenuItem } from '@nuxt/ui'
 import { authClient } from '~~/lib/auth-client'
+import type { NotificationListResponse } from '~~/shared/contracts/notification'
 import type { ProjectSummaryResponse } from '~~/shared/contracts/project'
 
 const { t } = useI18n()
@@ -22,6 +23,9 @@ const { data: archivedProjects, refresh: refreshArchived } = await useFetch<Proj
   default: () => []
 })
 
+await useFetch<NotificationListResponse>('/api/v1/notifications', { key: NOTIFICATIONS_KEY, query: { limit: LATEST_NOTIFICATIONS } })
+const { unread } = useNotifications()
+
 const closeToggle = { 'aria-label': t('navigation.close') } as ButtonProps
 const searchOpen = ref(false)
 // The sidebar's own auto-close watches the layout's route, which does not follow client-side navigation, so close on the router instead.
@@ -32,6 +36,9 @@ onBeforeUnmount(useRouter().afterEach(() => {
 }))
 const shortcuts = useCharacterShortcut('j', () => {
   searchOpen.value = !searchOpen.value
+})
+useCharacterShortcut('g-i', () => {
+  void navigateTo('/inbox')
 })
 
 useLiveUpdates()
@@ -70,7 +77,7 @@ const initials = computed(() => userName.value
 
 async function logout() {
   await authClient.signOut()
-  clearNuxtData(['sidebar-projects', 'account-tokens'])
+  clearNuxtData(['sidebar-projects', 'account-tokens', NOTIFICATIONS_KEY])
   await navigateTo('/login')
 }
 
@@ -114,6 +121,7 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
     id: 'actions',
     label: t('navigation.actions'),
     items: [
+      { label: t('notifications.inbox'), icon: 'i-tabler-inbox', to: '/inbox' },
       { label: t('navigation.newProject'), icon: 'i-tabler-plus', to: '/projects/new' },
       { label: t('auth.logout.submit'), icon: 'i-tabler-logout', onSelect: logout }
     ]
@@ -141,7 +149,7 @@ const userMenu = computed<DropdownMenuItem[][]>(() => [[
       collapsible
       :default-size="15"
       :collapsed-size="3.5"
-      :ui="{ root: 'min-w-14 bg-muted', content: 'w-76 max-w-[calc(100%-3rem)]', header: 'px-3', body: 'px-2', footer: 'px-2' }"
+      :ui="{ root: 'min-w-14 bg-muted', content: 'w-76 max-w-[calc(100%-3rem)]', header: 'px-3 has-[[data-stacked]]:h-auto has-[[data-stacked]]:flex-col has-[[data-stacked]]:py-3', body: 'px-2', footer: 'px-2' }"
       :toggle="closeToggle"
       :menu="{ title: $t('navigation.drawer'), description: $t('navigation.drawerDescription') }"
     >
@@ -159,7 +167,15 @@ const userMenu = computed<DropdownMenuItem[][]>(() => [[
           >
           <span class="truncate text-lg font-semibold">{{ $t('app.name') }}</span>
         </NuxtLink>
-        <UDashboardSidebarCollapse :class="{ 'ms-auto': !collapsed }" />
+        <!-- The drawer on small screens has an Inbox link instead. -->
+        <div
+          class="max-lg:hidden"
+          :class="{ 'ms-auto': !collapsed }"
+          :data-stacked="collapsed || undefined"
+        >
+          <NotificationsBell />
+        </div>
+        <UDashboardSidebarCollapse />
       </template>
 
       <template #default="{ collapsed }">
@@ -168,6 +184,18 @@ const userMenu = computed<DropdownMenuItem[][]>(() => [[
           :label="$t('navigation.search')"
           :kbds="shortcuts ? ['J'] : ['meta', 'K']"
         />
+        <NuxtLink
+          to="/inbox"
+          class="flex h-11 flex-none items-center gap-2.5 rounded-md px-2.5 text-sm font-medium text-muted hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary aria-[current=page]:bg-tint aria-[current=page]:text-primary lg:hidden"
+          data-inbox-link
+        >
+          <UIcon
+            name="i-tabler-inbox"
+            class="size-5"
+          />
+          <span class="flex-1">{{ $t('notifications.inbox') }}</span>
+          <NotificationsCount :count="unread" />
+        </NuxtLink>
         <UNavigationMenu
           :key="projectId"
           :items="navigation"
