@@ -7,12 +7,13 @@ import { labelResponseSchema } from './label'
 
 export const cardTitleSchema = z.string().trim().min(1).max(200)
 export const cardDescriptionSchema = z.string().max(10_000)
-// A section key of the project: inbox, refined, ready or a uuid; the services check it exists in the project.
+// The services check it exists in the project.
 const cardBacklogSectionSchema = z.string().min(1).max(36)
+  .describe('A backlog section key of the project: inbox, refined, ready or a UUID.')
 // A status category: what overviews, filters and sprint progress work from.
 export const cardStatusSchema = z.enum(CARD_STATUSES)
-// A status as a client sends it: a status name of the project (any case), or a category such as `done`.
 export const cardStatusInputSchema = z.string().trim().min(1).max(40)
+  .describe('A status name of the project (any case), or a category: todo, in_progress or done.')
 export const dueDateSchema = z.iso.date().refine(value => !value.startsWith('0000')).nullable()
 export const prioritySchema = z.enum(CARD_PRIORITIES).nullable()
 export const estimateSchema = z.int32().positive().nullable()
@@ -24,10 +25,10 @@ export const cardKeySchema = z.string().refine((value) => {
   return PROJECT_PREFIX_REGEX.test(value.slice(0, separator))
     && /^[1-9]\d*$/.test(value.slice(separator + 1))
     && Number(value.slice(separator + 1)) <= 2_147_483_647
-})
+}).meta({ description: 'A card key: the project prefix and a number.', pattern: '^[A-Z][A-Z0-9]{1,3}-[1-9][0-9]*$', examples: ['CF-42'] })
 
-/** The people to assign: user ids of Owners and Members of the project. A repeated id counts once. */
 export const assigneeIdsSchema = z.array(z.string().min(1).max(100)).max(50).transform(ids => [...new Set(ids)])
+  .describe('The people to assign: user ids of Owners and Members of the project. A repeated id counts once.')
 
 /** A person on a card: first assigned first. */
 export const cardAssigneeSchema = z.object({
@@ -89,22 +90,19 @@ const repeatable = <T extends z.ZodType>(item: T) => z.preprocess(
   z.array(item).max(50)
 )
 
-// `?label=<id>`, `?epic=<key>`, `?status=<status>`, `?assignee=<user id|me|unassigned>`, each repeatable: cards with
-// any of the values of each filter. `me` is the caller; `unassigned` the cards with nobody assigned.
-// `?archived=true`: the archived issues instead, done ones included, most recently archived first.
-/** Query of GET /cards (the backlog). */
+/** Query of GET /cards (the backlog): cards with any of the values of each filter. */
 export const cardListQuerySchema = z.strictObject({
-  label: repeatable(z.uuid()),
-  epic: repeatable(cardKeySchema),
-  status: repeatable(cardStatusSchema),
-  assignee: repeatable(z.string().min(1).max(100)),
-  archived: z.stringbool().default(false)
+  label: repeatable(z.uuid()).describe('Label ids; repeat for cards with any of them.'),
+  epic: repeatable(cardKeySchema).describe('Epic keys; repeat for cards in any of them.'),
+  status: repeatable(cardStatusSchema).describe('Status categories; repeat for cards in any of them.'),
+  assignee: repeatable(z.string().min(1).max(100)).describe('User ids, `me` for the caller or `unassigned` for cards with nobody assigned; repeat for any of them.'),
+  archived: z.stringbool().default(false).describe('`true` for the archived issues instead, done ones included, most recently archived first.')
 })
 
 /** Query of GET /board/cards: the board's columns are the statuses, so no status filter. `recent`: Done holds only
  * cards finished lately; `all` adds the older ones. */
 export const boardCardsQuerySchema = cardListQuerySchema.omit({ status: true, archived: true }).extend({
-  done: z.enum(['recent', 'all']).default('recent')
+  done: z.enum(['recent', 'all']).default('recent').describe('`recent`: only cards finished lately in Done; `all` adds the older ones.')
 })
 
 export const moveCardSchema = z.strictObject({
@@ -124,10 +122,8 @@ export const updateCardSchema = z.strictObject({
     cardDescriptionSchema.nullable().optional()
   ),
   status: cardStatusInputSchema.optional(),
-  // Issues only: by field id, a value sets it and null clears it.
-  customFields: customFieldValuesInputSchema.optional(),
-  // Replaces the card's assignees: a person missing from the list is unassigned, `[]` clears.
-  assigneeIds: assigneeIdsSchema.optional()
+  customFields: customFieldValuesInputSchema.optional().describe('Issues only: by field id, a value sets it and null clears it.'),
+  assigneeIds: assigneeIdsSchema.optional().describe('Replaces the assignees of the card: a person missing from the list is unassigned, `[]` clears.')
 }).refine(value => Object.values(value).some(value => value !== undefined), 'At least one card field is required')
 
 export const moveBacklogCardsSchema = z.strictObject({
@@ -150,8 +146,7 @@ export const cardResponseSchema = z.object({
   title: cardTitleSchema,
   description: cardDescriptionSchema.nullable(),
   backlogSection: cardBacklogSectionSchema,
-  // The category of the card's status; statusId and statusName are the project's own status.
-  status: cardStatusSchema,
+  status: cardStatusSchema.describe('The category of the card\'s status; statusId and statusName are the project\'s own status.'),
   statusId: z.uuid(),
   statusName: z.string(),
   rank: z.int().positive(),
@@ -233,16 +228,21 @@ export type EpicSummaryResponse = z.output<typeof epicSummaryResponseSchema>
 export type BoardDoneFilter = z.output<typeof boardCardsQuerySchema>['done']
 export type CardSummaryResponse = z.output<typeof cardSummaryResponseSchema>
 
-/** Query of GET /card-references: `?key=<key>`, repeatable. */
+/** Query of GET /projects/:id/epics. Anything but `true` leaves archived epics out. */
+export const epicListQuerySchema = z.object({
+  archived: z.enum(['true', 'false']).optional().catch(undefined).describe('`true` adds the archived epics.')
+})
+
+/** Query of GET /card-references. */
 export const cardReferencesQuerySchema = z.strictObject({
-  key: repeatable(z.string().max(40))
+  key: repeatable(z.string().max(40)).describe('Card keys; repeat for several. Unknown keys are left out of the answer.')
 })
 
 /** Query of GET /projects/:id/cards/search: a key or title fragment, and the card being edited, left out. */
 export const cardSearchQuerySchema = z.strictObject({
-  q: z.string().max(200).default(''),
-  links: z.literal('true').optional(),
-  exclude: cardKeySchema.optional()
+  q: z.string().max(200).default('').describe('Part of a key or title.'),
+  links: z.literal('true').optional().describe('`true` to search every active project the caller can read, epics left out.'),
+  exclude: cardKeySchema.optional().describe('A card to leave out.')
 })
 
 /** A card a Markdown link points at: what its reference chip and hover preview show. */
@@ -265,10 +265,15 @@ export const createLinkSchema = z.strictObject({
 })
 export const relationshipSchema = z.enum([...createLinkSchema.shape.kind.options, 'blocked_by', 'duplicated_by'])
 export type CreateLink = z.infer<typeof createLinkSchema>
-export type CardLink = Pick<CardReference, 'key' | 'type' | 'title' | 'status'> & {
-  id: string
-  relationship: z.infer<typeof relationshipSchema>
-  archived: boolean
-  /** The other card's project name, when it is not this card's project. */
-  project?: string
-}
+
+/** A link as one of its cards sees it: the other card and how this card relates to it. */
+export const cardLinkSchema = cardReferenceResponseSchema.pick({ key: true, type: true, title: true, status: true }).extend({
+  id: z.uuid(),
+  relationship: relationshipSchema,
+  archived: z.boolean(),
+  project: z.string().optional().describe('The project name of the other card, when it is in another project.')
+})
+export const cardLinkListResponseSchema = z.array(cardLinkSchema)
+/** What creating or removing a link answers. */
+export const cardLinkChangeResponseSchema = cardLinkSchema.pick({ id: true })
+export type CardLink = z.infer<typeof cardLinkSchema>

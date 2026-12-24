@@ -7,6 +7,8 @@ import { user } from '#server/database/schema/auth'
 import { personalAccessToken, tokenProject } from '#server/database/schema/personal-access-token'
 import { projectAgent } from '#server/database/schema/project-agent'
 import { projectMember } from '#server/database/schema/project-member'
+import { statuses } from '#server/openapi/document'
+import { operations, responseSchemas } from '#server/openapi/operations'
 import { roleAllows, type ProjectMemberRole } from '#shared/constants/project'
 import { accessRules, type AccessFixture, type AccessRequest, type AccessRule } from '~~/test/access-rules'
 import { setupE2e } from '~~/test/e2e'
@@ -160,6 +162,17 @@ function call(request: AccessRequest, headers: Record<string, string>) {
   })
 }
 
+/** What an answer has that the OpenAPI document does not say, undefined when they agree or the route is not documented. */
+function undocumented(file: string, status: number, text: string) {
+  const operation = operations[file]
+  if (!operation) return
+  if (!statuses(file, operation).includes(status)) return `status ${status} is not in the OpenAPI document`
+  const schema = responseSchemas[status < 300 ? operation.response! : 'Error']
+  if (!schema) return text ? 'a body the OpenAPI document does not mention' : undefined
+  const { error } = schema.safeParse(JSON.parse(text))
+  return error && `not the documented body: ${error.message}`
+}
+
 /** The status a route has to answer, or 'allowed'. */
 function expectation(rule: Extract<AccessRule, { access: 'project' }>, actor: Actor, credential: 'session' | 'token', method: AccessRequest['method']): number | 'allowed' {
   if (credential === 'token' && rule.session) return 403
@@ -170,7 +183,7 @@ function expectation(rule: Extract<AccessRule, { access: 'project' }>, actor: Ac
 }
 
 describe('access by role', { timeout: 120_000 }, () => {
-  test.each(Object.entries(accessRules))('%s', async (_file, rule) => {
+  test.each(Object.entries(accessRules))('%s', async (file, rule) => {
     try {
       const request = await rule.request(fixture())
       const problems: string[] = []
@@ -184,15 +197,21 @@ describe('access by role', { timeout: 120_000 }, () => {
           ? (strict ? status < 300 || accepted.includes(status) : ![401, 403].includes(status) && status < 500)
           // A route that answers a list for a stranger must answer an empty one.
           : wanted === 404 && credential === 'session' && rule.access === 'project' && rule.emptyForStrangers ? status === 200 && text === '[]' : status === wanted
+        const difference = undocumented(file, status, text)
+        if (difference) problems.push(`${request.method} ${request.path}: ${difference}`)
         if (!fine) problems.push(`${who.name} with ${credential}: ${request.method} ${request.path} answered ${status} ${text.slice(0, 120)}, expected ${wanted === 'allowed' ? (strict ? '2xx' : 'not 401/403') : wanted}`)
       }
 
       if (rule.access === 'public') {
-        const { status } = await call(request, {})
-        expect(status, 'without signing in').toBeLessThan(401)
+        const response = await call(request, {})
+        expect(response.status, 'without signing in').toBeLessThan(401)
+        expect(undocumented(file, response.status, await response.text())).toBeUndefined()
       } else if (rule.access === 'account') {
         await check(anonymous, 'none', 401)
-        if (!rule.token) await check(actors[4]!, 'token', 403)
+        if (rule.token) {
+          await check(actors[4]!, 'session', 'allowed', true)
+          await check(actors[4]!, 'token', 'allowed', true)
+        } else await check(actors[4]!, 'token', 403)
       } else {
         await check(anonymous, 'none', 401)
         // What is refused goes first: an allowed call may change what the next one finds.

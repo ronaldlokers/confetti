@@ -43,6 +43,7 @@
   "devDependencies": {
     "@nuxt/eslint": "^1.17.0",
     "@nuxt/test-utils": "^4.4.0",
+    "@seriousme/openapi-schema-validator": "^2.12.0",
     "@types/markdown-it": "^14.2.0",
     "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",

@@ -55,7 +55,8 @@ See the [roadmap](docs/roadmap.md) for planned improvements.
 - **Some pages do not update live.** The backlog, the board and an open card follow changes by others as they happen. Epics, the overview, past sprints and settings show them when you open the page again.
 - **Large backlogs load at once.** The backlog is not paginated, so a project with thousands of cards loads slowly.
 - **Text-only descriptions.** Markdown descriptions cannot hold images.
-- **No export, OpenAPI document or MCP server.** Back up the database to keep your data; the REST API is described in this README and [API errors](docs/api-errors.md).
+- **No export or MCP server.** Back up the database to keep your data.
+- **The OpenAPI document is incomplete.** It covers cards, tasks, comments, links, labels and epics; the other endpoints are not in it yet.
 
 ## Share a project
 
@@ -297,6 +298,8 @@ Routes under `/api/v1/` accept a browser session or an `Authorization: Bearer <p
 Read and write permissions are independent per project, and a token never does more than the person or agent it belongs to: a Viewer's token only reads, even with write permission, and a token stops working in a project as soon as its person leaves it. The project list includes only readable projects. Access to a project outside a token’s scope, or an action the role does not allow, returns `403`. Projects the person is not a member of return `404`. Creating a project, and managing members, invite links, agents and tokens (see [Share a project](#share-a-project)), requires a session.
 
 Manage personal access tokens under **Account → API tokens**. Creating, listing and revoking tokens requires a browser session. Choose read and write permissions per project and copy the secret when it appears. It cannot be recovered. Tokens expire after 90 days by default. A custom date can extend beyond one year. Revocation takes effect on the next request.
+
+`GET /api/v1/openapi.json` returns an OpenAPI 3.1 document of the card, task, comment, link, label and epic endpoints, with the token scope, parameters, bodies and errors of each. It needs no login, so API clients and AI tools can load it by URL.
 
 See [API errors](docs/api-errors.md) for the JSON response format and stable error codes.
 
