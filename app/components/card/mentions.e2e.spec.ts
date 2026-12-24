@@ -1,0 +1,155 @@
+import { randomUUID } from 'node:crypto'
+
+import { eq } from 'drizzle-orm'
+import { afterEach, describe, expect, test } from 'vitest'
+
+import { user } from '~~/server/database/schema/auth'
+import { card } from '~~/server/database/schema/card'
+import { cardComment, cardCommentVersion } from '~~/server/database/schema/comment'
+import { projectMember } from '~~/server/database/schema/project-member'
+import { setupE2e } from '~~/test/e2e'
+import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
+import { seedCardPage } from '~~/test/helpers/card-page'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+const prefix = uniquePrefix()
+
+let created: CreatedRows = {}
+const extra: string[] = []
+registerCleanup(() => {
+  const rows = created
+  created = {}
+  return rows
+})
+// The other people are not tracked accounts: remove them by hand. Their memberships go with them.
+afterEach(async () => {
+  for (const id of extra.splice(0)) await database.delete(user).where(eq(user.id, id))
+})
+
+async function person(name: string) {
+  const id = randomUUID()
+  await database.insert(user).values({ id, name, email: `${id}@example.com` })
+  extra.push(id)
+  return id
+}
+
+async function seed(description: (ids: { mila: string, gone: string, me: string }) => string = () => '') {
+  const seeded = await seedCardPage((rows) => {
+    created = { ...created, ...rows }
+  }, { prefix })
+  const mila = await person('Mila Bakker')
+  const gone = await person('Joris Gone')
+  await database.insert(projectMember).values({ projectId: seeded.projectId, userId: mila, role: 'viewer' })
+  const [issue] = await database.insert(card).values({
+    projectId: seeded.projectId, number: 1, rank: 1, title: 'Mention people', description: description({ mila, gone, me: created.userId! })
+  }).returning()
+  await seeded.page.goto(new URL(`/cards/${prefix}-1`, seeded.page.url()).href, { waitUntil: 'hydration' })
+  return { ...seeded, mila, cardId: issue!.id }
+}
+
+const latestBodies = async (cardId: string) => {
+  const rows = await database.select({ body: cardCommentVersion.body }).from(cardCommentVersion)
+    .innerJoin(cardComment, eq(cardComment.id, cardCommentVersion.commentId))
+    .where(eq(cardComment.cardId, cardId))
+  return rows.map(row => row.body)
+}
+
+describe('mentions', async () => {
+  await setupE2e()
+
+  test('mentions a member from the comment box with @ and the keyboard', { timeout: 60_000 }, async () => {
+    const { page, cardId, mila } = await seed()
+    const section = page.locator('[data-card-comments]')
+    await section.getByRole('button', { name: 'Comments' }).click()
+    const input = section.getByRole('textbox', { name: 'Add a comment' })
+    const options = page.getByRole('listbox', { name: 'Project members' }).getByRole('option')
+    const popover = page.locator('[data-mention-popover]')
+
+    // Everyone in the project, Viewers too; not people outside it.
+    await input.fill('Ask ')
+    await input.pressSequentially('@')
+    await expect.poll(() => options.count()).toBe(2)
+    expect(await options.nth(0).innerText()).toMatch(/Project Owner\s*\(you\)\s*Owner/)
+    expect(await options.nth(1).innerText()).toMatch(/Mila Bakker\s*Viewer/)
+    expect(await input.getAttribute('aria-activedescendant')).toBe(await options.nth(0).getAttribute('id'))
+
+    // The query can hold a space. ↵ inserts the mention, and typing goes on after it.
+    await input.pressSequentially('mila b')
+    await expect.poll(() => options.count()).toBe(1)
+    expect(await options.locator('mark').innerText()).toBe('Mila B')
+    await input.press('Enter')
+    await expect.poll(() => popover.count()).toBe(0)
+    await expect.poll(() => input.locator('.mention').innerText()).toBe('@Mila Bakker')
+    await input.pressSequentially(', please.')
+
+    // Nobody matches: the picker says so, and goes away when the text continues.
+    await input.pressSequentially(' @joris')
+    await expect.poll(() => popover.innerText()).toContain('No project member matches “joris”')
+    expect(await popover.innerText()).toContain('Only members can be mentioned')
+    await input.pressSequentially(' too')
+    await expect.poll(() => popover.count()).toBe(0)
+
+    await input.press('Control+Enter')
+    await expect.poll(() => latestBodies(cardId)).toEqual([`Ask [@Mila Bakker](/people/${mila}), please. @joris too`])
+    const chip = section.locator('[data-comment-body] a.mention')
+    await expect.poll(() => chip.count()).toBe(1)
+    expect(await chip.innerText()).toBe('@Mila Bakker')
+  })
+
+  test('Esc closes only the picker, and the toolbar button opens it', { timeout: 60_000 }, async () => {
+    const { page } = await seed(({ mila }) => `Ask [@Mila Bakker](/people/${mila})`)
+    await page.locator('[data-description-edit]').click()
+    const editor = page.locator('.ProseMirror').first()
+    // An existing mention is one unit: Backspace removes it whole.
+    await expect.poll(() => editor.locator('.mention').count()).toBe(1)
+    await editor.press('Control+End')
+    // The editor hears about the moved cursor in its own time.
+    await expect.poll(() => editor.evaluate(element => (element as unknown as { editor: { state: { selection: { head: number } } } }).editor.state.selection.head)).toBe(6)
+    await editor.press('Backspace')
+    await expect.poll(() => editor.locator('.mention').count()).toBe(0)
+
+    const popover = page.locator('[data-mention-popover]')
+    await page.getByRole('button', { name: 'Mention someone' }).first().click()
+    await expect.poll(() => popover.count()).toBe(1)
+    await editor.press('Escape')
+    await expect.poll(() => popover.count()).toBe(0)
+    expect(await editor.isVisible()).toBe(true)
+    expect(await editor.innerText()).toContain('Ask @')
+
+    // In a comment's edit box, a first Esc closes the picker and keeps editing; a second one cancels the edit.
+    const section = page.locator('[data-card-comments]')
+    await section.getByRole('button', { name: 'Comments' }).click()
+    const input = section.getByRole('textbox', { name: 'Add a comment' })
+    await input.fill('Ask ')
+    await input.press('Control+Enter')
+    await section.getByRole('button', { name: 'Edit comment by Project Owner' }).click()
+    const edit = section.getByRole('textbox', { name: 'Edit comment' })
+    await edit.press('End')
+    await edit.pressSequentially(' @mil')
+    await expect.poll(() => popover.getByRole('option').count()).toBe(1)
+    await edit.press('Escape')
+    await expect.poll(() => popover.count()).toBe(0)
+    expect(await edit.isVisible()).toBe(true)
+    await edit.press('Escape')
+    await expect.poll(() => edit.count()).toBe(0)
+  })
+
+  test('shows who a mention names now, and opens their page', { timeout: 60_000 }, async () => {
+    const { page, projectId, mila } = await seed(({ mila, gone, me }) =>
+      `[@Old name](/people/${mila}) [@Joris](/people/${gone}) [@Me](/people/${me})`)
+    const description = page.locator('[data-card-description]').first()
+    const chip = description.locator(`a[data-mention="${mila}"]`)
+    await expect.poll(() => chip.count()).toBe(1)
+    expect(await chip.innerText()).toBe('@Mila Bakker')
+    expect(await description.locator('a.mention-you').getAttribute('href')).toBe('/account')
+
+    // Someone outside the project: the stored name, never the current one, and no link.
+    const gone = description.locator('.mention-gone')
+    expect(await gone.innerText()).toBe('@Joris')
+    expect(await gone.getAttribute('title')).toBe('Not a member of this project')
+    expect(await description.locator('a').count()).toBe(2)
+
+    await chip.click()
+    await expect.poll(() => new URL(page.url()).pathname + new URL(page.url()).search).toBe(`/projects/${projectId}/settings?tab=members`)
+  })
+})

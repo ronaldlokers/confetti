@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import type { CardReference } from '#shared/contracts/card'
-import { cardLinkKeys, renderMarkdown, type CardLinkOptions } from './render-markdown'
+import { cardLinkKeys, mentionMarkdown, renderMarkdown, type CardLinkOptions, type MentionOptions } from './render-markdown'
 
 describe('renderMarkdown', () => {
   test('renders useful Markdown without allowing active content', () => {
@@ -78,6 +78,35 @@ const key = 'CF-1'
     expect(rendered).toContain('<a href="/cards/CF-40" data-card-ref="CF-40">CF-40</a>')
     expect(rendered).toContain('<a href="/cards/CF-12"><strong>bold</strong></a>')
     expect(rendered).toContain('<a href="https://example.com/cards/CF-12" target="_blank"')
+  })
+
+  const people: Record<string, ReturnType<MentionOptions['person']>> = {
+    mila: { name: 'Mila <b>', href: '/projects/1/settings?tab=members', you: false },
+    me: { name: 'Me', href: '/account', you: true },
+    bot: { name: 'Bot', you: false },
+    left: null
+  }
+  const mentions: MentionOptions = { person: id => people[id], gone: 'Not a member of this project' }
+
+  test('renders a mention with the person\'s current, escaped name', () => {
+    expect(renderMarkdown('Hi [@Old name](/people/mila)!', undefined, mentions))
+      .toBe('<p>Hi <a class="mention" href="/projects/1/settings?tab=members" data-mention="mila">@Mila &lt;b&gt;</a>!</p>\n')
+    expect(renderMarkdown('[@Me](/people/me)', undefined, mentions)).toContain('<a class="mention mention-you" href="/account"')
+    expect(renderMarkdown('[@Bot](/people/bot)', undefined, mentions)).toContain('<span class="mention" data-mention="bot">@Bot</span>')
+  })
+
+  test('a mention shows the stored name without a link while loading and for someone who left', () => {
+    expect(renderMarkdown('[@Joris *x* & co](/people/new)')).toContain('<span class="mention" data-mention="new">@Joris x &amp; co</span>')
+    const gone = renderMarkdown('[@Joris](/people/left)', undefined, mentions)
+    expect(gone).toContain('title="Not a member of this project" data-mention="left">@Joris</span>')
+    expect(gone).not.toContain('href')
+    // Not a mention: no @, or another site.
+    expect(renderMarkdown('[Joris](/people/left) [@Joris](https://x.y/people/left)', undefined, mentions)).not.toContain('data-mention')
+  })
+
+  test('a name cannot break out of the mention', () => {
+    expect(renderMarkdown(mentionMarkdown('left', 'A](https://evil.example) `b\\'), undefined, mentions))
+      .toContain('data-mention="left">@A(https://evil.example) b</span>')
   })
 
   test('finds the keys of linked cards once each', () => {

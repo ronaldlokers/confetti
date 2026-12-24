@@ -13,7 +13,7 @@ const props = withDefaults(defineProps<{
   compact?: boolean
   /** Id of the validation message; marks the editable area invalid. */
   errorId?: string
-  /** Project whose cards `#` and the Link button offer. */
+  /** Project whose cards `#` and the Link button offer, and whose people `@` offers. */
   projectId?: string
   /** The card being edited, left out of the link picker. */
   cardKey?: string
@@ -30,10 +30,15 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const { t } = useI18n()
 
-const editorExtensions = [TableKit, EditorEmoji]
+const people = useProjectPeople(() => props.projectId)
+onMounted(() => props.modelValue.includes('](/people/') && people.load())
+const editorExtensions = [TableKit, EditorEmoji, EditorMention.configure({ person: people.person, gone: t('cards.mentions.gone') })]
 // ProseMirror owns the editable element's attributes, so they go through the editor, not the DOM.
 const linkPopover = useTemplateRef('linkPopover')
 const emojiPopover = useTemplateRef('emojiPopover')
+const mentionPopover = useTemplateRef('mentionPopover')
+// The picker opened by typing `#` or `@`.
+const typedPicker = computed(() => [linkPopover.value?.fromTrigger ? linkPopover.value : undefined, mentionPopover.value].find(picker => picker?.open))
 const attributes = computed(() => ({
   ...props.label
     ? {
@@ -43,23 +48,23 @@ const attributes = computed(() => ({
         ...props.errorId ? { 'aria-invalid': 'true', 'aria-describedby': props.errorId } : {}
       }
     : {},
-  // While `#` has the link picker open, the editor keeps focus and points at the active match.
-  ...linkPopover.value?.open && linkPopover.value.fromTrigger
+  // While `#` or `@` has a picker open, the editor keeps focus and points at the active match.
+  ...typedPicker.value
     ? {
         'aria-autocomplete': 'list',
         'aria-expanded': 'true',
-        'aria-controls': linkPopover.value.listboxId,
-        ...linkPopover.value.activeId ? { 'aria-activedescendant': linkPopover.value.activeId } : {}
+        'aria-controls': typedPicker.value.listboxId,
+        ...typedPicker.value.activeId ? { 'aria-activedescendant': typedPicker.value.activeId } : {}
       }
     : {}
 }))
 const editorRef = useTemplateRef('editorRef')
-// Esc closes an open `#` picker before a host's own Esc (cancelling a comment edit) sees it.
-function closeLinkPicker(event: KeyboardEvent) {
-  if (event.key !== 'Escape' || !linkPopover.value?.open || !linkPopover.value.fromTrigger) return
+// Esc closes an open `#` or `@` picker before a host's own Esc (cancelling a comment edit) sees it.
+function closeTypedPicker(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !typedPicker.value) return
   event.preventDefault()
   event.stopImmediatePropagation()
-  linkPopover.value.close()
+  typedPicker.value.close()
 }
 watchEffect(() => {
   // UEditor sets class attributes itself; keep them.
@@ -188,6 +193,14 @@ const toolbarItems = [[
     'aria-label': t('cards.create.editor.link'),
     'onClick': () => linkPopover.value?.openFromToolbar()
   },
+  ...props.projectId
+    ? [{
+        'icon': 'i-tabler-at',
+        'tooltip': { text: t('cards.mentions.mention') },
+        'aria-label': t('cards.mentions.mention'),
+        'onClick': () => mentionPopover.value?.openFromToolbar()
+      }]
+    : [],
   {
     'icon': 'i-tabler-mood-smile',
     'tooltip': { text: t('cards.create.editor.emoji') },
@@ -213,7 +226,7 @@ const toolbarItems = [[
 <template>
   <div
     :class="!props.compact && 'overflow-hidden rounded-md border border-default'"
-    @keydown.capture="closeLinkPicker"
+    @keydown.capture="closeTypedPicker"
   >
     <UEditor
       ref="editorRef"
@@ -248,6 +261,11 @@ const toolbarItems = [[
           :editor="editor"
           :project-id="props.projectId"
           :card-key="props.cardKey"
+        />
+        <CardMentionPopover
+          ref="mentionPopover"
+          :editor="editor"
+          :project-id="props.projectId"
         />
         <CardEmojiPopover
           ref="emojiPopover"

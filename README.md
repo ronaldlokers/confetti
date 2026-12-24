@@ -44,7 +44,7 @@ The screenshots follow your GitHub theme: switch between light and dark to see b
 
 See the [roadmap](docs/roadmap.md) for planned improvements.
 
-- **Fixed project roles.** Owner, Member and Viewer are the only roles. There are no groups, per-project permission settings, multiple assignees, mentions or notifications; Confetti sends no email, so people find out they were added when they open Confetti.
+- **Fixed project roles.** Owner, Member and Viewer are the only roles. There are no groups, per-project permission settings or notifications; Confetti sends no email, so people find out they were added when they open Confetti.
 - **No password reset or change.** Confetti sends no email. Someone who forgets their password cannot reset it, and a signed-in person cannot change it; sign in with OpenID Connect if your team needs recovery through its identity provider.
 - **No administrator.** Registration is open or closed for everyone through `CONFETTI_ALLOW_REGISTRATION`; there is no administrator role, user list or way to remove an account from the web UI.
 - **Deleting is permanent.** Only archiving offers Undo. Recovering a deleted issue or epic requires a [backup](#back-up-and-restore). Projects cannot be deleted.
@@ -75,6 +75,7 @@ All of this is also available over the REST API, from a browser session only: an
 | --- | --- | --- |
 | GET | `/api/v1/projects/{id}/members` | The people in the project, Owners first, with their role |
 | GET | `/api/v1/projects/{id}/people?q=` | Find a person to add: part of a name or email address, or a full email address |
+| GET | `/api/v1/projects/{id}/mentionable` | Everyone a description or comment can mention: people and agents, with their role |
 | POST | `/api/v1/projects/{id}/members` | Send `{"userId":"…","role":"member"}` to add a person. Returns 201 |
 | PATCH | `/api/v1/projects/{id}/members/{userId}` | Send `{"role":"viewer"}` to change a role |
 | DELETE | `/api/v1/projects/{id}/members/{userId}` | Remove a person, or leave the project yourself. Returns 204 |

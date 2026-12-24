@@ -224,17 +224,7 @@ const deleteOpen = computed({
             >
               {{ draftError }}
             </p>
-            <i18n-t
-              v-else
-              keypath="cards.links.hint"
-              tag="span"
-              scope="global"
-              class="me-auto text-xs text-dimmed"
-            >
-              <template #key>
-                <UKbd value="#" />
-              </template>
-            </i18n-t>
+            <CardEditorHint v-else />
             <UButton
               :loading="posting"
               size="sm"
@@ -368,17 +358,7 @@ const deleteOpen = computed({
                     >
                       {{ editError }}
                     </p>
-                    <i18n-t
-                      v-else
-                      keypath="cards.links.hint"
-                      tag="span"
-                      scope="global"
-                      class="me-auto text-xs text-dimmed"
-                    >
-                      <template #key>
-                        <UKbd value="#" />
-                      </template>
-                    </i18n-t>
+                    <CardEditorHint v-else />
                     <UButton
                       color="neutral"
                       variant="ghost"
@@ -403,7 +383,10 @@ const deleteOpen = computed({
                   class="px-3.5 py-3 [&_[data-card-description]>:last-child]:mb-0"
                   data-comment-body
                 >
-                  <CardDescription :markdown="item.comment.body ?? ''" />
+                  <CardDescription
+                    :markdown="item.comment.body ?? ''"
+                    :project-id="props.projectId"
+                  />
                 </div>
                 <CardCommentReactions
                   v-if="editingId !== item.comment.id"
