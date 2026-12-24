@@ -99,6 +99,8 @@ Shared application services support both the web application and versioned REST 
 
 Current state lives in ordinary relational tables. Small, typed and versioned domain events are appended in the same transaction as each completed business operation. Events are immutable and power activity timelines, internal reactions and later integrations; Confetti is not event sourced. Consumers use at-least-once delivery and deduplicate with stable event IDs.
 
+Open pages follow changes live. Database triggers send a PostgreSQL notification when a domain event, a watch or a notification is saved, so it works the same with several copies of Confetti side by side and needs no extra service. Each copy listens and passes it on to the open pages as a server-sent event: to everyone in the project, or to one person. The signal only says that something changed; the page then reads it through the normal API, so access rules stay in one place. A signal can be lost, so pages read everything again when they reconnect. Lists wait while someone drags or saves, a field being edited keeps its text, and when two people edit the same field the last save wins.
+
 The board is an implicit view of the cards in the section that feeds it, grouped by canonical status. Users can filter by label without storing a separate board. When multiple boards are needed, add saved filtered views without changing card ownership or status.
 
 One explicit project-wide card rank defines ordering. Its implementation only changes if concurrent real-world usage shows it is insufficient.

@@ -302,4 +302,79 @@ describe('project store', () => {
 
     expect(store.cards).toEqual([card])
   })
+
+  describe('live updates', () => {
+    const server = (title: string) => apiFetch.mockImplementation((url: string) => Promise.resolve(
+      url.endsWith('/statuses') ? { items: [] } : url === '/api/v1/cards/CF-1' ? { ...card, title, tasks: [] } : [{ ...card, title }]
+    ))
+    const settled = () => new Promise(resolve => setTimeout(resolve))
+
+    async function loadedStore() {
+      const store = useProjectStore()
+      server('Original title')
+      await store.load('project')
+      await store.loadBoard('project')
+      apiFetch.mockClear()
+      server('Changed elsewhere')
+      return store
+    }
+
+    test('read the loaded lists and the open card again, without a loading state', async () => {
+      const store = await loadedStore()
+      store.openCardKey = 'CF-1'
+      store.sync('project')
+      expect([store.loading, store.boardLoading]).toEqual([false, false])
+      await settled()
+      expect(store.cards[0]!.title).toBe('Changed elsewhere')
+      expect(store.boardCards[0]!.title).toBe('Changed elsewhere')
+      expect(store.cardDetailByKey('CF-1')?.title).toBe('Changed elsewhere')
+      expect(store.liveVersion).toBe(1)
+    })
+
+    test('of another project change nothing here, and without a project everything is read', async () => {
+      const store = await loadedStore()
+      store.sync('other')
+      await settled()
+      expect(apiFetch).not.toHaveBeenCalled()
+      store.sync()
+      await settled()
+      expect(store.cards[0]!.title).toBe('Changed elsewhere')
+    })
+
+    test('wait until nothing is held, and several count as one', async () => {
+      const store = await loadedStore()
+      store.liveHolds++
+      store.sync('project')
+      store.sync('project')
+      await settled()
+      expect(apiFetch).not.toHaveBeenCalled()
+      store.liveHolds--
+      await settled()
+      expect(store.cards[0]!.title).toBe('Changed elsewhere')
+      expect(store.liveVersion).toBe(1)
+    })
+
+    test('wait for a save, and what was read before one is read again', async () => {
+      const store = await loadedStore()
+      const answers: ((cards: unknown) => void)[] = []
+      let saved = (_card: unknown) => {}
+      apiFetch.mockImplementation((_url: string, options?: { method?: string }) => new Promise((resolve) => {
+        if (options?.method === 'PATCH') saved = resolve
+        else answers.push(resolve)
+      }))
+      store.sync('project')
+      expect(answers).toHaveLength(2)
+      const saving = store.updateCard('CF-1', { title: 'Mine' })
+      for (const answer of answers) answer([{ ...card, title: 'Too old' }])
+      await settled()
+      expect(store.cards[0]!.title).toBe('Mine')
+      expect(answers).toHaveLength(2)
+
+      server('Mine, and more')
+      saved({ ...card, title: 'Mine' })
+      await saving
+      await settled()
+      expect(store.cards[0]!.title).toBe('Mine, and more')
+    })
+  })
 })

@@ -7,7 +7,7 @@ const store = useProjectStore()
 const { t } = useI18n()
 const cardLink = useContextualCardLink()
 const endpoint = `/api/v1/cards/${props.card.key}/links`
-const { data: links, error, refresh } = useLazyFetch<CardLink[]>(endpoint, { server: false })
+const { data: links, error, refresh } = useLazyFetch<CardLink[]>(endpoint, { server: false, watch: [() => store.liveVersion] })
 const open = ref(false)
 const mobile = ref(false)
 onMounted(() => {

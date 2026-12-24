@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
 
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { TransactionRollbackError } from 'drizzle-orm/errors'
 import { afterAll, expect, test } from 'vitest'
 
@@ -59,6 +59,8 @@ async function seed(transaction: DatabaseTransaction) {
 const events = (transaction: DatabaseTransaction, projectId: string) =>
   transaction.select({ type: domainEvent.type, aggregateId: domainEvent.aggregateId, payload: domainEvent.payload })
     .from(domainEvent).where(eq(domainEvent.projectId, projectId))
+    // One transaction gives every event the same time; cmin counts its statements.
+    .orderBy(sql`cmin::text::int`)
 
 test('creates each kind of field at the end of the order, lists them back and writes custom_field.created', async () => {
   await inRollbackTransaction(async (transaction) => {

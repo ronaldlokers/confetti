@@ -20,12 +20,12 @@ const userName = computed(() => session.data.value?.user.name ?? '')
 
 const base = computed(() => `/api/v1/cards/${encodeURIComponent(props.cardKey)}/comments`)
 // server: false keeps SSR from waiting on it inside the backlog and board panels (hydration mismatch).
-const { data: comments, status } = useFetch<CommentResponse[]>(base, { lazy: true, server: false })
-// Refetch after every successful card mutation; the server writes the event, so it has to be read back.
 const store = useProjectStore()
+const { data: comments, status } = useFetch<CommentResponse[]>(base, { lazy: true, server: false, watch: [() => store.liveVersion] })
+// Refetch after every successful card mutation; the server writes the event, so it has to be read back.
 const { data: events, status: eventsStatus } = useFetch<CardTimelineResponse>(
   () => `/api/v1/cards/${encodeURIComponent(props.cardKey)}/events`,
-  { lazy: true, server: false, watch: [() => store.activityVersion] }
+  { lazy: true, server: false, watch: [() => store.activityVersion, () => store.liveVersion] }
 )
 
 // The view lives in the URL (?timeline=), so it survives a reload; mixed is the default and stays out of it.
@@ -58,7 +58,8 @@ async function add() {
   posting.value = true
   try {
     const comment = await $fetch<CommentResponse>(base.value, { method: 'POST', body: { body: draft.value } })
-    comments.value = [...comments.value ?? [], comment]
+    // A live update may have brought it in already.
+    comments.value = [...(comments.value ?? []).filter(existing => existing.id !== comment.id), comment]
     draft.value = ''
     void store.refreshWatchers(props.cardKey)
   } catch {

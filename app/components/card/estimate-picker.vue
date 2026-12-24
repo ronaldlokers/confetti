@@ -21,7 +21,7 @@ defineExpose({ invalid: computed(() => open.value && invalid.value) })
 
 async function edit() {
   badInput.value = false
-  draft.value = props.modelValue?.toString() ?? ''
+  draft.value = draftBefore = props.modelValue?.toString() ?? ''
   open.value = true
   await nextTick()
   input.value?.focus()
@@ -34,9 +34,15 @@ function finish(value: number | null, restoreFocus = true) {
   if (restoreFocus) nextTick(() => trigger.value?.focus())
 }
 
+// An untouched draft keeps the current value, which someone else may have changed meanwhile.
+let draftBefore = ''
+function finishDraft(restoreFocus = true) {
+  if (!invalid.value) finish(draft.value && draft.value !== draftBefore ? Number(draft.value) : props.modelValue, restoreFocus)
+}
+
 function onFocusOut(event: FocusEvent) {
   if (!open.value || (event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) return
-  if (!invalid.value) finish(draft.value ? Number(draft.value) : props.modelValue, false)
+  finishDraft(false)
 }
 </script>
 
@@ -59,7 +65,7 @@ function onFocusOut(event: FocusEvent) {
         :aria-describedby="invalid ? errorId : undefined"
         class="h-8 w-[72px] rounded-lg border border-default bg-default px-2 text-[13px] text-highlighted outline-none focus:ring-3 aria-invalid:border-error aria-invalid:ring-error/10 focus:aria-invalid:border-error focus:aria-invalid:ring-error/10 focus:aria-[invalid=false]:border-primary focus:aria-[invalid=false]:ring-primary/10"
         @input="updateDraft"
-        @keydown.enter.stop.prevent="!invalid && finish(draft ? Number(draft) : modelValue)"
+        @keydown.enter.stop.prevent="finishDraft()"
       >
       <span class="text-[13px] text-muted">{{ $t('cards.estimate.unit') }}</span>
       <UButton

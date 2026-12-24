@@ -34,6 +34,8 @@ const shortcuts = useCharacterShortcut('j', () => {
   searchOpen.value = !searchOpen.value
 })
 
+useLiveUpdates()
+
 // Card pages have no project id in the route, but the key's prefix names it (/cards/CF-1), which the server knows too.
 const projectId = computed(() => {
   if (route.path.startsWith('/cards/')) {

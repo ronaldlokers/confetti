@@ -1,8 +1,9 @@
-import { argv, env, exit } from 'node:process'
+import process, { argv, env, exit } from 'node:process'
 
 import { ConfigError, loadConfig } from '#server/config'
 import { useDatabase } from '#server/database'
 import { runMigrations } from '#server/database/migrate'
+import { useLiveUpdates } from '#server/services/live-updates'
 
 async function migrate(databaseUrl: string) {
   try {
@@ -35,6 +36,14 @@ export default defineNitroPlugin((nitroApp) => {
     // No request is handled before the migrations have finished.
     const migrated = migrate(config.databaseUrl)
     nitroApp.hooks.hook('request', () => migrated)
+  }
+
+  // Nitro waits for open connections before it stops, and live updates never finish by themselves. Only next to Nitro's
+  // own handler: a signal with a handler no longer stops the process.
+  if (!import.meta.dev && !env.NITRO_SHUTDOWN_DISABLED) {
+    for (const signal of (env.NITRO_SHUTDOWN_SIGNALS || 'SIGTERM SIGINT').split(' ')) {
+      process.once(signal.trim(), () => void useLiveUpdates().close())
+    }
   }
 
   // Runs after Nitro's SIGTERM handling has let running requests finish.

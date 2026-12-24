@@ -113,13 +113,11 @@ const matchCount = computed(() => count(visibleCards.value))
 const totalCount = computed(() => count(cardsBySection.value))
 // While filters are set, a section without a matching card is hidden.
 const showSection = (section: string) => !cardFilter.active.value || !!visibleCards.value[section]?.length
-const allKeys = computed(() => Object.values(cardsBySection.value).flat().map(card => card.key))
-// A card created while filtering that the search or filters would hide clears them, so it does not vanish.
-// The first load is not a creation: a search typed before the cards arrive must survive it.
-watch(allKeys, (keys, before) => {
-  if (!filtering.value || !before.length || backlogLoading.value) return
-  const known = new Set(before)
-  const created = Object.values(cardsBySection.value).flat().find(card => !known.has(card.key) && keys.includes(card.key))
+// A card created here while filtering that the search or filters would hide clears them, so it does not vanish.
+// Cards that others create leave them alone.
+watch(() => projectStore.createdCardKey, (key) => {
+  if (!filtering.value) return
+  const created = Object.values(cardsBySection.value).flat().find(card => card.key === key)
   if (!created) return
   if (!matchesBacklogSearch(created, query.value)) search.value = ''
   if (!cardFilter.matches(created)) void cardFilter.clear()
@@ -143,6 +141,7 @@ async function changeType(key: string, type: 'list' | 'sprint') {
   }
 }
 const renamingKey = ref<string>()
+useLiveHold(() => !!renamingKey.value)
 const deletingKey = ref<string>()
 let deletingIndex = -1
 const canDeleteSection = (section: string) => section !== 'inbox' && !isPinnedSection(section)
@@ -691,6 +690,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                   <UTable
                     v-else
                     :data="visibleCards[section]!"
+                    :get-row-id="card => card.id"
                     :columns="backlogColumns"
                     :class="{ 'max-md:[&_tr]:py-1.5 md:[&_tr:hover]:bg-accented': sprintMode }"
                     :loading="backlogLoading"

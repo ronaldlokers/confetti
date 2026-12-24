@@ -10,8 +10,16 @@ const projectStore = useProjectStore()
 const route = useRoute()
 const currentCard = computed(() => projectStore.cardDetailByKey(props.card.key) ?? props.card)
 const waitingOn = computed(() => currentCard.value.blockers?.filter(blocker => blocker.active) ?? [])
+// Live updates and loading keep the card on screen current, wherever it is shown.
+watch(() => props.card.key, key => (projectStore.openCardKey = key), { immediate: true })
+onBeforeUnmount(() => {
+  if (projectStore.openCardKey === props.card.key) projectStore.openCardKey = undefined
+})
 const editingTitle = ref(false)
 const titleDraft = ref('')
+// What the drafts started from: saving an untouched draft must not undo a change someone else made meanwhile.
+let titleBefore = ''
+let descriptionBefore: string | null = null
 const editingDescription = ref(false)
 const descriptionDraft = ref('')
 const updating = ref(false)
@@ -41,7 +49,7 @@ function cardLink(key: string) {
 
 function startTitleEditing() {
   if (archived.value) return
-  titleDraft.value = currentCard.value.title
+  titleDraft.value = titleBefore = currentCard.value.title
   editingTitle.value = true
 }
 
@@ -56,7 +64,8 @@ function cancelTitleEditing() {
 
 function startDescriptionEditing() {
   if (archived.value) return
-  descriptionDraft.value = currentCard.value.description ?? ''
+  descriptionBefore = currentCard.value.description
+  descriptionDraft.value = descriptionBefore ?? ''
   editingDescription.value = true
 }
 
@@ -89,7 +98,7 @@ async function updateCard(input: UpdateCardInput) {
 async function saveDescription() {
   const description = descriptionDraft.value.trim() || null
 
-  if (description === currentCard.value.description) {
+  if (description === descriptionBefore) {
     cancelDescriptionEditing()
     return
   }
@@ -103,7 +112,7 @@ async function saveTitle() {
   const title = titleDraft.value.trim()
   if (!title) return
 
-  if (title === currentCard.value.title) {
+  if (title === titleBefore) {
     cancelTitleEditing()
     return
   }

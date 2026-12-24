@@ -75,6 +75,7 @@ export function useProjectBacklog(projectId: string) {
   ) as Record<string, CardSummaryResponse[]>)
   async function addCreatedCard(card: CardResponse) {
     projectStore.upsertCard(card)
+    projectStore.createdCardKey = card.key
     highlightedCardId.value = card.id
     await projectStore.refresh()
 
@@ -380,6 +381,8 @@ export function useProjectBacklog(projectId: string) {
   /** The section a dragged section is over: dropping puts the dragged section right under it. */
   const sectionDropTarget = ref<string>()
   const movingSection = ref(false)
+  useLiveHold(() => !!(draggedCardKey.value || boundaryDrag.value || keyboardMove.value || draggedSectionKey.value
+    || movingCardId.value || movingSection.value || updatingCardKey.value || editingTitleCardKey.value))
 
   // The section that feeds the board stays on top: it cannot move and nothing goes above it.
   const isPinnedSection = (key: string) => key === projectStore.pinnedSectionKey

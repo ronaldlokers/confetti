@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 
 import { DEFAULT_BOARD_SECTION_KEY, type CardPriority, type CardStatus } from '#shared/constants/card'
 import type {
@@ -56,18 +56,22 @@ export const useProjectStore = defineStore('project', () => {
     void refreshNuxtData(['sidebar-projects', 'archived-projects'])
   }
   // Reloading or closing the tab while a save is in flight would lose it, so the browser asks first.
-  let savesInFlight = 0
+  const savesInFlight = ref(0)
+  let savesStarted = 0
   const warnUnsaved = (event: BeforeUnloadEvent) => event.preventDefault()
   const apiFetch = (async (url: string, options?: { method?: string }) => {
-    const save = import.meta.client && !!options?.method && options.method !== 'GET'
-    if (save && savesInFlight++ === 0) window.addEventListener('beforeunload', warnUnsaved)
+    const save = !!options?.method && options.method !== 'GET'
+    if (save) {
+      savesStarted++
+      if (savesInFlight.value++ === 0 && import.meta.client) window.addEventListener('beforeunload', warnUnsaved)
+    }
     try {
       return await requestFetch(url, options as never)
     } catch (error) {
       if ((error as { statusCode?: number }).statusCode === 403) notifyRoleRefused()
       throw error
     } finally {
-      if (save && --savesInFlight === 0) window.removeEventListener('beforeunload', warnUnsaved)
+      if (save && --savesInFlight.value === 0 && import.meta.client) window.removeEventListener('beforeunload', warnUnsaved)
     }
   }) as typeof requestFetch
   const projectId = ref<string>()
@@ -115,6 +119,12 @@ export const useProjectStore = defineStore('project', () => {
   const mutationVersions = new Map<string, number>()
   /** Bumped after every successful card mutation so open activity timelines refetch. */
   const activityVersion = ref(0)
+  /** Bumped when the open pages were brought up to date with changes from elsewhere. */
+  const liveVersion = ref(0)
+  /** The card whose details are on screen, which live updates keep current. */
+  const openCardKey = ref<string>()
+  /** The last card created in this tab, unlike cards that live updates bring in. */
+  const createdCardKey = ref<string>()
 
   function toStoreError(cause: unknown): ProjectStoreError {
     if (cause && typeof cause === 'object') {
@@ -320,8 +330,12 @@ export const useProjectStore = defineStore('project', () => {
     reset(nextProjectId)
     if (sectionsLoaded.value) return
 
-    const { items, deleted, boardSectionKey: feedKey, mode: projectMode } = await apiFetch<SectionListResponse>(`/api/v1/projects/${nextProjectId}/sections`)
+    const list = await apiFetch<SectionListResponse>(`/api/v1/projects/${nextProjectId}/sections`)
     if (projectId.value !== nextProjectId) return
+    applySections(list)
+  }
+
+  function applySections({ items, deleted, boardSectionKey: feedKey, mode: projectMode }: SectionListResponse) {
     sections.value = items
     boardSectionKey.value = feedKey ?? DEFAULT_BOARD_SECTION_KEY
     mode.value = projectMode ?? 'kanban'
@@ -659,6 +673,7 @@ export const useProjectStore = defineStore('project', () => {
       body: input
     })
     upsertCard(card)
+    createdCardKey.value = card.key
     if (epicKey) {
       const epic = details.value[epicKey]
       syncEpicIssues({ ...card, epic: { key: epicKey, title: epic?.title ?? epicKey } })
@@ -1025,6 +1040,70 @@ export const useProjectStore = defineStore('project', () => {
     boardCards.value = boardCards.value.map(item => fresh.has(item.id) ? { ...item, customFields: fresh.get(item.id) } : item)
   }
 
+  // Drags and edits in the lists hold live updates back (see useLiveHold), like saves and loads in flight do.
+  const liveHolds = ref(0)
+  const canSync = computed(() => !liveHolds.value && !savesInFlight.value && !loading.value && !boardLoading.value)
+  /** The project whose loaded data is out of date. */
+  const staleProjectId = ref<string>()
+  let syncing = false
+
+  /**
+   * Something changed on the server in a project, or anywhere (no id): what is loaded of the open project is read
+   * again without a loading state, as soon as nothing is being dragged or saved. Other projects load when opened.
+   */
+  function sync(changedProjectId?: string) {
+    for (const id of projectStates.keys()) {
+      if (!changedProjectId || id === changedProjectId) projectStates.delete(id)
+    }
+    if (projectId.value && (!changedProjectId || changedProjectId === projectId.value)) staleProjectId.value = projectId.value
+    void runSync()
+  }
+
+  async function runSync() {
+    const id = staleProjectId.value
+    if (!id || syncing || !canSync.value) return
+    staleProjectId.value = undefined
+    if (id !== projectId.value) {
+      projectStates.delete(id)
+      return
+    }
+    syncing = true
+    const versions = () => [savesStarted, requestVersion, boardRequestVersion, projectId.value].join()
+    const before = versions()
+    const detailVersion = detailRequestVersion
+    const cardKey = openCardKey.value
+    const read = <T>(wanted: unknown, path: string, query?: object) => wanted
+      ? requestFetch<T>(`/api/v1/${path}`, { query } as never) as Promise<T>
+      : undefined
+    try {
+      const [sectionList, statuses, backlog, board, detail] = await Promise.all([
+        read<SectionListResponse>(sectionsLoaded.value, `projects/${id}/sections`),
+        read<{ items: ProjectStatusResponse[] }>(statusesByProject.value[id], `projects/${id}/statuses`),
+        read<CardSummaryResponse[]>(loaded.value, `projects/${id}/cards`),
+        read<CardSummaryResponse[]>(boardLoaded.value, `projects/${id}/board/cards`, boardDone.value === 'all' ? { done: 'all' } : undefined),
+        // A card that was deleted stays on screen until it is closed, with whatever is being typed in it.
+        read<CardDetailResponse>(cardKey, `cards/${encodeURIComponent(cardKey ?? '')}`)?.catch(() => undefined)
+      ])
+      // What was read may be older than a change made here in the meantime: read it again.
+      if (!canSync.value || versions() !== before) {
+        staleProjectId.value = id
+        return
+      }
+      if (sectionList) applySections(sectionList)
+      if (statuses) statusesByProject.value = { ...statusesByProject.value, [id]: statuses.items }
+      if (backlog) cards.value = backlog
+      if (board) boardCards.value = board
+      if (detail && detailVersion === detailRequestVersion) details.value = { ...details.value, [detail.key]: detail }
+      liveVersion.value++
+    } catch {
+      // The page keeps what it shows; the next signal or a reconnect tries again.
+    } finally {
+      syncing = false
+      void runSync()
+    }
+  }
+  watch([canSync, projectId], () => void runSync())
+
   function cardByKey(key: string) {
     return cards.value.find(card => card.key === key)
   }
@@ -1067,6 +1146,11 @@ export const useProjectStore = defineStore('project', () => {
     boardLoading,
     boardLoaded,
     activityVersion,
+    liveVersion,
+    liveHolds,
+    openCardKey,
+    createdCardKey,
+    sync,
     updateBlockers,
     error,
     boardError,

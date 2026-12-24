@@ -34,6 +34,7 @@ const firstDoneId = computed(() => columns.value.find(column => column.category 
 type KeyboardMove = { key: string, from: string, fromIndex: number, status: string, index: number }
 const keyboardMove = ref<KeyboardMove>()
 const keyboardResult = ref<string>()
+useLiveHold(() => !!(draggingCardKey.value || keyboardMove.value))
 let resultTimer: ReturnType<typeof setTimeout> | undefined
 
 // Labels and epics filter the loaded cards; moves and keyboard positions count among the cards shown.

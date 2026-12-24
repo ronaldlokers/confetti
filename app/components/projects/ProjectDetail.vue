@@ -33,6 +33,7 @@ const selectedCardKey = computed(() => {
 // The store feeds both lists, so the new card shows up in the Inbox without a reload.
 async function addCreatedCard(card: CardResponse) {
   store.upsertCard(card)
+  store.createdCardKey = card.key
   await store.refresh()
 }
 
