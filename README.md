@@ -21,9 +21,12 @@ Confetti is an open source project-management application for small teams and so
 - **Card links.** Mark that a card blocks, duplicates or relates to another, also across your projects. An unfinished blocker keeps a card from starting.
 - **Editor shortcuts.** Type `#` in a description or comment to link an issue or epic. Type `:` followed by a name to find an emoji.
 - **Archiving.** Archive an issue with its tasks, an epic without moving its issues, or a project with no active sprint. Choose **Undo** within six seconds or restore it later from the backlog’s **Archived** filter or **Show archived** on the epics or projects page.
-- **Labels, filters and sorting.** Colour-coded project labels on the card page and the board. Filter the backlog and the board by label, and both also by issue kind, and the backlog by epic and status; sort the backlog by key, status or most recently updated. Filters and sort live in the URL, so a view can be bookmarked or shared.
+- **Labels, filters and sorting.** Colour-coded project labels on the card page and the board. Filter the backlog and the board by label, assignee and issue kind, and the backlog by epic and status; sort the backlog by key, status or most recently updated. Filters and sort live in the URL, so a view can be bookmarked or shared.
 - **Keyboard first.** Shortcuts for the common actions, visible focus everywhere, and light and dark themes that meet WCAG 2.2 AA contrast.
 - **Shared projects.** Add people to a project as Owner, Member or Viewer, or share an invite link that expires and can be revoked. Projects you share with someone are grouped on the projects page.
+- **Assignees and watchers.** Assign a card to one or more people and filter the backlog and the board by assignee. Watch a card to follow it; its author, assignees and commenters do so automatically.
+- **Mentions and notifications.** Type `@` in a description or comment to mention someone. A bell and an inbox show mentions, assignments and changes on the cards you watch.
+- **Live updates.** The backlog, the board and an open card show what others change, without a reload.
 - **AI agents as members.** Give a script or AI agent its own name, role and API token in one project. The history shows what it did.
 - **A REST API.** Personal access tokens scoped to read or write per project, never above the role of the person or agent they belong to, with stable JSON errors.
 - **Your own sign-in.** Email and password, or your identity provider through OpenID Connect. Registration can be closed once your team has joined; an invite link still lets its person register.
@@ -33,8 +36,8 @@ Confetti is young: it covers a team's projects, with fixed roles and notificatio
 
 <table>
   <tr>
-    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/board-dark.png"><img alt="The board with To Do, In Progress and Done columns, and labels on the cards" src="docs/screenshots/board-light.png"></picture></td>
-    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/card-dark.png"><img alt="A card with its description, labels, tasks and activity" src="docs/screenshots/card-light.png"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/board-dark.png"><img alt="The board with To Do, In Progress and Done columns, with labels, estimates and assignees on the cards" src="docs/screenshots/board-light.png"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/card-dark.png"><img alt="A card with its description, assignees, labels, tasks and a comment that mentions someone" src="docs/screenshots/card-light.png"></picture></td>
   </tr>
 </table>
 
@@ -129,7 +132,9 @@ By default anyone who can open Confetti can create an account. Once your own acc
 
 ### Upgrade
 
-For v1.5.0, set `CONFETTI_VERSION=1.5.0`. The upgrade from v1.4.0 adds project members, roles, invite links and agents. Every existing project keeps its creator as its Owner and stays private until they share it. It requires no new configuration. Invite links are stored encrypted with a key derived from `CONFETTI_AUTH_SECRET`, so keep that value when you upgrade, move or restore an installation.
+For v1.6.0, set `CONFETTI_VERSION=1.6.0`. The upgrade from v1.5.0 adds assignees, watchers, mentions, notifications and live updates. It requires no new configuration. Notifications start with changes made after the upgrade. Open pages now keep one connection to `/api/v1/live`; if Confetti runs behind a reverse proxy, check that it allows this (see [Behind a reverse proxy with HTTPS](#behind-a-reverse-proxy-with-https)). Live updates use PostgreSQL's `LISTEN`, so `CONFETTI_DATABASE_URL` has to reach the server directly or through a pooler in session mode.
+
+The upgrade from v1.4.0 to v1.5.0 adds project members, roles, invite links and agents. Every existing project keeps its creator as its Owner and stays private until they share it. It requires no new configuration. Invite links are stored encrypted with a key derived from `CONFETTI_AUTH_SECRET`, so keep that value when you upgrade, move or restore an installation.
 
 Change `CONFETTI_VERSION` in `.env` and run `docker compose up -d`. The new version migrates the database on start. Read the release notes first; back up before a major version.
 
@@ -310,6 +315,18 @@ An unfinished, unarchived blocker prevents moving a card into a status in the In
 Use `blocks`, `duplicates` or `relates_to` when creating a link. The other end shows `blocked_by`, `duplicated_by` or `relates_to`. Card detail, board and backlog responses include a `blockers` array with each blocker's key and an `active` flag.
 
 Links can join cards in any of your projects; the link list then also names the other card's project. A token sees a linked card, blocker or link activity from another project only if it can read that project. Self-links return 422. A new link to a card in an archived project returns 409. Repeating a link, creating a blocking cycle or attempting a restricted transition returns 409. Archived cards retain their links and cannot be selected as new targets. Deleting a card removes its links.
+
+### Assignees and watchers
+
+Owners and Members of a project can be assigned to its issues, tasks and epics. Everyone in the project can watch a card.
+
+| Method | Path | Result |
+| --- | --- | --- |
+| GET | `/api/v1/projects/{id}/assignees` | The people and agents a card can be assigned to |
+| PATCH | `/api/v1/cards/CF-1` | Send `{"assigneeIds":["…"]}` with the full list of user IDs; `[]` clears it. Creating an issue accepts `assigneeIds` too |
+| PUT, DELETE | `/api/v1/cards/CF-1/watch` | Watch the card, or stop watching it, as the person or agent the token belongs to |
+
+Card responses carry `assignees`, and the card detail also `watchers`, each with a `reason`: `author`, `assignee`, `commented` or `watching`. Filter the backlog and board lists with `?assignee=`, repeatable, set to a user ID, `me` or `unassigned`. Assigning a Viewer or someone outside the project returns 422.
 
 ### Custom field values
 
