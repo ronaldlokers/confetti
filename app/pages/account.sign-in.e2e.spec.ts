@@ -1,30 +1,16 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
-import { and, eq, inArray } from 'drizzle-orm'
-import { afterAll, afterEach, describe, expect, test } from 'vitest'
-import { createDatabase } from '~~/server/database'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, test } from 'vitest'
+import { database, registerCleanup } from '~~/test/e2e-cleanup'
 import { account, user } from '~~/server/database/schema/auth'
 import { setupE2e } from '~~/test/e2e'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { nextSignIn } from '~~/test/helpers/oidc'
 import { openPage, type E2ePage } from '~~/test/helpers/page'
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-
-if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') {
-  throw new Error('E2E tests require the confetti_test database')
-}
-
-const database = createDatabase(databaseUrl)
 const emails: string[] = []
 
-afterEach(async () => {
-  await database.delete(user).where(inArray(user.email, emails.splice(0)))
-})
-
-afterAll(async () => {
-  await database.$client.end()
-})
+registerCleanup(() => ({ emails: emails.splice(0) }))
 
 // Authentik reports email_verified false by default, and the provider email may differ from the Confetti one.
 const profile = () => {

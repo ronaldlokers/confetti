@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, expect, test } from 'vitest'
 
-import { createDatabase, type Database } from '#server/database'
+import type { Database } from '#server/database'
 import { account, user } from '#server/database/schema/auth'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { personalAccessToken } from '#server/database/schema/personal-access-token'
@@ -13,6 +12,7 @@ import { projectAgent } from '#server/database/schema/project-agent'
 import { projectMember } from '#server/database/schema/project-member'
 import { lookupToken } from '#server/services/tokens/personal-access-tokens'
 import type { ProjectMemberRole } from '#shared/constants/project'
+import { database } from '~~/test/helpers/database'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 import { addAgent, listAgents, regenerateAgentToken, removeAgent, setAgentRole } from './agents'
 import { ArchivedProjectError, setProjectArchived } from './archive-project'
@@ -20,10 +20,6 @@ import { addMember, listMembers, PersonNotFoundError, removeMemberAs, searchPeop
 import { listProjectTimeline } from './list-project-timeline'
 import { ProjectForbiddenError } from './project-access'
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-if (!databaseUrl) throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
-
-const database = createDatabase(databaseUrl)
 const userIds: string[] = []
 const projectIds: string[] = []
 
@@ -33,7 +29,6 @@ afterAll(async () => {
   await database.delete(projectAgent).where(inArray(projectAgent.projectId, projectIds))
   for (const id of projectIds) await database.delete(project).where(eq(project.id, id))
   for (const id of [...userIds, ...agents.map(agent => agent.userId)]) await database.delete(user).where(eq(user.id, id))
-  await database.$client.end()
 })
 
 type Db = Pick<Database, 'select' | 'insert' | 'update' | 'delete' | 'execute' | 'transaction'>

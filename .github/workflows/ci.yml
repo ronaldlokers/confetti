@@ -36,9 +36,6 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup
 
-      - name: Migrate test database
-        run: pnpm run db:migrate
-
       - name: Lint
         run: pnpm run lint
 
@@ -95,9 +92,6 @@ jobs:
       - name: Install Chromium system dependencies
         if: steps.browsers.outputs.cache-hit == 'true'
         run: pnpm exec playwright-core install-deps chromium
-
-      - name: Migrate test database
-        run: pnpm run db:migrate
 
       - name: End-to-end tests
         run: pnpm run test:e2e

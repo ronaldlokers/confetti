@@ -1,28 +1,22 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
 import { eq } from 'drizzle-orm'
 import { afterAll, expect, test } from 'vitest'
 
-import { createDatabase } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { project } from '#server/database/schema/project'
 import { projectMember } from '#server/database/schema/project-member'
 import { ProjectForbiddenError } from './project-access'
 import { addMember, AlreadyMemberError, LastOwnerError, listMembers, PersonNotFoundError, removeMember, removeMemberAs, searchPeople, setMemberRole, setMemberRoleAs } from './members'
+import { database } from '~~/test/helpers/database'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-if (!databaseUrl) throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
-
-const database = createDatabase(databaseUrl)
 const userIds: string[] = []
 const projectIds: string[] = []
 
 afterAll(async () => {
   for (const id of projectIds) await database.delete(project).where(eq(project.id, id))
   for (const id of userIds) await database.delete(user).where(eq(user.id, id))
-  await database.$client.end()
 })
 
 async function createUser() {

@@ -1,43 +1,31 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
 import { eq } from 'drizzle-orm'
-import { TransactionRollbackError } from 'drizzle-orm/errors'
-import { afterAll, expect, test } from 'vitest'
+import { expect, test } from 'vitest'
 
-import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
 import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { createDefaultSections } from './sections'
 import { listStatuses } from './list-statuses'
 import { createStatus, deleteStatus, reorderStatuses, StatusNameConflictError, StatusRuleError, updateStatus } from './statuses'
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') {
-  throw new Error('Status tests require the isolated confetti_test database')
-}
-const database = createDatabase(databaseUrl)
-afterAll(() => database.$client.end())
-
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
-
 // Runs `body` with a project and its owner, rolled back afterwards. The services open a savepoint inside it.
-async function withProject(body: (tx: Transaction, ids: { actorId: string, projectId: string }) => Promise<void>) {
-  await expect(database.transaction(async (tx) => {
+async function withProject(body: (tx: DatabaseTransaction, ids: { actorId: string, projectId: string }) => Promise<void>) {
+  await inRollbackTransaction(async (tx) => {
     const actorId = randomUUID()
     await tx.insert(user).values({ id: actorId, name: 'Owner', email: `${actorId}@example.com` })
     const [created] = await tx.insert(project).values({ ownerId: actorId, name: 'Confetti', prefix: 'MS' }).returning()
     await syncProjectOwners(tx)
     await createDefaultSections(tx, created!.id)
     await body(tx, { actorId, projectId: created!.id })
-    tx.rollback()
-  })).rejects.toBeInstanceOf(TransactionRollbackError)
+  })
 }
 
-const statusIds = async (tx: Transaction, actorId: string, projectId: string) => (await listStatuses(tx, projectId, actorId))!
+const statusIds = async (tx: DatabaseTransaction, actorId: string, projectId: string) => (await listStatuses(tx, projectId, actorId))!
 
 test('creates a status last, refuses a duplicate name ignoring case, and is the owner\'s only', async () => {
   await withProject(async (tx, { actorId, projectId }) => {

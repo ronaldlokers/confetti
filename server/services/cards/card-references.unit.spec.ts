@@ -1,44 +1,16 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
 import { eq } from 'drizzle-orm'
-import { TransactionRollbackError } from 'drizzle-orm/errors'
-import { afterAll, expect, test } from 'vitest'
+import { expect, test } from 'vitest'
 
-import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
 import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { resolveCardReferences, searchCardReferences } from './card-references'
 import { statusIdOf } from '~~/test/helpers/status'
-
-const databaseUrl = env.CONFETTI_DATABASE_URL
-
-if (!databaseUrl) {
-  throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
-}
-
-const database = createDatabase(databaseUrl)
-type DatabaseTransaction = Parameters<Parameters<Database['transaction']>[0]>[0]
-
-afterAll(async () => {
-  await database.$client.end()
-})
-
-async function inRolledBackTransaction(run: (transaction: DatabaseTransaction) => Promise<void>) {
-  try {
-    await database.transaction(async (transaction: DatabaseTransaction) => {
-      await run(transaction)
-      transaction.rollback()
-    })
-  } catch (error) {
-    if (error instanceof TransactionRollbackError) return
-    throw error
-  }
-  throw new Error('Test transaction was not rolled back')
-}
 
 async function seed(transaction: DatabaseTransaction) {
   const ownerId = randomUUID()
@@ -69,7 +41,7 @@ async function seed(transaction: DatabaseTransaction) {
 }
 
 test('resolves visible keys with epic and task progress, and leaves out the rest', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const { ownerId } = await seed(transaction)
     const references = await resolveCardReferences(transaction, ownerId, ['RFA-2', 'RFA-2', 'RFB-1', 'RFC-1', 'RFA-99', 'not a key'])
 
@@ -89,7 +61,7 @@ test('resolves visible keys with epic and task progress, and leaves out the rest
 })
 
 test('an API token resolves only the projects it may read', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const { ownerId, own } = await seed(transaction)
     const references = await resolveCardReferences(transaction, ownerId, ['RFA-2', 'RFB-1'], [own.id])
 
@@ -98,7 +70,7 @@ test('an API token resolves only the projects it may read', async () => {
 })
 
 test('searches a project by title or key, exact key first, without the excluded card', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const { ownerId, own } = await seed(transaction)
 
     expect((await searchCardReferences(transaction, ownerId, own.id, 'task')).map(found => found.key).toSorted())
@@ -111,7 +83,7 @@ test('searches a project by title or key, exact key first, without the excluded 
 })
 
 test('search returns at most 8 cards', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const { ownerId, own } = await seed(transaction)
     await transaction.insert(card).values(Array.from({ length: 10 }, (_, index) => ({
       projectId: own.id, number: 10 + index, rank: 10 + index, title: `Bulk ${index}`
@@ -122,7 +94,7 @@ test('search returns at most 8 cards', async () => {
 })
 
 test('the link picker searches every active project of the owner and names the other project', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const { ownerId, own, second } = await seed(transaction)
     const search = () => searchCardReferences(transaction, ownerId, own.id, 'card', undefined, true)
 

@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
-import { TransactionRollbackError } from 'drizzle-orm/errors'
-import { afterAll, expect, test } from 'vitest'
+import { expect, test } from 'vitest'
 
-import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { section } from '#server/database/schema/section'
 import { card } from '#server/database/schema/card'
@@ -16,21 +13,9 @@ import { moveBacklogCards } from '../cards/move-backlog-cards'
 import { moveCard } from '../cards/move-card'
 import { createCard } from '../cards/create-card'
 import { addSection, deleteSection, listDeletedSections, listSections, moveSection, renameSection, SectionDestinationError, SectionNotFoundError, SectionPinnedError, SectionPositionTargetNotFoundError, SectionProtectedError, sectionPositions, setBoardSection } from './sections'
+import { database, inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 import { statusIdOf } from '~~/test/helpers/status'
-
-const databaseUrl = env.CONFETTI_DATABASE_URL
-
-if (!databaseUrl) {
-  throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
-}
-
-const database = createDatabase(databaseUrl)
-type DatabaseTransaction = Parameters<Parameters<Database['transaction']>[0]>[0]
-
-afterAll(async () => {
-  await database.$client.end()
-})
 
 async function createOwner(transaction: DatabaseTransaction) {
   const id = randomUUID()
@@ -39,52 +24,30 @@ async function createOwner(transaction: DatabaseTransaction) {
 }
 
 test('lists the sections of an owned project by position, and nothing for anyone else', async () => {
-  try {
-    await database.transaction(async (transaction) => {
-      const ownerId = await createOwner(transaction)
-      const otherId = await createOwner(transaction)
-      const created = await createProject(transaction, ownerId, { name: 'Confetti', prefix: 'CF' })
-      const extra = randomUUID()
-      // Inserted last but positioned first, so the order cannot be the insertion order.
-      await transaction.insert(section).values({ projectId: created.id, key: extra, name: 'Sprint 1', position: -1 })
+  await inRollbackTransaction(async (transaction) => {
+    const ownerId = await createOwner(transaction)
+    const otherId = await createOwner(transaction)
+    const created = await createProject(transaction, ownerId, { name: 'Confetti', prefix: 'CF' })
+    const extra = randomUUID()
+    // Inserted last but positioned first, so the order cannot be the insertion order.
+    await transaction.insert(section).values({ projectId: created.id, key: extra, name: 'Sprint 1', position: -1 })
 
-      await expect(listSections(transaction, created.id, ownerId)).resolves.toEqual([
-        { key: extra, name: 'Sprint 1', position: -1, type: 'list', sprintState: null, startDate: null, endDate: null },
-        { key: 'ready', name: 'Ready', position: 0, type: 'list', sprintState: null, startDate: null, endDate: null },
-        { key: 'refined', name: 'Refined', position: 1, type: 'list', sprintState: null, startDate: null, endDate: null },
-        { key: 'inbox', name: 'Inbox', position: 2, type: 'list', sprintState: null, startDate: null, endDate: null }
-      ])
-      await expect(listSections(transaction, created.id, otherId)).resolves.toBeUndefined()
-      await expect(listSections(transaction, randomUUID(), ownerId)).resolves.toBeUndefined()
-      transaction.rollback()
-    })
-  } catch (error) {
-    if (error instanceof TransactionRollbackError) return
-    throw error
-  }
-
-  throw new Error('Test transaction was not rolled back')
+    await expect(listSections(transaction, created.id, ownerId)).resolves.toEqual([
+      { key: extra, name: 'Sprint 1', position: -1, type: 'list', sprintState: null, startDate: null, endDate: null },
+      { key: 'ready', name: 'Ready', position: 0, type: 'list', sprintState: null, startDate: null, endDate: null },
+      { key: 'refined', name: 'Refined', position: 1, type: 'list', sprintState: null, startDate: null, endDate: null },
+      { key: 'inbox', name: 'Inbox', position: 2, type: 'list', sprintState: null, startDate: null, endDate: null }
+    ])
+    await expect(listSections(transaction, created.id, otherId)).resolves.toBeUndefined()
+    await expect(listSections(transaction, randomUUID(), ownerId)).resolves.toBeUndefined()
+  })
 })
-
-async function inRolledBackTransaction(run: (transaction: DatabaseTransaction) => Promise<void>) {
-  try {
-    await database.transaction(async (transaction) => {
-      await run(transaction)
-      transaction.rollback()
-    })
-  } catch (error) {
-    if (error instanceof TransactionRollbackError) return
-    throw error
-  }
-
-  throw new Error('Test transaction was not rolled back')
-}
 
 const eventsOf = (transaction: DatabaseTransaction, projectId: string, type: string) =>
   transaction.select().from(domainEvent).where(and(eq(domainEvent.projectId, projectId), eq(domainEvent.type, type)))
 
 test('adds an empty section above Inbox with a uuid key, a trimmed-name event and everything else in place', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const created = await createProject(transaction, ownerId, { name: 'Confetti', prefix: 'CF' })
 
@@ -120,7 +83,7 @@ function failingEventInsert(transaction: DatabaseTransaction) {
 }
 
 test('writes nothing when the event cannot be written', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const created = await createProject(transaction, ownerId, { name: 'Confetti', prefix: 'CF' })
 
@@ -135,7 +98,7 @@ test('writes nothing when the event cannot be written', async () => {
 })
 
 test('does not add or rename anything for a project of someone else', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const otherId = await createOwner(transaction)
     const created = await createProject(transaction, ownerId, { name: 'Confetti', prefix: 'CF' })
@@ -149,7 +112,7 @@ test('does not add or rename anything for a project of someone else', async () =
 })
 
 test('renames only the name: key, position and cards stay, and the event holds the previous name', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const created = await createProject(transaction, ownerId, { name: 'Confetti', prefix: 'CF' })
     await transaction.insert(card).values([
@@ -185,7 +148,7 @@ test('renames only the name: key, position and cards stay, and the event holds t
 })
 
 test('trims the name and answers a validation error for a blank or too long one', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const created = await createProject(transaction, ownerId, { name: 'Confetti', prefix: 'CF' })
 
@@ -220,7 +183,7 @@ async function seedMoveProject(transaction: DatabaseTransaction | typeof databas
 }
 
 test('moves a section to the top, middle and bottom with contiguous positions, a single event and cards in place', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const { projectId, extra } = await seedMoveProject(transaction, ownerId)
     const move = (key: string, beforeKey: string | null) => moveSection(transaction as never, ownerId, projectId, key, { beforeKey })
@@ -261,7 +224,7 @@ test('moves a section to the top, middle and bottom with contiguous positions, a
 })
 
 test('card moves still land in the right section after sections were reordered', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const { projectId, extra } = await seedMoveProject(transaction, ownerId)
     await moveSection(transaction as never, ownerId, projectId, 'inbox', { beforeKey: 'refined' })
@@ -289,7 +252,7 @@ test('card moves still land in the right section after sections were reordered',
 })
 
 test('does not move a section of someone else, an unknown section, or to an unknown or own target', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const otherId = await createOwner(transaction)
     const created = await createProject(transaction, ownerId, { name: 'Confetti', prefix: 'CF' })
@@ -309,7 +272,7 @@ test('does not move a section of someone else, an unknown section, or to an unkn
 })
 
 test('writes nothing when the event cannot be written', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const { projectId } = await seedMoveProject(transaction, ownerId)
     const before = await cardOrder(transaction, projectId)
@@ -384,7 +347,7 @@ async function seedDeleteProject(transaction: DatabaseTransaction, ownerId: stri
 }
 
 test('deletes a section with all its cards (done ones and epics too) to the end of the destination, in order, with events', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const { projectId, extra } = await seedDeleteProject(transaction, ownerId)
     const result = await deleteSection(transaction as never, ownerId, projectId, extra, { destinationKey: 'refined' })
@@ -414,7 +377,7 @@ test('deletes a section with all its cards (done ones and epics too) to the end 
 })
 
 test('deletes an empty section without a destination, and renumbers the positions', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const created = await createProject(transaction, ownerId, { name: 'Confetti', prefix: 'CF' })
     const added = await addSection(transaction as never, ownerId, created.id, { name: 'Empty' })
@@ -431,7 +394,7 @@ test('deletes an empty section without a destination, and renumbers the position
 })
 
 test('a deleted section is ignored: not listed, not a card, section or position target, not renamable', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const { projectId, extra } = await seedDeleteProject(transaction, ownerId)
     await deleteSection(transaction as never, ownerId, projectId, extra, { destinationKey: 'inbox' })
@@ -452,7 +415,7 @@ test('a deleted section is ignored: not listed, not a card, section or position 
 })
 
 test('refuses Inbox and the section that feeds the board, a missing, unknown, deleted or own destination, and others\' projects', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const otherId = await createOwner(transaction)
     const { projectId, extra } = await seedDeleteProject(transaction, ownerId)
@@ -477,7 +440,7 @@ test('refuses Inbox and the section that feeds the board, a missing, unknown, de
 })
 
 test('writes nothing when an event cannot be written', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const { projectId, extra } = await seedDeleteProject(transaction, ownerId)
     const before = await cardOrder(transaction, projectId)
@@ -492,14 +455,14 @@ const boardKeyOf = async (transaction: DatabaseTransaction, projectId: string) =
   (await transaction.select({ key: project.boardSectionKey }).from(project).where(eq(project.id, projectId)))[0]!.key
 
 test('new projects feed the board from Ready', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const created = await createProject(transaction, await createOwner(transaction), { name: 'Confetti', prefix: 'CF' })
     expect(created.boardSectionKey).toBe('ready')
   })
 })
 
 test('choosing a section sets it, puts it on top, keeps the others in order and keeps card ranks in section order', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const { projectId, extra } = await seedMoveProject(transaction, ownerId)
 
@@ -524,7 +487,7 @@ test('choosing a section sets it, puts it on top, keeps the others in order and 
 })
 
 test('choosing the section that already feeds the board changes nothing and writes no event', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const { projectId } = await seedMoveProject(transaction, ownerId)
     const before = await cardOrder(transaction, projectId)
@@ -537,7 +500,7 @@ test('choosing the section that already feeds the board changes nothing and writ
 })
 
 test('does not change the board of someone else\'s project, and refuses an unknown or deleted section', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const otherId = await createOwner(transaction)
     const { projectId, extra } = await seedMoveProject(transaction, ownerId)
@@ -552,7 +515,7 @@ test('does not change the board of someone else\'s project, and refuses an unkno
 })
 
 test('writes nothing when the event cannot be written', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const { projectId, extra } = await seedMoveProject(transaction, ownerId)
     const before = await cardOrder(transaction, projectId)
@@ -565,7 +528,7 @@ test('writes nothing when the event cannot be written', async () => {
 })
 
 test('the pin rule and the delete protection follow the chosen section', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const { projectId, extra } = await seedMoveProject(transaction, ownerId)
     await setBoardSection(transaction as never, ownerId, projectId, { sectionKey: 'refined' })
@@ -583,7 +546,7 @@ test('the pin rule and the delete protection follow the chosen section', async (
 })
 
 test('migration default: a project row without the column set feeds the board from Ready', async () => {
-  await inRolledBackTransaction(async (transaction) => {
+  await inRollbackTransaction(async (transaction) => {
     const ownerId = await createOwner(transaction)
     const { rows: [row] } = await transaction.execute(sql`insert into project (owner_id, name, prefix) values (${ownerId}, 'Old', 'OLD') returning board_section_key`)
     expect(row).toMatchObject({ board_section_key: 'ready' })

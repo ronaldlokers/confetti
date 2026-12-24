@@ -16,9 +16,9 @@ Run lint, typecheck and the affected tests yourself before calling work done.
 ## Databases
 
 - `confetti` is the dev DB. It holds demo data only (the owner's real data lives in production), so seeding it, screenshotting it and smoke-testing against it are fine. Write to it through the app's services or API, not raw SQL, and never wipe it without asking.
-- `confetti_test` is the e2e DB (`.env.test`). Only one agent may run e2e at a time.
-- Migrate the test DB with `runMigrations`, never `drizzle-kit migrate` (its config loads `.env` and hits the dev DB):
-  `url=$(grep '^CONFETTI_DATABASE_URL' .env.test | cut -d= -f2-); node --input-type=module -e "import { runMigrations } from './server/database/migrate.ts'; await runMigrations(process.argv[1])" "$url"`
+- Tests create and drop their own databases per run (`confetti_run_*`): one per unit worker, one for an e2e run. `confetti_test` (`.env.test`) is only where they connect first; it stays empty and needs no migration. Only one agent may run e2e at a time.
+- Unit specs take their database from `~~/test/helpers/database`: `inRollbackTransaction()` by default, `database` for committed rows (delete them again), `createScratchDatabase()` to run migrations. Lint forbids opening a connection in a unit spec.
+- `drizzle-kit migrate` loads `.env` and hits the dev DB.
 
 ## Git workflow
 
@@ -52,8 +52,9 @@ The work is tracked on the production board at https://confetti.ronaldlokers.nl,
 
 ## E2E rules
 
-Every e2e page comes from `openPage()` in `test/helpers/page.ts` (waits for hydration and in-flight `/api` requests); lint forbids `createPage`/`waitForHydration` imports, `page.reload()` and `page.keyboard.type()` in specs. Use `reloadPage()`, `waitForIdle()`.
+Every e2e page comes from `openPage()` in `test/helpers/page.ts` (waits for hydration and in-flight `/api` requests); lint forbids `createPage`/`waitForHydration` imports, `page.reload()` and `page.keyboard.type()` in specs. Use `reloadPage()`, `waitForIdle()` (no request in flight and the last response rendered).
 
+- Hand every user and project a spec creates to `registerCleanup()` (`test/e2e-cleanup.ts`), the email as soon as the user exists; for rows a whole file shares, call `deleteCreatedRows()` in `afterAll`. A run that leaves users or projects behind fails and names them.
 - The e2e project delays every `/api` response by `E2E_API_DELAY` (default 300 ms). To hunt a flake, rerun the spec with `E2E_API_DELAY=800`. Fix flakes at the cause, never with retries or longer timeouts.
 - Closing a Nuxt UI popover restores focus to its trigger asynchronously; wait for it to close before focusing something else.
 - `locator.press()` does not wait for the element to be enabled (`click()` does). Wait with `expect.poll(() => el.isEnabled())` first.

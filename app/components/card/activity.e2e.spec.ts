@@ -1,14 +1,13 @@
 /// <reference types="node" />
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
 import { setupE2e } from '~~/test/e2e'
-import { eq, inArray, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type { E2ePage as Page } from '~~/test/helpers/page'
 import { statusIdOf } from '~~/test/helpers/status'
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
-import { createDatabase } from '#server/database'
+import { database, deleteCreatedRows, registerCleanup } from '~~/test/e2e-cleanup'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
@@ -21,34 +20,11 @@ import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const prefix = uniquePrefix()
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') {
-  throw new Error('E2E tests require the confetti_test database')
-}
-
-const database = createDatabase(databaseUrl)
 const projectIds: string[] = []
 let email: string | undefined
 
-afterEach(async () => {
-  if (projectIds.length) {
-    await database.transaction(async (transaction) => {
-      await transaction.execute(sql`set local session_replication_role = replica`)
-      await transaction.delete(domainEvent).where(inArray(domainEvent.projectId, projectIds))
-    })
-    await database.delete(card).where(inArray(card.projectId, projectIds))
-    await database.delete(project).where(inArray(project.id, projectIds))
-    projectIds.length = 0
-  }
-})
-
-afterAll(async () => {
-  try {
-    if (email) await database.delete(user).where(eq(user.email, email))
-  } finally {
-    await database.$client.end()
-  }
-})
+registerCleanup(() => ({ projectIds: projectIds.splice(0) }))
+afterAll(() => deleteCreatedRows({ email }))
 
 // Seeds history for the first card and returns the project id and actor id.
 async function seedHistory(ownerId: string) {

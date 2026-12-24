@@ -1,25 +1,17 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
 import { eq } from 'drizzle-orm'
-import { afterAll, afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 
-import { createDatabase } from '..'
 import { LABEL_COLORS, LABEL_NAME_MAX_LENGTH, type LabelColor } from '../../../shared/constants/project'
 import { user } from './auth'
 import { card } from './card'
 import { cardLabel, label } from './label'
 import { project } from './project'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { database } from '~~/test/helpers/database'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-
-if (!databaseUrl) {
-  throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
-}
-
-const database = createDatabase(databaseUrl)
 const ownerId = randomUUID()
 const email = `label-${randomUUID()}@example.com`
 let projectIds: string[] = []
@@ -58,10 +50,6 @@ afterEach(async () => {
   }
   projectIds = []
   await database.delete(user).where(eq(user.id, ownerId))
-})
-
-afterAll(async () => {
-  await database.$client.end()
 })
 
 test('stores a label with the neutral colour by default', async () => {

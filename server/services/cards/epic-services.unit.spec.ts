@@ -1,16 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
 import { eq } from 'drizzle-orm'
-import { TransactionRollbackError } from 'drizzle-orm/errors'
 import type { RequestEvent } from 'nuxt/server'
-import { afterAll, expect, test, vi } from 'vitest'
+import { expect, test, vi } from 'vitest'
 
 import getCardHandler from '#server/api/v1/cards/[key].get'
 import updateEpicHandler from '#server/api/v1/cards/[key]/epic.patch'
 import listEpicsHandler from '#server/api/v1/projects/[id]/epics/index.get'
 import createEpicHandler from '#server/api/v1/projects/[id]/epics/index.post'
-import { createDatabase, useDatabase, type Database } from '#server/database'
+import { useDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
@@ -27,6 +25,7 @@ import { moveCard } from './move-card'
 import { updateCard } from './update-card'
 import { updateCardEpic } from './update-card-epic'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
 import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
 vi.mock('#server/database', async importOriginal => ({
@@ -35,16 +34,8 @@ vi.mock('#server/database', async importOriginal => ({
 }))
 vi.mock('#server/utils/require-user', () => ({ requireUser: vi.fn() }))
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') {
-  throw new Error('Epic service tests require the isolated confetti_test database')
-}
-const database = createDatabase(databaseUrl)
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
-afterAll(() => database.$client.end())
-
-async function withProjects(run: (tx: Transaction, ownerId: string, foreignOwnerId: string, projects: (typeof project.$inferSelect)[]) => Promise<void>) {
-  await expect(database.transaction(async (tx) => {
+async function withProjects(run: (tx: DatabaseTransaction, ownerId: string, foreignOwnerId: string, projects: (typeof project.$inferSelect)[]) => Promise<void>) {
+  await inRollbackTransaction(async (tx) => {
     const ownerId = randomUUID()
     const foreignOwnerId = randomUUID()
     await tx.insert(user).values([
@@ -59,8 +50,7 @@ async function withProjects(run: (tx: Transaction, ownerId: string, foreignOwner
     await syncProjectOwners(tx)
     for (const created of projects) await createDefaultSections(tx, created.id)
     await run(tx, ownerId, foreignOwnerId, projects)
-    tx.rollback()
-  })).rejects.toBeInstanceOf(TransactionRollbackError)
+  })
 }
 
 const epicInput = { title: 'Release', description: 'Plan' }

@@ -1,14 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 import { eq } from 'drizzle-orm'
-import { TransactionRollbackError } from 'drizzle-orm/errors'
-import { afterAll, expect, test } from 'vitest'
+import { expect, test } from 'vitest'
 
-import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { project } from '#server/database/schema/project'
 import { ArchivedProjectError } from '#server/services/projects/archive-project'
 import { createDefaultSections } from '#server/services/projects/sections'
+import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
 import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { changeLink, listLinks } from './card-links'
 import { createCard, createEpic } from './create-card'
@@ -20,14 +18,8 @@ import { deleteCard } from './delete-card'
 import { listCardEvents } from './list-card-events'
 import { setCardArchived } from './archive-card'
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') throw new Error('Requires confetti_test')
-const db = createDatabase(databaseUrl)
-afterAll(() => db.$client.end())
-type Tx = Parameters<Parameters<Database['transaction']>[0]>[0]
-
-async function fixture(run: (tx: Tx, owner: string, projectId: string, a: string, b: string, c: string) => Promise<void>) {
-  await expect(db.transaction(async (tx) => {
+async function fixture(run: (tx: DatabaseTransaction, owner: string, projectId: string, a: string, b: string, c: string) => Promise<void>) {
+  await inRollbackTransaction(async (tx) => {
     const owner = randomUUID()
     await tx.insert(user).values({ id: owner, name: 'Owner', email: `${owner}@example.com` })
     const [created] = await tx.insert(project).values({ ownerId: owner, name: 'Links', prefix: 'LK' }).returning()
@@ -39,8 +31,7 @@ async function fixture(run: (tx: Tx, owner: string, projectId: string, a: string
     const b = await issue('Second')
     const c = await createTask(tx, owner, a.key, { title: 'Task' })
     await run(tx, owner, id, a.key, b.key, c.key)
-    tx.rollback()
-  })).rejects.toBeInstanceOf(TransactionRollbackError)
+  })
 }
 
 test('stores a symmetric link once and records both ends of each change', () => fixture(async (tx, owner, id, a, b, c) => {

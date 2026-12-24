@@ -1,12 +1,11 @@
 /// <reference types="node" />
-import { env } from 'node:process'
 
 import { themeColor, setupE2e } from '~~/test/e2e'
 import { inArray } from 'drizzle-orm'
-import { afterAll, afterEach, describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import type { Locator } from 'playwright-core'
 
-import { createDatabase } from '~~/server/database'
+import { database, registerCleanup } from '~~/test/e2e-cleanup'
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
 import { statusIdOf } from '~~/test/helpers/status'
@@ -27,35 +26,10 @@ const longPrefix = uniquePrefix()
 const sharedPrefix = uniquePrefix()
 const ownPrefix = uniquePrefix()
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-
-if (!databaseUrl) {
-  throw new Error('CONFETTI_DATABASE_URL is required for E2E tests')
-}
-
-if (new URL(databaseUrl).pathname !== '/confetti_test') {
-  throw new Error('E2E tests require the confetti_test database')
-}
-
-const database = createDatabase(databaseUrl)
 const projectIds: string[] = []
 const emails: string[] = []
 
-afterEach(async () => {
-  if (projectIds.length) {
-    const ids = projectIds.splice(0)
-    await database.delete(card).where(inArray(card.projectId, ids))
-    await database.delete(project).where(inArray(project.id, ids))
-  }
-
-  if (emails.length) {
-    await database.delete(user).where(inArray(user.email, emails.splice(0)))
-  }
-})
-
-afterAll(async () => {
-  await database.$client.end()
-})
+registerCleanup(() => ({ projectIds: projectIds.splice(0), emails: emails.splice(0) }))
 
 describe('project list', { timeout: 30000 }, async () => {
   await setupE2e()

@@ -1,17 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
 import { eq, sql } from 'drizzle-orm'
-import { TransactionRollbackError } from 'drizzle-orm/errors'
-import { afterAll, expect, test } from 'vitest'
+import { expect, test } from 'vitest'
 
-import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { notification } from '#server/database/schema/notification'
 import { project } from '#server/database/schema/project'
 import { projectAgent } from '#server/database/schema/project-agent'
 import { projectMember } from '#server/database/schema/project-member'
 import { notificationQuerySchema } from '#shared/contracts/notification'
+import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { setCardArchived } from './cards/archive-card'
@@ -25,20 +23,6 @@ import { updateCard } from './cards/update-card'
 import { listNotifications, markAllNotificationsRead, setNotificationRead } from './notifications'
 import { InvalidTimelineCursorError } from './projects/list-project-timeline'
 import { createDefaultSections } from './projects/sections'
-
-const databaseUrl = env.CONFETTI_DATABASE_URL
-if (!databaseUrl) throw new Error('CONFETTI_DATABASE_URL is required to run database tests')
-const database = createDatabase(databaseUrl)
-type DatabaseTransaction = Parameters<Parameters<Database['transaction']>[0]>[0]
-
-afterAll(() => database.$client.end())
-
-async function inRollbackTransaction(assertions: (transaction: DatabaseTransaction) => Promise<void>) {
-  await expect(database.transaction(async (transaction) => {
-    await assertions(transaction)
-    transaction.rollback()
-  })).rejects.toThrow(TransactionRollbackError)
-}
 
 const at = (id: string) => `[@Someone](/people/${id})`
 

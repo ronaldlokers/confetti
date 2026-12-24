@@ -1,11 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { env } from 'node:process'
 
 import { and, eq } from 'drizzle-orm'
-import { TransactionRollbackError } from 'drizzle-orm/errors'
-import { afterAll, expect, test } from 'vitest'
+import { expect, test } from 'vitest'
 
-import { createDatabase, type Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
@@ -13,31 +10,22 @@ import { project } from '#server/database/schema/project'
 import { projectStatus } from '#server/database/schema/project-status'
 import { StatusNotFoundError } from '#server/services/cards/card-status'
 import { updateCard } from '#server/services/cards/update-card'
+import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
 import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { createDefaultSections } from './sections'
 import { listProjects } from './list-projects'
 import { listStatuses } from './list-statuses'
 
-const databaseUrl = env.CONFETTI_DATABASE_URL
-if (!databaseUrl || new URL(databaseUrl).pathname !== '/confetti_test') {
-  throw new Error('Status tests require the isolated confetti_test database')
-}
-const database = createDatabase(databaseUrl)
-afterAll(() => database.$client.end())
-
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
-
 // Runs `body` with a project and its owner, rolled back afterwards.
-async function withProject(body: (tx: Transaction, ids: { actorId: string, projectId: string }) => Promise<void>) {
-  await expect(database.transaction(async (tx) => {
+async function withProject(body: (tx: DatabaseTransaction, ids: { actorId: string, projectId: string }) => Promise<void>) {
+  await inRollbackTransaction(async (tx) => {
     const actorId = randomUUID()
     await tx.insert(user).values({ id: actorId, name: 'Owner', email: `${actorId}@example.com` })
     const [created] = await tx.insert(project).values({ ownerId: actorId, name: 'Confetti', prefix: 'ST' }).returning()
     await syncProjectOwners(tx)
     await createDefaultSections(tx, created!.id)
     await body(tx, { actorId, projectId: created!.id })
-    tx.rollback()
-  })).rejects.toBeInstanceOf(TransactionRollbackError)
+  })
 }
 
 test('a new project starts with To Do, In Progress and Done, and a new card starts in To Do', async () => {

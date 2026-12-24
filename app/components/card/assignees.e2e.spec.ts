@@ -1,12 +1,10 @@
 import { url } from '@nuxt/test-utils/e2e'
-import { and, eq, inArray, sql } from 'drizzle-orm'
-import { afterEach, describe, expect, test } from 'vitest'
+import { and, eq, inArray } from 'drizzle-orm'
+import { describe, expect, test } from 'vitest'
 
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
 import { cardAssignee } from '~~/server/database/schema/card-assignee'
-import { domainEvent } from '~~/server/database/schema/domain-event'
-import { projectAgent } from '~~/server/database/schema/project-agent'
 import { projectMember } from '~~/server/database/schema/project-member'
 import { updateCard } from '~~/server/services/cards/update-card'
 import { addAgent } from '~~/server/services/projects/agents'
@@ -26,22 +24,6 @@ registerCleanup(() => {
   return taken
 })
 
-// Registered after the shared cleanup, so it runs first: agents are kept by a restricting key and go before their project.
-let extraUsers: string[] = []
-afterEach(async () => {
-  if (extraUsers.length) {
-    // Events by an agent keep it from being deleted; domain events are append-only, hence the replica role.
-    await database.transaction(async (transaction) => {
-      await transaction.execute(sql`set local session_replication_role = replica`)
-      await transaction.delete(domainEvent).where(inArray(domainEvent.actorId, extraUsers))
-    })
-    await database.delete(cardAssignee).where(inArray(cardAssignee.userId, extraUsers))
-    await database.delete(projectAgent).where(inArray(projectAgent.userId, extraUsers))
-    await database.delete(user).where(inArray(user.id, extraUsers))
-  }
-  extraUsers = []
-})
-
 describe('assignees on a card', { timeout: 120000 }, async () => {
   await setupE2e()
 
@@ -50,8 +32,9 @@ describe('assignees on a card', { timeout: 120000 }, async () => {
     const [owner] = await database.select({ id: projectMember.userId }).from(projectMember).where(eq(projectMember.projectId, projectId))
     const member = await createTestAccount({ name: 'Mila Bakker' })
     const viewer = await createTestAccount({ name: 'Sanne Visser' })
+    rows.emails = [member.email, viewer.email]
     const people = await database.select({ id: user.id, email: user.email }).from(user).where(inArray(user.email, [member.email, viewer.email]))
-    extraUsers = people.map(person => person.id)
+    const extraUsers = people.map(person => person.id)
     await database.insert(projectMember).values([
       { projectId, userId: people.find(person => person.email === member.email)!.id, role: 'member' },
       { projectId, userId: people.find(person => person.email === viewer.email)!.id, role: 'viewer' }
@@ -127,7 +110,6 @@ describe('assignees on a card', { timeout: 120000 }, async () => {
     const { page, projectId } = await seedCardPage(created => (rows = created), { prefix: key.slice(0, -2) })
     const [owner] = await database.select({ id: projectMember.userId }).from(projectMember).where(eq(projectMember.projectId, projectId))
     const { agent } = (await addAgent(database, owner!.id, projectId, { name: 'Claude', role: 'member', expiresInDays: 30 }))!
-    extraUsers.push(agent.userId)
     await database.insert(card).values({ projectId, number: 1, rank: 1, title: 'Watch me', backlogSection: 'ready' })
     // One save assigns two: one line, the owner first as "themselves". Then the agent takes the owner off.
     await updateCard(database, owner!.id, key, { assigneeIds: [agent.userId, owner!.id] })
