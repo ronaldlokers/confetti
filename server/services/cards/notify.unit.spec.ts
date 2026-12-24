@@ -101,6 +101,14 @@ test('finds the people a text newly mentions, once each', () => {
   expect(addedMentions(null, at('a'))).toEqual([])
 })
 
+test('a mention inside code is not a mention', () => {
+  const code = `\`${at('a')}\`\n\n\`\`\`\n${at('b')}\n\`\`\`\n\n    ${at('c')}`
+  expect(addedMentions(code)).toEqual([])
+  expect(addedMentions(`${code}\n\n- **${at('d')}**`)).toEqual(['d'])
+  // Taken out of the code, it mentions the person for the first time.
+  expect(addedMentions(at('a'), code)).toEqual(['a'])
+})
+
 test('a comment notifies the watchers, and a mentioned watcher only of the mention', async () => {
   await inRollbackTransaction(async (transaction) => {
     const { member, other, viewer, agent, outsider, taken, watch, comment } = await seed(transaction)

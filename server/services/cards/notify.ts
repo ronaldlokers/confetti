@@ -1,24 +1,35 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm'
+import MarkdownIt from 'markdown-it'
 
 import type { Database } from '#server/database'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { notification } from '#server/database/schema/notification'
 import { projectAgent } from '#server/database/schema/project-agent'
 import { projectMember } from '#server/database/schema/project-member'
+import { MENTION_HREF } from '#shared/constants/mention'
 import type { NotificationReason } from '#shared/constants/notification'
 import type { DomainEvent } from '#shared/events/domain-event'
 import { listCardWatchers } from './card-watchers'
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
 
-/**
- * The ids of the people `text` mentions and `previous` does not.
- * ponytail: a regex, so a mention written inside a code block counts too; parse the Markdown if that ever bothers anyone.
- */
+const markdown = new MarkdownIt({ html: false })
+
+// The people a Markdown text mentions, by the same rule as renderMarkdown: a link to a person whose text starts with @.
+// The text is parsed, so a mention inside code is only code.
+function mentionedIds(text: string | null) {
+  return markdown.parse(text ?? '', {}).flatMap(({ children }) => (children ?? []).flatMap((token, index, tokens) => {
+    const id = token.type === 'link_open' && MENTION_HREF.exec(String(token.attrGet('href')))?.[1]
+    if (!id) return []
+    const close = tokens.findIndex((other, at) => at > index && other.type === 'link_close')
+    return tokens.slice(index + 1, close).map(part => part.content).join('').startsWith('@') ? [id] : []
+  }))
+}
+
+/** The ids of the people `text` mentions and `previous` does not. */
 export function addedMentions(text: string | null, previous: string | null = null) {
-  const ids = (markdown: string | null) => [...(markdown ?? '').matchAll(/\[@[^\]\n]+\]\(\/people\/([\w-]+)\)/g)].map(match => match[1]!)
-  const before = ids(previous)
-  return [...new Set(ids(text))].filter(id => !before.includes(id))
+  const before = mentionedIds(previous)
+  return [...new Set(mentionedIds(text))].filter(id => !before.includes(id))
 }
 
 // What the Watch button promises: new comments, status changes and assignments.

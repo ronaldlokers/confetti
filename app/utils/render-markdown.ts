@@ -2,6 +2,7 @@ import MarkdownIt from 'markdown-it'
 import type { Token } from 'markdown-it'
 
 import type { CardStatus, CardType } from '#shared/constants/card'
+import { MENTION_HREF } from '#shared/constants/mention'
 import type { CardReference } from '#shared/contracts/card'
 import { typeIconClass } from './card-type-icon'
 import { STATUS_PILL } from './status-pill'
@@ -41,9 +42,6 @@ markdown.renderer.rules.image = (tokens, index) => {
 
 /** A link to a card: `[CF-12](/cards/CF-12)`. Only this exact form, so the Markdown stays portable. */
 export const CARD_HREF = /^\/cards\/([A-Z][A-Z0-9]*-[1-9]\d*)$/
-
-/** A mention is a link to a person: `[@Mila Bakker](/people/<user id>)`. The path only identifies them; there is no such page. */
-export const MENTION_HREF = /^\/people\/([\w-]+)$/
 
 /** The Markdown of a mention. Characters that would end the link text or start code are left out of the stored name. */
 export const mentionMarkdown = (id: string, name: string) => `[@${name.replace(/[[\]\\`\n]/g, '')}](/people/${id})`
