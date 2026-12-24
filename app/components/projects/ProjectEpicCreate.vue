@@ -46,9 +46,10 @@ async function create() {
   pending.value = true
   failed.value = false
   try {
-    const epic = await $fetch<CardResponse>(`/api/v1/projects/${props.projectId}/epics`, {
-      method: 'POST',
-      body: { dueDate: dueDate.value, title: trimmedTitle.value, ...(description.value.trim() ? { description: description.value.trim() } : {}) }
+    const epic = await postOnce<CardResponse>(`/api/v1/projects/${props.projectId}/epics`, {
+      dueDate: dueDate.value,
+      title: trimmedTitle.value,
+      ...(description.value.trim() ? { description: description.value.trim() } : {})
     })
     created.value = { key: epic.key, title: epic.title, seq: (created.value?.seq ?? 0) + 1 }
     open.value = false

@@ -77,7 +77,7 @@ async function add() {
   if (draftError.value || posting.value) return
   posting.value = true
   try {
-    const comment = await $fetch<CommentResponse>(base.value, { method: 'POST', body: { body: draft.value } })
+    const comment = await postOnce<CommentResponse>(base.value, { body: draft.value })
     // A live update may have brought it in already.
     comments.value = [...(comments.value ?? []).filter(existing => existing.id !== comment.id), comment]
     draft.value = ''
