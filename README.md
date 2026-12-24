@@ -323,6 +323,25 @@ See [API errors](docs/api-errors.md) for the JSON response format and stable err
 
 `status` takes a status name of the project in any case, or a category: `todo`, `in_progress` or `done`. Without it the issue starts in the first To Do status. `labelIds` takes the IDs that `GET /api/v1/projects/{id}/labels` lists. The response is the new card with its `labels` and `assignees`. An unknown status, an archived label or a label of another project returns 422, and nothing is created.
 
+### Retry safely
+
+A response can get lost after Confetti has done the work. Send an `Idempotency-Key` header with a new unique value, such as a UUID, when creating a card, epic, task or comment, and send the same key again when you retry:
+
+```bash
+curl https://confetti.example.com/api/v1/projects/{id}/cards \
+  -H "Authorization: Bearer $CONFETTI_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 0b7f3c1e-5d0a-4c8e-9a51-2f6f1f0c7d11" \
+  -d '{"title":"Fix the login redirect"}'
+```
+
+- The same key with the same request returns the first response and creates nothing, even if the item has since changed or been deleted. Requests sent at the same time also create one item.
+- The same key with another body or path returns 409.
+- A refused request does not use up its key, so you can correct it and send it again.
+- Keys belong to the person or agent, not to one token, and expire after 24 hours. Confetti keeps the response until then.
+
+A key has 1 to 255 ASCII characters without spaces. Requests without the header work as before.
+
 ### Card links
 
 Open an issue or task and choose **Link a card**. Pick **Blocks**, **Duplicates**, or **Relates to** and search by key or title. Both cards show the relationship and its history. Remove a link from either side. Multiple kinds can connect the same pair.
