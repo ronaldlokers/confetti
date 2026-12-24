@@ -121,6 +121,29 @@ function describeOperation(file: string, operation: Operation) {
 
 const errorResponse = (description: string) => ({ description, content: content('Error') })
 
+// Markdown. The API reference page shows it as its introduction.
+const introduction = `Read and change the same projects and cards you see in Confetti. Every path starts with \`/api/v1\` and speaks JSON.
+
+## Authentication
+
+Create a token under [Account, API tokens](/account/tokens) and send it as a bearer token. A token never does more than your role.
+
+\`\`\`bash
+curl https://confetti.example.com/api/v1/projects \\
+  -H "Authorization: Bearer $CONFETTI_TOKEN"
+\`\`\`
+
+An operation that lists only \`session\` under its security refuses API tokens.
+
+## Errors
+
+Every error has an HTTP status and the same JSON object. Branch on \`error.code\`, since the English \`error.message\` can change.
+
+\`\`\`json
+${JSON.stringify({ error: { code: 'validation', message: 'Validation failed', details: [{ path: ['title'] }] } }, null, 2)}
+\`\`\`
+`
+
 /** The OpenAPI 3.1 document of the endpoints in operations.ts, with schemas generated from the shared contracts. */
 export function openApiDocument(version: string) {
   const paths: Record<string, Record<string, unknown>> = {}
@@ -135,7 +158,7 @@ export function openApiDocument(version: string) {
     info: {
       title: 'Confetti API',
       version,
-      description: 'Read and change Confetti projects and their cards. Errors use an HTTP status and one JSON object: branch on `error.code`, since the English `error.message` can change. An operation that lists only `session` under its security refuses API tokens.'
+      description: introduction
     },
     servers: [{ url: '/' }],
     paths,

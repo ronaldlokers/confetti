@@ -40,6 +40,7 @@ async function revoke() {
       </h1>
       <p class="max-w-xl text-sm text-muted">
         {{ t('account.intro') }}
+        <ApiReferenceLink />
       </p>
       <UButton
         icon="i-tabler-plus"

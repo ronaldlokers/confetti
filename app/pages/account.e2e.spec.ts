@@ -84,6 +84,7 @@ test('updates the display name in the sidebar and activity and navigates account
 test('creates a scoped token, shows the secret once and confirms revocation', { timeout: 30000 }, async () => {
   const { page, base } = await open('/account/tokens')
   await page.context().grantPermissions(['clipboard-write', 'clipboard-read'])
+  expect(await page.getByRole('main').getByRole('link', { name: 'API reference' }).getAttribute('href')).toBe('/docs/api')
   await page.getByRole('button', { name: 'New token' }).click()
   const dialog = page.getByRole('dialog')
   const expiration = dialog.getByRole('combobox')
@@ -99,6 +100,10 @@ test('creates a scoped token, shows the secret once and confirms revocation', { 
   await create.click()
   const secret = await dialog.getByRole('textbox', { name: 'Token created' }).inputValue()
   expect(secret.startsWith('cft_')).toBe(true)
+  // A new tab, so the secret stays on screen.
+  const reference = dialog.getByRole('link', { name: 'API reference' })
+  expect(await reference.getAttribute('href')).toBe('/docs/api')
+  expect(await reference.getAttribute('target')).toBe('_blank')
   await page.getByRole('button', { name: 'Copy' }).click()
   await page.getByRole('button', { name: 'Copied' }).waitFor()
   expect(await page.evaluate(async value => await navigator.clipboard.readText() === value, secret)).toBe(true)

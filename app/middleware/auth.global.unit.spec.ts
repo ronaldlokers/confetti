@@ -26,10 +26,10 @@ beforeEach(() => {
   navigateTo.mockReset()
 })
 
-test('allows public navigation without loading a session', async () => {
+test.each(['/login', '/docs/api'])('allows public navigation to %s without loading a session', async (path) => {
   const publicRoute = {
-    path: '/login',
-    fullPath: '/login?redirect=/'
+    path,
+    fullPath: `${path}?redirect=/`
   } as Parameters<typeof authMiddleware>[0]
 
   await expect(authMiddleware(publicRoute, from)).resolves.toBeUndefined()

@@ -93,6 +93,9 @@ async function create() {
         >
           {{ t('account.done') }}
         </UButton>
+        <p class="w-full text-xs text-dimmed">
+          <ApiReferenceLink new-tab />
+        </p>
       </div>
       <form
         v-else

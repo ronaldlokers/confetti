@@ -269,6 +269,7 @@ useSeoMeta({ title: () => `${t('projects.detail.settings')} · ${currentProject.
             </h1>
             <p class="text-[13px] text-muted">
               {{ $t('projects.settings.agentsDescription') }}
+              <ApiReferenceLink />
             </p>
             <p class="flex items-center gap-1.5 text-xs text-dimmed">
               <UIcon

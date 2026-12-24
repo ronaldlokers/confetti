@@ -53,6 +53,10 @@ describe('agents', { timeout: 90000 }, async () => {
     const token = await secret.inputValue()
     expect(token).not.toBe('')
     expect(await statusWith(token, projectId)).toBe(200)
+    // A new tab, so the token stays on screen.
+    const reference = page.getByRole('dialog').getByRole('link', { name: 'API reference' })
+    expect(await reference.getAttribute('href')).toBe('/docs/api')
+    expect(await reference.getAttribute('target')).toBe('_blank')
     await page.locator('[data-agent-saved]').click()
     await expect.poll(() => page.locator('[data-agent-secret]').count()).toBe(0)
 
