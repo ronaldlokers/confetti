@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { CARD_PRIORITIES, CARD_STATUSES, CARD_TYPES, ISSUE_KINDS } from '../constants/card'
-import { PROJECT_PREFIX_REGEX } from '../constants/project'
+import { PROJECT_MEMBER_ROLES, PROJECT_PREFIX_REGEX } from '../constants/project'
 import { boardCardFieldSchema, cardCustomFieldValueResponseSchema, customFieldValuesInputSchema } from './custom-field'
 import { labelResponseSchema } from './label'
 
@@ -45,6 +45,11 @@ export const cardWatcherSchema = cardAssigneeSchema.extend({ reason: z.enum(['au
 export const assignablePersonSchema = cardAssigneeSchema.extend({ role: z.enum(['owner', 'member']) })
 
 export const assignableListResponseSchema = z.object({ items: z.array(assignablePersonSchema) })
+
+/** Who can be mentioned in a project: everyone in it, Viewers and agents included. */
+export const mentionablePersonSchema = cardAssigneeSchema.extend({ role: z.enum(PROJECT_MEMBER_ROLES), you: z.boolean() })
+
+export const mentionableListResponseSchema = z.object({ items: z.array(mentionablePersonSchema) })
 
 export const createEpicSchema = z.strictObject({
   dueDate: dueDateSchema.optional(),
@@ -220,6 +225,8 @@ export type CardResponse = z.output<typeof cardResponseSchema>
 export type CardAssignee = z.output<typeof cardAssigneeSchema>
 export type AssignablePerson = z.output<typeof assignablePersonSchema>
 export type AssignableListResponse = z.output<typeof assignableListResponseSchema>
+export type MentionablePerson = z.output<typeof mentionablePersonSchema>
+export type MentionableListResponse = z.output<typeof mentionableListResponseSchema>
 export type CardDetailResponse = z.output<typeof cardDetailResponseSchema>
 export type CardLabelResponse = z.output<typeof cardLabelSchema>
 export type EpicSummaryResponse = z.output<typeof epicSummaryResponseSchema>

@@ -28,6 +28,7 @@ This describes the intended product model. The current scope is listed below.
 - A sprint is a backlog section that is planned, active or completed. A project has at most one active sprint, and unfinished work requires an explicit destination when the sprint completes.
 - Epics group issues and issues have ordered tasks. An issue can be a story, a bug or unspecified. The API accepts `issueKind` on issue creation and update, with values `story`, `bug` or `null` to clear the kind. Issues and tasks accept `priority` on creation and update (`low`, `medium`, `high`, `urgent` or `null` for None, the default). Issues, tasks and epics accept `dueDate` on creation and update (`YYYY-MM-DD` or `null` to clear). An unfinished card becomes overdue after the due date ends in the viewer’s timezone. Issues accept an optional positive integer `estimate` in points on creation and update (`null` to clear). Backlog section totals include all unarchived issues, including completed issues and those hidden by filters. Issues, tasks and epics can have several assignees, Owners and Members of the project: the API accepts `assigneeIds` on issue creation and on card update (the full list; `[]` clears), and card responses carry `assignees` (`id`, `name`, `image`). Everyone in the project, Viewers included, can watch a card. Its author, assignees and commenters watch automatically for as long as that holds; only a person’s own choice to watch or to stop is stored, and it wins until they choose again. The API sets it for the caller with `PUT` and `DELETE /api/v1/cards/:key/watch` (a Viewer’s API token stays read-only), and the card detail carries `watchers` with a `reason`. Archived cards keep their watchers and refuse changes.
 - Descriptions and comments use sanitized Markdown. File attachments are deferred.
+- A mention is stored in that Markdown as a link with the person’s id: `[@Mila Bakker](/people/<user id>)`. `/people/…` only identifies the person; no such page exists. It shows the person’s current name, and the stored name for someone who is not in the project. Everyone in the project can be mentioned, Viewers and agents included; `GET /api/v1/projects/:id/mentionable` lists them. A mention does not notify anyone yet.
 - Projects start private. Project roles are Owner, Member and Viewer, as described under [Members and roles](#members-and-roles). Administrator is an installation-wide role that gives no access to other people's projects.
 
 ### Members and roles
@@ -50,7 +51,7 @@ Members shipped in v1.5.0. The rules below describe what was built.
 - Boards are not stored or configurable yet. A board entity becomes relevant when multiple saved views are introduced.
 - English is the only locale, while Nuxt i18n remains in place.
 - A small authenticated, versioned REST API uses the same application services as the web UI.
-- Typed domain events are stored transactionally and appear alongside editable comments and emoji reactions in the card timeline. Descriptions and comments support inline card references.
+- Typed domain events are stored transactionally and appear alongside editable comments and emoji reactions in the card timeline. Descriptions and comments support inline card references and mentions.
 - Projects are shared with people and AI agents through members, invite links and the fixed roles above; every API token is capped by the role of the person or agent it belongs to.
 - The application and PostgreSQL have a reproducible deployment path.
 
@@ -61,7 +62,7 @@ Members shipped in v1.5.0. The rules below describe what was built.
 - MCP, complete OpenAPI coverage and persistent idempotency infrastructure.
 - Cross-project transfers, historical key aliases, structured card relationships.
 - Administrator bootstrap, administrative MFA and recovery codes.
-- Mentions and notifications.
+- Notifications.
 - Releases, analytics, public extensions and embedded AI.
 - File attachments, custom card types, custom estimation schemes and arbitrary board query languages.
 

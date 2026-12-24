@@ -1,22 +1,29 @@
 <script setup lang="ts">
 import type { CardReference } from '#shared/contracts/card'
 
-const props = defineProps<{ markdown: string }>()
+const props = defineProps<{
+  markdown: string
+  /** Project whose people the text can mention. */
+  projectId?: string
+}>()
 const references = useCardReferences()
 const contextualLink = useContextualCardLink()
+const { t } = useI18n()
+const people = useProjectPeople(() => props.projectId)
 
 const labels = useCardLinkLabels()
-const html = computed(() => renderMarkdown(props.markdown, { reference: references.get, labels: labels.value }))
+const html = computed(() => renderMarkdown(props.markdown, { reference: references.get, labels: labels.value }, { person: people.person, gone: t('cards.mentions.gone') }))
 onMounted(() => watch(() => cardLinkKeys(props.markdown), keys => references.load(keys), { immediate: true }))
+onMounted(() => watch(() => props.markdown.includes('](/people/') && props.projectId, mentions => mentions && people.load(), { immediate: true }))
 
 const linkOf = (event: Event) => (event.target as Element | null)?.closest?.<HTMLAnchorElement>('a[data-card-ref]')
 
-// Card links open in the app: in the side panel on the backlog and board, otherwise the card page.
+// Card links open in the app: in the side panel on the backlog and board, otherwise the card page. So do mentions.
 function open(event: MouseEvent) {
-  const link = linkOf(event)
+  const link = linkOf(event) ?? (event.target as Element | null)?.closest?.<HTMLAnchorElement>('a[data-mention]')
   if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   event.preventDefault()
-  navigateTo(contextualLink(link.dataset.cardRef!))
+  navigateTo(link.dataset.cardRef ? contextualLink(link.dataset.cardRef) : link.getAttribute('href'))
 }
 
 // Fixed to the viewport, in the body, so a scrolling or clipping container (the comments) never cuts it off.
@@ -120,7 +127,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', hideOnScroll, { captu
   margin: 0 0 0.75rem;
 }
 
-[data-card-description] :deep(a:not(.card-ref)) {
+[data-card-description] :deep(a:not(.card-ref, .mention)) {
   color: var(--ui-primary);
   text-decoration: underline;
   text-underline-offset: 2px;

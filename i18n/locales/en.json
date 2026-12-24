@@ -1371,8 +1371,21 @@
       "pick": "insert",
       "update": "update",
       "close": "close",
-      "remove": "Remove link",
-      "hint": "Type {key} to link a card"
+      "remove": "Remove link"
+    },
+    "mentions": {
+      "mention": "Mention someone",
+      "members": "Project members",
+      "matches": "No matches | 1 match | {count} matches",
+      "pick": "mention",
+      "noMatch": "No project member matches “{query}”",
+      "onlyMembers": "Only members can be mentioned",
+      "invite": "Invite people in settings",
+      "keepTyping": "Keep typing to leave it as text",
+      "gone": "Not a member of this project",
+      "hintMention": "mention",
+      "hintCard": "card",
+      "hintEmoji": "emoji"
     },
     "reactions": {
       "group": "Reactions",

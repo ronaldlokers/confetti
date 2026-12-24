@@ -154,11 +154,23 @@ export async function unassignPerson(transaction: Transaction, actorId: string, 
  */
 export async function listAssignable(database: Pick<Database, 'select'>, actorId: string, projectId: string) {
   if (!await requireProjectRole(database, actorId, { id: projectId }, 'member')) return undefined
-  const rows = await database.select({ id: user.id, name: user.name, image: user.image, role: projectMember.role, agent: sql<boolean>`${projectAgent.userId} is not null` })
+  const rows = await selectPeople(database, projectId)
+  return rows.filter(row => roleAllows(row.role, 'member')).map(row => ({ ...row, role: row.role as 'owner' | 'member' }))
+}
+
+/** Everyone in the project, for mentions: people first, then agents. Any role may ask. Undefined for people outside the project. */
+export async function listMentionable(database: Pick<Database, 'select'>, actorId: string, projectId: string) {
+  if (!await requireProjectRole(database, actorId, { id: projectId }, 'viewer')) return undefined
+  const rows = (await selectPeople(database, projectId)).map(row => ({ ...row, you: row.id === actorId }))
+  return [...rows.filter(row => !row.agent), ...rows.filter(row => row.agent)]
+}
+
+/** Everyone in the project, Owners first, then by name. */
+function selectPeople(database: Pick<Database, 'select'>, projectId: string) {
+  return database.select({ id: user.id, name: user.name, image: user.image, role: projectMember.role, agent: sql<boolean>`${projectAgent.userId} is not null` })
     .from(projectMember)
     .innerJoin(user, eq(user.id, projectMember.userId))
     .leftJoin(projectAgent, eq(projectAgent.userId, user.id))
     .where(eq(projectMember.projectId, projectId))
     .orderBy(asc(sql`${projectMember.role} <> 'owner'`), asc(sql`lower(${user.name})`), asc(user.id))
-  return rows.filter(row => roleAllows(row.role, 'member')).map(row => ({ ...row, role: row.role as 'owner' | 'member' }))
 }

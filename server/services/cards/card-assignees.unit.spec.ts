@@ -22,7 +22,7 @@ import { removeMemberAs, setMemberRoleAs } from '../projects/members'
 import { ProjectForbiddenError } from '../projects/project-access'
 import { createDefaultSections } from '../projects/sections'
 import { ArchivedCardError } from './archive-card'
-import { listAssignable, NotAssignableError, setCardAssignee } from './card-assignees'
+import { listAssignable, listMentionable, NotAssignableError, setCardAssignee } from './card-assignees'
 import { createCard } from './create-card'
 import { getCard } from './get-card'
 import { listBacklogCards } from './list-backlog-cards'
@@ -304,5 +304,20 @@ test('lists who can be assigned: Owners then Members by name, agents flagged, no
 
     await expect(listAssignable(transaction as never, viewerId, projectId)).rejects.toBeInstanceOf(ProjectForbiddenError)
     expect(await listAssignable(transaction as never, outsiderId, projectId)).toBeUndefined()
+  })
+})
+
+test('lists who can be mentioned: everyone in the project, people before agents, for any role', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, memberId, projectId, viewerId, outsiderId } = await seed(transaction)
+    const { agent } = (await addAgent(transaction as never, ownerId, projectId, { name: 'Claude', role: 'member' }))!
+
+    expect(await listMentionable(transaction as never, viewerId, projectId)).toEqual([
+      { id: ownerId, name: 'ownerId', image: null, role: 'owner', agent: false, you: false },
+      { id: memberId, name: 'memberId', image: null, role: 'member', agent: false, you: false },
+      { id: viewerId, name: 'viewerId', image: null, role: 'viewer', agent: false, you: true },
+      { id: agent.userId, name: 'Claude', image: null, role: 'member', agent: true, you: false }
+    ])
+    expect(await listMentionable(transaction as never, outsiderId, projectId)).toBeUndefined()
   })
 })

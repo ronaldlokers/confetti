@@ -94,3 +94,38 @@ a:has(> .card-ref-key):hover .card-ref-title {
   color: var(--ui-text-dimmed);
   text-decoration: line-through;
 }
+
+/* A mention of someone in the project: solid for the reader's own, dashed for someone who is not in the project. */
+.mention {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 7px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ui-primary);
+  text-decoration: none;
+  vertical-align: baseline;
+  white-space: nowrap;
+  background: var(--cf-tint);
+  border-radius: 999px;
+}
+
+a.mention:hover {
+  text-decoration: underline;
+}
+
+.mention-you {
+  color: var(--cf-on-solid);
+  background: var(--cf-button);
+}
+
+.mention-gone {
+  font-weight: 500;
+  color: var(--ui-text-muted);
+  cursor: help;
+  background: none;
+  border: 1px dashed var(--ui-border-accented);
+}

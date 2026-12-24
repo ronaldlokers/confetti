@@ -642,6 +642,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
             <CardDescription
               v-if="currentCard.description"
               :markdown="currentCard.description"
+              :project-id="currentCard.project.id"
             />
             <button
               v-else

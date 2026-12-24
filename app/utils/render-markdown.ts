@@ -42,6 +42,12 @@ markdown.renderer.rules.image = (tokens, index) => {
 /** A link to a card: `[CF-12](/cards/CF-12)`. Only this exact form, so the Markdown stays portable. */
 export const CARD_HREF = /^\/cards\/([A-Z][A-Z0-9]*-[1-9]\d*)$/
 
+/** A mention is a link to a person: `[@Mila Bakker](/people/<user id>)`. The path only identifies them; there is no such page. */
+export const MENTION_HREF = /^\/people\/([\w-]+)$/
+
+/** The Markdown of a mention. Characters that would end the link text or start code are left out of the stored name. */
+export const mentionMarkdown = (id: string, name: string) => `[@${name.replace(/[[\]\\`\n]/g, '')}](/people/${id})`
+
 /** The keys of the cards a Markdown text links to, to resolve them in one request. */
 export function cardLinkKeys(value: string) {
   return [...new Set([...value.matchAll(/\]\(\/cards\/([A-Z][A-Z0-9]*-[1-9]\d*)\)/g)].map(match => match[1]!))]
@@ -85,35 +91,66 @@ function cardLinkHtml(key: string, text: string, options: CardLinkOptions) {
   return `<a class="card-link" href="${href}" data-card-ref="${key}">${typeIcon(card.type)}${escape(text)}<span class="sr-only"> (${escape(options.labels.type[card.type].toLowerCase())} ${key})</span>${status}</a>`
 }
 
-/** Replaces each link to a card, when its text is plain, with one HTML token: a reference chip or a link with status. */
-function replaceCardLinks(children: Token[], options: CardLinkOptions, TokenClass: new (type: string, tag: string, nesting: -1 | 0 | 1) => Token) {
+/** What a mention shows: the person's current name, and where a click goes. */
+export type MentionTarget = { name: string, href?: string, you: boolean }
+
+export type MentionOptions = {
+  /** The person behind an id: undefined while loading, null when they are not in the project. */
+  person: (id: string) => MentionTarget | null | undefined
+  /** Hover text of a mention of someone who is not in the project. */
+  gone: string
+}
+
+function mentionHtml(id: string, text: string, options?: MentionOptions) {
+  const person = options?.person(id)
+  // The stored name stands in while loading and for people who left.
+  if (!person) {
+    return person === null
+      ? `<span class="mention mention-gone" tabindex="0" title="${escape(options!.gone)}" data-mention="${id}">${escape(text)}</span>`
+      : `<span class="mention" data-mention="${id}">${escape(text)}</span>`
+  }
+  const you = person.you ? ' mention-you' : ''
+  const name = `@${escape(person.name)}`
+  return person.href
+    ? `<a class="mention${you}" href="${escape(person.href)}" data-mention="${id}">${name}</a>`
+    : `<span class="mention${you}" data-mention="${id}">${name}</span>`
+}
+
+/** Replaces each link that `replace` returns HTML for with one HTML token. */
+function replaceLinks(children: Token[], TokenClass: new (type: string, tag: string, nesting: -1 | 0 | 1) => Token, replace: (href: string, inner: Token[]) => string | undefined) {
   const result: Token[] = []
   for (let index = 0; index < children.length; index++) {
     const open = children[index]!
-    const key = open.type === 'link_open' ? CARD_HREF.exec(String(open.attrGet('href') ?? ''))?.[1] : undefined
-    const close = key ? children.findIndex((token, at) => at > index && token.type === 'link_close') : -1
-    const inner = children.slice(index + 1, close)
-    if (!key || close < 0 || !inner.every(token => token.type === 'text')) {
+    const close = open.type === 'link_open' ? children.findIndex((token, at) => at > index && token.type === 'link_close') : -1
+    const html = close < 0 ? undefined : replace(String(open.attrGet('href') ?? ''), children.slice(index + 1, close))
+    if (html === undefined) {
       result.push(open)
       continue
     }
     const token = new TokenClass('html_inline', '', 0)
-    token.content = cardLinkHtml(key, inner.map(text => text.content).join(''), options)
+    token.content = html
     result.push(token)
     index = close
   }
   return result
 }
 
-markdown.core.ruler.push('card_links', (state) => {
-  const options = (state.env as { cardLinks?: CardLinkOptions }).cardLinks
-  if (!options) return
+markdown.core.ruler.push('app_links', (state) => {
+  const { cardLinks, mentions } = state.env as { cardLinks?: CardLinkOptions, mentions?: MentionOptions }
   for (const token of state.tokens) {
-    if (token.type === 'inline' && token.children) token.children = replaceCardLinks(token.children, options, state.Token)
+    if (token.type !== 'inline' || !token.children) continue
+    token.children = replaceLinks(token.children, state.Token, (href, inner) => {
+      const text = inner.map(part => part.content).join('')
+      const id = MENTION_HREF.exec(href)?.[1]
+      if (id && text.startsWith('@')) return mentionHtml(id, text, mentions)
+      const key = CARD_HREF.exec(href)?.[1]
+      // Only plain text becomes a chip; a link with its own formatting stays as it is.
+      return key && cardLinks && inner.every(part => part.type === 'text') ? cardLinkHtml(key, text, cardLinks) : undefined
+    })
   }
 })
 
-/** Renders Markdown; with `cardLinks`, links to cards become reference chips. */
-export function renderMarkdown(value: string, cardLinks?: CardLinkOptions) {
-  return markdown.render(value, { cardLinks })
+/** Renders Markdown; with `cardLinks`, links to cards become reference chips, and with `mentions`, mentions show who they name. */
+export function renderMarkdown(value: string, cardLinks?: CardLinkOptions, mentions?: MentionOptions) {
+  return markdown.render(value, { cardLinks, mentions })
 }

@@ -194,7 +194,10 @@ const panelId = (epic: EpicSummaryResponse) => `${uid}-${epic.id}-panel`
               v-if="store.details[epic.key]?.description"
               class="max-w-[640px] [&_[data-card-description]]:!text-[13px]/[19.5px] [&_[data-card-description]]:!text-muted [&_[data-card-description]>:last-child]:!mb-0"
             >
-              <CardDescription :markdown="store.details[epic.key]!.description!" />
+              <CardDescription
+                :markdown="store.details[epic.key]!.description!"
+                :project-id="projectId"
+              />
             </div>
             <CardEpicIssues
               :project-id="projectId"
