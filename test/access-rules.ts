@@ -63,6 +63,7 @@ export const accessRules: Record<string, AccessRule> = {
   'v1/projects/index.get.ts': { access: 'account', token: true, request: () => ({ method: 'GET', path: 'v1/projects' }) },
   'v1/projects/index.post.ts': { access: 'account', token: false, request: () => ({ method: 'POST', path: 'v1/projects', body: { name: 'Access', prefix: 'ACCX' } }) },
   'v1/card-references.get.ts': { access: 'account', token: true, request: () => ({ method: 'GET', path: 'v1/card-references?keys=ACC-1' }) },
+  'v1/live.get.ts': { access: 'account', token: false, request: () => ({ method: 'GET', path: 'v1/live' }) },
   'v1/tokens/index.get.ts': { access: 'account', token: false, request: () => ({ method: 'GET', path: 'v1/tokens' }) },
   'v1/tokens/index.post.ts': { access: 'account', token: false, request: () => ({ method: 'POST', path: 'v1/tokens', body: {} }) },
   'v1/tokens/[id].delete.ts': { access: 'account', token: false, request: () => ({ method: 'DELETE', path: 'v1/tokens/00000000-0000-4000-8000-000000000000' }) },

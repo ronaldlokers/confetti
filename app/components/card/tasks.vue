@@ -26,6 +26,7 @@ const addInput = ref<HTMLInputElement>()
 const moving = ref(false)
 const draggedTaskKey = ref<string>()
 const dropTarget = ref<{ key: string, edge: 'top' | 'bottom' }>()
+useLiveHold(() => !!draggedTaskKey.value || moving.value)
 const completedCount = computed(() => props.tasks.filter(task => task.status === 'done').length)
 const completion = computed(() => props.tasks.length ? completedCount.value / props.tasks.length * 100 : 0)
 
@@ -67,9 +68,11 @@ async function create() {
   }
 }
 
+// Leaving an untouched title must not undo a change someone else made meanwhile.
+let titleBefore = ''
 function startEditing(task: CardSummaryResponse) {
   editingKey.value = task.key
-  editingTitle.value = task.title
+  editingTitle.value = titleBefore = task.title
 }
 
 // Enter and leaving the field (blur) both save; a second call while one is saving, or after Escape, does nothing.
@@ -77,7 +80,7 @@ let saving = false
 async function save(task: CardSummaryResponse) {
   if (saving || editingKey.value !== task.key) return
   const value = editingTitle.value.trim()
-  if (!value || value === task.title) {
+  if (!value || value === titleBefore) {
     editingKey.value = undefined
     return
   }

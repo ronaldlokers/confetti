@@ -48,7 +48,7 @@ See the [roadmap](docs/roadmap.md) for planned improvements.
 - **No password reset or change.** Confetti sends no email. Someone who forgets their password cannot reset it, and a signed-in person cannot change it; sign in with OpenID Connect if your team needs recovery through its identity provider.
 - **No administrator.** Registration is open or closed for everyone through `CONFETTI_ALLOW_REGISTRATION`; there is no administrator role, user list or way to remove an account from the web UI.
 - **Deleting is permanent.** Only archiving offers Undo. Recovering a deleted issue or epic requires a [backup](#back-up-and-restore). Projects cannot be deleted.
-- **Pages do not update live.** Changes from another tab or through the API show up when you reload the page.
+- **Some pages do not update live.** The backlog, the board and an open card follow changes by others as they happen. Epics, the overview, past sprints and settings show them when you open the page again.
 - **Large backlogs load at once.** The backlog is not paginated, so a project with thousands of cards loads slowly.
 - **Text-only descriptions.** Markdown descriptions cannot hold images.
 - **No export, OpenAPI document or MCP server.** Back up the database to keep your data; the REST API is described in this README and [API errors](docs/api-errors.md).
@@ -177,6 +177,8 @@ confetti.example.com {
 
 Set `CONFETTI_URL=https://confetti.example.com`. To reach Confetti from other machines without a proxy, set `CONFETTI_PORT=3000`.
 
+Open pages keep one connection to `/api/v1/live` to hear about changes. Confetti tells the proxy not to buffer it (`X-Accel-Buffering: no`, which nginx follows) and sends something every 25 seconds, so a proxy timeout has to be longer than that. Pages reconnect by themselves when the connection is lost.
+
 ### Sign in with OpenID Connect
 
 People can register and log in through your own identity provider, such as [Authentik](https://goauthentik.io/), Keycloak or Authelia, next to email and password. Set the issuer URL, client ID and client secret and restart; the login and register pages then show a "Continue with …" button. Without these variables nothing changes.
@@ -280,7 +282,7 @@ Use `psql` with your own connection details for another PostgreSQL server. The p
 
 ### Health
 
-`GET /api/health` returns `200` when Confetti can reach its database and `503` when it cannot. It needs no login and reveals no details, so Compose healthchecks and Kubernetes readiness and liveness probes can use it. The image has a matching `HEALTHCHECK`. On `SIGTERM` Confetti finishes running requests and closes its database connections before it exits.
+`GET /api/health` returns `200` when Confetti can reach its database and `503` when it cannot. It needs no login and reveals no details, so Compose healthchecks and Kubernetes readiness and liveness probes can use it. The image has a matching `HEALTHCHECK`. On `SIGTERM` Confetti finishes running requests, ends live connections and closes its database connections before it exits.
 
 ## API authentication
 

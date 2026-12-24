@@ -11,7 +11,7 @@ import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { openBacklogPage } from '~~/test/helpers/backlog-page'
 import { createDefaultSections } from '#server/services/projects/sections'
-import { openPage, reloadPage } from '~~/test/helpers/page'
+import { openPage, reloadPage, waitForIdle } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
@@ -437,7 +437,7 @@ describe('backlog sections and layout', async () => {
       expect(response.ok()).toBe(true)
     }
     await expect.poll(() => ownCards('todo')).toEqual([`${prefix}-201`, `${prefix}-202`, `${prefix}-203`, `${prefix}-204`])
-    await page.waitForLoadState('networkidle')
+    await waitForIdle(page)
 
     await move(`${prefix}-205`, `${prefix}-202`)
     await expect.poll(() => ownCards('todo')).toEqual([`${prefix}-201`, `${prefix}-205`, `${prefix}-202`, `${prefix}-203`, `${prefix}-204`])

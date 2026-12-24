@@ -56,7 +56,7 @@ const inputClass = 'h-8 w-full rounded-lg border border-default bg-default px-2 
 
 async function edit() {
   const value = props.value
-  draft.value = value === undefined ? '' : type.value === 'currency' ? currencyInputValue(String(value), locale.value) : String(value)
+  draft.value = draftBefore = value === undefined ? '' : type.value === 'currency' ? currencyInputValue(String(value), locale.value) : String(value)
   badInput.value = false
   editing.value = true
   await nextTick()
@@ -84,6 +84,14 @@ async function save(value: Value | null, restoreFocus = true) {
   }
 }
 
+// An untouched draft saves nothing: someone else may have changed the value meanwhile.
+let draftBefore = ''
+async function saveDraft(restoreFocus = true) {
+  if (!parsed.value) return
+  if (draft.value === draftBefore) editing.value = false
+  else await save(parsed.value.value, restoreFocus)
+}
+
 function cancel() {
   editing.value = false
   void nextTick(() => trigger.value?.focus())
@@ -97,7 +105,7 @@ function onInput(event: Event) {
 
 function onFocusOut(event: FocusEvent) {
   if (!editing.value || saving.value || (event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) return
-  if (parsed.value) void save(parsed.value.value, false)
+  void saveDraft(false)
 }
 
 const currencySymbol = computed(() => props.field.currency
@@ -286,7 +294,7 @@ const editHint = computed(() => ['↵', t('cards.customFields.save'), 'Esc', t('
           :aria-describedby="invalid ? errorId : undefined"
           :class="inputClass"
           @input="onInput"
-          @keydown.enter.stop.prevent="parsed && save(parsed.value)"
+          @keydown.enter.stop.prevent="saveDraft()"
         >
         <UButton
           color="neutral"
@@ -319,7 +327,7 @@ const editHint = computed(() => ['↵', t('cards.customFields.save'), 'Esc', t('
           :aria-describedby="invalid ? errorId : undefined"
           class="h-full min-w-0 flex-1 bg-transparent pe-2 text-highlighted outline-none"
           @input="onInput"
-          @keydown.enter.stop.prevent="parsed && save(parsed.value)"
+          @keydown.enter.stop.prevent="saveDraft()"
         >
       </span>
       <input
@@ -333,7 +341,7 @@ const editHint = computed(() => ['↵', t('cards.customFields.save'), 'Esc', t('
         :aria-describedby="invalid ? errorId : undefined"
         :class="inputClass"
         @input="onInput"
-        @keydown.enter.stop.prevent="parsed && save(parsed.value)"
+        @keydown.enter.stop.prevent="saveDraft()"
       >
       <p
         v-if="invalid"

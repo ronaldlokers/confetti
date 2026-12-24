@@ -13,7 +13,11 @@ const apiDelay = Number(process.env.E2E_API_DELAY ?? 0)
 const inFlight = new WeakMap<Page, Set<Request>>()
 const opened = new Set<E2ePage>()
 
-const isApi = (request: Request) => new URL(request.url()).pathname.startsWith('/api/')
+// The live updates stream stays open as long as the page, so it never counts as a request in flight.
+const isApi = (request: Request) => {
+  const { pathname } = new URL(request.url())
+  return pathname.startsWith('/api/') && pathname !== '/api/v1/live'
+}
 const isWrite = (request: Request) => !['GET', 'HEAD'].includes(request.method())
 
 // Two animation frames, so requests started by handlers that just ran have been issued.

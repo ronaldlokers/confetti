@@ -9,7 +9,7 @@ import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { database, registerCleanup } from '~~/test/e2e-cleanup'
 import { createDefaultSections } from '#server/services/projects/sections'
-import { openPage, reloadPage } from '~~/test/helpers/page'
+import { openPage, reloadPage, waitForIdle } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
@@ -216,7 +216,7 @@ describe('backlog panel', async () => {
     ])
     await expect.poll(() => list.locator(`a[data-card-key="${prefix}-1"]`).textContent()).toContain('First renamed')
     // Editing never follows the title link to the card page.
-    await page.waitForLoadState('networkidle')
+    await waitForIdle(page)
     expect(new URL(page.url()).pathname).toBe(`/projects/${projectId}/backlog`)
 
     // Enter on the open card's focused title edits too; on another card it only opens that card.
@@ -382,7 +382,7 @@ describe('backlog panel', async () => {
     await titleInput.fill('Discarded title')
     await titleInput.press('Escape')
     await expect.poll(() => titleInput.count()).toBe(0)
-    await page.waitForLoadState('networkidle')
+    await waitForIdle(page)
     expect(await row.getByRole('button', { name: 'Write the release notes' }).count()).toBe(1)
   })
 })
