@@ -58,11 +58,12 @@ export const accessRules: Record<string, AccessRule> = {
   'auth/[...all].ts': { access: 'public', request: () => ({ method: 'GET', path: 'auth/ok' }) },
   'health.get.ts': { access: 'public', request: () => ({ method: 'GET', path: 'health' }) },
   'sign-in-options.get.ts': { access: 'public', request: () => ({ method: 'GET', path: 'sign-in-options' }) },
+  'v1/openapi.json.get.ts': { access: 'public', request: () => ({ method: 'GET', path: 'v1/openapi.json' }) },
   'v1/invites/[secret]/index.get.ts': { access: 'public', request: () => ({ method: 'GET', path: 'v1/invites/no-such-secret' }) },
 
   'v1/projects/index.get.ts': { access: 'account', token: true, request: () => ({ method: 'GET', path: 'v1/projects' }) },
   'v1/projects/index.post.ts': { access: 'account', token: false, request: () => ({ method: 'POST', path: 'v1/projects', body: { name: 'Access', prefix: 'ACCX' } }) },
-  'v1/card-references.get.ts': { access: 'account', token: true, request: () => ({ method: 'GET', path: 'v1/card-references?keys=ACC-1' }) },
+  'v1/card-references.get.ts': { access: 'account', token: true, request: async f => ({ method: 'GET', path: `v1/card-references?key=${await f.card()}` }) },
   'v1/live.get.ts': { access: 'account', token: false, request: () => ({ method: 'GET', path: 'v1/live' }) },
   'v1/notifications/index.get.ts': { access: 'account', token: false, request: () => ({ method: 'GET', path: 'v1/notifications' }) },
   'v1/notifications/read.post.ts': { access: 'account', token: false, request: () => ({ method: 'POST', path: 'v1/notifications/read' }) },
