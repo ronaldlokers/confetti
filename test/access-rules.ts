@@ -87,6 +87,8 @@ export const accessRules: Record<string, AccessRule> = {
   'v1/cards/[key]/events.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/events` })),
   'v1/cards/[key]/links/index.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/links` })),
 
+  'v1/cards/[key]/watch.put.ts': viewer(async f => ({ method: 'PUT', path: `v1/cards/${await f.card()}/watch` })),
+  'v1/cards/[key]/watch.delete.ts': viewer(async f => ({ method: 'DELETE', path: `v1/cards/${await f.card()}/watch` })),
   'v1/projects/[id]/assignees.get.ts': member(f => ({ method: 'GET', path: project(f, '/assignees') })),
   'v1/projects/[id]/cards/index.post.ts': member(f => ({ method: 'POST', path: project(f, '/cards'), body: { title: 'Made' } })),
   'v1/projects/[id]/epics/index.post.ts': member(f => ({ method: 'POST', path: project(f, '/epics'), body: { title: 'Made' } })),

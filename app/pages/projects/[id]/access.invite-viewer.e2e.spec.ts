@@ -79,12 +79,12 @@ describe('a person invited as Viewer', { timeout: 120000 }, async () => {
     expect(await page.locator('[data-board-card][draggable="true"]').count()).toBe(0)
     expect(await page.locator('[data-new-issue]').count()).toBe(0)
 
-    // Card page: only navigation and the timeline view switch stay usable.
+    // Card page: only navigation, Watch and the timeline view switch stay usable.
     await page.goto(url(`/cards/${prefix}-1?timeline=comments`), { waitUntil: 'hydration' })
     await expect.poll(() => page.locator('[data-viewer-note]').isVisible()).toBe(true)
     expect(await page.locator('[data-comment-composer]').count()).toBe(0)
     const usable = page.locator('main').locator('button:enabled, input:enabled, textarea, [contenteditable=true], [draggable=true]')
-    await expect.poll(() => usable.allInnerTexts()).toEqual(['', 'Mixed', 'Comments', 'Activity'])
+    await expect.poll(() => usable.allInnerTexts()).toEqual(['', 'Watch', 'Mixed', 'Comments', 'Activity'])
 
     // Settings: only the member list, to read.
     await page.goto(url(`/projects/${projectId}/settings`), { waitUntil: 'hydration' })

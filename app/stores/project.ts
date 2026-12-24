@@ -627,6 +627,26 @@ export const useProjectStore = defineStore('project', () => {
     }
   }
 
+  // Watcher requests run one after another, so an older answer never replaces a newer one.
+  let watcherRequests: Promise<unknown> = Promise.resolve()
+
+  function applyWatchers(key: string, method: 'GET' | 'PUT' | 'DELETE') {
+    const path = `/api/v1/cards/${encodeURIComponent(key)}`
+    const request = watcherRequests.then(async () => {
+      const { watchers } = await apiFetch<CardDetailResponse>(method === 'GET' ? path : `${path}/watch`, { method })
+      const current = details.value[key]
+      if (current) details.value = { ...details.value, [key]: { ...current, watchers } }
+    })
+    watcherRequests = request.catch(() => undefined)
+    return request
+  }
+
+  /** Watches the card for the signed-in person, or stops; rejects when saving fails. */
+  const setWatching = (key: string, watching: boolean) => applyWatchers(key, watching ? 'PUT' : 'DELETE')
+
+  /** Reads the watchers again after a change that adds or ends an automatic reason. A failure keeps the old list. */
+  const refreshWatchers = (key: string) => applyWatchers(key, 'GET').catch(() => undefined)
+
   async function createCard(
     nextProjectId: string,
     input: Pick<CreateCardInput, 'title' | 'backlogSection' | 'epicKey' | 'estimate' | 'issueKind' | 'priority' | 'dueDate'>
@@ -701,6 +721,7 @@ export const useProjectStore = defineStore('project', () => {
       }
       finishMutation(key, mutationVersion)
       activityVersion.value++
+      if (input.assigneeIds) void refreshWatchers(key)
       return updated
     } catch (cause) {
       if (mutationVersions.get(key) === mutationVersion) {
@@ -1060,6 +1081,8 @@ export const useProjectStore = defineStore('project', () => {
     updateCardCustomField,
     assignEpic,
     setCardLabel,
+    setWatching,
+    refreshWatchers,
     moveCard,
     sectionMoveTarget,
     moveBoardCard,

@@ -71,6 +71,11 @@ watch(() => props.cardKey, loadCard, { immediate: true })
           aria-hidden="true"
         />
       </NuxtLink>
+      <CardWatch
+        v-if="card"
+        :card="card"
+        panel
+      />
       <CardArchive
         v-if="card && card.type !== 'task' && !card.archivedAt && canEdit"
         :card-key="card.key"

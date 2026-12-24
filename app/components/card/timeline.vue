@@ -60,6 +60,7 @@ async function add() {
     const comment = await $fetch<CommentResponse>(base.value, { method: 'POST', body: { body: draft.value } })
     comments.value = [...comments.value ?? [], comment]
     draft.value = ''
+    void store.refreshWatchers(props.cardKey)
   } catch {
     draftError.value = t('cards.comments.errors.save')
   } finally {
@@ -108,6 +109,7 @@ async function confirmDelete() {
   try {
     replace(await $fetch<CommentResponse>(`${base.value}/${deletingId.value}`, { method: 'DELETE' }))
     deletingId.value = undefined
+    void store.refreshWatchers(props.cardKey)
   } catch {
     toast.add({ title: t('cards.comments.errors.delete'), color: 'error' })
   } finally {

@@ -161,9 +161,11 @@ function call(request: AccessRequest, headers: Record<string, string>) {
 }
 
 /** The status a route has to answer, or 'allowed'. */
-function expectation(rule: Extract<AccessRule, { access: 'project' }>, actor: Actor, credential: 'session' | 'token'): number | 'allowed' {
+function expectation(rule: Extract<AccessRule, { access: 'project' }>, actor: Actor, credential: 'session' | 'token', method: AccessRequest['method']): number | 'allowed' {
   if (credential === 'token' && rule.session) return 403
   if (!actor.role) return 404
+  // A Viewer's token only reads, also where a Viewer may write with a session.
+  if (credential === 'token' && actor.role === 'viewer' && method !== 'GET') return 403
   return roleAllows(actor.role, rule.minimum) ? 'allowed' : 403
 }
 
@@ -194,7 +196,7 @@ describe('access by role', { timeout: 120_000 }, () => {
       } else {
         await check(anonymous, 'none', 401)
         // What is refused goes first: an allowed call may change what the next one finds.
-        const calls = (['session', 'token'] as const).flatMap(credential => actors.map(actor => ({ actor, credential, wanted: expectation(rule, actor, credential) })))
+        const calls = (['session', 'token'] as const).flatMap(credential => actors.map(actor => ({ actor, credential, wanted: expectation(rule, actor, credential, request.method) })))
         calls.sort((a, b) => Number(a.wanted === 'allowed') - Number(b.wanted === 'allowed'))
         let first = true
         for (const { actor, credential, wanted } of calls) {
