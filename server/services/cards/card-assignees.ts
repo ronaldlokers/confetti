@@ -18,6 +18,7 @@ import type { cardAssigneeSchema } from '#shared/contracts/card'
 import { cardKeySchema } from '#shared/contracts/card'
 import { cardAssigneeAddedEventSchema, cardAssigneeRemovedEventSchema } from '#shared/events/card'
 import { assertNotArchived } from './archive-card'
+import { notifyCardChange } from './notify'
 import { CardNotFoundError } from './update-card'
 
 type Transaction = Parameters<Parameters<Pick<Database, 'transaction'>['transaction']>[0]>[0]
@@ -46,14 +47,15 @@ type CardAssignee = z.output<typeof cardAssigneeSchema>
 
 type OwnedCard = { id: string, projectId: string, key: string }
 
-// Adds or removes one assignee of a card the caller has locked, with the event when something changed.
+// Adds or removes one assignee of a card the caller has locked. Writes and returns the event when something changed.
 async function applyAssignee(transaction: Transaction, actorId: string, owned: OwnedCard, userId: string, assigned: boolean, occurredAt?: Date) {
   let changed
+  // A share lock keeps the person from being demoted or removed until this change is done. Removing takes it too, in the
+  // same order as unassignPerson, so the two cannot deadlock when the notification needs the membership.
+  const [member] = await transaction.select({ role: projectMember.role }).from(projectMember)
+    .where(and(eq(projectMember.projectId, owned.projectId), eq(projectMember.userId, userId)))
+    .for('share')
   if (assigned) {
-    // A share lock keeps the person from being demoted or removed between this check and the insert.
-    const [member] = await transaction.select({ role: projectMember.role }).from(projectMember)
-      .where(and(eq(projectMember.projectId, owned.projectId), eq(projectMember.userId, userId)))
-      .for('share')
     if (!member || !roleAllows(member.role, 'member')) throw new NotAssignableError()
     changed = await transaction.insert(cardAssignee).values({ projectId: owned.projectId, cardId: owned.id, userId })
       .onConflictDoNothing().returning({ userId: cardAssignee.userId })
@@ -62,14 +64,16 @@ async function applyAssignee(transaction: Transaction, actorId: string, owned: O
       .where(and(eq(cardAssignee.cardId, owned.id), eq(cardAssignee.userId, userId)))
       .returning({ userId: cardAssignee.userId })
   }
-  if (changed.length > 0) {
-    await transaction.insert(domainEvent).values(assigneeEvent(assigned, actorId, owned.projectId, owned.id, owned.key, userId, occurredAt))
-  }
+  if (changed.length === 0) return []
+  const event = assigneeEvent(assigned, actorId, owned.projectId, owned.id, owned.key, userId, occurredAt)
+  await transaction.insert(domainEvent).values(event)
+  return [event]
 }
 
 /**
- * Makes `userIds` the card's assignees: takes off who is missing, adds who is new, one event each. The caller has
- * locked the card and checked the actor's role and that the card and project are not archived. Throws NotAssignableError
+ * Makes `userIds` the card's assignees: takes off who is missing, adds who is new, one event each. Returns the
+ * events, for the caller to pass to notifyCardChange with the rest of its change. The caller has locked the card and
+ * checked the actor's role and that the card and project are not archived. Throws NotAssignableError
  * (before anything is kept, as the caller's transaction rolls back) for a person who is not an Owner or Member.
  */
 export async function replaceCardAssignees(transaction: Transaction, actorId: string, owned: OwnedCard, userIds: string[]) {
@@ -77,8 +81,10 @@ export async function replaceCardAssignees(transaction: Transaction, actorId: st
     .where(eq(cardAssignee.cardId, owned.id))).map(row => row.userId)
   // One moment for the whole change, so the timeline shows it as one line per direction.
   const occurredAt = new Date()
-  for (const userId of current.filter(id => !userIds.includes(id))) await applyAssignee(transaction, actorId, owned, userId, false, occurredAt)
-  for (const userId of userIds.filter(id => !current.includes(id))) await applyAssignee(transaction, actorId, owned, userId, true, occurredAt)
+  const events = []
+  for (const userId of current.filter(id => !userIds.includes(id))) events.push(...await applyAssignee(transaction, actorId, owned, userId, false, occurredAt))
+  for (const userId of userIds.filter(id => !current.includes(id))) events.push(...await applyAssignee(transaction, actorId, owned, userId, true, occurredAt))
+  return events
 }
 
 /** The assignees (id, name, image, agent) of each of the cards, first assigned first. One query for any number of cards. */
@@ -120,7 +126,7 @@ export async function setCardAssignee(database: Pick<Database, 'transaction'>, a
     assertNotArchived(owned)
     await assertProjectNotArchived(transaction, owned.projectId)
 
-    await applyAssignee(transaction, actorId, { ...owned, key }, userId, assigned)
+    await notifyCardChange(transaction, owned.id, await applyAssignee(transaction, actorId, { ...owned, key }, userId, assigned))
 
     const rows = await transaction.select({ userId: cardAssignee.userId }).from(cardAssignee)
       .where(eq(cardAssignee.cardId, owned.id))
@@ -131,8 +137,8 @@ export async function setCardAssignee(database: Pick<Database, 'transaction'>, a
 
 /**
  * Takes a person off every card of the project, with a card.assignee.removed event each. The services call it before a
- * person leaves the project or drops to Viewer; `actorId` is who made the change. The person's membership row is locked
- * first, so an assignment being made at this moment finishes before it and is cleared too.
+ * person leaves the project or drops to Viewer; `actorId` is who made the change. It notifies nobody. The person's
+ * membership row is locked first, so an assignment being made at this moment finishes before it and is cleared too.
  */
 export async function unassignPerson(transaction: Transaction, actorId: string, projectId: string, userId: string) {
   await transaction.select({ userId: projectMember.userId }).from(projectMember)

@@ -9,6 +9,7 @@ import { assertProjectNotArchived } from '#server/services/projects/archive-proj
 import { commentCreatedEventSchema } from '#shared/events/comment'
 import { assertNotArchived } from './archive-card'
 import { findOwnedCard, selectComments, toCommentResponse } from './list-comments'
+import { addedMentions, notifyCardChange } from './notify'
 import { CardNotFoundError } from './update-card'
 
 /**
@@ -27,7 +28,7 @@ export async function createComment(database: Pick<Database, 'transaction'>, act
       .returning()
     await transaction.insert(cardCommentVersion)
       .values({ commentId: comment!.id, version: 1, body, editorId: actorId })
-    await transaction.insert(domainEvent).values(commentCreatedEventSchema.parse({
+    const event = commentCreatedEventSchema.parse({
       id: randomUUID(),
       type: 'comment.created',
       version: 1,
@@ -37,7 +38,9 @@ export async function createComment(database: Pick<Database, 'transaction'>, act
       aggregateId: comment!.id,
       payload: { cardId: owned.id, key },
       occurredAt: comment!.createdAt
-    }))
+    })
+    await transaction.insert(domainEvent).values(event)
+    await notifyCardChange(transaction, owned.id, [event], addedMentions(body))
 
     const [created] = await selectComments(transaction).where(eq(cardComment.id, comment!.id))
     return toCommentResponse(created!)
