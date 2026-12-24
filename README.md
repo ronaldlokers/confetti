@@ -304,6 +304,25 @@ Read the same document as a searchable API reference at [`/docs/api`](http://loc
 
 See [API errors](docs/api-errors.md) for the JSON response format and stable error codes.
 
+### Create an issue
+
+`POST /api/v1/projects/{id}/cards` creates a complete issue in one request. Only `title` is required:
+
+```json
+{
+  "title": "Fix the login redirect",
+  "description": "Steps to reproduce…",
+  "backlogSection": "ready",
+  "issueKind": "bug",
+  "priority": "high",
+  "estimate": 2,
+  "status": "In Progress",
+  "labelIds": ["…"]
+}
+```
+
+`status` takes a status name of the project in any case, or a category: `todo`, `in_progress` or `done`. Without it the issue starts in the first To Do status. `labelIds` takes the IDs that `GET /api/v1/projects/{id}/labels` lists. The response is the new card with its `labels` and `assignees`. An unknown status, an archived label or a label of another project returns 422, and nothing is created.
+
 ### Card links
 
 Open an issue or task and choose **Link a card**. Pick **Blocks**, **Duplicates**, or **Relates to** and search by key or title. Both cards show the relationship and its history. Remove a link from either side. Multiple kinds can connect the same pair.

@@ -1,5 +1,6 @@
-import { type AnyColumn, and, inArray, not, or, sql } from 'drizzle-orm'
+import { type AnyColumn, and, asc, eq, inArray, not, or, sql } from 'drizzle-orm'
 
+import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { cardCategory } from './card-status'
 import { cardAssignee } from '#server/database/schema/card-assignee'
@@ -14,6 +15,14 @@ export const cardLabels = () => sql<CardLabelResponse[]>`coalesce((
     'archived', ${label.archivedAt} is not null) order by lower(${label.name}), ${label.id})
   from ${cardLabel} inner join ${label} on ${label.id} = ${cardLabel.labelId}
   where ${cardLabel.cardId} = ${card.id} and ${cardLabel.projectId} = ${card.projectId}), '[]'::json)`
+
+/** One card's labels, active and archived, by name ignoring case. */
+export const listCardLabels = (database: Pick<Database, 'select'>, projectId: string, cardId: string) => database
+  .select({ id: label.id, name: label.name, color: label.color, archived: sql<boolean>`${label.archivedAt} is not null` })
+  .from(cardLabel)
+  .innerJoin(label, eq(cardLabel.labelId, label.id))
+  .where(and(eq(cardLabel.cardId, cardId), eq(cardLabel.projectId, projectId)))
+  .orderBy(asc(sql`lower(${label.name})`), asc(label.id))
 
 // Cards carrying any of the labels; no labels means no filter. Archived labels match like active ones.
 export const hasAnyLabel = (labelIds: string[]) => labelIds.length

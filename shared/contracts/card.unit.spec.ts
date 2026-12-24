@@ -59,7 +59,8 @@ describe('createCardSchema', () => {
     { title: 'Card', description: 'D'.repeat(10_001) },
     { title: 'Card', backlogSection: '' },
     { title: 'Card', backlogSection: 'x'.repeat(37) },
-    { title: 'Card', status: 'done' },
+    { title: 'Card', status: ' ' },
+    { title: 'Card', labelIds: ['bug'] },
     { title: 'Card', number: 42 },
     { title: 'Card', rank: 1 },
     { title: 'Card', projectId: randomUUID() }

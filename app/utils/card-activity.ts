@@ -57,7 +57,7 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
   const entry = parsed.data
 
   if (entry.type === 'card.created') {
-    const { priority, backlogSection: section, dueDate, type } = entry.payload
+    const { priority, backlogSection: section, dueDate, type, status, statusName, statusSet } = entry.payload
     const drafts: Draft[] = []
     if (priority) {
       drafts.push({ key: 'createdWithPriority', icon: 'i-tabler-plus', params: { subject, section, toPriority: priority } })
@@ -66,6 +66,7 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
     } else {
       drafts.push({ key: 'created', icon: 'i-tabler-plus', params: { subject, section } })
     }
+    if (statusSet) drafts.push(statusLine(undefined, { status, statusName }, 'completed', 'reopened', 'statusMoved', 'statusSet', { subject }))
     if (entry.payload.estimate) drafts.push({ key: 'estimateSet', icon: 'i-tabler-pencil', params: { subject, points: entry.payload.estimate } })
     if (dueDate) drafts.push({ key: 'dueSet', icon: 'i-tabler-calendar', params: { subject, toDate: dueDate } })
     return drafts

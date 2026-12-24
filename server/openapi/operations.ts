@@ -8,7 +8,7 @@ import { apiErrorSchema } from '#shared/contracts/api-error'
 import {
   assignableListResponseSchema, boardCardsQuerySchema, cardDetailResponseSchema, cardLinkChangeResponseSchema, cardLinkListResponseSchema, cardLinkSchema,
   cardListQuerySchema, cardListResponseSchema, cardReferenceListResponseSchema, cardReferenceResponseSchema, cardReferencesQuerySchema,
-  cardResponseSchema, cardSearchQuerySchema, cardSummaryResponseSchema, createCardSchema, createEpicSchema, createLinkSchema,
+  cardResponseSchema, cardSearchQuerySchema, cardSummaryResponseSchema, createCardSchema, createdCardResponseSchema, createEpicSchema, createLinkSchema,
   createTaskSchema, epicListQuerySchema, epicListResponseSchema, epicSummaryResponseSchema, mentionableListResponseSchema, moveBacklogCardsResponseSchema,
   moveBacklogCardsSchema, moveCardSchema, moveTaskSchema, updateCardEpicSchema, updateCardSchema
 } from '#shared/contracts/card'
@@ -45,6 +45,7 @@ import { issueTokenSchema, tokenCreatedResponseSchema, tokenListResponseSchema }
 /** The contracts under components/schemas, by name. A response and a request never share a name. */
 export const responseSchemas = {
   Card: cardResponseSchema,
+  CreatedCard: createdCardResponseSchema,
   CardDetail: cardDetailResponseSchema,
   CardSummary: cardSummaryResponseSchema,
   CardList: cardListResponseSchema,
@@ -182,7 +183,7 @@ export const operations: Record<string, Operation> = {
   'v1/projects/[id]/mentionable.get.ts': { id: 'listMentionable', tag: 'Projects', summary: 'List who can be mentioned', response: 'MentionableList' },
 
   'v1/projects/[id]/cards/index.get.ts': { id: 'listBacklogCards', tag: 'Cards', summary: 'List the backlog', description: 'The issues of every open backlog section, in order.', query: cardListQuerySchema, response: 'CardList' },
-  'v1/projects/[id]/cards/index.post.ts': { id: 'createCard', tag: 'Cards', summary: 'Create an issue', body: 'CreateCard', response: 'Card', status: 201, errors: [422] },
+  'v1/projects/[id]/cards/index.post.ts': { id: 'createCard', tag: 'Cards', summary: 'Create an issue', description: 'Returns 422, and creates nothing, for a status the project does not have or a label that is archived or of another project.', body: 'CreateCard', response: 'CreatedCard', status: 201, errors: [422] },
   'v1/projects/[id]/board/cards/index.get.ts': { id: 'listBoardCards', tag: 'Cards', summary: 'List the cards on the board', description: 'In a project with sprints, the cards of the active sprint.', query: boardCardsQuerySchema, response: 'CardList' },
   'v1/projects/[id]/cards/search.get.ts': { id: 'searchCards', tag: 'Cards', summary: 'Find cards by key or title', description: 'At most 8 cards: an exact key first, then the latest changed.', query: cardSearchQuerySchema, response: 'CardReferenceList' },
   'v1/projects/[id]/backlog/cards.patch.ts': { id: 'moveBacklogCards', tag: 'Cards', summary: 'Move several cards to another backlog section', description: 'All or none. Returns 409 when the backlog changed in the meantime.', body: 'MoveBacklogCards', response: 'MovedCards', errors: [422] },
