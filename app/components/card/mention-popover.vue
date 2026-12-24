@@ -87,8 +87,7 @@ onMounted(async () => {
     allowSpaces: true,
     // A space typed at the end of a paragraph can arrive as a non-breaking one.
     allowedPrefixes: [' ', '\u00A0'],
-    // Not in a code block, which holds only text.
-    allow: ({ state, range }) => !!state.doc.resolve(range.from).parent.type.contentMatch.matchType(state.schema.nodes.mention!),
+    allow: triggerOutsideCode,
     items: () => [],
     render: () => ({
       onStart(suggestion) {
