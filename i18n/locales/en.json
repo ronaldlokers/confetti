@@ -1509,7 +1509,7 @@
     "app": "App",
     "redirect": "Sends you to",
     "choose": "Choose what it may access",
-    "chooseHint": "Pick at least one permission. Write does not include read access. It can never do more than your role, and it can’t delete or archive over MCP.",
+    "chooseHint": "Pick at least one permission. Write does not include read access. It can never do more than your role, and it can’t permanently delete cards or projects over MCP.",
     "viewer": "You’re a viewer, so write isn’t available",
     "deny": "Deny",
     "allow": "Allow access",
