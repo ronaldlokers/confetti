@@ -170,7 +170,7 @@ export interface Operation {
 /** What the OpenAPI document says about each handler, keyed by its file under server/api like test/access-rules.ts. */
 export const operations: Record<string, Operation> = {
   'v1/projects/index.get.ts': { id: 'listProjects', tag: 'Projects', summary: 'List your projects', description: 'With a token, only the projects it may read.', query: projectListQuerySchema, response: 'ProjectList', access: 'account' },
-  'v1/projects/index.post.ts': { id: 'createProject', tag: 'Projects', summary: 'Create a project', description: 'You become its Owner. Returns 409 for a prefix that is taken.', body: 'CreateProject', response: 'Project', status: 201, errors: [409], access: 'account', session: true },
+  'v1/projects/index.post.ts': { id: 'createProject', tag: 'Projects', summary: 'Create a project', description: 'You become its Owner. A token needs the permission to create projects, and gets read and write access to the new project. Returns 409 for a prefix that is taken.', body: 'CreateProject', response: 'Project', status: 201, retryable: true, errors: [403, 404, 409], access: 'account' },
   'v1/projects/[id].get.ts': { id: 'getProject', tag: 'Projects', summary: 'Read a project', response: 'ProjectDetail' },
   'v1/projects/[id].patch.ts': { id: 'updateProject', tag: 'Projects', summary: 'Rename a project', description: 'The prefix never changes: it is part of every card key.', body: 'UpdateProject', response: 'ProjectDetail' },
   'v1/projects/[id]/archive.post.ts': { id: 'archiveProject', tag: 'Projects', summary: 'Archive a project', description: 'An archived project is read-only. Returns 409 while a sprint is running.', response: 'ProjectDetail' },

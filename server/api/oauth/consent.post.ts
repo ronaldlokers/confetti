@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
   if (event.req.headers.get('origin') !== origin) throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
 
   // Stored before the app gets its code, so the first call of the app already has its access.
-  if (input.accept && !await saveConnectedApp(useDatabase(), user.id, clientId, input.projects)) {
+  if (input.accept && !await saveConnectedApp(useDatabase(), user.id, clientId, input.projects, input.canCreateProjects)) {
     throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
   }
   const result = await auth.api.oauth2Consent({ headers: event.req.headers, body: { accept: input.accept, oauth_query: input.query } })

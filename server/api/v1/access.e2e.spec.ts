@@ -211,7 +211,8 @@ describe('access by role', { timeout: 120_000 }, () => {
         await check(actors[4]!, 'token', 401)
       } else if (rule.access === 'account') {
         await check(anonymous, 'none', 401)
-        if (rule.token) {
+        // The tokens here have no extra permission.
+        if (rule.token === true) {
           await check(actors[4]!, 'session', 'allowed', true)
           await check(actors[4]!, 'token', 'allowed', true)
         } else {

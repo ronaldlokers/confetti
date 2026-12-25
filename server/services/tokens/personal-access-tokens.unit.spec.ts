@@ -49,11 +49,11 @@ test('stores only the digest and resolves the exact capabilities for each owned 
   expect(row).toEqual({
     id, ownerId, name: 'Backlog export', prefix: secret.slice(0, 12), expiresAt: input.expiresAt,
     tokenHash: createHash('sha256').update(secret).digest('hex'),
-    createdAt: expect.any(Date), lastUsedAt: null, revokedAt: null
+    createdAt: expect.any(Date), lastUsedAt: null, revokedAt: null, canCreateProjects: false
   })
   const resolved = await lookupToken(database, secret)
   expect(resolved).toEqual({
-    id, ownerId,
+    id, kind: 'token', ownerId, canCreateProjects: false,
     projects: expect.arrayContaining([
       { ...projects[0], prefix: firstPrefix },
       { ...projects[1], prefix: secondPrefix }
@@ -64,6 +64,12 @@ test('stores only the digest and resolves the exact capabilities for each owned 
   expect(await lookupToken(database, 'cft_' + 'a'.repeat(43))).toBeUndefined()
   await database.delete(project).where(eq(project.id, secondId))
   expect((await lookupToken(database, secret))?.projects).toEqual([{ ...input.projects[0], prefix: firstPrefix }])
+})
+
+test('may create projects without having one yet', async () => {
+  const { secret } = (await createToken(database, ownerId, { ...input, projects: [], canCreateProjects: true }))!
+  expect(await lookupToken(database, secret)).toMatchObject({ canCreateProjects: true, projects: [] })
+  expect(await listTokens(database, ownerId)).toMatchObject([{ canCreateProjects: true, projects: [] }])
 })
 
 test('only the owner can revoke, and revocation immediately prevents lookup', async () => {

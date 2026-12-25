@@ -10,6 +10,7 @@ export const personalAccessToken = pgTable('personal_access_token', {
   name: varchar('name', { length: 100 }).notNull(),
   prefix: varchar('prefix', { length: 12 }),
   tokenHash: varchar('token_hash', { length: 64 }).notNull().unique(),
+  canCreateProjects: boolean('can_create_projects').default(false).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),

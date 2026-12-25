@@ -24,7 +24,7 @@ async function deleteGrants(database: Pick<Database, 'delete'>, userId: string, 
 }
 
 /** Stores what the app may do, in place of earlier choices. False, and nothing stored, when a choice goes beyond the person's role. */
-export async function saveConnectedApp(database: Pick<Database, 'transaction'>, userId: string, clientId: string, projects: Choice[]) {
+export async function saveConnectedApp(database: Pick<Database, 'transaction'>, userId: string, clientId: string, projects: Choice[], canCreateProjects = false) {
   return database.transaction(async (transaction) => {
     const joined = await transaction.select({ projectId: project.id, role: projectMember.role }).from(project)
       .innerJoin(projectMember, and(eq(projectMember.projectId, project.id), eq(projectMember.userId, userId)))
@@ -37,18 +37,20 @@ export async function saveConnectedApp(database: Pick<Database, 'transaction'>, 
     })
     if (!allowed) return false
 
-    // The update changes nothing, but it returns the row and makes a second request wait for this one.
+    // The update also returns the row and makes a second request wait for this one.
     // The time comes from this server, because it is compared with the issue time of access tokens.
     const createdAt = new Date()
-    const [app] = await transaction.insert(connectedApp).values({ userId, clientId, createdAt })
-      .onConflictDoUpdate({ target: [connectedApp.userId, connectedApp.clientId], set: { clientId } })
+    const [app] = await transaction.insert(connectedApp).values({ userId, clientId, createdAt, canCreateProjects })
+      .onConflictDoUpdate({ target: [connectedApp.userId, connectedApp.clientId], set: { canCreateProjects } })
       .returning({ id: connectedApp.id, createdAt: connectedApp.createdAt })
     if (!app) throw new Error('Connected app was not returned after saving')
     // A request that was under way during a revoke may have left a refresh token behind. A new connection must not bring it back.
     if (app.createdAt.getTime() === createdAt.getTime()) await deleteGrants(transaction, userId, clientId)
     await transaction.delete(connectedAppProject).where(eq(connectedAppProject.connectedAppId, app.id))
-    await transaction.insert(connectedAppProject)
-      .values(projects.map(({ projectId, read, write }) => ({ connectedAppId: app.id, projectId, read, write })))
+    if (projects.length) {
+      await transaction.insert(connectedAppProject)
+        .values(projects.map(({ projectId, read, write }) => ({ connectedAppId: app.id, projectId, read, write })))
+    }
     return true
   })
 }
@@ -77,7 +79,9 @@ export async function lookupConnectedApp(database: Pick<Database, 'select' | 'up
   }
   return {
     id: app.id,
+    kind: 'app',
     ownerId: userId,
+    canCreateProjects: app.canCreateProjects,
     projects: rows.map(({ role, ...scope }) => ({ ...scope, ...tokenCapabilities(scope, role) }))
   }
 }
@@ -108,7 +112,8 @@ export async function listConnectedApps(database: Pick<Database, 'select'>, user
     clientId: connectedApp.clientId,
     name: oauthClient.name,
     createdAt: connectedApp.createdAt,
-    lastUsedAt: connectedApp.lastUsedAt
+    lastUsedAt: connectedApp.lastUsedAt,
+    canCreateProjects: connectedApp.canCreateProjects
   }).from(connectedApp).innerJoin(oauthClient, eq(oauthClient.clientId, connectedApp.clientId))
     .where(eq(connectedApp.userId, userId))
     .orderBy(desc(connectedApp.createdAt), asc(connectedApp.id))

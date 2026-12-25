@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { useDatabase } from '#server/database'
 import {
   createProject,
+  CreateProjectForbiddenError,
   ProjectPrefixConflictError
 } from '#server/services/projects/create-project'
 import { requireUser } from '#server/utils/require-user'
@@ -15,6 +16,7 @@ vi.mock('#server/database', () => ({
 
 vi.mock('#server/services/projects/create-project', () => ({
   createProject: vi.fn(),
+  CreateProjectForbiddenError: class CreateProjectForbiddenError extends Error {},
   ProjectPrefixConflictError: class ProjectPrefixConflictError extends Error {}
 }))
 
@@ -78,7 +80,7 @@ test('creates a private project for the authenticated user', async () => {
   expect(createProject).toHaveBeenCalledWith(database, authenticatedUser.id, {
     name: 'Confetti',
     prefix: 'CF'
-  })
+  }, undefined)
 })
 
 test('rejects anonymous requests before reading input', async () => {
@@ -107,4 +109,17 @@ test('reports a duplicate prefix as a conflict', async () => {
     status: 409,
     statusText: 'Conflict'
   })
+})
+
+test('refuses a token that may not create projects', async () => {
+  const token = { id: 'token-id', kind: 'token' as const, ownerId: 'user-id', canCreateProjects: false, projects: [] }
+  const event = { ...createEvent({ name: 'Confetti', prefix: 'CF' }), context: { apiToken: token } }
+
+  await expect(handler(event)).rejects.toMatchObject({ status: 403 })
+  expect(createProject).not.toHaveBeenCalled()
+
+  // The permission can also be gone by the time the project is made.
+  event.context.apiToken.canCreateProjects = true
+  vi.mocked(createProject).mockRejectedValue(new CreateProjectForbiddenError())
+  await expect(handler(event)).rejects.toMatchObject({ status: 403 })
 })

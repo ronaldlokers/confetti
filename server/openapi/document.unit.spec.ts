@@ -83,11 +83,11 @@ test('answers that are not JSON or not an error object say so', () => {
   expect(responses['5XX'].content['application/json'].schema).toEqual({ $ref: '#/components/schemas/Health' })
 })
 
-test('exactly the create operations in a project take an Idempotency-Key', () => {
+test('exactly the create operations of a project and in a project take an Idempotency-Key', () => {
   const retryable = Object.values(document.paths).flatMap(path => Object.values(path as Record<string, { operationId: string, parameters: { name: string, in: string }[] }>))
     .filter(operation => operation.parameters.some(parameter => parameter.in === 'header' && parameter.name === 'Idempotency-Key'))
     .map(operation => operation.operationId)
   expect(retryable.sort()).toEqual([
-    'createCard', 'createComment', 'createCustomField', 'createEpic', 'createLabel', 'createSection', 'createStatus', 'createTask'
+    'createCard', 'createComment', 'createCustomField', 'createEpic', 'createLabel', 'createProject', 'createSection', 'createStatus', 'createTask'
   ])
 })
