@@ -8,6 +8,8 @@ import { idempotencyKey } from '#server/database/schema/idempotency-key'
 import { requireProjectRole } from '#server/services/projects/project-access'
 import { apiError } from '#server/utils/api-error'
 
+export const idempotencyKeyPattern = /^[\x21-\x7E]{1,255}$/
+
 /**
  * Runs `create`, at most once per Idempotency-Key of this person or agent. A retry with the same path and input gets the
  * stored response, as long as the caller may still write to the project; another request with the key answers 409.
@@ -24,7 +26,7 @@ export async function createOnce<T>(
   const database = useDatabase()
   const key = event.req.headers.get('idempotency-key')
   if (key === null) return create(database)
-  if (!/^[\x21-\x7E]{1,255}$/.test(key)) throw apiError(400, 'Idempotency-Key must be 1 to 255 ASCII characters without spaces')
+  if (!idempotencyKeyPattern.test(key)) throw apiError(400, 'Idempotency-Key must be 1 to 255 ASCII characters without spaces')
 
   const requestHash = createHash('sha256').update(JSON.stringify([event.url.pathname, input])).digest('hex')
   await database.delete(idempotencyKey).where(lt(idempotencyKey.createdAt, sql`now() - interval '24 hours'`))

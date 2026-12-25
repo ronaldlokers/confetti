@@ -94,14 +94,19 @@ export function statuses(file: string, { access, body, errors = [], query, respo
 
 interface Parameter { name: string, in: string, required: boolean, description?: string, schema: JsonSchema }
 
+/** The fields of a query or body, each with its own JSON Schema. */
+export function inputFields(schema: z.ZodObject) {
+  const { properties } = jsonSchema(schema, 'input') as { properties: Record<string, JsonSchema> }
+  return Object.entries(properties).map(([name, { description, ...rest }]) => ({
+    // A preprocessed field counts as required in JSON Schema, so ask the contract itself.
+    name, required: !schema.shape[name]!.safeParse(undefined).success, description: description as string | undefined, schema: rest
+  }))
+}
+
 export function parameters(path: string, query?: z.ZodObject, retryable?: true): Parameter[] {
-  const fields = query ? jsonSchema(query, 'input') as { properties: Record<string, JsonSchema> } : { properties: {} }
   return [
     ...[...path.matchAll(/[\w-]+\/\{(\w+)\}/g)].map(([segment, name]) => ({ name: name!, in: 'path', required: true, ...pathParameters[segment]! })),
-    // A preprocessed field counts as required in JSON Schema, so ask the contract itself.
-    ...Object.entries(fields.properties).map(([name, { description, ...schema }]) => ({
-      name, in: 'query', required: !query!.shape[name]!.safeParse(undefined).success, description: description as string | undefined, schema
-    })),
+    ...query ? inputFields(query).map(field => ({ ...field, in: 'query' })) : [],
     ...retryable ? [idempotencyKey] : []
   ]
 }
