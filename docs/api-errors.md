@@ -1,6 +1,6 @@
 # Versioned API errors
 
-Requests to `/api/v1/` use the HTTP status and one JSON error object. Branch on `error.code`. The English `message` can change. Validation errors may include `details`, an array of field paths. Each path contains field names and zero-based array indexes.
+Requests to `/api/v1/` and refused requests to the [MCP server](mcp.md) use the HTTP status and one JSON error object. Branch on `error.code`. The English `message` can change. Validation errors may include `details`, an array of field paths. Each path contains field names and zero-based array indexes.
 
 A request with an empty card title returns HTTP 400.
 
