@@ -18,7 +18,7 @@ There are two ways. Sign in from the app if it supports that, as Claude, ChatGPT
 2. Sign in to Confetti. Every sign-in method of your instance works.
 3. Check the app's address and where it sends you, choose **Read** and **Write** per project and press **Allow access**. Nothing is ticked the first time.
 
-The app acts as you, so its changes show your name. It stays connected until it has not been used for 30 days. To change what it may access, connect it again: your current choices are ticked, and allowing replaces them.
+The app acts as you, so its changes show your name. It stays connected until it has not been used for 30 days. To change what it may access, connect it again: your current choices are ticked, and allowing replaces them. To take its access away, revoke it under **Account → Connected apps**.
 
 This needs `https://` in `CONFETTI_URL` (or `http://localhost`), and Confetti must be able to reach the internet to read the app's details. Claude and ChatGPT on the web connect from their own servers, so your instance must be reachable from the internet for them. See [Sign in to MCP with OAuth](mcp-oauth.md) for the details and the security review.
 

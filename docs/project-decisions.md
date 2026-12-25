@@ -53,7 +53,7 @@ Members shipped in v1.5.0. The rules below describe what was built.
 - English is the only locale, while Nuxt i18n remains in place.
 - A small authenticated, versioned REST API uses the same application services as the web UI.
 - Typed domain events are stored transactionally and appear alongside editable comments and emoji reactions in the card timeline. Descriptions and comments support inline card references and mentions.
-- Projects are shared with people and AI agents through members, invite links and the fixed roles above; every API token is capped by the role of the person or agent it belongs to.
+- Projects are shared with people and AI agents through members, invite links and the fixed roles above; every API token is capped by the role of the person or agent it belongs to. Apps that signed a person in are capped the same way, and are listed under their account, where they can be revoked.
 - Cards have several assignees and watchers. Mentions, assignments and changes on watched cards create in-app notifications, and open pages follow changes live.
 - The application and PostgreSQL have a reproducible deployment path.
 
@@ -61,7 +61,6 @@ Members shipped in v1.5.0. The rules below describe what was built.
 
 - Groups and scoped permissions.
 - Multiple boards, saved board filters, board templates and configurable statuses.
-- A list of connected apps where a person can disconnect one.
 - Cross-project transfers, historical key aliases, structured card relationships.
 - Administrator bootstrap, administrative MFA and recovery codes.
 - Releases, analytics, public extensions and embedded AI.

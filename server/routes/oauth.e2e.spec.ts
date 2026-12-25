@@ -166,6 +166,52 @@ test('refreshing gives a new token that works', async () => {
   expect(await unknown.json()).toMatchObject({ error: 'invalid_grant' })
 })
 
+test('revoking ends the access of the app at once, also after connecting again', async () => {
+  const { party, app, browser, connect } = await seed()
+  const apps = (method: string, id = '', cookie = browser.cookie) => fetch(`${origin}/api/oauth/apps${id && `/${id}`}`, { method, headers: { cookie } })
+  const old = await (await app.redeem(await connect())).json()
+  expect((await listTools(bearer(old.access_token))).status).toBe(200)
+
+  const list = await apps('GET')
+  expect(list.headers.get('cache-control')).toBe('no-store')
+  const { address, apps: [connection] } = await list.json()
+  expect(address).toBe(resource)
+  expect(connection).toMatchObject({ name: 'Party Planner', host: 'app.example', lastUsedAt: expect.any(String), projects: [{ prefix: party.prefix }] })
+
+  // Someone else neither sees nor revokes it.
+  const guest = await createTestAccount()
+  try {
+    const { cookie } = await signIn(guest)
+    expect((await (await apps('GET', '', cookie)).json()).apps).toEqual([])
+    expect((await apps('DELETE', connection.id, cookie)).status).toBe(404)
+  } finally {
+    await database.delete(user).where(eq(user.email, guest.email))
+  }
+  expect((await listTools(bearer(old.access_token))).status).toBe(200)
+
+  expect((await apps('DELETE', 'not-an-id')).status).toBe(404)
+  // The code of a sign-in that was under way: it was allowed before the revoke, so it must not outlive it.
+  const pendingCode = await connect()
+  expect((await apps('DELETE', connection.id)).ok).toBe(true)
+  expect((await listTools(bearer(old.access_token))).status).toBe(401)
+  const refresh = (token: string) => app.token({ grant_type: 'refresh_token', refresh_token: token })
+  const refused = await refresh(old.refresh_token)
+  expect(refused.status).toBe(400)
+  expect(await refused.json()).toMatchObject({ error: 'invalid_grant' })
+  const late = await (await app.redeem(pendingCode)).json()
+  if (late.access_token) expect((await listTools(bearer(late.access_token))).status).toBe(401)
+
+  // Tokens carry their time in whole seconds, and nobody connects again within one.
+  await new Promise(resolve => setTimeout(resolve, 1100))
+  const fresh = await (await app.redeem(await connect())).json()
+  expect((await listTools(bearer(fresh.access_token))).status).toBe(200)
+  expect((await listTools(bearer(old.access_token))).status).toBe(401)
+  if (late.access_token) {
+    expect((await listTools(bearer(late.access_token))).status).toBe(401)
+    expect((await refresh(late.refresh_token)).status).toBe(400)
+  }
+})
+
 test('a lower role and leaving the project apply to the next call', async () => {
   const { personId, party, app, connect } = await seed()
   const { access_token: access } = await (await app.redeem(await connect())).json()

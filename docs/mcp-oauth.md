@@ -68,6 +68,13 @@ The client ID is a URL that Confetti fetches, so it could be aimed at an interna
 - Denying sends `access_denied` to the app and changes nothing.
 - Agents have no session, so they cannot reach the consent page or answer it.
 
+### Revoking
+
+- **Account → Connected apps** lists a person's own connections: the app's name and host, its projects, what it can do in them now, and when it was last used. The list and the revoke need a browser session, so neither an app nor an API token can use them.
+- Revoking deletes the connection together with its refresh tokens. The next call and the next refresh are refused.
+- An access token is valid for an hour and cannot be deleted, because Confetti does not store it. It is refused without a connection, and also when it is older than the connection, so connecting the app again does not bring it back.
+- Connections stay listed and can be revoked when OAuth is turned off.
+
 ### Tokens
 
 - `/mcp` checks the signature, issuer, audience and expiry, and then looks up the person's choices.
@@ -78,4 +85,3 @@ The client ID is a URL that Confetti fetches, so it could be aimed at an interna
 ### Known limits
 
 - A program on the person's own computer can pretend to be Claude Code, because an address on `localhost` proves nothing about who is listening. The consent page shows the redirect address and always asks.
-- There is no list of connected apps yet where a person can disconnect one. Until then, leaving a project or lowering a role limits an app, connecting it again replaces its choices, and 30 days without use ends the connection.

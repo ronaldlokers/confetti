@@ -1,13 +1,16 @@
 import { randomUUID } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { expect, test } from 'vitest'
 
 import { user } from '#server/database/schema/auth'
 import { project } from '#server/database/schema/project'
+import { projectMember } from '#server/database/schema/project-member'
+import { lookupConnectedApp, saveConnectedApp } from '#server/services/oauth/connected-apps'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { setupE2e } from '~~/test/e2e'
 import { database, registerCleanup, type CreatedRows } from '~~/test/e2e-cleanup'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+import { createOAuthApp, resource } from '~~/test/helpers/oauth'
 import { openPage, reloadPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 import { syncProjectOwners } from '~~/test/helpers/project-owners'
@@ -199,4 +202,72 @@ test('issues tokens with each preset expiration', { timeout: 30000 }, async () =
     await dialog.getByRole('button', { name: 'I’ve saved it' }).click()
     await dialog.waitFor({ state: 'detached' })
   }
+})
+
+test('shows the address for apps, or why there is none', async () => {
+  const { page } = await open('/account')
+  await page.context().grantPermissions(['clipboard-write', 'clipboard-read'])
+  await page.getByRole('navigation', { name: 'Account' }).getByRole('link', { name: 'Connected apps' }).click()
+  await page.getByRole('heading', { name: 'No connected apps' }).waitFor()
+  expect(await page.getByLabel('MCP address').inputValue()).toBe(resource)
+  await page.getByRole('button', { name: 'Copy' }).click()
+  await page.getByRole('button', { name: 'Copied' }).waitFor()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(resource)
+
+  await page.route('**/api/oauth/apps', route => route.fulfill({ json: { address: null, apps: [] } }))
+  await reloadPage(page)
+  await page.getByRole('heading', { name: 'Apps can’t connect here yet' }).waitFor()
+  expect(await page.getByLabel('MCP address').count()).toBe(0)
+  await page.getByRole('link', { name: 'Go to API tokens' }).click()
+  await page.getByRole('heading', { name: 'API tokens' }).waitFor()
+})
+
+test('lists connected apps with what they can do now and revokes one', async () => {
+  const { page } = await open('/account')
+  const [personId, projectId] = [rows.userId!, rows.projectId!]
+  const [planner, other] = [await createOAuthApp(), await createOAuthApp()]
+  const access = [{ projectId, read: true, write: true }]
+  await saveConnectedApp(database, personId, other.clientId, access)
+  await saveConnectedApp(database, personId, planner.clientId, access)
+  const lookup = ({ clientId }: typeof planner) => lookupConnectedApp(database, personId, clientId, Date.now() / 1000)
+  await lookup(planner)
+
+  await page.getByRole('navigation', { name: 'Account' }).getByRole('link', { name: 'Connected apps' }).click()
+  // The latest connection comes first.
+  const app = page.getByRole('list', { name: 'Connected apps' }).locator('> li').first()
+  await app.getByText('last used just now').waitFor()
+  await app.getByText('app.example', { exact: true }).waitFor()
+  const projects = app.getByRole('list', { name: 'Projects Party Planner can use' })
+  expect((await projects.innerText()).split('\n')).toEqual([prefix, 'Field Guide', 'read', 'write'])
+
+  const membership = and(eq(projectMember.projectId, projectId), eq(projectMember.userId, personId))
+  await database.update(projectMember).set({ role: 'viewer' }).where(membership)
+  await reloadPage(page)
+  await projects.getByText('Limited by your role: Viewer').waitFor()
+  expect(await projects.getByText('write', { exact: true }).count()).toBe(0)
+  await database.delete(projectMember).where(membership)
+  await reloadPage(page)
+  await projects.getByText('No access: you are not in this project').waitFor()
+  expect(await projects.getByText('Field Guide').count()).toBe(0)
+
+  const revoke = page.getByRole('button', { name: 'Revoke Party Planner' })
+  const dialog = page.getByRole('dialog', { name: 'Revoke Party Planner’s access?' })
+  await revoke.first().click()
+  await dialog.waitFor()
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  // The page behind the dialog is hidden from roles until the dialog is fully gone.
+  await expect.poll(() => revoke.count()).toBe(2)
+
+  await page.route('**/api/oauth/apps/*', route => route.fulfill({ status: 500 }), { times: 1 })
+  await revoke.first().click()
+  const confirm = dialog.getByRole('button', { name: 'Revoke' })
+  await expect.poll(() => confirm.evaluate(el => el === document.activeElement)).toBe(true)
+  await page.keyboard.press('Enter')
+  await dialog.getByRole('alert').getByText('Could not revoke access. Try again.').waitFor()
+  await confirm.click()
+  await dialog.waitFor({ state: 'detached' })
+  await expect.poll(() => revoke.count()).toBe(1)
+  expect(await lookup(planner)).toBeUndefined()
+  expect(await lookup(other)).toBeDefined()
 })

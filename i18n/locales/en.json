@@ -115,7 +115,32 @@
     "expired": "Expired",
     "revoke": "Revoke",
     "confirm": "Revoke {name}?",
-    "warning": "Integrations using this token will lose access immediately. This cannot be undone."
+    "warning": "Integrations using this token will lose access immediately. This cannot be undone.",
+    "apps": {
+      "title": "Connected apps",
+      "intro": "Apps you signed in to Confetti. They act as you, only in the projects and with the permissions you chose.",
+      "loadError": "Could not load your connected apps.",
+      "connected": "connected {date}",
+      "used": "last used {ago}",
+      "neverUsed": "never used",
+      "projects": "Projects {name} can use",
+      "revoke": "Revoke {name}",
+      "hint": "Revoking takes effect immediately. The app has to ask for access again. To change what an app can do, connect it again from the app.",
+      "empty": {
+        "title": "No connected apps",
+        "text": "Add this address as a connector in an app such as Claude or ChatGPT. You sign in and choose what it may access."
+      },
+      "address": "MCP address",
+      "copyFailed": "Select and copy the address manually.",
+      "off": {
+        "title": "Apps can’t connect here yet",
+        "text": "Signing in from an app needs an https address, and this Confetti does not have one. Use an API token instead.",
+        "tokens": "Go to API tokens"
+      },
+      "confirm": "Revoke {name}’s access?",
+      "warning": "It stops working with its next request. Changes it made stay in the history.",
+      "failed": "Could not revoke access. Try again."
+    }
   },
   "navigation": {
     "main": "Main navigation",
