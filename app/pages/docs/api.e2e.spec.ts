@@ -59,6 +59,8 @@ test('search finds an endpoint', async () => {
 
 test('the page only talks to its own instance, also when a request is tried', async () => {
   const { page, requests } = await openReference()
+  // Endpoints render when they come near the screen.
+  await page.evaluate(() => (location.hash = 'tag/projects/GET/api/v1/projects'))
   await page.getByRole('button', { name: /^Test Request/ }).first().click()
   const answer = page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/projects')
   await page.getByRole('button', { name: /^Send/ }).first().click()
