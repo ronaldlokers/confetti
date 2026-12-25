@@ -1,9 +1,62 @@
-import { expect, inject, test } from 'vitest'
+import { randomUUID } from 'node:crypto'
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import { and, eq } from 'drizzle-orm'
+import { expect, test } from 'vitest'
 
+import { session, user } from '#server/database/schema/auth'
+import { project } from '#server/database/schema/project'
+import { projectMember } from '#server/database/schema/project-member'
+import { createDefaultSections } from '#server/services/projects/sections'
+import { mcpCallHeader } from '#server/utils/mcp-call'
 import { setupE2e } from '~~/test/e2e'
+import { database, registerCleanup, type CreatedRows } from '~~/test/e2e-cleanup'
+import { createTestAccount } from '~~/test/fixtures/auth'
+import { createOAuthApp, origin, redirectUri, resource, signIn } from '~~/test/helpers/oauth'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
-const origin = new URL(inject('e2eHost')).origin
-const resource = `${origin}/mcp`
+let rows: CreatedRows = {}
+registerCleanup(() => {
+  const created = rows
+  rows = {}
+  return created
+})
+
+/** A signed-in person with a project, and an app that asks for access. */
+async function seed() {
+  const account = await createTestAccount({ name: 'Robin Host' })
+  rows.email = account.email
+  const [person] = await database.select().from(user).where(eq(user.email, account.email))
+  rows.userId = person!.id
+  const party = { id: randomUUID(), prefix: uniquePrefix() }
+  rows.projectId = party.id
+  await database.insert(project).values({ ...party, name: 'Party', ownerId: person!.id })
+  await syncProjectOwners(database)
+  await createDefaultSections(database, party.id)
+
+  const app = await createOAuthApp()
+  const browser = await signIn(account)
+  const connect = async (read = true, write = true) => {
+    const query = await browser.openConsent(app.authorizeUrl())
+    return browser.answer({ query, accept: true, projects: [{ projectId: party.id, read, write }] })
+  }
+  return { personId: person!.id, party, app, browser, connect }
+}
+
+async function callTool(accessToken: string, name: string, input: Record<string, unknown> = {}) {
+  const client = new Client({ name: 'test', version: '1.0.0' })
+  await client.connect(new StreamableHTTPClientTransport(new URL(resource), { requestInit: { headers: { authorization: `Bearer ${accessToken}` } } }))
+  const { content, isError } = await client.callTool({ name, arguments: input })
+  const { text } = (content as { text: string }[])[0]!
+  return { isError: isError ?? false, body: isError && !text.startsWith('{') ? text : JSON.parse(text) }
+}
+
+const listTools = (headers: Record<string, string>) => fetch(resource, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', 'accept': 'application/json, text/event-stream', ...headers },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
+})
+const bearer = (secret: string) => ({ authorization: `Bearer ${secret}` })
 
 await setupE2e()
 
@@ -44,3 +97,97 @@ test.each(['consent', 'continue', 'register', 'create-client', 'get-clients', 'i
       expect((await fetch(`${origin}/api/auth/oauth2/${name}`, { method })).status).toBe(404)
     }
   })
+
+test('the admin endpoints of the sign-in library are closed', async () => {
+  for (const path of ['create-client', 'update-client', 'resources', 'resources/x', 'resources/x/clients/y']) {
+    for (const method of ['GET', 'POST', 'PATCH', 'DELETE']) {
+      expect((await fetch(`${origin}/api/auth/admin/oauth2/${path}`, { method })).status, `${method} ${path}`).toBe(404)
+    }
+  }
+})
+
+test('an app that signed someone in works for them on the MCP endpoint only', async () => {
+  const { party, app, connect } = await seed()
+  const callback = await connect()
+  expect(callback.startsWith(`${redirectUri}?`)).toBe(true)
+  expect(Object.fromEntries(new URL(callback).searchParams)).toMatchObject({ state: 'the-state', iss: origin })
+
+  const issued = await app.redeem(callback)
+  const tokens = await issued.json()
+  expect(issued.status, JSON.stringify(tokens)).toBe(200)
+  expect(tokens).toMatchObject({ token_type: 'Bearer', expires_in: 3600, refresh_token: expect.any(String) })
+  const access = tokens.access_token
+
+  expect((await callTool(access, 'listProjects')).body).toMatchObject([{ id: party.id }])
+  const created = await callTool(access, 'createCard', { project: party.prefix, title: 'Hang the garlands', idempotencyKey: 'once' })
+  expect(created, JSON.stringify(created.body)).toMatchObject({ isError: false })
+  const history = (await callTool(access, 'listCardEvents', { key: created.body.key })).body as { actor: object }[]
+  expect(history[0]!.actor).toMatchObject({ name: 'Robin Host' })
+
+  // Refused everywhere else, also by the endpoints the tools use.
+  for (const path of ['/api/v1/projects', `/api/v1/projects/${party.id}/cards`]) {
+    expect((await fetch(origin + path, { headers: bearer(access) })).status, path).toBe(401)
+  }
+  // The refresh token is not an access token.
+  expect((await listTools(bearer(tokens.refresh_token))).status).toBe(401)
+})
+
+test('a made-up call key is refused, also next to a valid token', async () => {
+  const { app, connect } = await seed()
+  const { access_token: access } = await (await app.redeem(await connect())).json()
+  expect((await listTools(bearer(access))).status).toBe(200)
+  const key = { [mcpCallHeader]: randomUUID() }
+  expect((await listTools({ ...bearer(access), ...key })).status).toBe(401)
+  expect((await fetch(`${origin}/api/v1/projects`, { headers: key })).status).toBe(401)
+})
+
+test('a code needs its verifier, and a token without the MCP address is refused', async () => {
+  const { app, connect } = await seed()
+  const wrong = await app.redeem(await connect(), { code_verifier: 'x'.repeat(43) })
+  expect(wrong.status).toBeGreaterThanOrEqual(400)
+  expect(await wrong.json()).not.toHaveProperty('access_token')
+
+  const elsewhere = await app.redeem(await connect(), { resource: 'https://other.example/mcp' })
+  expect(elsewhere.status).toBe(400)
+  expect(await elsewhere.json()).toMatchObject({ error: 'invalid_target' })
+})
+
+test('refreshing gives a new token that works', async () => {
+  const { app, connect } = await seed()
+  const first = await (await app.redeem(await connect())).json()
+  const refreshed = await app.token({ grant_type: 'refresh_token', refresh_token: first.refresh_token })
+  expect(refreshed.status).toBe(200)
+  const second = await refreshed.json()
+  expect(second.refresh_token).not.toBe(first.refresh_token)
+  expect((await listTools(bearer(second.access_token))).status).toBe(200)
+
+  const unknown = await app.token({ grant_type: 'refresh_token', refresh_token: 'made-up' })
+  expect(unknown.status).toBe(400)
+  expect(await unknown.json()).toMatchObject({ error: 'invalid_grant' })
+})
+
+test('a lower role and leaving the project apply to the next call', async () => {
+  const { personId, party, app, connect } = await seed()
+  const { access_token: access } = await (await app.redeem(await connect())).json()
+  const create = (idempotencyKey: string) => callTool(access, 'createCard', { project: party.id, title: 'Blow up balloons', idempotencyKey })
+  expect((await create('owner')).isError).toBe(false)
+
+  const membership = and(eq(projectMember.projectId, party.id), eq(projectMember.userId, personId))
+  await database.update(projectMember).set({ role: 'viewer' }).where(membership)
+  expect((await create('viewer').catch(() => ({ isError: true }))).isError).toBe(true)
+  expect((await callTool(access, 'listProjects')).body).toHaveLength(1)
+
+  await database.delete(projectMember).where(membership)
+  expect((await callTool(access, 'listProjects').catch(() => ({ body: [] }))).body).toEqual([])
+})
+
+test.each([true, false])('the answer reaches the app when the session is renewed at the same moment (allowed: %s)', async (accept) => {
+  const { personId, party, app, browser } = await seed()
+  const query = await browser.openConsent(app.authorizeUrl())
+  // Better Auth renews a session that is more than a day old.
+  await database.update(session).set({ expiresAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000) }).where(eq(session.userId, personId))
+  const callback = new URL(await browser.answer(accept ? { query, accept, projects: [{ projectId: party.id, read: true, write: false }] } : { query, accept }))
+  expect(callback.href.startsWith(redirectUri)).toBe(true)
+  expect(callback.searchParams.has('code')).toBe(accept)
+  expect(callback.searchParams.get('error')).toBe(accept ? null : 'access_denied')
+})

@@ -4,7 +4,7 @@ import type { Database } from '#server/database'
 import { connectedApp, connectedAppProject } from '#server/database/schema/connected-app'
 import { project } from '#server/database/schema/project'
 import { projectMember } from '#server/database/schema/project-member'
-import type { lookupToken } from '#server/services/tokens/personal-access-tokens'
+import type { ApiToken } from '#server/services/tokens/personal-access-tokens'
 import { tokenCapabilities } from '#shared/constants/project'
 
 type Choice = { projectId: string, read: boolean, write: boolean }
@@ -36,7 +36,7 @@ export async function saveConnectedApp(database: Pick<Database, 'transaction'>, 
 }
 
 /** What the app may do for this person now, in the form of an API token. */
-export async function lookupConnectedApp(database: Pick<Database, 'select' | 'update'>, userId: string, clientId: string): ReturnType<typeof lookupToken> {
+export async function lookupConnectedApp(database: Pick<Database, 'select' | 'update'>, userId: string, clientId: string): Promise<ApiToken | undefined> {
   const [app] = await database.select().from(connectedApp)
     .where(and(eq(connectedApp.userId, userId), eq(connectedApp.clientId, clientId)))
   if (!app) return undefined
