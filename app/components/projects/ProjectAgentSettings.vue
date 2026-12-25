@@ -367,9 +367,10 @@ async function remove() {
               {{ $t('projects.agents.copy') }}
             </UButton>
           </div>
-          <p class="text-xs text-dimmed">
-            <ApiReferenceLink new-tab />
-          </p>
+          <McpSetup
+            v-if="shown"
+            :secret="shown.secret"
+          />
           <div class="flex justify-end">
             <UButton
               color="neutral"

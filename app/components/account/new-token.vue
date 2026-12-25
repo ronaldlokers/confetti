@@ -93,9 +93,10 @@ async function create() {
         >
           {{ t('account.done') }}
         </UButton>
-        <p class="w-full text-xs text-dimmed">
-          <ApiReferenceLink new-tab />
-        </p>
+        <McpSetup
+          :secret="secret"
+          class="mt-3 w-full"
+        />
       </div>
       <form
         v-else
