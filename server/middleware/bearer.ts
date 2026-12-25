@@ -1,11 +1,11 @@
 import { defineEventHandler } from 'nuxt/server'
-import { apiError } from '#server/utils/api-error'
+import { apiError, isApiPath } from '#server/utils/api-error'
 
 import { useDatabase } from '#server/database'
 import { lookupToken } from '#server/services/tokens/personal-access-tokens'
 
 export default defineEventHandler(async (event) => {
-  if (!event.url.pathname.startsWith('/api/v1/')) return
+  if (!isApiPath(event.url.pathname)) return
 
   for (const [name, value] of event.url.searchParams) {
     if (/^(access_token|token|authorization)$/i.test(name) || /cft_[A-Za-z0-9_-]{43}/.test(value)) {
