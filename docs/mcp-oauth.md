@@ -11,7 +11,7 @@ OAuth is on when `CONFETTI_URL` is an `https://` address, or `http://` on `local
 1. The app calls `/mcp` without a token and gets a 401 whose `WWW-Authenticate` header points to `/.well-known/oauth-protected-resource/mcp`.
 2. That document names Confetti as the authorization server, and `/.well-known/oauth-authorization-server` lists its endpoints.
 3. The app opens `/api/auth/oauth2/authorize` in the browser. Its client ID is the address of a [client ID metadata document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/), which Confetti fetches and checks.
-4. The person signs in with any method the instance offers, and chooses read and write per project on `/oauth/consent`.
+4. The person signs in with any method the instance offers, and chooses read and write per project, and whether the app may create projects, on `/oauth/consent`.
 5. The app exchanges its code for tokens at `/api/auth/oauth2/token` and calls `/mcp`.
 
 | | |
@@ -21,7 +21,7 @@ OAuth is on when `CONFETTI_URL` is an `https://` address, or `http://` on `local
 | Scopes | `mcp` and `offline_access`. Access per project is chosen in Confetti, not through scopes |
 | Client registration | Client ID metadata documents only. There is no dynamic client registration: it is deprecated in MCP and the apps below do not need it |
 
-What a person allowed is stored in Confetti, in `connected_app` and `connected_app_project`. The access token only says who the person and the app are. Confetti reads the choices and the person's role on every request, so a changed role or a left project applies to the next call. There is one set of choices per person and app: Claude Code on two computers shares it.
+What a person allowed is stored in Confetti, in `connected_app` and `connected_app_project`. The access token only says who the person and the app are. A project the app creates is added to the choices with read and write. Confetti reads the choices and the person's role on every request, so a changed role or a left project applies to the next call. There is one set of choices per person and app: Claude Code on two computers shares it.
 
 ## What Claude and ChatGPT require
 
@@ -70,7 +70,7 @@ The client ID is a URL that Confetti fetches, so it could be aimed at an interna
 
 ### Revoking
 
-- **Account → Connected apps** lists a person's own connections: the app's name and host, its projects, what it can do in them now, and when it was last used. The list and the revoke need a browser session, so neither an app nor an API token can use them.
+- **Account → Connected apps** lists a person's own connections: the app's name and host, its projects, what it can do in them now, whether it may create projects, and when it was last used. The list and the revoke need a browser session, so neither an app nor an API token can use them.
 - Revoking deletes the connection together with its refresh tokens. The next call and the next refresh are refused.
 - An access token is valid for an hour and cannot be deleted, because Confetti does not store it. It is refused without a connection, and also when it is older than the connection, so connecting the app again does not bring it back.
 - Connections stay listed and can be revoked when OAuth is turned off.
