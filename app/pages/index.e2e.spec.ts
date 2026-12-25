@@ -76,16 +76,10 @@ describe('project list', { timeout: 30000 }, async () => {
       () => page.getByText('Hidden project').count()
     ).toBe(0)
 
-    const navigation = page.getByRole('navigation', { name: 'Main navigation' })
-    await expect.poll(
-      () => navigation.getByRole('link', { name: 'New project' }).isVisible()
-    ).toBe(true)
-    await expect.poll(
-      () => navigation.getByRole('link', { name: 'Visible project' }).isVisible()
-    ).toBe(true)
-    await expect.poll(
-      () => navigation.getByText('Hidden project').count()
-    ).toBe(0)
+    await page.locator('[data-project-switcher]').click()
+    await expect.poll(() => page.getByRole('menuitem', { name: 'New project' }).isVisible()).toBe(true)
+    await expect.poll(() => page.getByRole('menuitem', { name: 'Visible project' }).isVisible()).toBe(true)
+    expect(await page.getByRole('menuitem', { name: 'Hidden project' }).count()).toBe(0)
   })
   test('groups projects shared with the user and says who shared them', async () => {
     const page = await openPage('/login')
@@ -225,8 +219,7 @@ describe('project list', { timeout: 30000 }, async () => {
     await loginTestAccount(page, account)
     await page.goto(new URL('/', page.url()).href, { waitUntil: 'hydration' })
 
-    const navigation = page.getByRole('navigation', { name: 'Main navigation' })
-    const sidebar = navigation.locator('xpath=ancestor::div[contains(@class, "border-e")][1]')
+    const bar = page.locator('[data-account-menu]').locator('xpath=ancestor::div[contains(@class, "border-b")][1]')
     const heading = page.getByRole('heading', { name: 'No projects yet' })
     const create = page.getByRole('link', { name: 'Create project' })
     await expect.poll(() => create.isVisible()).toBe(true)
@@ -240,12 +233,10 @@ describe('project list', { timeout: 30000 }, async () => {
       await expect.poll(() => style(page.locator('body'), 'background-color')).toBe(await themeColor(page, '--ui-bg'))
       await expect.poll(() => page.locator('meta[name=theme-color]').getAttribute('content'))
         .toBe(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ui-bg').trim()))
-      await expect.poll(() => style(sidebar, 'background-color')).toBe(await themeColor(page, '--ui-bg-muted'))
-      await expect.poll(() => style(sidebar, 'border-inline-end-color')).toBe(await themeColor(page, '--ui-border'))
+      await expect.poll(() => style(bar, 'background-color')).toBe(await themeColor(page, '--ui-bg-muted'))
+      await expect.poll(() => style(bar, 'border-bottom-color')).toBe(await themeColor(page, '--ui-border'))
       await expect.poll(() => style(heading, 'color')).toBe(await themeColor(page, '--ui-text'))
-      await expect.poll(
-        () => style(navigation.getByRole('link', { name: 'New project' }), 'color')
-      ).toBe(await themeColor(page, '--ui-text-muted'))
+      await expect.poll(() => style(page.getByRole('button', { name: 'Search or jump to…' }), 'color')).toBe(await themeColor(page, '--ui-text'))
       await expect.poll(() => style(create, 'background-color')).toBe(await themeColor(page, '--cf-button'))
 
       await create.focus()

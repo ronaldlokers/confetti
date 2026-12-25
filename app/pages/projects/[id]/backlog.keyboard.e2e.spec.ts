@@ -288,7 +288,7 @@ describe('backlog keyboard', async () => {
       { projectId, number: 3, rank: 3, title: 'Third ready', backlogSection: 'ready' }
     ])
     await database.insert(card).values({ projectId, number: 4, rank: 4, title: 'Fourth ready', backlogSection: 'ready' })
-    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.setViewportSize({ width: 1200, height: 900 })
     await page.goto(new URL(`/projects/${projectId}/backlog?card=${prefix}-2`, page.url()).href, { waitUntil: 'hydration' })
     const dialog = page.getByRole('dialog')
     const ready = page.locator('[data-backlog-section="ready"]')

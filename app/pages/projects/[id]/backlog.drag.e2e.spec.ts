@@ -139,6 +139,8 @@ describe('backlog drag and drop', async () => {
       )
     ).toEqual([`${prefix}-4`])
 
+    // Narrow enough for the slideover rather than the docked panel.
+    await page.setViewportSize({ width: 1200, height: 900 })
     await backlog.getByRole('link', { name: new RegExp(`${prefix}-1: With epic`) }).click()
     await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe(`${prefix}-1`)
     const panel = page.getByRole('dialog')

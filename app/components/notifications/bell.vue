@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The bell in the sidebar header: the unread count, and the newest notifications in a popover.
+// The bell in the top bar: the unread count, and the newest notifications in a popover.
 const { t } = useI18n()
 const route = useRoute()
 const { latest, unread, setRead, markAllRead } = useNotifications()
@@ -20,7 +20,7 @@ function time(iso: string) {
 <template>
   <UPopover
     v-model:open="open"
-    :content="{ 'align': 'start', 'collisionPadding': 8, 'aria-labelledby': 'notifications-heading' } as object"
+    :content="{ 'align': 'end', 'collisionPadding': 8, 'aria-labelledby': 'notifications-heading' } as object"
     :ui="{ content: 'w-[400px] max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl bg-elevated' }"
   >
     <button

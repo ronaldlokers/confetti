@@ -106,11 +106,12 @@ describe('backlog sections and layout', async () => {
       () => page.getByRole('heading', { name: 'Confetti', level: 1 }).isVisible()
     ).toBe(true)
     const sidebar = page.getByRole('navigation', { name: 'Main navigation' })
+    const plan = page.getByRole('navigation', { name: 'Plan' })
     await expect.poll(
-      () => page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('listitem').allTextContents()
-    ).toEqual([`${prefix}Confetti`, 'Backlog'])
+      () => page.locator('[data-project-switcher]').textContent()
+    ).toBe(`${prefix} Confetti`)
     await expect.poll(
-      () => sidebar.getByRole('link', { name: 'Backlog' }).getAttribute('aria-current')
+      () => plan.getByRole('link', { name: 'Backlog' }).getAttribute('aria-current')
     ).toBe('page')
     await expect.poll(
       () => sidebar.getByRole('link', { name: 'Board' }).getAttribute('aria-current')
@@ -265,7 +266,7 @@ describe('backlog sections and layout', async () => {
     await expect.poll(
       () => board.locator(`[data-board-card="${prefix}-2"] [data-card-epic]`).count()
     ).toBe(0)
-    await sidebar.getByRole('link', { name: 'Backlog' }).click()
+    await sidebar.getByRole('link', { name: 'Plan' }).click()
     await expect.poll(() => backlog.isVisible()).toBe(true)
 
     await page.goto(new URL(`/projects/${projectId}/board`, page.url()).href, { waitUntil: 'hydration' })
@@ -376,6 +377,8 @@ describe('backlog sections and layout', async () => {
       () => refined.getByRole('link').count()
     ).toBe(0)
 
+    // Narrow enough for the slideover rather than the docked panel.
+    await page.setViewportSize({ width: 1200, height: 900 })
     await page.getByRole('link', { name: `${prefix}-5: Inline card, In progress` }).click()
     await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe(`${prefix}-5`)
     const cardDetail = page.locator('[data-card-detail]')

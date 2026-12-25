@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { database, deleteCreatedRows } from '~~/test/e2e-cleanup'
 import { user } from '~~/server/database/schema/auth'
 import { project } from '~~/server/database/schema/project'
+import { section } from '~~/server/database/schema/section'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { openPage, reloadPage } from '~~/test/helpers/page'
@@ -83,11 +84,12 @@ describe('application shell', async () => {
     await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}`)
   })
 
-  test('clicking another project in the sidebar opens its overview', async () => {
+  test('the project switcher opens another project on its overview', async () => {
     const { page } = await signIn('/projects/:id/board')
     const nav = page.getByRole('navigation', { name: 'Main navigation' })
 
-    await nav.getByRole('link', { name: /Sibling/ }).click()
+    await page.getByRole('button', { name: /Shell project, switch project/ }).click()
+    await page.getByRole('menuitem', { name: /Sibling/ }).click()
     await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${otherProjectId}`)
     await expect.poll(
       () => nav.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')
@@ -107,57 +109,82 @@ describe('application shell', async () => {
     await expect.poll(() => isDark(page)).toBe(!wasDark)
   })
 
-  test('the sidebar lists the project pages and marks the active one', async () => {
+  test('the rail lists the project pages and marks the active one', async () => {
     const { page, projectId } = await signIn('/projects/:id/board')
     const nav = page.getByRole('navigation', { name: 'Main navigation' })
+    const links = () => nav.getByRole('link').evaluateAll(items => items.map(item =>
+      [item.textContent!.trim(), item.getAttribute('href'), item.getAttribute('aria-current')]))
 
-    await expect.poll(
-      () => nav.getByRole('link', { name: 'Board' }).getAttribute('aria-current')
-    ).toBe('page')
-    await expect.poll(
-      () => nav.getByRole('link', { name: 'Board' }).getAttribute('href')
-    ).toBe(`/projects/${projectId}/board`)
-    await expect.poll(
-      () => nav.getByRole('link', { name: 'Overview' }).getAttribute('href')
-    ).toBe(`/projects/${projectId}`)
-    await expect.poll(
-      () => nav.getByRole('link', { name: 'Backlog' }).getAttribute('href')
-    ).toBe(`/projects/${projectId}/backlog`)
-    await expect.poll(
-      () => nav.getByRole('link', { name: 'Epics' }).getAttribute('href')
-    ).toBe(`/projects/${projectId}/epics`)
-    await expect.poll(
-      () => nav.getByRole('link', { name: 'Backlog' }).getAttribute('aria-current')
-    ).toBeNull()
-    await expect.poll(
-      () => nav.getByRole('link', { name: 'Epics' }).getAttribute('aria-current')
-    ).toBeNull()
-  })
+    const base = `/projects/${projectId}`
+    await expect.poll(links).toEqual([
+      ['Overview', base, null],
+      ['Plan', `${base}/backlog`, null],
+      ['Board', `${base}/board`, 'page'],
+      ['Settings', `${base}/settings`, null]
+    ])
+    // Plan tabs belong to the Plan pages only.
+    expect(await page.getByRole('navigation', { name: 'Plan' }).count()).toBe(0)
 
-  test.each([
-    ['/projects/:id', 'Overview', 'Backlog'],
-    ['/projects/:id/backlog', 'Backlog', 'Overview']
-  ])('the sidebar marks the active page on %s', async (path, active, inactive) => {
-    const { page } = await signIn(path)
-    const nav = page.getByRole('navigation', { name: 'Main navigation' })
-
-    await expect.poll(
-      () => nav.getByRole('link', { name: active }).getAttribute('aria-current')
-    ).toBe('page')
-    await expect.poll(
-      () => nav.getByRole('link', { name: inactive }).getAttribute('aria-current')
-    ).toBeNull()
-  })
-
-  test('the project overview shows the project and the sidebar leads to the backlog', async () => {
-    const { page, projectId } = await signIn('/projects/:id')
+    await nav.getByRole('link', { name: 'Overview' }).click()
+    await expect.poll(() => nav.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe('page')
     expect(await page.getByRole('heading', { name: 'Shell project', level: 1 }).count()).toBe(1)
+  })
 
-    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Backlog' }).click()
-    await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}/backlog`)
-    await expect.poll(
-      () => page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Backlog' }).getAttribute('aria-current')
-    ).toBe('page')
+  test('Plan opens the last used sub-tab, also after a reload', async () => {
+    const { page, projectId } = await signIn('/projects/:id/backlog')
+    const nav = page.getByRole('navigation', { name: 'Main navigation' })
+    const plan = page.getByRole('navigation', { name: 'Plan' })
+    const current = () => plan.getByRole('link').evaluateAll(items => items.map(item =>
+      [item.textContent!.trim(), item.getAttribute('aria-current')]))
+
+    // A kanban project without sprint history has no Sprints tab.
+    await expect.poll(current).toEqual([['Backlog', 'page'], ['Epics', null]])
+    await plan.getByRole('link', { name: 'Epics' }).click()
+    await expect.poll(current).toEqual([['Backlog', null], ['Epics', 'page']])
+    expect(await nav.getByRole('link', { name: 'Plan' }).getAttribute('aria-current')).toBe('page')
+
+    await nav.getByRole('link', { name: 'Board' }).click()
+    await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}/board`)
+    await reloadPage(page)
+    expect(await nav.getByRole('link', { name: 'Plan' }).getAttribute('href')).toBe(`/projects/${projectId}/epics`)
+
+    // A remembered tab this project does not have falls back to the backlog.
+    await page.context().addCookies([{ name: 'confetti-plan-tab', value: 'past-sprints', url: page.url() }])
+    await reloadPage(page)
+    expect(await nav.getByRole('link', { name: 'Plan' }).getAttribute('href')).toBe(`/projects/${projectId}/backlog`)
+  })
+
+  test('a sprint project has a Sprints tab for its past sprints', async () => {
+    await database.update(project).set({ mode: 'sprints' }).where(eq(project.id, otherProjectId))
+    const { page } = await signIn(`/projects/${otherProjectId}/backlog`)
+    const plan = page.getByRole('navigation', { name: 'Plan' })
+
+    await plan.getByRole('link', { name: 'Sprints' }).click()
+    await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${otherProjectId}/past-sprints`)
+    await expect.poll(() => plan.getByRole('link', { name: 'Sprints' }).getAttribute('aria-current')).toBe('page')
+  })
+
+  test('a kanban project with sprint history keeps its Sprints tab', async () => {
+    await database.insert(section).values({ projectId: otherProjectId, key: 'old', name: 'Sprint 1', position: 9, type: 'sprint', sprintState: 'completed', completedAt: new Date() })
+    await database.update(project).set({ mode: 'kanban' }).where(eq(project.id, otherProjectId))
+    const { page } = await signIn(`/projects/${otherProjectId}/epics`)
+
+    await expect.poll(() => page.getByRole('navigation', { name: 'Plan' }).getByRole('link', { name: 'Sprints' }).count()).toBe(1)
+  })
+
+  test('an open archived project is in the switcher until you leave it', async () => {
+    await database.update(project).set({ archivedAt: new Date() }).where(eq(project.id, otherProjectId))
+    const { page } = await signIn(`/projects/${otherProjectId}`)
+    const options = () => page.getByRole('menuitem', { name: /Sibling/ })
+
+    await page.locator('[data-project-switcher]').click()
+    await expect.poll(() => options().count()).toBe(1)
+    expect(await page.locator('[data-project-archived]').count()).toBe(1)
+
+    await signIn('/projects/:id')
+    await page.locator('[data-project-switcher]').click()
+    await page.getByRole('menuitem', { name: 'All projects' }).waitFor()
+    expect(await options().count()).toBe(0)
   })
 
   test('the backlog route shows the backlog, not the overview', async () => {
@@ -166,17 +193,10 @@ describe('application shell', async () => {
     await expect.poll(() => page.locator('[data-card-layout]').count()).toBe(1)
   })
 
-  test('projects show their key prefix tile in the sidebar and the command palette', async () => {
+  test('projects show their key prefix tile in the switcher and the command palette', async () => {
     const { page } = await signIn('/projects/:id/board')
-    const nav = page.getByRole('navigation', { name: 'Main navigation' })
-    const tile = nav.locator('[data-project-tile]').filter({ hasText: new RegExp(`^${prefix}$`) })
-    await expect.poll(() => tile.count()).toBe(1)
-    // The open project's tile is tinted; no folder icon is left in the project list.
-    expect(await tile.getAttribute('class')).toContain('bg-tint')
-    expect(await nav.locator('[class*="tabler--folder"], [class*="i-tabler-folder"]').count()).toBe(0)
-
-    await signIn('/')
-    await expect.poll(() => tile.getAttribute('class')).toContain('bg-accented')
+    const tile = page.locator('[data-project-switcher] [data-project-tile]')
+    await expect.poll(() => tile.textContent()).toBe(prefix)
 
     await page.keyboard.press('j')
     const option = page.getByRole('option', { name: 'Shell project' }).first()
@@ -185,20 +205,19 @@ describe('application shell', async () => {
     await page.keyboard.press('Escape')
   })
 
-  test('the collapsed sidebar stays collapsed after a reload', async () => {
-    const { page } = await signIn('/')
-    const sidebar = page.locator('div[data-slot="root"][data-collapsed]')
-    const width = () => sidebar.evaluate(element => element.getBoundingClientRect().width)
+  test('outside a project there is no rail, and the bar names the page', async () => {
+    const { page } = await signIn('/inbox')
+    await expect.poll(() => page.locator('[data-page-title]').textContent()).toBe('Inbox')
+    expect(await page.getByRole('navigation', { name: 'Main navigation' }).count()).toBe(0)
+    expect(await page.getByRole('button', { name: 'All projects, switch project' }).count()).toBe(1)
+  })
 
-    await expect.poll(width).toBe(240)
-    await page.getByRole('button', { name: 'Collapse sidebar' }).click()
-    await expect.poll(width).toBe(56)
-
-    await reloadPage(page)
-    await expect.poll(width).toBe(56)
-    await expect.poll(
-      () => page.getByRole('button', { name: 'Expand sidebar' }).isVisible()
-    ).toBe(true)
+  test('the bar fits a narrow desktop', async () => {
+    const { page } = await signIn('/projects/:id/backlog')
+    await page.setViewportSize({ width: 1024, height: 800 })
+    await expect.poll(() => page.getByRole('button', { name: 'Account menu, Shell Tester' }).boundingBox()
+      .then(box => box!.x + box!.width <= 1024)).toBe(true)
+    await page.setViewportSize({ width: 1280, height: 800 })
   })
 
   test('auth pages render without the sidebar', async () => {
@@ -208,13 +227,12 @@ describe('application shell', async () => {
     await expect.poll(
       () => page.getByRole('heading', { name: 'Log in' }).isVisible()
     ).toBe(true)
-    expect(await page.locator('div[data-slot="root"][data-collapsed]').count()).toBe(0)
     expect(await page.getByRole('navigation', { name: 'Main navigation' }).count()).toBe(0)
 
     await page.goto(new URL('/register', page.url()).href, { waitUntil: 'hydration' })
     await expect.poll(
       () => page.getByRole('heading', { name: 'Create your account' }).isVisible()
     ).toBe(true)
-    expect(await page.locator('div[data-slot="root"][data-collapsed]').count()).toBe(0)
+    expect(await page.getByRole('button', { name: /Account menu/ }).count()).toBe(0)
   })
 })

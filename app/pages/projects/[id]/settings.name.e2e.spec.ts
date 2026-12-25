@@ -29,7 +29,7 @@ const stored = async (projectId: string) => (await database.select().from(projec
 const renamedEvents = async (projectId: string) =>
   (await database.select({ type: domainEvent.type, payload: domainEvent.payload }).from(domainEvent).where(eq(domainEvent.projectId, projectId)))
     .filter(item => item.type === 'project.renamed')
-const sidebarLink = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main navigation' }).getByText(name, { exact: true })
+const switcher = (page: Page) => page.locator('[data-project-switcher]')
 
 describe('renaming a project', { timeout: 90_000 }, async () => {
   await setupE2e()
@@ -57,13 +57,11 @@ describe('renaming a project', { timeout: 90_000 }, async () => {
     expect(await renamedEvents(projectId)).toEqual([{ type: 'project.renamed', payload: { name: 'Sprinkles', previousName: 'Confetti' } }])
     expect(await save.isDisabled()).toBe(true)
 
-    // No reload: the layout's list, the breadcrumb and the command palette follow in place.
+    // No reload: the layout's list, the project switcher and the command palette follow in place.
     await page.evaluate(() => {
       (window as unknown as { __kept: boolean }).__kept = true
     })
-    await expect.poll(() => sidebarLink(page, 'Sprinkles').count()).toBe(1)
-    expect(await sidebarLink(page, 'Confetti').count()).toBe(0)
-    expect(await page.getByRole('navigation', { name: 'Breadcrumb' }).getByText('Sprinkles').count()).toBeGreaterThan(0)
+    await expect.poll(() => switcher(page).textContent()).toBe(`${prefix} Sprinkles`)
     await page.getByRole('heading', { name: 'General' }).click()
     await page.keyboard.press('j')
     await page.getByRole('option', { name: /Sprinkles/ }).first().waitFor()
@@ -71,7 +69,7 @@ describe('renaming a project', { timeout: 90_000 }, async () => {
     await page.keyboard.press('Escape')
 
     // Projects home, reached client-side.
-    await page.locator('a[href="/"]').first().click()
+    await page.locator('a[href="/"]:visible').first().click()
     await page.waitForURL(u => u.pathname === '/')
     await expect.poll(() => page.locator(`[data-project="${prefix}"]`).innerText()).toContain('Sprinkles')
     expect(await page.evaluate(() => (window as unknown as { __kept?: boolean }).__kept)).toBe(true)

@@ -22,7 +22,7 @@ registerCleanup(() => {
 describe('project settings', { timeout: 60000 }, async () => {
   await setupE2e()
 
-  test('the owner opens Settings from the sidebar and the command palette', async () => {
+  test('the owner opens Settings from the rail and the command palette', async () => {
     const { page, projectId } = await seedCardPage(created => (rows = created), { prefix })
     await page.goto(url(`/projects/${projectId}/backlog`), { waitUntil: 'hydration' })
 

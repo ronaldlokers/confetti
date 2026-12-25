@@ -202,19 +202,6 @@ describe('notifications', { timeout: 90_000 }, async () => {
     await expect.poll(() => page.locator('[data-mark-all-mobile]').count()).toBe(0)
   })
 
-  test('the collapsed sidebar keeps the bell above the button that expands it', async () => {
-    const { page, comment } = await seed()
-    await comment('One')
-    await visit(page, '/')
-    await page.getByRole('button', { name: 'Collapse sidebar' }).click()
-    const expand = page.getByRole('button', { name: 'Expand sidebar' })
-    await expect.poll(async () => {
-      const [above, below] = [await bell(page).boundingBox(), await expand.boundingBox()]
-      return !!above && !!below && above.y + above.height <= below.y && above.x >= 0 && above.x + above.width <= 56
-    }).toBe(true)
-    expect(await bell(page).getAttribute('aria-label')).toBe('Notifications, 1 unread')
-  })
-
   test('G then I on a card opens the inbox without the card taking the I for itself', async () => {
     const { page } = await seed()
     const assignees = async () => (await database.select().from(cardAssignee)).filter(row => row.userId === rows.userId).length
