@@ -56,17 +56,23 @@ export async function createRunDatabases(count: number) {
   }
 }
 
-// Removes the databases of runs that were killed before they could do so: no connection carries their name anymore.
+/** Picks the databases of runs that were killed before they could drop them: no connection carries their name anymore. */
+export async function findAbandoned(client: Pick<pg.ClientBase, 'query'>, databases: string[]) {
+  // Not called datname: pg_stat_activity has a column of that name, which would win inside the subquery.
+  const { rows } = await client.query<{ candidate: string }>(`
+    SELECT candidate FROM unnest($1::text[]) candidate
+    WHERE candidate ~ '^confetti_run_[0-9a-f]{12}_'
+      AND NOT EXISTS (SELECT 1 FROM pg_stat_activity WHERE application_name = left(candidate, 25))`, [databases])
+  return rows.map(row => row.candidate)
+}
+
 async function dropAbandoned(pool: pg.Pool, dropAll: (names: string[]) => Promise<unknown>) {
   const client = await pool.connect()
   try {
     // One run at a time, so two starting together do not drop the same database.
     await client.query(`SELECT pg_advisory_lock(hashtext('confetti:abandoned-test-runs'))`)
-    const { rows } = await client.query<{ datname: string }>(`
-      SELECT datname FROM pg_database
-      WHERE datname ~ '^confetti_run_[0-9a-f]{12}_'
-        AND NOT EXISTS (SELECT 1 FROM pg_stat_activity WHERE application_name = left(datname, 25))`)
-    await dropAll(rows.map(row => row.datname))
+    const { rows } = await client.query<{ datname: string }>('SELECT datname FROM pg_database')
+    await dropAll(await findAbandoned(client, rows.map(row => row.datname)))
     await client.query(`SELECT pg_advisory_unlock(hashtext('confetti:abandoned-test-runs'))`)
   } finally {
     client.release()
