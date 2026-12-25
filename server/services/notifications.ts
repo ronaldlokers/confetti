@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
@@ -25,12 +25,17 @@ function watchedKind(type: string): NotificationResponse['kind'] {
 
 const statusOf = ({ status, statusName }: StatusPayload = {}) => ({ category: status, name: statusName ?? null })
 
+/** For an API token, only the notifications of the projects it reaches. */
+const within = (projectIds?: string[]) => projectIds && inArray(notification.projectId, projectIds)
+
 /** A person's notifications, newest first, with their total of unread ones. Throws InvalidTimelineCursorError for a bad `before`. */
 export async function listNotifications(
   database: Pick<Database, 'select'>,
   userId: string,
-  { limit, before, unread }: NotificationQuery
+  { limit, before, unread, project: only }: NotificationQuery,
+  projectIds?: string[]
 ): Promise<NotificationListResponse> {
+  const reached = and(eq(notification.userId, userId), within(projectIds), only ? eq(notification.projectId, only) : undefined)
   const cursor = before ? decodeCursor(before) : undefined
   const assignee = database.select({ id: user.id, name: user.name }).from(user).as('assignee')
   const rows = await database
@@ -63,14 +68,14 @@ export async function listNotifications(
     .leftJoin(cardCommentVersion, and(eq(cardCommentVersion.commentId, cardComment.id), eq(cardCommentVersion.version, cardComment.latestVersion)))
     .leftJoin(cardWatch, and(eq(cardWatch.cardId, notification.cardId), eq(cardWatch.userId, notification.userId)))
     .where(and(
-      eq(notification.userId, userId),
+      reached,
       unread ? isNull(notification.readAt) : undefined,
       cursor ? sql`(${notification.createdAt}, ${notification.id}) < (${cursor.occurredAt}::timestamptz, ${cursor.id}::uuid)` : undefined
     ))
     .orderBy(desc(notification.createdAt), desc(notification.id))
     .limit(limit + 1)
   const [total] = await database.select({ unread: count() }).from(notification)
-    .where(and(eq(notification.userId, userId), isNull(notification.readAt)))
+    .where(and(reached, isNull(notification.readAt)))
 
   const page = rows.slice(0, limit)
   const last = page.at(-1)
@@ -94,17 +99,24 @@ export async function listNotifications(
   })
 }
 
-/** Marks one of the person's notifications read or unread; false when it is not theirs. */
-export async function setNotificationRead(database: Pick<Database, 'update'>, userId: string, id: string, read: boolean) {
+/** Whether the person has this notification in one of these projects. */
+export async function hasNotification(database: Pick<Database, 'select'>, userId: string, id: string, projectIds: string[]) {
+  const found = await database.select({ id: notification.id }).from(notification)
+    .where(and(eq(notification.id, id), eq(notification.userId, userId), within(projectIds)))
+  return found.length > 0
+}
+
+/** Marks one of the person's notifications read or unread; false when it is not theirs, or outside `projectIds`. */
+export async function setNotificationRead(database: Pick<Database, 'update'>, userId: string, id: string, read: boolean, projectIds?: string[]) {
   const updated = await database.update(notification)
     // Reading it again keeps the first time.
     .set({ readAt: read ? sql`coalesce(${notification.readAt}, now())` : null })
-    .where(and(eq(notification.id, id), eq(notification.userId, userId)))
+    .where(and(eq(notification.id, id), eq(notification.userId, userId), within(projectIds)))
     .returning({ id: notification.id })
   return updated.length > 0
 }
 
-export async function markAllNotificationsRead(database: Pick<Database, 'update'>, userId: string) {
+export async function markAllNotificationsRead(database: Pick<Database, 'update'>, userId: string, projectIds?: string[]) {
   await database.update(notification).set({ readAt: sql`now()` })
-    .where(and(eq(notification.userId, userId), isNull(notification.readAt)))
+    .where(and(eq(notification.userId, userId), isNull(notification.readAt), within(projectIds)))
 }

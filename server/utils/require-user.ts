@@ -47,13 +47,17 @@ async function requireProjectAccess(event: RequestEvent, token: ApiToken) {
 }
 
 /** For an API token, also the projects it may read and write, for services that reach past the route's project. */
-export async function requireUser(event: RequestEvent, resource?: 'project-list' | 'session'): Promise<{ id: string, readableProjectIds?: string[], readablePrefixes?: string[], writableProjectIds?: string[] }> {
+export async function requireUser(event: RequestEvent, resource?: 'account' | 'session'): Promise<{ id: string, readableProjectIds?: string[], readablePrefixes?: string[], writableProjectIds?: string[] }> {
   const token = event.context.apiToken
   if (token) {
     if (resource === 'session') throw apiError(403, 'Forbidden')
-    if (resource === 'project-list') {
-      const readableProjectIds = token.projects.filter(scope => scope.read).map(scope => scope.projectId)
-      return { id: token.ownerId, readableProjectIds }
+    // Not about one project: the caller limits itself to these.
+    if (resource === 'account') {
+      return {
+        id: token.ownerId,
+        readableProjectIds: token.projects.filter(scope => scope.read).map(scope => scope.projectId),
+        writableProjectIds: token.projects.filter(scope => scope.write).map(scope => scope.projectId)
+      }
     }
     await requireProjectAccess(event, token)
     return {

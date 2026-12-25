@@ -6,6 +6,7 @@ import { expect, inject, test } from 'vitest'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
+import { notification } from '#server/database/schema/notification'
 import { project } from '#server/database/schema/project'
 import { addAgent } from '#server/services/projects/agents'
 import { createDefaultSections } from '#server/services/projects/sections'
@@ -33,13 +34,13 @@ registerCleanup(() => {
 
 const readTools = [
   'getCard', 'getProject', 'getProjectEstimates', 'getProjectOverview', 'listBacklogCards', 'listBoardCards', 'listCardEvents', 'listCardLinks', 'listComments', 'listCustomFields',
-  'listEpics', 'listLabels', 'listMembers', 'listPastSprints', 'listProjectEvents', 'listProjects', 'listSections', 'listStatuses', 'searchCards'
+  'listEpics', 'listLabels', 'listMembers', 'listNotifications', 'listPastSprints', 'listProjectEvents', 'listProjects', 'listSections', 'listStatuses', 'searchCards'
 ]
 const writeTools = [
   'addCardLabel', 'addReaction', 'archiveCard', 'archiveProject', 'completeSprint', 'createCard', 'createCardLink', 'createComment', 'createCustomField',
   'createEpic', 'createLabel', 'createSection', 'createStatus', 'createTask', 'deleteCardLink', 'deleteComment', 'deleteSection', 'deleteStatus',
-  'moveBacklogCards', 'moveCard', 'moveSection', 'moveTask', 'orderCustomFields', 'orderStatuses', 'removeCardLabel', 'removeReaction', 'renameSection',
-  'restoreCard', 'restoreProject', 'setBoardSection', 'setCardEpic', 'setProjectMode', 'setSectionType', 'startSprint', 'unwatchCard', 'updateCard',
+  'moveBacklogCards', 'moveCard', 'moveSection', 'moveTask', 'orderCustomFields', 'orderStatuses', 'readAllNotifications', 'readNotification', 'removeCardLabel', 'removeReaction', 'renameSection',
+  'restoreCard', 'restoreProject', 'setBoardSection', 'setCardEpic', 'setProjectMode', 'setSectionType', 'startSprint', 'unreadNotification', 'unwatchCard', 'updateCard',
   'updateComment', 'updateCustomField', 'updateLabel', 'updateProject', 'updateStatus', 'watchCard'
 ]
 
@@ -311,6 +312,49 @@ test('an agent does the daily card work, under its own name', async () => {
   expect(history.find(({ type }) => type === 'card.updated')!.actor).toMatchObject({ name: 'Helper', agent: true })
 })
 
+test('a token reaches only the notifications of its own projects', async () => {
+  const { ownerId, allowed, other, issue } = await seed()
+  // An agent of each project mentions the owner.
+  for (const [target, title] of [[allowed, 'Inside'], [other, 'Outside']] as const) {
+    const { secret } = await addAgent(database, ownerId, target.id, { name: `${title} agent`, role: 'member' }) as { secret: string }
+    const { key } = await (await rest(secret, `projects/${target.id}/cards`, { title })).json()
+    expect((await rest(secret, `cards/${key}/comments`, { body: `[@Owner](/people/${ownerId})` })).status).toBe(201)
+  }
+  const stored = () => database.select({ id: notification.id, projectId: notification.projectId, readAt: notification.readAt })
+    .from(notification).where(eq(notification.userId, ownerId))
+  const all = await stored()
+  const idIn = (projectId: string) => all.find(row => row.projectId === projectId)!.id
+  const inside = idIn(allowed.id)
+  const read = async () => Object.fromEntries((await stored()).map(row => [row.projectId, row.readAt !== null]))
+
+  const { client, call, refusal } = await connect((await issue(true, true)).secret)
+  const listed = async (input = {}) => {
+    const { body } = await call('listNotifications', input)
+    return [body.items.map((item: { card: { title: string } }) => item.card.title), body.unread]
+  }
+  expect(await listed()).toEqual([['Inside'], 1])
+  expect(await listed({ project: allowed.prefix })).toEqual([['Inside'], 1])
+  expect(await listed({ project: other.id })).toEqual([[], 0])
+  expect(await refusal('listNotifications', { project: other.prefix })).toBe('not_found')
+  expect(await refusal('readNotification', { id: idIn(other.id) })).toBe('not_found')
+
+  // These answer 204, so there is no body to parse.
+  const done = async (name: string, input = {}) => expect(await client.callTool({ name, arguments: input }), name).toMatchObject({ isError: false })
+  await done('readNotification', { id: inside })
+  expect(await read()).toEqual({ [allowed.id]: true, [other.id]: false })
+  await done('unreadNotification', { id: inside })
+  expect(await read()).toEqual({ [allowed.id]: false, [other.id]: false })
+  await done('readAllNotifications')
+  expect(await read()).toEqual({ [allowed.id]: true, [other.id]: false })
+
+  const reader = (await issue(true, false)).secret
+  for (const [method, path] of [['PUT', `${inside}/read`], ['DELETE', `${inside}/read`], ['POST', 'read']]) {
+    const response = await fetch(url(`/api/v1/notifications/${path}`), { method, headers: { authorization: `Bearer ${reader}` } })
+    expect(response.status, `${method} ${path}`).toBe(403)
+  }
+  expect(await read()).toEqual({ [allowed.id]: true, [other.id]: false })
+})
+
 test('a create tool called again with its idempotency key creates nothing', async () => {
   const { allowed, issue } = await seed()
   const { call, refusal } = await connect((await issue(true, true)).secret)
@@ -496,7 +540,8 @@ test('refuses writes outside the scope, and invalid input, without changing anyt
     restoreProject: { project: allowed.prefix },
     updateProject: { project: allowed.prefix, name: 'Party' }
   }
-  expect(Object.keys(inputs).sort()).toEqual([...writeTools].sort())
+  // Those of notifications are not about one project; their own test refuses them.
+  expect(Object.keys(inputs).sort()).toEqual(writeTools.filter(name => !name.includes('Notification')))
   for (const [name, input] of Object.entries(inputs)) {
     expect(await mixed.refusal(name, input), name).toBe('forbidden')
     for (const { client } of [viewer, reader]) {

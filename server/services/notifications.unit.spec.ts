@@ -20,7 +20,7 @@ import { createCard } from './cards/create-card'
 import { createComment } from './cards/create-comment'
 import { excerpt } from './cards/notify'
 import { updateCard } from './cards/update-card'
-import { listNotifications, markAllNotificationsRead, setNotificationRead } from './notifications'
+import { hasNotification, listNotifications, markAllNotificationsRead, setNotificationRead } from './notifications'
 import { InvalidTimelineCursorError } from './projects/list-project-timeline'
 import { createDefaultSections } from './projects/sections'
 
@@ -159,5 +159,36 @@ test('says whether the reader still watches the card, and never for an archived 
     await setCardArchived(transaction as never, owner, key, false)
     await transaction.update(project).set({ archivedAt: new Date() }).where(eq(project.id, projectId))
     expect(await watching(owner)).toBe(false)
+  })
+})
+
+test('a list of projects limits what is listed, counted and marked', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const one = await seed(transaction)
+    const two = await seed(transaction)
+    await one.comment(one.member, 'First')
+    await two.comment(two.member, 'Second')
+    // One reader with notifications in two projects.
+    const reader = one.owner
+    await transaction.insert(projectMember).values({ projectId: two.projectId, userId: reader, role: 'member' })
+    await transaction.update(notification).set({ userId: reader }).where(eq(notification.userId, two.owner))
+    const list = (query: object = {}, projectIds?: string[]) => listNotifications(transaction, reader, notificationQuerySchema.parse(query), projectIds)
+    const seen = async (page: ReturnType<typeof list>) => {
+      const { items, unread } = await page
+      return [items.map(item => item.excerpt).sort(), unread]
+    }
+
+    expect(await seen(list())).toEqual([['First', 'Second'], 2])
+    expect(await seen(list({}, [one.projectId]))).toEqual([['First'], 1])
+    expect(await seen(list({}, []))).toEqual([[], 0])
+    expect(await seen(list({ project: two.projectId }))).toEqual([['Second'], 1])
+    expect(await seen(list({ project: two.projectId }, [one.projectId]))).toEqual([[], 0])
+
+    const [second] = (await list({ project: two.projectId })).items
+    expect(await hasNotification(transaction, reader, second!.id, [one.projectId])).toBe(false)
+    expect(await hasNotification(transaction, reader, second!.id, [two.projectId])).toBe(true)
+    expect(await setNotificationRead(transaction, reader, second!.id, true, [one.projectId])).toBe(false)
+    await markAllNotificationsRead(transaction, reader, [one.projectId])
+    expect(await seen(list({ unread: 'true' }))).toEqual([['Second'], 1])
   })
 })
