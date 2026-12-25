@@ -29,6 +29,7 @@ Confetti is an open source project-management application for small teams and so
 - **Live updates.** The backlog, the board and an open card show what others change, without a reload.
 - **AI agents as members.** Give a script or AI agent its own name, role and API token in one project. The history shows what it did.
 - **A REST API.** Personal access tokens scoped to read or write per project, never above the role of the person or agent they belong to, with stable JSON errors.
+- **An MCP server for AI tools.** Claude Code, Codex, Cursor and other MCP clients read your projects and cards with the same tokens. See [MCP server](docs/mcp.md).
 - **Your own sign-in.** Email and password, or your identity provider through OpenID Connect. Registration can be closed once your team has joined; an invite link still lets its person register.
 - **Easy to run.** One image for amd64 and arm64, migrations on start, a health endpoint, and backups with the standard PostgreSQL tools.
 
@@ -55,7 +56,7 @@ See the [roadmap](docs/roadmap.md) for planned improvements.
 - **Some pages do not update live.** The backlog, the board and an open card follow changes by others as they happen. Epics, the overview, past sprints and settings show them when you open the page again.
 - **Large backlogs load at once.** The backlog is not paginated, so a project with thousands of cards loads slowly.
 - **Text-only descriptions.** Markdown descriptions cannot hold images.
-- **No export or MCP server.** Back up the database to keep your data.
+- **No export.** Back up the database to keep your data.
 
 ## Share a project
 
@@ -302,7 +303,7 @@ Manage personal access tokens under **Account → API tokens**. Creating, listin
 
 Read the same document as a searchable API reference at [`/docs/api`](http://localhost:3000/docs/api) on your instance, without logging in. You can send requests from it with your own token. They go straight to your instance, and the page loads nothing from other hosts.
 
-See [API errors](docs/api-errors.md) for the JSON response format and stable error codes.
+See [API errors](docs/api-errors.md) for the JSON response format and stable error codes. To connect an AI tool with a token, see [MCP server](docs/mcp.md).
 
 ### Create an issue
 

@@ -3,6 +3,9 @@ import { z } from 'zod'
 
 import { apiErrorCodes, apiErrorSchema, validationDetailsSchema, type ApiError } from '#shared/contracts/api-error'
 
+/** The versioned API and the MCP server: they accept a token and answer an error with the standard JSON. */
+export const isApiPath = (path: string) => /^\/(api\/v1\/|mcp(?=[/?]|$))/.test(path)
+
 export function apiError(statusCode: keyof typeof apiErrorCodes, message: string) {
   const data: ApiError = { error: { code: apiErrorCodes[statusCode], message } }
   return createError({ statusCode, statusMessage: statusCode === 409 ? 'Conflict' : message, message, data })

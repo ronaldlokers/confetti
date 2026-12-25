@@ -1,9 +1,9 @@
 import { ArchivedProjectError } from '#server/services/projects/archive-project'
 import { ProjectForbiddenError } from '#server/services/projects/project-access'
-import { apiError, apiErrorBody } from '#server/utils/api-error'
+import { apiError, apiErrorBody, isApiPath } from '#server/utils/api-error'
 
 export default defineNitroErrorHandler((error, event) => {
-  if (!event.path.startsWith('/api/v1/')) return
+  if (!isApiPath(event.path)) return
 
   // Any write service refuses an archived project the same way; one place turns that into a 409, and a role that is too low into a 403.
   const mapped = error.cause instanceof ArchivedProjectError
