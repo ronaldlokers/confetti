@@ -12,7 +12,9 @@ const deliberatelyNotDocumented = {
   'auth/[...all].ts': 'better-auth owns these routes',
   'sign-in-options.get.ts': 'internal to the login page',
   'oauth/consent.get.ts': 'internal to the consent page',
-  'oauth/consent.post.ts': 'internal to the consent page'
+  'oauth/consent.post.ts': 'internal to the consent page',
+  'oauth/apps/index.get.ts': 'browser session only, for the account page',
+  'oauth/apps/[id].delete.ts': 'browser session only, for the account page'
 }
 
 const document = openApiDocument('1.2.3')

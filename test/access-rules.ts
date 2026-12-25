@@ -65,6 +65,8 @@ export const accessRules: Record<string, AccessRule> = {
 
   'oauth/consent.get.ts': { access: 'browser', request: () => ({ method: 'GET', path: 'oauth/consent' }) },
   'oauth/consent.post.ts': { access: 'browser', request: () => ({ method: 'POST', path: 'oauth/consent', body: { query: '', accept: false } }) },
+  'oauth/apps/index.get.ts': { access: 'browser', request: () => ({ method: 'GET', path: 'oauth/apps' }) },
+  'oauth/apps/[id].delete.ts': { access: 'browser', request: () => ({ method: 'DELETE', path: 'oauth/apps/00000000-0000-4000-8000-000000000000' }) },
 
   'v1/projects/index.get.ts': { access: 'account', token: true, request: () => ({ method: 'GET', path: 'v1/projects' }) },
   'v1/projects/index.post.ts': { access: 'account', token: false, request: () => ({ method: 'POST', path: 'v1/projects', body: { name: 'Access', prefix: 'ACCX' } }) },
