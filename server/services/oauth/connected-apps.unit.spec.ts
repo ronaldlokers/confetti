@@ -5,10 +5,10 @@ import { beforeEach, expect, test } from 'vitest'
 
 import { user } from '#server/database/schema/auth'
 import { connectedApp } from '#server/database/schema/connected-app'
-import { oauthClient } from '#server/database/schema/oauth'
+import { oauthAccessToken, oauthClient, oauthConsent, oauthRefreshToken } from '#server/database/schema/oauth'
 import { project } from '#server/database/schema/project'
 import { projectMember } from '#server/database/schema/project-member'
-import { listConsentProjects, lookupConnectedApp, saveConnectedApp } from './connected-apps'
+import { listConnectedApps, listConsentProjects, lookupConnectedApp, revokeConnectedApp, saveConnectedApp } from './connected-apps'
 import { database } from '~~/test/helpers/database'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 
@@ -38,15 +38,16 @@ beforeEach(async () => {
   }
 })
 
-const granted = async () => (await lookupConnectedApp(database, personId, clientId))?.projects
+const now = () => Math.floor(Date.now() / 1000)
+const granted = async () => (await lookupConnectedApp(database, personId, clientId, now()))?.projects
 
 test('connecting again replaces the choices of the same connection', async () => {
   expect(await saveConnectedApp(database, personId, clientId, [own])).toBe(true)
-  const first = await lookupConnectedApp(database, personId, clientId)
+  const first = await lookupConnectedApp(database, personId, clientId, now())
   expect(first).toEqual({ id: expect.any(String), ownerId: personId, projects: [{ ...own, prefix: ownPrefix }] })
 
   expect(await saveConnectedApp(database, personId, clientId, [{ projectId: viewedId, read: true, write: false }])).toBe(true)
-  expect(await lookupConnectedApp(database, personId, clientId)).toEqual({
+  expect(await lookupConnectedApp(database, personId, clientId, now())).toEqual({
     id: first!.id, ownerId: personId, projects: [{ projectId: viewedId, prefix: viewedPrefix, read: true, write: false }]
   })
 })
@@ -62,7 +63,7 @@ test.each([
 
 test('a refused first connection leaves no connection behind', async () => {
   expect(await saveConnectedApp(database, personId, clientId, [{ projectId: foreignId, read: true, write: false }])).toBe(false)
-  expect(await lookupConnectedApp(database, personId, clientId)).toBeUndefined()
+  expect(await lookupConnectedApp(database, personId, clientId, now())).toBeUndefined()
 })
 
 test('follows the role and membership of the person', async () => {
@@ -82,7 +83,7 @@ test('a connection whose only project is deleted has no projects', async () => {
 
 test('does not give one person the connection of another', async () => {
   await saveConnectedApp(database, personId, clientId, [own])
-  expect(await lookupConnectedApp(database, otherId, clientId)).toBeUndefined()
+  expect(await lookupConnectedApp(database, otherId, clientId, now())).toBeUndefined()
 })
 
 test('records when the app was last used', async () => {
@@ -109,4 +110,68 @@ test('offers an archived project only when the app already has it', async () => 
   expect((await listConsentProjects(database, personId, clientId)).map(({ name }) => name)).toEqual(['Own', 'Viewed'])
   await saveConnectedApp(database, personId, clientId, [{ projectId: viewedId, read: true, write: false }])
   expect((await listConsentProjects(database, personId, clientId)).map(({ name }) => name)).toEqual(['Viewed'])
+})
+
+/** What the sign-in library stores when it gives an app its tokens. */
+async function issueGrants(userId: string) {
+  const refreshId = randomUUID()
+  const grant = { userId, clientId, scopes: ['mcp'] }
+  await database.insert(oauthRefreshToken).values({ ...grant, id: refreshId, token: refreshId })
+  await database.insert(oauthAccessToken).values({ ...grant, id: randomUUID() })
+  await database.insert(oauthConsent).values({ ...grant, id: randomUUID() })
+}
+const countGrants = async (userId: string) => Promise.all([oauthRefreshToken, oauthAccessToken, oauthConsent]
+  .map(table => database.$count(table, and(eq(table.userId, userId), eq(table.clientId, clientId)))))
+const connections = (userId: string) => listConnectedApps(database, userId)
+
+test('lists the apps of the person with what each can do now', async () => {
+  await saveConnectedApp(database, personId, clientId, [own, { projectId: viewedId, read: true, write: false }])
+  await saveConnectedApp(database, otherId, clientId, [{ projectId: foreignId, read: true, write: false }])
+  const project = { ...own, prefix: ownPrefix, name: 'Own', role: 'owner', access: { read: true, write: true } }
+  const viewed = { projectId: viewedId, prefix: viewedPrefix, name: 'Viewed', role: 'viewer', read: true, write: false, access: { read: true, write: false } }
+  const app = { id: expect.any(String), name: 'app.example', host: 'app.example', createdAt: expect.any(Date), lastUsedAt: null }
+  expect(await connections(personId)).toEqual([{ ...app, projects: [project, viewed] }])
+
+  await database.update(oauthClient).set({ name: 'Party Planner' }).where(eq(oauthClient.clientId, clientId))
+  await database.update(projectMember).set({ role: 'viewer' }).where(and(eq(projectMember.projectId, ownId), eq(projectMember.userId, personId)))
+  await database.delete(projectMember).where(and(eq(projectMember.projectId, viewedId), eq(projectMember.userId, personId)))
+  expect(await connections(personId)).toEqual([{
+    ...app,
+    name: 'Party Planner',
+    projects: [
+      { ...project, role: 'viewer', access: { read: true, write: false } },
+      { ...viewed, name: null, role: null, access: { read: false, write: false } }
+    ]
+  }])
+})
+
+test('revoking takes the tokens back, from this person only', async () => {
+  await saveConnectedApp(database, personId, clientId, [own])
+  await saveConnectedApp(database, otherId, clientId, [{ projectId: foreignId, read: true, write: false }])
+  await issueGrants(personId)
+  await issueGrants(otherId)
+  const [app] = await connections(personId)
+
+  expect(await revokeConnectedApp(database, otherId, app!.id)).toBe(false)
+  expect(await countGrants(personId)).toEqual([1, 1, 1])
+
+  expect(await revokeConnectedApp(database, personId, app!.id)).toBe(true)
+  expect(await connections(personId)).toEqual([])
+  expect(await granted()).toBeUndefined()
+  expect(await countGrants(personId)).toEqual([0, 0, 0])
+  expect(await connections(otherId)).toHaveLength(1)
+  expect(await countGrants(otherId)).toEqual([1, 1, 1])
+  expect(await revokeConnectedApp(database, personId, app!.id)).toBe(false)
+})
+
+test('a new connection does not bring earlier tokens back', async () => {
+  await issueGrants(personId)
+  await saveConnectedApp(database, personId, clientId, [own])
+  expect(await countGrants(personId)).toEqual([0, 0, 0])
+  expect(await lookupConnectedApp(database, personId, clientId, now() - 60)).toBeUndefined()
+
+  // Changing the choices of a connection leaves its tokens alone.
+  await issueGrants(personId)
+  await saveConnectedApp(database, personId, clientId, [{ ...own, write: false }])
+  expect(await countGrants(personId)).toEqual([1, 1, 1])
 })
