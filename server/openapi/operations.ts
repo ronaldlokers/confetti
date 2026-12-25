@@ -218,14 +218,14 @@ export const operations: Record<string, Operation> = {
   'v1/cards/[key]/labels/[labelId].put.ts': { id: 'addCardLabel', tag: 'Labels', summary: 'Put a label on a card', response: 'CardDetail', errors: [422] },
   'v1/cards/[key]/labels/[labelId].delete.ts': { id: 'removeCardLabel', tag: 'Labels', summary: 'Take a label off a card', response: 'CardDetail' },
   'v1/projects/[id]/labels/index.get.ts': { id: 'listLabels', tag: 'Labels', summary: 'List the labels of a project', query: labelListQuerySchema, response: 'LabelList' },
-  'v1/projects/[id]/labels/index.post.ts': { id: 'createLabel', tag: 'Labels', summary: 'Create a label', body: 'CreateLabel', response: 'Label', status: 201 },
+  'v1/projects/[id]/labels/index.post.ts': { id: 'createLabel', tag: 'Labels', summary: 'Create a label', body: 'CreateLabel', response: 'Label', status: 201, retryable: true },
   'v1/projects/[id]/labels/[labelId].patch.ts': { id: 'updateLabel', tag: 'Labels', summary: 'Rename, recolour, archive or restore a label', body: 'UpdateLabel', response: 'Label' },
 
   'v1/projects/[id]/epics/index.get.ts': { id: 'listEpics', tag: 'Epics', summary: 'List the epics of a project', query: epicListQuerySchema, response: 'EpicList' },
   'v1/projects/[id]/epics/index.post.ts': { id: 'createEpic', tag: 'Epics', summary: 'Create an epic', body: 'CreateEpic', response: 'Card', status: 201, retryable: true },
 
   'v1/projects/[id]/sections.get.ts': { id: 'listSections', tag: 'Sections', summary: 'List the backlog sections and sprints', response: 'SectionList' },
-  'v1/projects/[id]/sections.post.ts': { id: 'createSection', tag: 'Sections', summary: 'Add a section or a planned sprint', body: 'CreateSection', response: 'Section', status: 201, errors: [422] },
+  'v1/projects/[id]/sections.post.ts': { id: 'createSection', tag: 'Sections', summary: 'Add a section or a planned sprint', body: 'CreateSection', response: 'Section', status: 201, retryable: true, errors: [422] },
   'v1/projects/[id]/sections/[key].patch.ts': { id: 'renameSection', tag: 'Sections', summary: 'Rename a section', body: 'RenameSection', response: 'Section' },
   'v1/projects/[id]/sections/[key].delete.ts': { id: 'deleteSection', tag: 'Sections', summary: 'Delete a section', description: 'Its cards move to another section. Inbox and the section that feeds the board cannot be deleted.', query: closeSectionInputSchema, response: 'DeletedSection', errors: [422] },
   'v1/projects/[id]/sections/[key]/position.patch.ts': { id: 'moveSection', tag: 'Sections', summary: 'Reorder a section', description: 'Puts the section above another one, or last when `beforeKey` is null.', body: 'MoveSection', response: 'SectionList', errors: [422] },
@@ -234,13 +234,13 @@ export const operations: Record<string, Operation> = {
   'v1/projects/[id]/sections/[key]/complete.post.ts': { id: 'completeSprint', tag: 'Sections', summary: 'Complete the active sprint', description: 'Its unfinished cards move to another section.', body: 'CompleteSprint', response: 'SectionList', errors: [422] },
 
   'v1/projects/[id]/statuses.get.ts': { id: 'listStatuses', tag: 'Statuses', summary: 'List the statuses of a project, in board order', response: 'StatusList' },
-  'v1/projects/[id]/statuses.post.ts': { id: 'createStatus', tag: 'Statuses', summary: 'Add a status, last on the board', description: 'Returns 409 for a name that is taken.', body: 'CreateStatus', response: 'Status', status: 201 },
+  'v1/projects/[id]/statuses.post.ts': { id: 'createStatus', tag: 'Statuses', summary: 'Add a status, last on the board', description: 'Returns 409 for a name that is taken.', body: 'CreateStatus', response: 'Status', status: 201, retryable: true },
   'v1/projects/[id]/statuses/[statusId].patch.ts': { id: 'updateStatus', tag: 'Statuses', summary: 'Rename a status or change its category', description: 'Returns 409 for a name that is taken.', body: 'UpdateStatus', response: 'Status', errors: [422] },
   'v1/projects/[id]/statuses/[statusId].delete.ts': { id: 'deleteStatus', tag: 'Statuses', summary: 'Delete a status', description: 'Returns the statuses that are left. A project keeps at least one to do and one done status.', query: statusDeleteQuerySchema, response: 'StatusList', errors: [422] },
   'v1/projects/[id]/statuses/order.put.ts': { id: 'orderStatuses', tag: 'Statuses', summary: 'Reorder the statuses', description: '`ids` lists every status of the project once.', body: 'OrderStatuses', response: 'StatusList', errors: [422] },
 
   'v1/projects/[id]/custom-fields/index.get.ts': { id: 'listCustomFields', tag: 'Custom fields', summary: 'List the custom fields of a project', query: customFieldListQuerySchema, response: 'CustomFieldList' },
-  'v1/projects/[id]/custom-fields/index.post.ts': { id: 'createCustomField', tag: 'Custom fields', summary: 'Add a custom field', description: 'The type never changes afterwards. Returns 409 for a name that is taken.', body: 'CreateCustomField', response: 'CustomField', status: 201 },
+  'v1/projects/[id]/custom-fields/index.post.ts': { id: 'createCustomField', tag: 'Custom fields', summary: 'Add a custom field', description: 'The type never changes afterwards. Returns 409 for a name that is taken.', body: 'CreateCustomField', response: 'CustomField', status: 201, retryable: true },
   'v1/projects/[id]/custom-fields/[fieldId].patch.ts': { id: 'updateCustomField', tag: 'Custom fields', summary: 'Change, archive or restore a custom field', description: '`options` replaces the whole list: an option left out is deleted. Returns 409 for a name that is taken.', body: 'UpdateCustomField', response: 'CustomField' },
   'v1/projects/[id]/custom-fields/order.put.ts': { id: 'orderCustomFields', tag: 'Custom fields', summary: 'Reorder the custom fields', description: '`ids` lists every active field of the project once.', body: 'OrderCustomFields', response: 'CustomFieldList', errors: [422] },
 

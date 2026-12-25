@@ -153,7 +153,7 @@ An operation that lists only \`session\` under its security refuses API tokens.
 
 ## Safe retries
 
-Send an \`Idempotency-Key\` header with a new unique value when you create a card, epic, task or comment. If the response gets lost, send the same request with the same key: you get the first response and nothing is created twice.
+Send an \`Idempotency-Key\` header with a new unique value when you create a card, epic, task, comment, section, status, label or custom field. If the response gets lost, send the same request with the same key: you get the first response and nothing is created twice.
 
 ## Errors
 
