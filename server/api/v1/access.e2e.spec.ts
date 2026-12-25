@@ -206,6 +206,9 @@ describe('access by role', { timeout: 120_000 }, () => {
         const response = await call(request, {})
         expect(response.status, 'without signing in').toBeLessThan(401)
         expect(undocumented(file, response.status, await response.text())).toBeUndefined()
+      } else if (rule.access === 'browser') {
+        await check(anonymous, 'none', 401)
+        await check(actors[4]!, 'token', 401)
       } else if (rule.access === 'account') {
         await check(anonymous, 'none', 401)
         if (rule.token) {

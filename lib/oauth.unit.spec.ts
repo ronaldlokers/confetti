@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 
+import { verifyOAuthQueryParams } from '@better-auth/oauth-provider'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import { betterAuth } from 'better-auth'
 import { like } from 'drizzle-orm'
-import { afterAll, expect, test } from 'vitest'
+import { afterAll, afterEach, expect, test, vi } from 'vitest'
 
 import * as authSchema from '#server/database/schema/auth'
 import * as oauthSchema from '#server/database/schema/oauth'
@@ -11,15 +12,17 @@ import { database } from '~~/test/helpers/database'
 import { oauthPlugins } from './oauth'
 
 const origin = 'https://confetti.example'
+const secret = 'a'.repeat(32)
 const documents = new Map<string, object>()
 
 const auth = betterAuth({
   baseURL: origin,
-  secret: 'a'.repeat(32),
+  secret,
   database: drizzleAdapter(database, { provider: 'pg', schema: { ...authSchema, ...oauthSchema } }),
   plugins: oauthPlugins({ origin, resource: `${origin}/mcp` }, async input => Response.json(documents.get(String(input))))
 })
 
+afterEach(() => void vi.useRealTimers())
 afterAll(async () => {
   await database.delete(oauthSchema.oauthClient).where(like(oauthSchema.oauthClient.clientId, 'https://app.example/%'))
   await database.delete(oauthSchema.oauthResource)
@@ -73,4 +76,15 @@ test('an app cannot skip the consent screen or turn it into an endless sign-in',
 
 test('asking for access works with GET only, so that no request gets around the consent screen', async () => {
   expect((await authorize('https://app.example/callback', {}, { method: 'POST' })).status).toBe(405)
+})
+
+test('a sign-in request can be answered for ten minutes, and only as it was sent', async () => {
+  const query = (await authorize('https://app.example/callback')).location.search.slice(1)
+  expect(await verifyOAuthQueryParams(query, secret)).toBe(true)
+  expect(await verifyOAuthQueryParams(query.replace('app.example%2Fcallback', 'app.example%2Felsewhere'), secret)).toBe(false)
+
+  vi.useFakeTimers({ now: Date.now() + 9 * 60 * 1000, toFake: ['Date'] })
+  expect(await verifyOAuthQueryParams(query, secret)).toBe(true)
+  vi.setSystemTime(Date.now() + 2 * 60 * 1000)
+  expect(await verifyOAuthQueryParams(query, secret)).toBe(false)
 })

@@ -10,7 +10,9 @@ import { operations } from './operations'
 // Handlers the document leaves out on purpose, with the reason. Document any other handler in operations.ts.
 const deliberatelyNotDocumented = {
   'auth/[...all].ts': 'better-auth owns these routes',
-  'sign-in-options.get.ts': 'internal to the login page'
+  'sign-in-options.get.ts': 'internal to the login page',
+  'oauth/consent.get.ts': 'internal to the consent page',
+  'oauth/consent.post.ts': 'internal to the consent page'
 }
 
 const document = openApiDocument('1.2.3')

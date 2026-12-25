@@ -1476,6 +1476,25 @@
     "used": { "title": "This invite link has been used", "text": "It allowed a limited number of people to join, and they all have. Ask the person who sent it for a new one." },
     "invalid": { "title": "This invite link doesn't work", "text": "Check that you copied the whole link, or ask for a new one." }
   },
+  "oauth": {
+    "title": "{app} wants to access Confetti",
+    "lead": "It will act as you. Changes show your name.",
+    "app": "App",
+    "redirect": "Sends you to",
+    "choose": "Choose what it may access",
+    "chooseHint": "Pick at least one permission. Write does not include read access. It can never do more than your role, and it can’t delete or archive over MCP.",
+    "viewer": "You’re a viewer, so write isn’t available",
+    "deny": "Deny",
+    "allow": "Allow access",
+    "changed": "Your access to a project changed, so nothing was shared. Check your choices and try again.",
+    "error": "Your answer could not be sent. Try again.",
+    "home": "Go to Confetti",
+    "empty": { "title": "You have no projects to share", "text": "Join or create a project first, then connect the app again." },
+    "invalid": {
+      "title": "This sign-in request doesn’t work",
+      "text": "The app sent a request Confetti can’t verify, so nothing was shared and you are not sent back to it. Start again from the app."
+    }
+  },
   "auth": {
     "account": "Account",
     "register": {
