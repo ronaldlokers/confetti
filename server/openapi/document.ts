@@ -36,7 +36,7 @@ const uuid = { type: 'string', format: 'uuid' }
 const userId = { schema: jsonSchema(memberResponseSchema.shape.userId, 'input') }
 
 // By the path segment before it too: an `id` or `key` is not always the same thing.
-const pathParameters: Record<string, JsonSchema> = {
+const pathParameters: Record<string, Pick<Parameter, 'schema' | 'description'>> = {
   'projects/{id}': { schema: uuid, description: 'The project id.' },
   'cards/{key}': { schema: jsonSchema(cardKeySchema, 'input') },
   'comments/{commentId}': { schema: uuid },
@@ -92,13 +92,15 @@ export function statuses(file: string, { access, body, errors = [], query, respo
   return [response ? status ?? 200 : 204, ...[...new Set(all)].sort()]
 }
 
-function parameters(path: string, query?: z.ZodObject, retryable?: true) {
+interface Parameter { name: string, in: string, required: boolean, description?: string, schema: JsonSchema }
+
+export function parameters(path: string, query?: z.ZodObject, retryable?: true): Parameter[] {
   const fields = query ? jsonSchema(query, 'input') as { properties: Record<string, JsonSchema> } : { properties: {} }
   return [
-    ...[...path.matchAll(/[\w-]+\/\{(\w+)\}/g)].map(([segment, name]) => ({ name, in: 'path', required: true, ...pathParameters[segment] })),
+    ...[...path.matchAll(/[\w-]+\/\{(\w+)\}/g)].map(([segment, name]) => ({ name: name!, in: 'path', required: true, ...pathParameters[segment]! })),
     // A preprocessed field counts as required in JSON Schema, so ask the contract itself.
     ...Object.entries(fields.properties).map(([name, { description, ...schema }]) => ({
-      name, in: 'query', required: !query!.shape[name]!.safeParse(undefined).success, description, schema
+      name, in: 'query', required: !query!.shape[name]!.safeParse(undefined).success, description: description as string | undefined, schema
     })),
     ...retryable ? [idempotencyKey] : []
   ]
