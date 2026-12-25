@@ -30,12 +30,13 @@ Run lint, typecheck and the affected tests yourself before calling work done.
 
 ## Board and workflow words
 
-The work is tracked on the production board at https://confetti.ronaldlokers.nl, project "Confetti App" (id `37dd63f5-8ded-48a9-a75f-10e82e95ac26`, prefix CF). Change the board through the API only, never SQL.
+The work is tracked on the production board at https://confetti.ronaldlokers.nl, project "Confetti App" (prefix CF). Change the board with the `confetti` MCP tools, never SQL.
 
-- Token: Proton Pass vault `Agents`, item "Confetti API token (production)", hidden custom field "API token". Read it inside the command that needs it; never print or store it.
+- `listBoardCards` (active sprint), `listBacklogCards`, `getCard`, `updateCard` with `status`: a category (`todo`, `in_progress`, `done`) or a status name such as `"In Review"`. Tasks are cards too.
+- If a tool is missing (production only has it after a release) or there is no `confetti` MCP server, use the REST API under `/api/v1` with the same operation, described at `/docs/api`. Do not fall back to SQL.
+- API token, only for that: Proton Pass vault `Agents`, item "Confetti API token (production)", hidden custom field "API token". Read it inside the command that needs it; never print or store it.
   `token=$(pass-cli item view --vault-name Agents --item-title "Confetti API token (production)" --output json | jq -r '.item.content.content.Custom.sections[0].section_fields[0].content.Hidden')`
   In a devcontainer, set `PROTON_PASS_SESSION_DIR=/tmp/pass-agent PROTON_PASS_KEY_PROVIDER=fs` first and give `PROTON_PASS_AGENT_REASON`.
-- Endpoints: `GET /api/v1/projects/<id>/board/cards` (active sprint), `GET /api/v1/projects/<id>/cards`, `PATCH /api/v1/cards/CF-N {"status":"done"}`. `status` takes a category (`todo`, `in_progress`, `done`) or a status name such as `"In Review"`. Tasks are cards too. If an endpoint is missing, say so; do not fall back to SQL.
 - **"next"**: branch from fresh main, set the top open card of the active sprint to `in_progress`, and pick it up. If the sprint has no open cards left, ask before completing it or starting another.
 - **Review**: once the PR for the current card is open, set the card to `"In Review"`.
 - **"go"**: the PR for the current card is open and the card is In Review. Wait for CI, `gh pr merge N --squash` once green (pass `--subject`/`--body` without attribution), set the card and its tasks to `done`, then stop and tell the owner to start a fresh session and say `next`. Do not start another card.

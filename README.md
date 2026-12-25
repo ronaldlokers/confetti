@@ -375,7 +375,7 @@ Add this to `.cursor/mcp.json`:
 
 ### Retry safely
 
-A response can get lost after Confetti has done the work. Send an `Idempotency-Key` header with a new unique value, such as a UUID, when creating a card, epic, task or comment, and send the same key again when you retry:
+A response can get lost after Confetti has done the work. Send an `Idempotency-Key` header with a new unique value, such as a UUID, when creating a card, epic, task, comment, section, status, label or custom field, and send the same key again when you retry:
 
 ```bash
 curl https://confetti.example.com/api/v1/projects/{id}/cards \

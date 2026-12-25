@@ -1,16 +1,17 @@
 import { createMcpHandler, fromJsonSchema, McpServer, type JsonSchemaType, type jsonSchemaValidator } from '@modelcontextprotocol/server'
 import { defineEventHandler, serverFetch, useRuntimeConfig, type RequestEvent } from 'nuxt/server'
-import type { z } from 'zod'
+import { z } from 'zod'
 
 import { inputFields, parameters, route } from '#server/openapi/document'
 import { operations, requestSchemas } from '#server/openapi/operations'
 import { apiError } from '#server/utils/api-error'
 import { idempotencyKeyPattern } from '#server/utils/create-once'
 import { issueCallKey, mcpCallHeader } from '#server/utils/mcp-call'
+import { REACTION_EMOJI } from '#shared/constants/emoji'
 import { cardKeySchema } from '#shared/contracts/card'
 import { projectResponseSchema } from '#shared/contracts/project'
 
-// Every tool is an operation of the REST API that accepts a token, under the same id. None deletes or archives a card.
+// Every tool is an operation of the REST API that accepts a token, under the same id. None permanently deletes a card.
 const files = [
   'v1/projects/index.get.ts',
   'v1/projects/[id]/sections.get.ts',
@@ -39,14 +40,48 @@ const files = [
   'v1/cards/[key]/comments/index.post.ts',
   'v1/cards/[key]/comments/[commentId].patch.ts',
   'v1/cards/[key]/links/index.post.ts',
-  'v1/cards/[key]/links/[linkId].delete.ts'
+  'v1/cards/[key]/links/[linkId].delete.ts',
+  'v1/projects/[id].get.ts',
+  'v1/projects/[id]/overview.get.ts',
+  'v1/projects/[id]/timeline.get.ts',
+  'v1/projects/[id]/mode.patch.ts',
+  'v1/projects/[id]/board.patch.ts',
+  'v1/projects/[id]/archive.post.ts',
+  'v1/projects/[id]/restore.post.ts',
+  'v1/projects/[id]/sections.post.ts',
+  'v1/projects/[id]/sections/[key].patch.ts',
+  'v1/projects/[id]/sections/[key].delete.ts',
+  'v1/projects/[id]/sections/[key]/position.patch.ts',
+  'v1/projects/[id]/sections/[key]/type.patch.ts',
+  'v1/projects/[id]/sections/[key]/start.post.ts',
+  'v1/projects/[id]/sections/[key]/complete.post.ts',
+  'v1/projects/[id]/statuses.post.ts',
+  'v1/projects/[id]/statuses/[statusId].patch.ts',
+  'v1/projects/[id]/statuses/[statusId].delete.ts',
+  'v1/projects/[id]/statuses/order.put.ts',
+  'v1/projects/[id]/custom-fields/index.post.ts',
+  'v1/projects/[id]/custom-fields/[fieldId].patch.ts',
+  'v1/projects/[id]/custom-fields/order.put.ts',
+  'v1/projects/[id]/labels/index.post.ts',
+  'v1/projects/[id]/labels/[labelId].patch.ts',
+  'v1/cards/[key]/tasks/position.patch.ts',
+  'v1/cards/[key]/archive.post.ts',
+  'v1/cards/[key]/restore.post.ts',
+  'v1/cards/[key]/watch.put.ts',
+  'v1/cards/[key]/watch.delete.ts',
+  'v1/cards/[key]/comments/[commentId].delete.ts',
+  'v1/cards/[key]/comments/[commentId]/reactions/[emoji].put.ts',
+  'v1/cards/[key]/comments/[commentId]/reactions/[emoji].delete.ts'
 ]
 
 const instructions = 'Read and change projects and cards in Confetti, a project-management app. A card key is the project prefix and a number, such as CF-42. '
   + 'Start with listProjects to see which projects you can read. The tools that change something are only there when you may write to a project. '
+  + 'No tool permanently deletes a card: archive it instead. '
   + 'An error is a JSON object: branch on `error.code`.'
 
 const uuid = projectResponseSchema.shape.id
+const sectionKey = z.string().regex(/^[a-z0-9-]{1,36}$/i)
+const reaction = z.string().refine(emoji => REACTION_EMOJI.has(emoji))
 
 // The REST route validates the input, so invalid input gets the same error as over REST.
 const unchecked: jsonSchemaValidator = { getValidator: () => input => ({ valid: true, data: input as never, errorMessage: undefined }) }
@@ -65,8 +100,8 @@ const tools = files.map((file) => {
   const { id, summary, description, query, body, retryable } = operations[file]!
   const { method, path } = route(file)
   const fields = [
-    ...parameters(path, query),
-    ...body ? inputFields(requestSchemas[body] as z.ZodObject) : [],
+    ...parameters(path, query).map(parameter => parameter.name === 'emoji' ? { ...parameter, description: 'One emoji.' } : parameter),
+    ...body ? inputFields(requestSchemas[body] as z.ZodObject | z.ZodDiscriminatedUnion) : [],
     ...retryable ? [retryKey] : []
   ].map(({ name, required, description, schema }) => ({
     name: name === 'id' ? 'project' : name,
@@ -83,32 +118,47 @@ const tools = files.map((file) => {
   // Adding something destroys nothing. Without this hint a client assumes that every write may.
   const annotations = { readOnlyHint: readOnly, ...!readOnly && { destructiveHint: !['post', 'put'].includes(method) } }
   return {
-    name: id, method, path, readOnly, retryable,
+    name: id, method, path, readOnly, retryable, query: Object.keys(query?.shape ?? {}),
     config: { title: summary, description: [summary, description].filter(Boolean).join('. '), inputSchema, annotations }
   }
 })
 
 /** The REST request of a call. Throws the error REST would give for a project or card that cannot exist. */
-function restRequest(event: RequestEvent, { method, path, readOnly, retryable }: typeof tools[number], input: Record<string, unknown>) {
+function restRequest(event: RequestEvent, { method, path, readOnly, retryable, query }: typeof tools[number], input: Record<string, unknown>) {
   const rest = new Map(Object.entries(input))
   const take = (name: string) => {
     const value = rest.get(name)
     rest.delete(name)
     return value
   }
-  const resolved = path.replace(/\{(\w+)\}/g, (_, name: string) => {
-    if (name === 'id') {
-      const project = take('project')
-      if (typeof project !== 'string') throw apiError(400, 'Give `project`: a project prefix or id')
-      if (uuid.safeParse(project).success) return project
-      const scope = event.context.apiToken!.projects.find(({ prefix }) => prefix === project.toUpperCase())
-      if (!scope) throw apiError(404, 'You have no access to a project with this prefix or id')
-      return scope.projectId
-    }
-    const parsed = (name === 'key' ? cardKeySchema : uuid).safeParse(take(name))
-    if (!parsed.success) throw apiError(400, name === 'key' ? 'Give `key`: a card key such as CF-42' : `Give \`${name}\`: a UUID`)
-    return parsed.data
-  })
+  const projectId = () => {
+    const project = take('project')
+    if (typeof project !== 'string') throw apiError(400, 'Give `project`: a project prefix or id')
+    if (uuid.safeParse(project).success) return project
+    const scope = event.context.apiToken!.projects.find(({ prefix }) => prefix === project.toUpperCase())
+    if (!scope) throw apiError(404, 'You have no access to a project with this prefix or id')
+    return scope.projectId
+  }
+  // What goes into the path is checked here, so no value can reach another route.
+  const segment = (before: string, name: string) => {
+    if (name === 'id') return projectId()
+    const [schema, expected] = before === 'sections'
+      ? [sectionKey, 'a section key: inbox, refined, ready or a UUID']
+      : name === 'key'
+        ? [cardKeySchema, 'a card key such as CF-42']
+        : name === 'emoji' ? [reaction, 'one of the reaction emoji'] : [uuid, 'a UUID']
+    const parsed = schema.safeParse(take(name))
+    if (!parsed.success) throw apiError(400, `Give \`${name}\`: ${expected}`)
+    return encodeURIComponent(parsed.data)
+  }
+  const resolved = path.replace(/([\w-]+)\/\{(\w+)\}/g, (_, before: string, name: string) => `${before}/${segment(before, name)}`)
+
+  const search = new URLSearchParams()
+  for (const [name, value] of readOnly ? rest : query.map(name => [name, take(name)] as const)) {
+    // Every flag is off unless it is 'true'.
+    if (value === false || value === null || value === undefined) continue
+    for (const item of [value].flat()) search.append(name, String(item))
+  }
 
   // In process, with the token of this request: scopes, validation and serialization stay in the REST route.
   const forwardHeaders = ['authorization']
@@ -121,15 +171,9 @@ function restRequest(event: RequestEvent, { method, path, readOnly, retryable }:
       }
       headers['idempotency-key'] = key
     }
-    return { target: resolved, init: { method: method.toUpperCase(), headers, body: JSON.stringify(Object.fromEntries(rest)), forwardHeaders } }
+    return { target: `${resolved}?${search}`, init: { method: method.toUpperCase(), headers, body: JSON.stringify(Object.fromEntries(rest)), forwardHeaders } }
   }
 
-  const search = new URLSearchParams()
-  for (const [name, value] of rest) {
-    // Every flag is off unless it is 'true'.
-    if (value === false || value === null || value === undefined) continue
-    for (const item of [value].flat()) search.append(name, String(item))
-  }
   return { target: `${resolved}?${search}`, init: { forwardHeaders } }
 }
 

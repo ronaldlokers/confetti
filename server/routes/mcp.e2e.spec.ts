@@ -32,12 +32,15 @@ registerCleanup(() => {
 })
 
 const readTools = [
-  'getCard', 'listBacklogCards', 'listBoardCards', 'listCardEvents', 'listCardLinks', 'listComments', 'listCustomFields', 'listEpics', 'listLabels',
-  'listMembers', 'listPastSprints', 'listProjects', 'listSections', 'listStatuses', 'searchCards'
+  'getCard', 'getProject', 'getProjectOverview', 'listBacklogCards', 'listBoardCards', 'listCardEvents', 'listCardLinks', 'listComments', 'listCustomFields',
+  'listEpics', 'listLabels', 'listMembers', 'listPastSprints', 'listProjectEvents', 'listProjects', 'listSections', 'listStatuses', 'searchCards'
 ]
 const writeTools = [
-  'addCardLabel', 'createCard', 'createCardLink', 'createComment', 'createEpic', 'createTask', 'deleteCardLink', 'moveBacklogCards', 'moveCard',
-  'removeCardLabel', 'setCardEpic', 'updateCard', 'updateComment'
+  'addCardLabel', 'addReaction', 'archiveCard', 'archiveProject', 'completeSprint', 'createCard', 'createCardLink', 'createComment', 'createCustomField',
+  'createEpic', 'createLabel', 'createSection', 'createStatus', 'createTask', 'deleteCardLink', 'deleteComment', 'deleteSection', 'deleteStatus',
+  'moveBacklogCards', 'moveCard', 'moveSection', 'moveTask', 'orderCustomFields', 'orderStatuses', 'removeCardLabel', 'removeReaction', 'renameSection',
+  'restoreCard', 'restoreProject', 'setBoardSection', 'setCardEpic', 'setProjectMode', 'setSectionType', 'startSprint', 'unwatchCard', 'updateCard',
+  'updateComment', 'updateCustomField', 'updateLabel', 'updateStatus', 'watchCard'
 ]
 
 const url = (path: string) => new URL(path, inject('e2eHost'))
@@ -155,6 +158,7 @@ test('every tool answers what REST answers, by project prefix and by id', async 
     listSections: 'sections', listStatuses: 'statuses', listLabels: 'labels', listCustomFields: 'custom-fields', listEpics: 'epics', listMembers: 'members',
     listPastSprints: 'past-sprints', listBacklogCards: 'cards', listBoardCards: 'board/cards', searchCards: 'cards/search'
   }
+  Object.assign(inProject, { getProjectOverview: 'overview', listProjectEvents: 'timeline' })
   const onCard = { getCard: '', listComments: '/comments', listCardEvents: '/events', listCardLinks: '/links' }
 
   const answers: Record<string, unknown> = {}
@@ -165,6 +169,7 @@ test('every tool answers what REST answers, by project prefix and by id', async 
     for (const input of inputs) expect(await call(name, input), name).toEqual({ isError: false, body: answers[name] })
   }
   await matchesRest('listProjects', 'projects', [{}])
+  await matchesRest('getProject', `projects/${allowed.id}`, [{ project: allowed.prefix }])
   for (const [name, path] of Object.entries(inProject)) {
     await matchesRest(name, `projects/${allowed.id}/${path}`, [{ project: allowed.prefix }, { project: allowed.prefix.toLowerCase() }, { project: allowed.id }])
   }
@@ -237,6 +242,10 @@ test('lists the write tools only to a token that may write', async () => {
   expect(tools.filter(({ annotations }) => !annotations?.readOnlyHint).map(({ name }) => name).sort()).toEqual(writeTools)
   expect(tool('createCard').annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false })
   expect(tool('updateCard').annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true })
+  // Archiving can be undone, so it carries no warning; a delete does.
+  for (const name of ['archiveCard', 'archiveProject']) expect(tool(name).annotations, name).toMatchObject({ destructiveHint: false })
+  for (const name of ['deleteComment', 'deleteSection', 'deleteStatus', 'removeReaction']) expect(tool(name).annotations, name).toMatchObject({ destructiveHint: true })
+  expect(tool('createCustomField').inputSchema.required).toEqual(['project', 'name', 'type', 'idempotencyKey'])
   expect(tool('createCard').inputSchema.required).toEqual(['project', 'title', 'idempotencyKey'])
   expect(tool('updateCard').inputSchema.required).toEqual(['key'])
   expect(tool('moveCard').inputSchema.required).toEqual(['key', 'backlogSection', 'beforeCardKey'])
@@ -325,6 +334,101 @@ test('a create tool called again with its idempotency key creates nothing', asyn
     expect(await cards(), name).toBe(before + (name === 'createComment' ? 0 : 1))
   }
   expect((await call('listComments', { key })).body).toHaveLength(1)
+
+  for (const [name, list, input] of [
+    ['createSection', 'listSections', {}], ['createStatus', 'listStatuses', { category: 'todo' }], ['createLabel', 'listLabels', {}],
+    ['createCustomField', 'listCustomFields', { type: 'text' }]
+  ] as const) {
+    const named = async () => (await call(list, { project })).body.items.filter((item: { name: string }) => item.name === 'Once').length
+    const attempt = { project, ...input, name: 'Once', idempotencyKey: name }
+    const created = await call(name, attempt)
+    expect(created.isError, `${name}: ${JSON.stringify(created.body)}`).toBe(false)
+    expect(await call(name, attempt), name).toEqual(created)
+    expect(await named(), name).toBe(1)
+    expect(await refusal(name, { ...attempt, name: 'Twice' }), name).toBe('conflict')
+    expect(await refusal(name, { ...attempt, idempotencyKey: undefined }), name).toBe('validation')
+  }
+})
+
+test('an owner sets up a board, runs a sprint and tidies up', async () => {
+  const { allowed, issue } = await seed()
+  const { call, refusal } = await connect((await issue(true, true)).secret)
+  const project = allowed.prefix
+  const run = async (name: string, input: Record<string, unknown> = {}) => {
+    const { isError, body } = await call(name, { ...input })
+    expect(isError, `${name}: ${JSON.stringify(body)}`).toBe(false)
+    return body
+  }
+  const create = (name: string, input: Record<string, unknown>) => run(name, { ...input, idempotencyKey: randomUUID() })
+  const items = async (name: string) => (await run(name, { project })).items as { id: string, key: string, name: string, type: string }[]
+  const names = async (name: string) => (await items(name)).map(item => item.name)
+
+  // Sections and sprints
+  await run('setProjectMode', { project, mode: 'sprints' })
+  const later = await create('createSection', { project, name: 'Later' })
+  await run('renameSection', { project, key: later.key, name: 'Someday' })
+  await run('moveSection', { project, key: later.key, beforeKey: 'inbox' })
+  expect((await names('listSections')).indexOf('Someday')).toBeLessThan((await names('listSections')).indexOf('Inbox'))
+  await run('setSectionType', { project, key: later.key, type: 'sprint' })
+  const { key } = await create('createCard', { project, title: 'Hang the garlands', backlogSection: later.key })
+  await run('startSprint', { project, key: later.key, endDate: '2999-01-01' })
+  await run('completeSprint', { project, key: later.key, destinationKey: 'ready' })
+  expect(await run('getCard', { key })).toMatchObject({ backlogSection: 'ready' })
+  const spare = await create('createSection', { project, name: 'Spare' })
+  await run('moveBacklogCards', { project, fromSection: 'ready', toSection: spare.key, cardKeys: [key] })
+  await run('deleteSection', { project, key: spare.key, destinationKey: 'refined' })
+  expect(await run('getCard', { key })).toMatchObject({ backlogSection: 'refined' })
+  expect(await names('listSections')).not.toContain('Spare')
+  expect(await refusal('deleteSection', { project, key: '../statuses' })).toBe('validation')
+  await run('setProjectMode', { project, mode: 'kanban' })
+  await run('setBoardSection', { project, sectionKey: 'refined' })
+  expect(await run('listSections', { project })).toMatchObject({ mode: 'kanban', boardSectionKey: 'refined' })
+
+  // Statuses
+  const review = await create('createStatus', { project, name: 'Review', category: 'in_progress' })
+  await run('updateStatus', { project, statusId: review.id, name: 'In Review' })
+  await run('orderStatuses', { project, ids: (await items('listStatuses')).map(status => status.id).reverse() })
+  expect((await names('listStatuses'))[0]).toBe('In Review')
+  await run('updateCard', { key, status: 'In Review' })
+  const todo = (await items('listStatuses')).find(status => status.name === 'To Do')!
+  await run('deleteStatus', { project, statusId: review.id, moveTo: todo.id })
+  expect(await run('getCard', { key })).toMatchObject({ statusName: 'To Do' })
+
+  // Custom fields and labels
+  const venue = await create('createCustomField', { project, name: 'Venue', type: 'text' })
+  const size = await create('createCustomField', { project, name: 'Size', type: 'single_select', options: [{ name: 'Big' }] })
+  await run('updateCustomField', { project, fieldId: venue.id, name: 'Place' })
+  await run('orderCustomFields', { project, ids: [size.id, venue.id] })
+  expect(await names('listCustomFields')).toEqual(['Size', 'Place'])
+  const label = await create('createLabel', { project, name: 'Decor' })
+  await run('updateLabel', { project, labelId: label.id, name: 'Decoration' })
+  expect(await names('listLabels')).toEqual(['Decoration'])
+
+  // Cards, comments and reactions
+  const first = await create('createTask', { key, title: 'First' })
+  const second = await create('createTask', { key, title: 'Second' })
+  await run('moveTask', { key: second.key, beforeTaskKey: first.key })
+  expect((await run('getCard', { key })).tasks.map((task: { title: string }) => task.title)).toEqual(['Second', 'First'])
+  await run('unwatchCard', { key })
+  expect((await run('getCard', { key })).watchers).toEqual([])
+  await run('watchCard', { key })
+  expect((await run('getCard', { key })).watchers).toHaveLength(1)
+  const comment = await create('createComment', { key, body: 'Use the long ladder' })
+  await run('addReaction', { key, commentId: comment.id, emoji: '\u{1F389}' })
+  expect((await run('listComments', { key }))[0].reactions).toHaveLength(1)
+  await run('removeReaction', { key, commentId: comment.id, emoji: '\u{1F389}' })
+  expect((await run('listComments', { key }))[0].reactions).toEqual([])
+  expect(await refusal('addReaction', { key, commentId: comment.id, emoji: '../..' })).toBe('validation')
+  await run('deleteComment', { key, commentId: comment.id })
+  expect(await run('listComments', { key })).toMatchObject([{ body: null }])
+  await run('archiveCard', { key })
+  expect((await run('getCard', { key })).archivedAt).not.toBeNull()
+  await run('restoreCard', { key })
+  expect((await run('getCard', { key })).archivedAt).toBeNull()
+  await run('archiveProject', { project })
+  expect((await run('getProject', { project })).archivedAt).not.toBeNull()
+  await run('restoreProject', { project })
+  expect((await run('getProject', { project })).archivedAt).toBeNull()
 })
 
 test('refuses writes outside the scope, and invalid input, without changing anything', async () => {
@@ -359,9 +463,37 @@ test('refuses writes outside the scope, and invalid input, without changing anyt
     addCardLabel: { key, labelId: id },
     removeCardLabel: { key, labelId: id },
     createCardLink: { key, target: `${other.prefix}-1`, kind: 'blocks' },
-    deleteCardLink: { key, linkId: id }
+    deleteCardLink: { key, linkId: id },
+    archiveCard: { key },
+    restoreCard: { key },
+    watchCard: { key },
+    unwatchCard: { key },
+    moveTask: { key, beforeTaskKey: null },
+    deleteComment: { key, commentId: id },
+    addReaction: { key, commentId: id, emoji: '\u{1F389}' },
+    removeReaction: { key, commentId: id, emoji: '\u{1F389}' },
+    createSection: { project: allowed.prefix, name: 'No', idempotencyKey: id },
+    renameSection: { project: allowed.prefix, key: 'ready', name: 'No' },
+    moveSection: { project: allowed.prefix, key: 'ready', beforeKey: null },
+    setSectionType: { project: allowed.prefix, key: 'ready', type: 'sprint' },
+    deleteSection: { project: allowed.prefix, key: 'ready' },
+    startSprint: { project: allowed.prefix, key: 'ready', endDate: '2999-01-01' },
+    completeSprint: { project: allowed.prefix, key: 'ready' },
+    createStatus: { project: allowed.prefix, name: 'No', category: 'todo', idempotencyKey: id },
+    updateStatus: { project: allowed.prefix, statusId: id, name: 'No' },
+    orderStatuses: { project: allowed.prefix, ids: [id] },
+    deleteStatus: { project: allowed.prefix, statusId: id },
+    createCustomField: { project: allowed.prefix, name: 'No', type: 'text', idempotencyKey: id },
+    updateCustomField: { project: allowed.prefix, fieldId: id, name: 'No' },
+    orderCustomFields: { project: allowed.prefix, ids: [id] },
+    createLabel: { project: allowed.prefix, name: 'No', idempotencyKey: id },
+    updateLabel: { project: allowed.prefix, labelId: id, name: 'No' },
+    setProjectMode: { project: allowed.prefix, mode: 'sprints' },
+    setBoardSection: { project: allowed.prefix, sectionKey: 'ready' },
+    archiveProject: { project: allowed.prefix },
+    restoreProject: { project: allowed.prefix }
   }
-  expect(Object.keys(inputs).sort()).toEqual(writeTools)
+  expect(Object.keys(inputs).sort()).toEqual([...writeTools].sort())
   for (const [name, input] of Object.entries(inputs)) {
     expect(await mixed.refusal(name, input), name).toBe('forbidden')
     for (const { client } of [viewer, reader]) {
