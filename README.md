@@ -303,7 +303,54 @@ Manage personal access tokens under **Account → API tokens**. Creating, listin
 
 Read the same document as a searchable API reference at [`/docs/api`](http://localhost:3000/docs/api) on your instance, without logging in. You can send requests from it with your own token. They go straight to your instance, and the page loads nothing from other hosts.
 
-See [API errors](docs/api-errors.md) for the JSON response format and stable error codes. To connect an AI tool, see [MCP server](docs/mcp.md).
+See [API errors](docs/api-errors.md) for the JSON response format and stable error codes.
+
+### Connect an AI tool
+
+Confetti has an [MCP server](docs/mcp.md) at `/mcp`. Apps that support it can [sign in](docs/mcp.md#sign-in) without a token. For any other client, create a token under **Account → API tokens**, or add an agent under **Project settings → Agents**. The dialog that shows the new token also shows the setup below, with your own address and token filled in. Keep the token out of files you commit.
+
+#### Claude Code
+
+Run this in a terminal:
+
+```bash
+claude mcp add --transport http confetti \
+  https://confetti.example.com/mcp \
+  --header "Authorization: Bearer <token>"
+```
+
+#### Codex
+
+Set the token in the terminal you start Codex from:
+
+```bash
+export CONFETTI_TOKEN="<token>"
+```
+
+Add this to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.confetti]
+url = "https://confetti.example.com/mcp"
+bearer_token_env_var = "CONFETTI_TOKEN"
+```
+
+#### Cursor
+
+Add this to `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "confetti": {
+      "url": "https://confetti.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer <token>"
+      }
+    }
+  }
+}
+```
 
 ### Create an issue
 

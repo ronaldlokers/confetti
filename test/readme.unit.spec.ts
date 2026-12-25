@@ -2,6 +2,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
 
+import { mcpSetup } from '~~/app/utils/mcp-setup'
+
 const readme = readFileSync('README.md', 'utf8')
 
 test('every image the README shows exists', () => {
@@ -14,6 +16,11 @@ test('the configuration table lists every variable compose.yaml passes to Confet
   const passed = new Set(readFileSync('compose.yaml', 'utf8').match(/^\s+CONFETTI_\w+(?=:)/gm)!.map(name => name.trim()))
   const documented = [...readme.matchAll(/^\| `(CONFETTI_\w+)` \|/gm)].map(match => match[1])
   expect([...passed].filter(name => !documented.includes(name))).toEqual([])
+})
+
+test('the README shows the same MCP setup as the token dialogs', () => {
+  const blocks = Object.values(mcpSetup('https://confetti.example.com/mcp', '<token>')).flat()
+  expect(blocks.map(block => block.code).filter(code => !readme.includes(`\n${code}\n`))).toEqual([])
 })
 
 // GitHub's heading anchor: lower case, punctuation dropped, spaces become hyphens.

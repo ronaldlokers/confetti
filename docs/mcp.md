@@ -25,42 +25,9 @@ This needs `https://` in `CONFETTI_URL` (or `http://localhost`), and Confetti mu
 ### Use a token
 
 1. Create a token under **Account → API tokens**, with **read** permission for the projects the client may see and **write** permission for those it may change. Or add an agent under **Project settings** and use its token, so the client has its own name and role in that project.
-2. Add the server to your client with the address of your own instance and the token.
+2. Copy the setup for Claude Code, Codex or Cursor from the dialog that shows the token. The [README](../README.md#connect-an-ai-tool) shows the same setup.
 
 A client sends the token as `Authorization: Bearer <token>`. A browser session does not work here, and neither does a token in the URL. Keep the token out of files you commit.
-
-#### Claude Code
-
-```bash
-claude mcp add --transport http confetti \
-  https://confetti.example.com/mcp \
-  --header "Authorization: Bearer <token>"
-```
-
-#### Codex
-
-Set `CONFETTI_TOKEN` in your environment and add this to `~/.codex/config.toml`:
-
-```toml
-[mcp_servers.confetti]
-url = "https://confetti.example.com/mcp"
-bearer_token_env_var = "CONFETTI_TOKEN"
-```
-
-#### Cursor
-
-Add this to `.cursor/mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "confetti": {
-      "url": "https://confetti.example.com/mcp",
-      "headers": { "Authorization": "Bearer <token>" }
-    }
-  }
-}
-```
 
 ## Tools
 
