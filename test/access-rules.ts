@@ -38,7 +38,7 @@ export type AccessRule
   /** Answers without signing in. */
   = | { access: 'public', request: Build }
   /** Any signed-in person; the role of a project plays no part. `token`: an API token may call it too. */
-    | { access: 'account', token: boolean, request: Build }
+    | { access: 'account', token: boolean, accept?: number[], request: Build }
   /** Internal to a page, outside /api/v1: only the browser session counts, and an API token is not even looked at. */
     | { access: 'browser', request: Build }
   /**
@@ -72,10 +72,10 @@ export const accessRules: Record<string, AccessRule> = {
   'v1/projects/index.post.ts': { access: 'account', token: false, request: () => ({ method: 'POST', path: 'v1/projects', body: { name: 'Access', prefix: 'ACCX' } }) },
   'v1/card-references.get.ts': { access: 'account', token: true, request: async f => ({ method: 'GET', path: `v1/card-references?key=${await f.card()}` }) },
   'v1/live.get.ts': { access: 'account', token: false, request: () => ({ method: 'GET', path: 'v1/live' }) },
-  'v1/notifications/index.get.ts': { access: 'account', token: false, request: () => ({ method: 'GET', path: 'v1/notifications' }) },
-  'v1/notifications/read.post.ts': { access: 'account', token: false, request: () => ({ method: 'POST', path: 'v1/notifications/read' }) },
-  'v1/notifications/[id]/read.put.ts': { access: 'account', token: false, request: () => ({ method: 'PUT', path: 'v1/notifications/00000000-0000-4000-8000-000000000000/read' }) },
-  'v1/notifications/[id]/read.delete.ts': { access: 'account', token: false, request: () => ({ method: 'DELETE', path: 'v1/notifications/00000000-0000-4000-8000-000000000000/read' }) },
+  'v1/notifications/index.get.ts': { access: 'account', token: true, request: () => ({ method: 'GET', path: 'v1/notifications' }) },
+  'v1/notifications/read.post.ts': { access: 'account', token: true, request: () => ({ method: 'POST', path: 'v1/notifications/read' }) },
+  'v1/notifications/[id]/read.put.ts': { access: 'account', token: true, accept: [404], request: () => ({ method: 'PUT', path: 'v1/notifications/00000000-0000-4000-8000-000000000000/read' }) },
+  'v1/notifications/[id]/read.delete.ts': { access: 'account', token: true, accept: [404], request: () => ({ method: 'DELETE', path: 'v1/notifications/00000000-0000-4000-8000-000000000000/read' }) },
   'v1/tokens/index.get.ts': { access: 'account', token: false, request: () => ({ method: 'GET', path: 'v1/tokens' }) },
   'v1/tokens/index.post.ts': { access: 'account', token: false, request: () => ({ method: 'POST', path: 'v1/tokens', body: {} }) },
   'v1/tokens/[id].delete.ts': { access: 'account', token: false, request: () => ({ method: 'DELETE', path: 'v1/tokens/00000000-0000-4000-8000-000000000000' }) },

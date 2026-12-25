@@ -192,7 +192,7 @@ describe('access by role', { timeout: 120_000 }, () => {
         const response = await call(request, headers)
         const { status } = response
         const text = await response.text()
-        const accepted = rule.access === 'project' ? rule.accept ?? [] : []
+        const accepted = rule.access === 'project' || rule.access === 'account' ? rule.accept ?? [] : []
         const fine = wanted === 'allowed'
           ? (strict ? status < 300 || accepted.includes(status) : ![401, 403].includes(status) && status < 500)
           // A route that answers a list for a stranger must answer an empty one.

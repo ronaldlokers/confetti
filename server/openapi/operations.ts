@@ -154,7 +154,7 @@ export interface Operation {
   /** Set when a success is not 200. */
   status?: 201
   /** Error statuses besides those that follow from the method, query and body (see document.ts). */
-  errors?: (400 | 404 | 409 | 422 | 429)[]
+  errors?: (400 | 403 | 404 | 409 | 422 | 429)[]
   /** Not about one project, so no 403 or 404 by itself. `public` needs no credentials either. */
   access?: 'public' | 'account'
   /** Only for a signed-in browser: an API token gets a 403. */
@@ -262,10 +262,10 @@ export const operations: Record<string, Operation> = {
   'v1/projects/[id]/agents/[agentId].delete.ts': { id: 'removeAgent', tag: 'Agents', summary: 'Remove an agent and revoke its token', session: true },
   'v1/projects/[id]/agents/[agentId]/token.post.ts': { id: 'regenerateAgentToken', tag: 'Agents', summary: 'Give an agent a new token', description: 'The old token stops working at once. The new secret is not shown again.', body: 'RegenerateAgentToken', response: 'AgentToken', session: true },
 
-  'v1/notifications/index.get.ts': { id: 'listNotifications', tag: 'Notifications', summary: 'List your notifications', description: 'Newest first, in pages.', query: notificationQuerySchema, response: 'NotificationList', access: 'account', session: true },
-  'v1/notifications/read.post.ts': { id: 'readAllNotifications', tag: 'Notifications', summary: 'Mark all notifications as read', access: 'account', session: true },
-  'v1/notifications/[id]/read.put.ts': { id: 'readNotification', tag: 'Notifications', summary: 'Mark a notification as read', errors: [404], access: 'account', session: true },
-  'v1/notifications/[id]/read.delete.ts': { id: 'unreadNotification', tag: 'Notifications', summary: 'Mark a notification as unread', errors: [404], access: 'account', session: true },
+  'v1/notifications/index.get.ts': { id: 'listNotifications', tag: 'Notifications', summary: 'List your notifications', description: 'Newest first, in pages. A token sees those of the projects it may read; agents get no notifications.', query: notificationQuerySchema, response: 'NotificationList', access: 'account' },
+  'v1/notifications/read.post.ts': { id: 'readAllNotifications', tag: 'Notifications', summary: 'Mark all notifications as read', description: 'A token marks those of the projects it may write, and needs at least one.', errors: [403], access: 'account' },
+  'v1/notifications/[id]/read.put.ts': { id: 'readNotification', tag: 'Notifications', summary: 'Mark a notification as read', errors: [403, 404], access: 'account' },
+  'v1/notifications/[id]/read.delete.ts': { id: 'unreadNotification', tag: 'Notifications', summary: 'Mark a notification as unread', errors: [403, 404], access: 'account' },
 
   'v1/tokens/index.get.ts': { id: 'listTokens', tag: 'Tokens', summary: 'List your personal access tokens', description: 'Expired and revoked ones included, without their secrets.', response: 'TokenList', access: 'account', session: true },
   'v1/tokens/index.post.ts': { id: 'createToken', tag: 'Tokens', summary: 'Create a personal access token', description: 'The secret is not shown again. Returns 404 when you are not a member of one of the projects.', body: 'CreateToken', response: 'CreatedToken', status: 201, errors: [404], access: 'account', session: true },
