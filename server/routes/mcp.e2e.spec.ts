@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { expect, inject, test } from 'vitest'
 
 import { user } from '#server/database/schema/auth'
+import { card } from '#server/database/schema/card'
+import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { addAgent } from '#server/services/projects/agents'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { createToken, revokeToken } from '#server/services/tokens/personal-access-tokens'
 import { apiErrorSchema } from '#shared/contracts/api-error'
@@ -27,6 +30,15 @@ registerCleanup(() => {
   otherRows = {}
   return created
 })
+
+const readTools = [
+  'getCard', 'listBacklogCards', 'listBoardCards', 'listCardEvents', 'listCardLinks', 'listComments', 'listCustomFields', 'listEpics', 'listLabels',
+  'listMembers', 'listPastSprints', 'listProjects', 'listSections', 'listStatuses', 'searchCards'
+]
+const writeTools = [
+  'addCardLabel', 'createCard', 'createCardLink', 'createComment', 'createEpic', 'createTask', 'deleteCardLink', 'moveBacklogCards', 'moveCard',
+  'removeCardLabel', 'setCardEpic', 'updateCard', 'updateComment'
+]
 
 const url = (path: string) => new URL(path, inject('e2eHost'))
 
@@ -111,10 +123,7 @@ test.each(['legacy', 'auto'] as const)('lists the read tools to a client with %s
   const { client } = await connect((await issue(true, false)).secret, mode)
   const { tools } = await client.listTools()
 
-  expect(tools.map(({ name }) => name).sort()).toEqual([
-    'getCard', 'listBacklogCards', 'listBoardCards', 'listCardEvents', 'listCardLinks', 'listComments', 'listEpics', 'listLabels',
-    'listMembers', 'listPastSprints', 'listProjects', 'listSections', 'listStatuses', 'searchCards'
-  ])
+  expect(tools.map(({ name }) => name).sort()).toEqual(readTools)
   expect(tools.every(({ annotations }) => annotations?.readOnlyHint)).toBe(true)
   const backlog = tools.find(({ name }) => name === 'listBacklogCards')!
   expect(backlog.inputSchema).toMatchObject({
@@ -133,6 +142,7 @@ test('every tool answers what REST answers, by project prefix and by id', async 
     [`projects/${allowed.id}/cards`, { title: 'Blow up balloons', status: 'in_progress' }],
     [`projects/${allowed.id}/labels`, { name: 'Decoration' }],
     [`projects/${allowed.id}/epics`, { title: 'Birthday' }],
+    [`projects/${allowed.id}/custom-fields`, { name: 'Venue', type: 'text' }],
     [`cards/${card}/comments`, { body: 'Use the *long* ladder' }],
     [`cards/${card}/links`, { kind: 'relates_to', target: `${allowed.prefix}-2` }]
   ] as const) {
@@ -142,7 +152,7 @@ test('every tool answers what REST answers, by project prefix and by id', async 
 
   const { call } = await connect(secret)
   const inProject = {
-    listSections: 'sections', listStatuses: 'statuses', listLabels: 'labels', listEpics: 'epics', listMembers: 'members',
+    listSections: 'sections', listStatuses: 'statuses', listLabels: 'labels', listCustomFields: 'custom-fields', listEpics: 'epics', listMembers: 'members',
     listPastSprints: 'past-sprints', listBacklogCards: 'cards', listBoardCards: 'board/cards', searchCards: 'cards/search'
   }
   const onCard = { getCard: '', listComments: '/comments', listCardEvents: '/events', listCardLinks: '/links' }
@@ -161,7 +171,7 @@ test('every tool answers what REST answers, by project prefix and by id', async 
   for (const [name, path] of Object.entries(onCard)) await matchesRest(name, `cards/${card}${path}`, [{ key: card }])
   // Two empty lists would be equal too.
   for (const [name, text] of Object.entries({
-    listProjects: 'Allowed', listLabels: 'Decoration', listEpics: 'Birthday', listBacklogCards: 'Hang the garlands', getCard: 'Hang the garlands',
+    listProjects: 'Allowed', listLabels: 'Decoration', listCustomFields: 'Venue', listEpics: 'Birthday', listBacklogCards: 'Hang the garlands', getCard: 'Hang the garlands',
     listComments: 'long* ladder', listCardEvents: 'card.created', listCardLinks: `${allowed.prefix}-2`
   })) expect(JSON.stringify(answers[name]), name).toContain(text)
 })
@@ -209,4 +219,162 @@ test('a token reads only its own project, and only with the read scope', async (
   expect((await writeOnly.call('listProjects')).body).toEqual([])
   expect(await writeOnly.refusal('listBacklogCards', { project: allowed.prefix })).toBe('forbidden')
   expect(await writeOnly.refusal('getCard', { key: `${allowed.prefix}-1` })).toBe('forbidden')
+})
+
+test('lists the write tools only to a token that may write', async () => {
+  const { ownerId, allowed, issue } = await seed()
+  const viewer = await addAgent(database, ownerId, allowed.id, { name: 'Watcher', role: 'viewer' })
+  const member = await addAgent(database, ownerId, allowed.id, { name: 'Helper', role: 'member' })
+  const list = async (secret: string) => (await (await connect(secret)).client.listTools()).tools
+  const names = async (secret: string) => (await list(secret)).map(({ name }) => name).sort()
+
+  expect(await names((await issue(true, false)).secret)).toEqual(readTools)
+  expect(await names((viewer as { secret: string }).secret)).toEqual(readTools)
+  expect(await names((member as { secret: string }).secret)).toEqual([...readTools, ...writeTools].sort())
+
+  const tools = await list((await issue(true, true)).secret)
+  const tool = (name: string) => tools.find(tool => tool.name === name)!
+  expect(tools.filter(({ annotations }) => !annotations?.readOnlyHint).map(({ name }) => name).sort()).toEqual(writeTools)
+  expect(tool('createCard').annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false })
+  expect(tool('updateCard').annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true })
+  expect(tool('createCard').inputSchema.required).toEqual(['project', 'title', 'idempotencyKey'])
+  expect(tool('updateCard').inputSchema.required).toEqual(['key'])
+  expect(tool('moveCard').inputSchema.required).toEqual(['key', 'backlogSection', 'beforeCardKey'])
+  expect(tool('addCardLabel').inputSchema.required).toEqual(['key', 'labelId'])
+})
+
+test('an agent does the daily card work, under its own name', async () => {
+  const { ownerId, allowed, issue } = await seed()
+  const owner = (await issue(true, true)).secret
+  const create = async (path: string, body: object) => (await rest(owner, `projects/${allowed.id}/${path}`, body)).json()
+  const label = await create('labels', { name: 'Decoration' })
+  const field = await create('custom-fields', { name: 'Venue', type: 'text' })
+  const added = await addAgent(database, ownerId, allowed.id, { name: 'Helper', role: 'member' }) as { agent: { userId: string }, secret: string }
+  const { call } = await connect(added.secret)
+  const run = async (name: string, input: Record<string, unknown>) => {
+    const { isError, body } = await call(name, input)
+    expect(isError, `${name}: ${JSON.stringify(body)}`).toBe(false)
+    return body
+  }
+  const project = allowed.prefix
+  const once = () => ({ idempotencyKey: randomUUID() })
+
+  const { key } = await run('createCard', { project, title: 'Hang the garlands', labelIds: [label.id], ...once() })
+  const { key: other } = await run('createCard', { project: allowed.id, title: 'Blow up balloons', ...once() })
+  const { key: epicKey } = await run('createEpic', { project, title: 'Birthday', ...once() })
+  await run('createTask', { key, title: 'Find the ladder', ...once() })
+  const detail = () => run('getCard', { key })
+  expect(await detail()).toMatchObject({ title: 'Hang the garlands', labels: [{ name: 'Decoration' }], tasks: [{ title: 'Find the ladder' }] })
+
+  await run('updateCard', {
+    key, title: 'Hang all garlands', description: 'In the *garden*', priority: 'high', estimate: 3, status: 'In Progress',
+    assigneeIds: [added.agent.userId], customFields: { [field.id]: 'Garden' }
+  })
+  await run('setCardEpic', { key, epicKey })
+  await run('removeCardLabel', { key, labelId: label.id })
+  expect(await detail()).toMatchObject({
+    title: 'Hang all garlands', description: 'In the *garden*', priority: 'high', estimate: 3, status: 'in_progress',
+    assignees: [{ name: 'Helper', agent: true }], customFields: [{ name: 'Venue', value: 'Garden' }], epic: { key: epicKey }, labels: []
+  })
+  await run('setCardEpic', { key, epicKey: null })
+  await run('addCardLabel', { key, labelId: label.id })
+  await run('moveCard', { key, backlogSection: 'ready', beforeCardKey: null })
+  expect(await detail()).toMatchObject({ epic: null, labels: [{ name: 'Decoration' }], backlogSection: 'ready' })
+  await run('moveBacklogCards', { project, fromSection: 'ready', toSection: 'refined', cardKeys: [key] })
+  expect(await detail()).toMatchObject({ backlogSection: 'refined' })
+
+  const comment = await run('createComment', { key, body: 'Use the long ladder', ...once() })
+  await run('updateComment', { key, commentId: comment.id, body: 'Use the *short* ladder' })
+  expect(await run('listComments', { key })).toMatchObject([{ body: 'Use the *short* ladder', author: { name: 'Helper', agent: true } }])
+
+  const link = await run('createCardLink', { key, target: other, kind: 'blocks' })
+  expect(await run('listCardLinks', { key: other })).toMatchObject([{ key, relationship: 'blocked_by' }])
+  await run('deleteCardLink', { key, linkId: link.id })
+  expect(await run('listCardLinks', { key: other })).toEqual([])
+
+  const events = await database.select({ type: domainEvent.type, actorId: domainEvent.actorId }).from(domainEvent)
+    .where(and(eq(domainEvent.projectId, allowed.id), eq(domainEvent.actorId, added.agent.userId)))
+  expect(new Set(events.map(({ type }) => type))).toEqual(new Set([
+    'card.created', 'card.updated', 'card.moved', 'card.assignee.added', 'card.label.added', 'card.label.removed', 'card.custom_field.changed',
+    'card.link.changed', 'comment.created', 'comment.updated'
+  ]))
+  const history = (await run('listCardEvents', { key })) as { type: string, actor: object }[]
+  expect(history.find(({ type }) => type === 'card.updated')!.actor).toMatchObject({ name: 'Helper', agent: true })
+})
+
+test('a create tool called again with its idempotency key creates nothing', async () => {
+  const { allowed, issue } = await seed()
+  const { call, refusal } = await connect((await issue(true, true)).secret)
+  const project = allowed.prefix
+  const { key } = (await call('createCard', { project, title: 'Hang the garlands', idempotencyKey: 'first' })).body
+  const cards = () => database.$count(card, eq(card.projectId, allowed.id))
+
+  for (const [name, input, field] of [
+    ['createCard', { project }, 'title'], ['createEpic', { project }, 'title'], ['createTask', { key }, 'title'], ['createComment', { key }, 'body']
+  ] as const) {
+    const before = await cards()
+    const attempt = { ...input, [field]: 'Once', idempotencyKey: name }
+    const created = await call(name, attempt)
+    expect(created.isError, name).toBe(false)
+    expect(await call(name, attempt), name).toEqual(created)
+    expect(await cards(), name).toBe(before + (name === 'createComment' ? 0 : 1))
+    expect(await refusal(name, { ...attempt, [field]: 'Twice' }), name).toBe('conflict')
+    for (const idempotencyKey of [undefined, '', 'with space', 'caf\u00E9 \u2713', 'line\nbreak', 7]) {
+      expect(await refusal(name, { ...attempt, idempotencyKey }), `${name} ${idempotencyKey}`).toBe('validation')
+    }
+    expect(await cards(), name).toBe(before + (name === 'createComment' ? 0 : 1))
+  }
+  expect((await call('listComments', { key })).body).toHaveLength(1)
+})
+
+test('refuses writes outside the scope, and invalid input, without changing anything', async () => {
+  const { ownerId, allowed, other, issue } = await seed()
+  const writer = await connect((await issue(true, true)).secret)
+  const { key } = (await writer.call('createCard', { project: allowed.prefix, title: 'Hang the garlands', idempotencyKey: 'first' })).body
+  const mixed = await connect((await createToken(database, ownerId, {
+    name: 'Mixed',
+    expiresAt: new Date(Date.now() + 60_000),
+    projects: [{ projectId: allowed.id, read: true, write: false }, { projectId: other.id, read: true, write: true }]
+  }))!.secret)
+  const viewer = await connect((await addAgent(database, ownerId, allowed.id, { name: 'Watcher', role: 'viewer' }) as { secret: string }).secret)
+  const reader = await connect((await issue(true, false)).secret)
+  const state = async () => ({
+    card: (await writer.call('getCard', { key })).body,
+    cards: await database.$count(card, eq(card.projectId, allowed.id)),
+    events: await database.$count(domainEvent, eq(domainEvent.projectId, allowed.id))
+  })
+  const before = await state()
+
+  const id = randomUUID()
+  const inputs: Record<string, Record<string, unknown>> = {
+    createCard: { project: allowed.prefix, title: 'No', idempotencyKey: id },
+    createEpic: { project: allowed.prefix, title: 'No', idempotencyKey: id },
+    createTask: { key, title: 'No', idempotencyKey: id },
+    createComment: { key, body: 'No', idempotencyKey: id },
+    updateComment: { key, commentId: id, body: 'No' },
+    updateCard: { key, title: 'No' },
+    moveCard: { key, backlogSection: 'ready', beforeCardKey: null },
+    moveBacklogCards: { project: allowed.prefix, fromSection: 'inbox', toSection: 'ready', cardKeys: [key] },
+    setCardEpic: { key, epicKey: null },
+    addCardLabel: { key, labelId: id },
+    removeCardLabel: { key, labelId: id },
+    createCardLink: { key, target: `${other.prefix}-1`, kind: 'blocks' },
+    deleteCardLink: { key, linkId: id }
+  }
+  expect(Object.keys(inputs).sort()).toEqual(writeTools)
+  for (const [name, input] of Object.entries(inputs)) {
+    expect(await mixed.refusal(name, input), name).toBe('forbidden')
+    for (const { client } of [viewer, reader]) {
+      await expect(client.callTool({ name, arguments: input }), name).rejects.toThrow(/not found/i)
+    }
+  }
+
+  expect(await writer.refusal('createCard', { project: other.prefix, title: 'No', idempotencyKey: id })).toBe('not_found')
+  expect(await writer.refusal('createCard', { project: other.id, title: 'No', idempotencyKey: id })).toBe('forbidden')
+  expect(await writer.refusal('updateCard', { key })).toBe('validation')
+  expect(await writer.refusal('updateCard', { key, titel: 'No' })).toBe('validation')
+  expect(await writer.refusal('updateCard', { key: `${key}/archive`, title: 'No' })).toBe('validation')
+  expect(await writer.refusal('removeCardLabel', { key, labelId: '../..' })).toBe('validation')
+  expect(await writer.refusal('removeCardLabel', { key })).toBe('validation')
+  expect(await state()).toEqual(before)
 })
