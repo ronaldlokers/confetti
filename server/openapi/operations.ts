@@ -206,7 +206,7 @@ export const operations: Record<string, Operation> = {
 
   'v1/cards/[key]/comments/index.get.ts': { id: 'listComments', tag: 'Comments', summary: 'List the comments on a card', description: 'A deleted comment stays in the list with a null body.', response: 'CommentList' },
   'v1/cards/[key]/comments/index.post.ts': { id: 'createComment', tag: 'Comments', summary: 'Comment on a card', body: 'WriteComment', response: 'Comment', status: 201, retryable: true },
-  'v1/cards/[key]/comments/[commentId].patch.ts': { id: 'updateComment', tag: 'Comments', summary: 'Edit a comment', description: 'Members change their own comments, Owners any.', body: 'WriteComment', response: 'Comment' },
+  'v1/cards/[key]/comments/[commentId].patch.ts': { id: 'updateComment', tag: 'Comments', summary: 'Edit a comment', description: 'Only its author can. Earlier versions are kept.', body: 'WriteComment', response: 'Comment' },
   'v1/cards/[key]/comments/[commentId].delete.ts': { id: 'deleteComment', tag: 'Comments', summary: 'Delete a comment', description: 'Members delete their own comments, Owners any.', response: 'Comment' },
   'v1/cards/[key]/comments/[commentId]/reactions/[emoji].put.ts': { id: 'addReaction', tag: 'Comments', summary: 'React to a comment', response: 'Comment', errors: [400] },
   'v1/cards/[key]/comments/[commentId]/reactions/[emoji].delete.ts': { id: 'removeReaction', tag: 'Comments', summary: 'Remove a reaction from a comment', response: 'Comment', errors: [400] },
