@@ -32,7 +32,7 @@ registerCleanup(() => {
 })
 
 const readTools = [
-  'getCard', 'getProject', 'getProjectOverview', 'listBacklogCards', 'listBoardCards', 'listCardEvents', 'listCardLinks', 'listComments', 'listCustomFields',
+  'getCard', 'getProject', 'getProjectEstimates', 'getProjectOverview', 'listBacklogCards', 'listBoardCards', 'listCardEvents', 'listCardLinks', 'listComments', 'listCustomFields',
   'listEpics', 'listLabels', 'listMembers', 'listPastSprints', 'listProjectEvents', 'listProjects', 'listSections', 'listStatuses', 'searchCards'
 ]
 const writeTools = [
@@ -40,7 +40,7 @@ const writeTools = [
   'createEpic', 'createLabel', 'createSection', 'createStatus', 'createTask', 'deleteCardLink', 'deleteComment', 'deleteSection', 'deleteStatus',
   'moveBacklogCards', 'moveCard', 'moveSection', 'moveTask', 'orderCustomFields', 'orderStatuses', 'removeCardLabel', 'removeReaction', 'renameSection',
   'restoreCard', 'restoreProject', 'setBoardSection', 'setCardEpic', 'setProjectMode', 'setSectionType', 'startSprint', 'unwatchCard', 'updateCard',
-  'updateComment', 'updateCustomField', 'updateLabel', 'updateStatus', 'watchCard'
+  'updateComment', 'updateCustomField', 'updateLabel', 'updateProject', 'updateStatus', 'watchCard'
 ]
 
 const url = (path: string) => new URL(path, inject('e2eHost'))
@@ -158,7 +158,7 @@ test('every tool answers what REST answers, by project prefix and by id', async 
     listSections: 'sections', listStatuses: 'statuses', listLabels: 'labels', listCustomFields: 'custom-fields', listEpics: 'epics', listMembers: 'members',
     listPastSprints: 'past-sprints', listBacklogCards: 'cards', listBoardCards: 'board/cards', searchCards: 'cards/search'
   }
-  Object.assign(inProject, { getProjectOverview: 'overview', listProjectEvents: 'timeline' })
+  Object.assign(inProject, { getProjectOverview: 'overview', listProjectEvents: 'timeline', getProjectEstimates: 'estimates' })
   const onCard = { getCard: '', listComments: '/comments', listCardEvents: '/events', listCardLinks: '/links' }
 
   const answers: Record<string, unknown> = {}
@@ -177,7 +177,7 @@ test('every tool answers what REST answers, by project prefix and by id', async 
   // Two empty lists would be equal too.
   for (const [name, text] of Object.entries({
     listProjects: 'Allowed', listLabels: 'Decoration', listCustomFields: 'Venue', listEpics: 'Birthday', listBacklogCards: 'Hang the garlands', getCard: 'Hang the garlands',
-    listComments: 'long* ladder', listCardEvents: 'card.created', listCardLinks: `${allowed.prefix}-2`
+    listComments: 'long* ladder', listCardEvents: 'card.created', listCardLinks: `${allowed.prefix}-2`, getProjectEstimates: 'Inbox'
   })) expect(JSON.stringify(answers[name]), name).toContain(text)
 })
 
@@ -425,6 +425,8 @@ test('an owner sets up a board, runs a sprint and tidies up', async () => {
   expect((await run('getCard', { key })).archivedAt).not.toBeNull()
   await run('restoreCard', { key })
   expect((await run('getCard', { key })).archivedAt).toBeNull()
+  await run('updateProject', { project, name: 'Party' })
+  expect(await run('getProject', { project })).toMatchObject({ name: 'Party' })
   await run('archiveProject', { project })
   expect((await run('getProject', { project })).archivedAt).not.toBeNull()
   await run('restoreProject', { project })
@@ -491,7 +493,8 @@ test('refuses writes outside the scope, and invalid input, without changing anyt
     setProjectMode: { project: allowed.prefix, mode: 'sprints' },
     setBoardSection: { project: allowed.prefix, sectionKey: 'ready' },
     archiveProject: { project: allowed.prefix },
-    restoreProject: { project: allowed.prefix }
+    restoreProject: { project: allowed.prefix },
+    updateProject: { project: allowed.prefix, name: 'Party' }
   }
   expect(Object.keys(inputs).sort()).toEqual([...writeTools].sort())
   for (const [name, input] of Object.entries(inputs)) {

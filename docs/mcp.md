@@ -40,6 +40,7 @@ Each tool is an operation of the REST API with the same name, filters and JSON r
 | `listProjects` | The projects the client may read |
 | `getProject`, `getProjectOverview`, `listProjectEvents` | One project, its throughput and recent work, and its history |
 | `listSections` | The backlog sections and sprints of a project |
+| `getProjectEstimates` | The estimate totals per backlog section |
 | `listStatuses`, `listLabels`, `listCustomFields`, `listEpics`, `listMembers` | What the cards of a project refer to, and the people and agents in it |
 | `listPastSprints` | The completed sprints with their cards |
 | `listBacklogCards`, `listBoardCards` | The backlog and the board, with the same filters as in Confetti |
@@ -70,6 +71,7 @@ A client only gets these tools when it may write to at least one project.
 | `createCustomField`, `updateCustomField`, `orderCustomFields` | The custom fields, archiving and restoring included |
 | `createLabel`, `updateLabel` | The labels of a project, archiving and restoring included |
 | `setProjectMode`, `setBoardSection` | Kanban or sprints, and the section that feeds a kanban board |
+| `updateProject` | Renames a project. The prefix never changes |
 | `archiveProject`, `restoreProject` | Archives a project, or brings it back |
 
 A tool needs the same role as its REST call, so many of the project tools only work for an Owner.

@@ -44,6 +44,8 @@ const files = [
   'v1/projects/[id].get.ts',
   'v1/projects/[id]/overview.get.ts',
   'v1/projects/[id]/timeline.get.ts',
+  'v1/projects/[id]/estimates.get.ts',
+  'v1/projects/[id].patch.ts',
   'v1/projects/[id]/mode.patch.ts',
   'v1/projects/[id]/board.patch.ts',
   'v1/projects/[id]/archive.post.ts',
