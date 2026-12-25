@@ -155,7 +155,12 @@
     "searchDescription": "Search projects and actions, then press Enter to go there.",
     "searchPlaceholder": "Type a project or action…",
     "actions": "Actions",
-    "newProject": "New project"
+    "newProject": "New project",
+    "plan": "Plan",
+    "sprints": "Sprints",
+    "allProjects": "All projects",
+    "switchProject": "{name}, switch project",
+    "accountMenu": "Account menu, {name}"
   },
   "notifications": {
     "inbox": "Inbox",
