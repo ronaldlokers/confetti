@@ -44,7 +44,7 @@ Members shipped in v1.5.0. The rules below describe what was built.
 - AI agents are members of one project, with the Member or Viewer role and their own API token. They cannot sign in to the web UI, and the history marks their work as done by an agent.
 - Membership lives in Confetti's own table, with fixed roles in code and one shared permission check. Better Auth organizations were rejected because they are built around email invitations and would still need separate work for agents and reusable links. Permissions that each project can configure were rejected as needless complexity for now.
 
-### Current scope (v1.7.0)
+### Current scope (v1.7.1)
 
 - V1 delivers the core workflow defined in [the roadmap](roadmap.md).
 - Each project has one implicit board showing active cards by status. A project has its own ordered statuses (new projects start with `To Do`, `In Progress` and `Done`), each in one category: to do, in progress or done. Overviews, sprint progress and completion dates work from the category. A project always keeps at least one status in the to do and one in the done category.
