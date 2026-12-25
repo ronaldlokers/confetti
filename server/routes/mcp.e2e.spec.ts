@@ -370,6 +370,7 @@ test('a token with the permission creates a project once and works in it', async
   expect(await call('createProject', attempt)).toEqual(created)
   expect(await owned()).toBe(3)
   expect(await refusal('createProject', { ...attempt, name: 'Other' })).toBe('conflict')
+  expect(await refusal('createProject', { ...attempt, prefix: uniquePrefix() })).toBe('conflict')
   expect(await refusal('createProject', { ...attempt, idempotencyKey: undefined })).toBe('validation')
   expect(await refusal('createProject', { ...attempt, idempotencyKey: 'second' })).toBe('conflict')
 

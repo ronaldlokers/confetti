@@ -39,10 +39,11 @@ export async function createOnce<T>(
       .returning()
 
     if (stored!.response !== null) {
-      if (!await requireProjectRole(transaction, userId, target, 'member')) {
-        throw apiError(404, 'id' in target ? 'Project not found' : 'Card not found')
-      }
+      // First, because another request may name a project that does not exist.
       if (stored!.requestHash !== requestHash) throw apiError(409, 'This Idempotency-Key was used for another request')
+      if (!await requireProjectRole(transaction, userId, target, 'member')) {
+        throw apiError(404, event.url.pathname.startsWith('/api/v1/cards/') ? 'Card not found' : 'Project not found')
+      }
       return stored!.response as T
     }
 
