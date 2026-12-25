@@ -5,20 +5,20 @@ import { useDatabase } from '#server/database'
 import { project } from '#server/database/schema/project'
 import { isProjectMember } from '#server/services/projects/project-access'
 import { apiError } from '#server/utils/api-error'
-import type { lookupToken } from '#server/services/tokens/personal-access-tokens'
+import type { ApiToken } from '#server/services/tokens/personal-access-tokens'
 import { cardKeySchema } from '#shared/contracts/card'
 import { projectResponseSchema } from '#shared/contracts/project'
 import { auth } from '~~/lib/auth'
 
 declare module 'nuxt/schema' {
   interface RequestEventContext {
-    apiToken?: Token
+    apiToken?: ApiToken
+    /** The caller of /mcp signed in with OAuth, so its credential means nothing to the REST API. */
+    signedInWithOAuth?: boolean
   }
 }
 
-type Token = NonNullable<Awaited<ReturnType<typeof lookupToken>>>
-
-async function requireProjectAccess(event: RequestEvent, token: Token) {
+async function requireProjectAccess(event: RequestEvent, token: ApiToken) {
   // Nested section routes also have a key. The project id always takes precedence.
   const id = getRouterParam(event, 'id')?.toLowerCase()
   const rawKey = getRouterParam(event, 'key')

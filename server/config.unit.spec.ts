@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { loadConfig, oidcConfig } from './config'
+import { loadConfig, oauthConfig, oidcConfig } from './config'
 
 const valid = {
   CONFETTI_DATABASE_URL: 'postgres://confetti:secret@db:5432/confetti',
@@ -90,3 +90,17 @@ test('needs an http(s) issuer URL', () => {
     CONFETTI_OIDC_CLIENT_SECRET: 'secret'
   })).toThrow('  CONFETTI_OIDC_ISSUER must be an http:// or https:// URL')
 })
+
+test('turns on OAuth for MCP when the public URL is https, or http on this machine', () => {
+  const confetti = { origin: 'https://c.example', resource: 'https://c.example/mcp' }
+
+  expect(oauthConfig({ CONFETTI_URL: 'https://c.example' })).toEqual(confetti)
+  expect(oauthConfig({ CONFETTI_URL: 'https://c.example/' })).toEqual(confetti)
+  expect(oauthConfig({ CONFETTI_URL: 'http://localhost:3000' })?.resource).toBe('http://localhost:3000/mcp')
+  expect(oauthConfig({ CONFETTI_URL: 'http://127.0.0.1:3000' })?.origin).toBe('http://127.0.0.1:3000')
+})
+
+test.each(['http://c.example', 'http://localhost.example', 'c.example', '', undefined])(
+  'leaves OAuth for MCP off for the public URL %s', (url) => {
+    expect(oauthConfig({ CONFETTI_URL: url })).toBeNull()
+  })

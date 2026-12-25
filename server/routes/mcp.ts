@@ -6,6 +6,7 @@ import { inputFields, parameters, route } from '#server/openapi/document'
 import { operations, requestSchemas } from '#server/openapi/operations'
 import { apiError } from '#server/utils/api-error'
 import { idempotencyKeyPattern } from '#server/utils/create-once'
+import { issueCallKey, mcpCallHeader } from '#server/utils/mcp-call'
 import { cardKeySchema } from '#shared/contracts/card'
 import { projectResponseSchema } from '#shared/contracts/project'
 
@@ -101,7 +102,7 @@ function restRequest(event: RequestEvent, { method, path, readOnly, retryable }:
       if (typeof project !== 'string') throw apiError(400, 'Give `project`: a project prefix or id')
       if (uuid.safeParse(project).success) return project
       const scope = event.context.apiToken!.projects.find(({ prefix }) => prefix === project.toUpperCase())
-      if (!scope) throw apiError(404, 'This token has no project with this prefix or id')
+      if (!scope) throw apiError(404, 'You have no access to a project with this prefix or id')
       return scope.projectId
     }
     const parsed = (name === 'key' ? cardKeySchema : uuid).safeParse(take(name))
@@ -148,7 +149,10 @@ function createServer(event: RequestEvent) {
       } catch (error) {
         return { isError: true, content: [{ type: 'text', text: JSON.stringify((error as ReturnType<typeof apiError>).data) }] }
       }
-      const response = await serverFetch(event, request.target, request.init)
+      const response = await serverFetch(event, request.target, event.context.signedInWithOAuth
+        // The REST API refuses OAuth tokens, so this call carries a key that works once.
+        ? { ...request.init, headers: { ...request.init.headers, [mcpCallHeader]: issueCallKey(event.context.apiToken!) }, forwardHeaders: false }
+        : request.init)
       return { isError: !response.ok, content: [{ type: 'text', text: await response.text() }] }
     })
   }
@@ -156,7 +160,7 @@ function createServer(event: RequestEvent) {
 }
 
 export default defineEventHandler((event) => {
-  // Only tokens: a browser session never gives access here.
+  // Only an API or OAuth token: a browser session never gives access here.
   if (!event.context.apiToken) throw apiError(401, 'Unauthorized')
 
   // The tools only change with the access of the token, which every request reads again, so there is nothing to subscribe to.

@@ -1,6 +1,7 @@
 import { ArchivedProjectError } from '#server/services/projects/archive-project'
 import { ProjectForbiddenError } from '#server/services/projects/project-access'
 import { apiError, apiErrorBody, isApiPath } from '#server/utils/api-error'
+import { oauth } from '~~/lib/auth'
 
 export default defineNitroErrorHandler((error, event) => {
   if (!isApiPath(event.path)) return
@@ -14,5 +15,9 @@ export default defineNitroErrorHandler((error, event) => {
 
   event.node.res.statusCode = statusCode
   event.node.res.setHeader('content-type', 'application/json; charset=utf-8')
+  // Tells an MCP app where to sign the person in.
+  if (oauth && statusCode === 401 && !event.path.startsWith('/api/')) {
+    event.node.res.setHeader('www-authenticate', `Bearer resource_metadata="${oauth.origin}/.well-known/oauth-protected-resource/mcp"`)
+  }
   event.node.res.end(JSON.stringify(apiErrorBody(statusCode, data)))
 })

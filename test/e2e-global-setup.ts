@@ -1,5 +1,7 @@
 /// <reference types="node" />
+import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
+import { createServer, type AddressInfo } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
 
@@ -28,16 +30,20 @@ export default async function setup(project: TestProject) {
   // Every e2e page offers OpenID Connect sign-in through this stand-in provider.
   const oidc = await startOidcProvider()
 
+  // Known before the start, because the server has to know its own public URL.
+  const port = await freePort()
+
   const ctx = createTestContext({
     browser: false,
+    port,
     // Not production: better-auth's in-memory rate limit (3 sign-ups/logins per 10s) would
     // otherwise be shared by every file now that they use one server, and fail them with 429.
     env: {
       ...env,
       CONFETTI_DATABASE_URL: urls[0],
       NODE_ENV: 'test',
-      // The build loads .env, whose CONFETTI_URL is the dev server: the OIDC callback must come back here.
-      CONFETTI_URL: '',
+      // The build loads .env, whose CONFETTI_URL is the dev server: the OIDC callback and MCP sign-in must come back here.
+      CONFETTI_URL: `http://127.0.0.1:${port}`,
       CONFETTI_OIDC_ISSUER: oidc.issuer,
       CONFETTI_OIDC_CLIENT_ID: oidcClient.clientId,
       CONFETTI_OIDC_CLIENT_SECRET: oidcClient.clientSecret,
@@ -87,6 +93,15 @@ export default async function setup(project: TestProject) {
       throw new Error(`Specs left these rows behind. Register them with registerCleanup() from ~~/test/e2e-cleanup:\n  ${leftovers.join('\n  ')}`)
     }
   }
+}
+
+async function freePort() {
+  const server = createServer().listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const { port } = server.address() as AddressInfo
+  server.close()
+  await once(server, 'close')
+  return port
 }
 
 /** The projects and users that no spec removed. */

@@ -31,6 +31,11 @@ export default defineNuxtConfig({
     }
   },
 
+  routeRules: {
+    // Another site must not be able to show this page in a frame and trick someone into pressing Allow.
+    '/oauth/**': { headers: { 'content-security-policy': 'frame-ancestors \'none\'' } }
+  },
+
   compatibilityDate: '2026-06-30',
 
   nitro: {

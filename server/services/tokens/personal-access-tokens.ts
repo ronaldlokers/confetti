@@ -67,6 +67,9 @@ export async function lookupToken(database: Pick<Database, 'select' | 'update'>,
   }
 }
 
+/** Who a request without a session acts for, and what it may do in each project. */
+export type ApiToken = NonNullable<Awaited<ReturnType<typeof lookupToken>>>
+
 export async function revokeToken(database: Pick<Database, 'update'>, ownerId: string, tokenId: string) {
   const id = z.uuid().parse(tokenId)
   const [revoked] = await database.update(personalAccessToken).set({ revokedAt: new Date() })

@@ -39,6 +39,8 @@ export type AccessRule
   = | { access: 'public', request: Build }
   /** Any signed-in person; the role of a project plays no part. `token`: an API token may call it too. */
     | { access: 'account', token: boolean, request: Build }
+  /** Internal to a page, outside /api/v1: only the browser session counts, and an API token is not even looked at. */
+    | { access: 'browser', request: Build }
   /**
    * A project route: `minimum` is the lowest role that may call it. `session`: an API token never may, whatever its scope.
    * `accept`: statuses besides 2xx that the first allowed call may answer, because the fixture cannot be in the right state.
@@ -60,6 +62,9 @@ export const accessRules: Record<string, AccessRule> = {
   'sign-in-options.get.ts': { access: 'public', request: () => ({ method: 'GET', path: 'sign-in-options' }) },
   'v1/openapi.json.get.ts': { access: 'public', request: () => ({ method: 'GET', path: 'v1/openapi.json' }) },
   'v1/invites/[secret]/index.get.ts': { access: 'public', request: () => ({ method: 'GET', path: 'v1/invites/no-such-secret' }) },
+
+  'oauth/consent.get.ts': { access: 'browser', request: () => ({ method: 'GET', path: 'oauth/consent' }) },
+  'oauth/consent.post.ts': { access: 'browser', request: () => ({ method: 'POST', path: 'oauth/consent', body: { query: '', accept: false } }) },
 
   'v1/projects/index.get.ts': { access: 'account', token: true, request: () => ({ method: 'GET', path: 'v1/projects' }) },
   'v1/projects/index.post.ts': { access: 'account', token: false, request: () => ({ method: 'POST', path: 'v1/projects', body: { name: 'Access', prefix: 'ACCX' } }) },
