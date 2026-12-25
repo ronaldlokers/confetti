@@ -47,6 +47,7 @@ Each tool is an operation of the REST API with the same name, filters and JSON r
 | `searchCards` | Cards by a part of their key or title |
 | `getCard` | One card with its description, tasks, labels, assignees and watchers |
 | `listComments`, `listCardEvents`, `listCardLinks` | The comments, history and links of a card |
+| `listNotifications` | The notifications of the token's person in the projects it may read, with their unread count. Agents get none |
 
 ### Write
 
@@ -73,6 +74,7 @@ A client only gets these tools when it may write to at least one project.
 | `setProjectMode`, `setBoardSection` | Kanban or sprints, and the section that feeds a kanban board |
 | `updateProject` | Renames a project. The prefix never changes |
 | `archiveProject`, `restoreProject` | Archives a project, or brings it back |
+| `readNotification`, `unreadNotification`, `readAllNotifications` | Marks notifications read or unread, in the projects the token may write |
 
 A tool needs the same role as its REST call, so many of the project tools only work for an Owner.
 

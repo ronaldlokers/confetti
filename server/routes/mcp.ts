@@ -73,7 +73,11 @@ const files = [
   'v1/cards/[key]/watch.delete.ts',
   'v1/cards/[key]/comments/[commentId].delete.ts',
   'v1/cards/[key]/comments/[commentId]/reactions/[emoji].put.ts',
-  'v1/cards/[key]/comments/[commentId]/reactions/[emoji].delete.ts'
+  'v1/cards/[key]/comments/[commentId]/reactions/[emoji].delete.ts',
+  'v1/notifications/index.get.ts',
+  'v1/notifications/read.post.ts',
+  'v1/notifications/[id]/read.put.ts',
+  'v1/notifications/[id]/read.delete.ts'
 ]
 
 const instructions = 'Read and change projects and cards in Confetti, a project-management app. A card key is the project prefix and a number, such as CF-42. '
@@ -88,7 +92,7 @@ const reaction = z.string().refine(emoji => REACTION_EMOJI.has(emoji))
 // The REST route validates the input, so invalid input gets the same error as over REST.
 const unchecked: jsonSchemaValidator = { getValidator: () => input => ({ valid: true, data: input as never, errorMessage: undefined }) }
 
-const project = { type: 'string', description: 'The project prefix, such as `CF`, or the project id.' }
+const projectInput = { type: 'string', description: 'The project prefix, such as `CF`, or the project id.' }
 const retryKey = {
   name: 'idempotencyKey',
   required: true,
@@ -105,11 +109,15 @@ const tools = files.map((file) => {
     ...parameters(path, query).map(parameter => parameter.name === 'emoji' ? { ...parameter, description: 'One emoji.' } : parameter),
     ...body ? inputFields(requestSchemas[body] as z.ZodObject | z.ZodDiscriminatedUnion) : [],
     ...retryable ? [retryKey] : []
-  ].map(({ name, required, description, schema }) => ({
-    name: name === 'id' ? 'project' : name,
-    required,
-    schema: name === 'id' ? project : { ...flags.includes(name) ? { type: 'boolean' } : schema, description: description ?? schema.description }
-  }))
+  ].map(({ name, required, description, schema }) => {
+    // The `id` of a project route is its project; a notification has an `id` of its own.
+    const isProject = name === 'project' || (name === 'id' && path.includes('/projects/{id}'))
+    return {
+      name: isProject ? 'project' : name,
+      required,
+      schema: isProject ? projectInput : { ...flags.includes(name) ? { type: 'boolean' } : schema, description: description ?? schema.description }
+    }
+  })
   const inputSchema = fromJsonSchema<Record<string, unknown> | undefined>({
     type: 'object',
     properties: Object.fromEntries(fields.map(({ name, schema }) => [name, schema])),
@@ -143,7 +151,7 @@ function restRequest(event: RequestEvent, { method, path, readOnly, retryable, q
   }
   // What goes into the path is checked here, so no value can reach another route.
   const segment = (before: string, name: string) => {
-    if (name === 'id') return projectId()
+    if (name === 'id' && before === 'projects') return projectId()
     const [schema, expected] = before === 'sections'
       ? [sectionKey, 'a section key: inbox, refined, ready or a UUID']
       : name === 'key'
@@ -154,6 +162,9 @@ function restRequest(event: RequestEvent, { method, path, readOnly, retryable, q
     return encodeURIComponent(parsed.data)
   }
   const resolved = path.replace(/([\w-]+)\/\{(\w+)\}/g, (_, before: string, name: string) => `${before}/${segment(before, name)}`)
+
+  // A filter takes a prefix too.
+  if (query.includes('project') && rest.has('project')) rest.set('project', projectId())
 
   const search = new URLSearchParams()
   for (const [name, value] of readOnly ? rest : query.map(name => [name, take(name)] as const)) {
