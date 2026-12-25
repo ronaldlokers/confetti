@@ -1589,6 +1589,35 @@
   "agents": {
     "mark": "Agent"
   },
+  "mcpSetup": {
+    "title": "Connect over MCP",
+    "intro": "Paste this into your client. The token is already filled in.",
+    "client": "Client",
+    "clients": {
+      "claudeCode": "Claude Code",
+      "codex": "Codex",
+      "cursor": "Cursor"
+    },
+    "where": {
+      "claudeCode": {
+        "command": "Run in a terminal"
+      },
+      "codex": {
+        "variable": "Run in the terminal you start Codex from",
+        "config": "~/.codex/config.toml"
+      },
+      "cursor": {
+        "config": ".cursor/mcp.json"
+      }
+    },
+    "blocks": {
+      "command": "command",
+      "variable": "token variable",
+      "config": "configuration"
+    },
+    "copyFailed": "We couldn’t copy it. It is selected now, so copy it yourself.",
+    "rest": "Using the REST API instead?"
+  },
   "apiReference": {
     "title": "API reference",
     "version": "v1",

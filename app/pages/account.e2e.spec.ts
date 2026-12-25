@@ -10,10 +10,11 @@ import { createDefaultSections } from '#server/services/projects/sections'
 import { setupE2e } from '~~/test/e2e'
 import { database, registerCleanup, type CreatedRows } from '~~/test/e2e-cleanup'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+import { mcpSetup } from '~~/app/utils/mcp-setup'
 import { createOAuthApp, resource } from '~~/test/helpers/oauth'
 import { openPage, reloadPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
-import { syncProjectOwners } from '~~/test/helpers/project-owners'
+import { removeProjectOwner, syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const prefix = uniquePrefix()
 
@@ -107,9 +108,25 @@ test('creates a scoped token, shows the secret once and confirms revocation', { 
   const reference = dialog.getByRole('link', { name: 'API reference' })
   expect(await reference.getAttribute('href')).toBe('/docs/api')
   expect(await reference.getAttribute('target')).toBe('_blank')
-  await page.getByRole('button', { name: 'Copy' }).click()
-  await page.getByRole('button', { name: 'Copied' }).waitFor()
+  await page.getByRole('button', { name: 'Copy', exact: true }).click()
+  await page.getByRole('button', { name: 'Copied', exact: true }).waitFor()
   expect(await page.evaluate(async value => await navigator.clipboard.readText() === value, secret)).toBe(true)
+
+  // Each client gets this instance's address and the new token, ready to paste.
+  const address = new URL('/mcp', page.url()).href
+  expect(await dialog.getByLabel('MCP address', { exact: true }).inputValue()).toBe(address)
+  const setup = mcpSetup(address, secret)
+  for (const [client, blocks] of [['Claude Code', setup.claudeCode], ['Codex', setup.codex], ['Cursor', setup.cursor]] as const) {
+    await dialog.getByRole('button', { name: client, exact: true }).click()
+    await expect.poll(() => dialog.locator('[data-mcp-code]').allTextContents()).toEqual(blocks.map(block => block.code))
+    for (const { id, code } of blocks) {
+      await dialog.locator(`[data-mcp-copy="${id}"]`).click()
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(code)
+    }
+  }
+  await dialog.getByRole('button', { name: 'Copy MCP address' }).click()
+  await dialog.getByRole('button', { name: 'Copied MCP address' }).waitFor()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address)
   await dialog.getByRole('button', { name: 'I’ve saved it' }).click()
   await dialog.waitFor({ state: 'detached' })
   const table = page.getByRole('table')
@@ -245,7 +262,7 @@ test('lists connected apps with what they can do now and revokes one', async () 
   await reloadPage(page)
   await projects.getByText('Limited by your role: Viewer').waitFor()
   expect(await projects.getByText('write', { exact: true }).count()).toBe(0)
-  await database.delete(projectMember).where(membership)
+  rows.emails = [await removeProjectOwner(database, projectId, personId)]
   await reloadPage(page)
   await projects.getByText('No access: you are not in this project').waitFor()
   expect(await projects.getByText('Field Guide').count()).toBe(0)

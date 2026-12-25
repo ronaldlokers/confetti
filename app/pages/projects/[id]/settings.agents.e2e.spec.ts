@@ -53,12 +53,14 @@ describe('agents', { timeout: 90000 }, async () => {
     const token = await secret.inputValue()
     expect(token).not.toBe('')
     expect(await statusWith(token, projectId)).toBe(200)
+    expect(await page.locator('[data-mcp-code]').textContent()).toContain(`Bearer ${token}`)
     // A new tab, so the token stays on screen.
     const reference = page.getByRole('dialog').getByRole('link', { name: 'API reference' })
     expect(await reference.getAttribute('href')).toBe('/docs/api')
     expect(await reference.getAttribute('target')).toBe('_blank')
     await page.locator('[data-agent-saved]').click()
     await expect.poll(() => page.locator('[data-agent-secret]').count()).toBe(0)
+    expect(await page.locator('[data-mcp-setup]').count()).toBe(0)
 
     const row = page.locator('[data-agent-row="Claude"]')
     await expect.poll(() => row.isVisible()).toBe(true)
@@ -94,6 +96,7 @@ describe('agents', { timeout: 90000 }, async () => {
     await expect.poll(() => secret.isVisible()).toBe(true)
     const fresh = await secret.inputValue()
     expect(fresh).not.toBe(added.secret)
+    expect(await page.locator('[data-mcp-code]').textContent()).toContain(`Bearer ${fresh}`)
     expect(await statusWith(added.secret, projectId)).toBe(401)
     expect(await statusWith(fresh, projectId)).toBe(200)
     await page.locator('[data-agent-saved]').click()
