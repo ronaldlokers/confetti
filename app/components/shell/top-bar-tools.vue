@@ -3,7 +3,7 @@ const shell = useShell()
 </script>
 
 <template>
-  <div class="flex flex-none items-center gap-1.5 max-lg:hidden">
+  <div class="flex flex-none items-center gap-1.5 max-lg:order-2">
     <UButton
       color="neutral"
       variant="ghost"
@@ -16,6 +16,7 @@ const shell = useShell()
         v-for="kbd in shell.searchKbds"
         :key="kbd"
         :value="kbd"
+        class="max-lg:hidden"
         aria-hidden="true"
       />
     </UButton>

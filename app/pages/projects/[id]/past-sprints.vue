@@ -24,7 +24,6 @@ useSeoMeta({ title: () => `${t('sprint.history')} · ${project.name}` })
 <template>
   <AppPage
     :breadcrumb="breadcrumb"
-    :prefix="project.prefix"
   >
     <UContainer class="max-w-none space-y-4 py-6 lg:px-6">
       <header class="mb-5">

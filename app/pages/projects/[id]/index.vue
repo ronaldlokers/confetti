@@ -118,7 +118,6 @@ async function addCreatedCard(card: CardResponse) {
 <template>
   <AppPage
     :breadcrumb="breadcrumb"
-    :prefix="currentProject.prefix"
   >
     <template #actions>
       <p

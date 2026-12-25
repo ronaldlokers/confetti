@@ -182,17 +182,14 @@ describe('notifications', { timeout: 90_000 }, async () => {
     expect(await listed(page).nth(0).innerText()).toContain('Newest')
   })
 
-  test('a small screen has the inbox in the drawer, and no bell or row actions', async () => {
+  test('a small screen has the inbox behind the bell, and no row actions', async () => {
     const { page, ownerId, comment } = await seed({ width: 390, height: 844 })
     await comment('One')
     await comment('Two')
     await visit(page, '/')
-    expect(await bell(page).count()).toBe(0)
-    await page.getByRole('button', { name: 'Open navigation' }).click()
-    const link = page.locator('[data-inbox-link]:visible')
-    await expect.poll(() => link.innerText()).toMatch(/Inbox\s*2/)
-    expect(await bell(page).count()).toBe(0)
-    await link.click()
+    await expect.poll(() => bell(page).getAttribute('aria-label')).toBe('Notifications, 2 unread')
+    await bell(page).click()
+    await page.getByRole('dialog', { name: 'Notifications' }).getByRole('link', { name: 'Open inbox' }).click()
     await page.waitForURL('**/inbox')
     await expect.poll(() => listed(page).count()).toBe(2)
     expect(await page.locator('[data-notification-actions]:visible').count()).toBe(0)

@@ -31,10 +31,10 @@ const switcherLabel = computed(() => shell.project?.name ?? t('navigation.allPro
 </script>
 
 <template>
-  <div class="flex min-w-0 items-center gap-1.5 self-stretch max-lg:hidden">
+  <div class="flex min-w-0 items-center gap-1.5 self-stretch max-lg:contents">
     <NuxtLink
       to="/"
-      class="flex h-11 flex-none items-center gap-3 rounded-md px-3 text-[19px] font-semibold tracking-[-0.02em] text-highlighted"
+      class="flex h-11 flex-none items-center gap-3 rounded-md px-3 text-[19px] font-semibold tracking-[-0.02em] text-highlighted max-lg:order-1 max-lg:h-13 max-lg:flex-1 max-lg:gap-2.5 max-lg:px-2 max-lg:text-lg"
     >
       <img
         src="/brand/confetti-icon-128.png"
@@ -45,7 +45,7 @@ const switcherLabel = computed(() => shell.project?.name ?? t('navigation.allPro
       {{ $t('app.name') }}
     </NuxtLink>
     <span
-      class="me-1.5 h-6 w-px flex-none bg-(--ui-border)"
+      class="me-1.5 h-6 w-px flex-none bg-(--ui-border) max-lg:hidden"
       aria-hidden="true"
     />
     <UDropdownMenu
@@ -58,7 +58,7 @@ const switcherLabel = computed(() => shell.project?.name ?? t('navigation.allPro
         variant="ghost"
         trailing-icon="i-tabler-chevron-down"
         :aria-label="$t('navigation.switchProject', { name: shell.project ? `${shell.project.prefix} ${switcherLabel}` : switcherLabel })"
-        class="min-w-0 gap-2 px-2 font-semibold"
+        class="min-w-0 gap-2 px-2 font-semibold max-lg:order-4 max-lg:h-11"
         data-project-switcher
       >
         <ProjectTile
@@ -91,7 +91,7 @@ const switcherLabel = computed(() => shell.project?.name ?? t('navigation.allPro
     <nav
       v-if="shell.tabs.length"
       :aria-label="$t('navigation.plan')"
-      class="ms-2.5 flex self-stretch"
+      class="ms-2.5 flex self-stretch max-lg:order-8 max-lg:ms-0 max-lg:h-11 max-lg:basis-full"
     >
       <NuxtLink
         v-for="tab in shell.tabs"
@@ -105,11 +105,11 @@ const switcherLabel = computed(() => shell.project?.name ?? t('navigation.allPro
     </nav>
     <template v-if="!shell.project && props.title && route.path !== '/'">
       <span
-        class="text-dimmed"
+        class="text-dimmed max-lg:order-5"
         aria-hidden="true"
       >/</span>
       <span
-        class="truncate px-1.5 font-semibold text-highlighted"
+        class="truncate px-1.5 font-semibold text-highlighted max-lg:order-5"
         data-page-title
       >{{ props.title }}</span>
     </template>

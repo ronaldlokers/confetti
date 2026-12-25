@@ -79,7 +79,6 @@ useSeoMeta({ title: () => `${t('projects.detail.settings')} · ${currentProject.
 <template>
   <AppPage
     :breadcrumb="breadcrumb"
-    :prefix="currentProject.prefix"
   >
     <div class="mx-auto flex w-full max-w-[1040px] flex-wrap items-start gap-8 px-6 pb-14 pt-7">
       <nav
