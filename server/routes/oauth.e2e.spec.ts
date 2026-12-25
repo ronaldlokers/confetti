@@ -13,7 +13,7 @@ import { database, registerCleanup, type CreatedRows } from '~~/test/e2e-cleanup
 import { createTestAccount } from '~~/test/fixtures/auth'
 import { createOAuthApp, origin, redirectUri, resource, signIn } from '~~/test/helpers/oauth'
 import { uniquePrefix } from '~~/test/helpers/prefix'
-import { syncProjectOwners } from '~~/test/helpers/project-owners'
+import { removeProjectOwner, syncProjectOwners } from '~~/test/helpers/project-owners'
 
 let rows: CreatedRows = {}
 registerCleanup(() => {
@@ -223,7 +223,7 @@ test('a lower role and leaving the project apply to the next call', async () => 
   expect((await create('viewer').catch(() => ({ isError: true }))).isError).toBe(true)
   expect((await callTool(access, 'listProjects')).body).toHaveLength(1)
 
-  await database.delete(projectMember).where(membership)
+  rows.emails = [await removeProjectOwner(database, party.id, personId)]
   expect((await callTool(access, 'listProjects').catch(() => ({ body: [] }))).body).toEqual([])
 })
 

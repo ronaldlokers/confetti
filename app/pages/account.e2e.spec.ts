@@ -14,7 +14,7 @@ import { mcpSetup } from '~~/app/utils/mcp-setup'
 import { createOAuthApp, resource } from '~~/test/helpers/oauth'
 import { openPage, reloadPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
-import { syncProjectOwners } from '~~/test/helpers/project-owners'
+import { removeProjectOwner, syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const prefix = uniquePrefix()
 
@@ -262,7 +262,7 @@ test('lists connected apps with what they can do now and revokes one', async () 
   await reloadPage(page)
   await projects.getByText('Limited by your role: Viewer').waitFor()
   expect(await projects.getByText('write', { exact: true }).count()).toBe(0)
-  await database.delete(projectMember).where(membership)
+  rows.emails = [await removeProjectOwner(database, projectId, personId)]
   await reloadPage(page)
   await projects.getByText('No access: you are not in this project').waitFor()
   expect(await projects.getByText('Field Guide').count()).toBe(0)
