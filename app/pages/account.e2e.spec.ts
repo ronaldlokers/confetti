@@ -44,7 +44,7 @@ async function open(path: string) {
   return { page, account, base: new URL('/api/v1/', url).href }
 }
 
-test('updates the display name in the sidebar and activity and navigates account links by keyboard', { timeout: 30000 }, async () => {
+test('updates the display name in the menus and activity and navigates account links by keyboard', { timeout: 30000 }, async () => {
   const { page, account, base } = await open('/')
   const response = await page.request.post(base + `projects/${rows.projectId}/cards`, { data: { title: 'First issue' } })
   expect(response.status()).toBe(201)

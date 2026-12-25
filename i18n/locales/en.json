@@ -66,7 +66,7 @@
     "profile": "Profile",
     "tokens": "API tokens",
     "name": "Display name",
-    "nameHint": "Shown in the sidebar and activity history.",
+    "nameHint": "Shown in menus and activity history.",
     "invalidName": "Enter a name between 1 and 100 characters.",
     "email": "Email address",
     "save": "Save changes",
@@ -146,11 +146,6 @@
   },
   "navigation": {
     "main": "Main navigation",
-    "sidebar": "Sidebar",
-    "open": "Open navigation",
-    "close": "Close navigation",
-    "drawer": "Navigation",
-    "drawerDescription": "Switch between your projects and their pages.",
     "search": "Search or jump to…",
     "searchDescription": "Search projects and actions, then press Enter to go there.",
     "searchPlaceholder": "Type a project or action…",
@@ -644,7 +639,7 @@
       "blocked": "Complete {sprint} before you archive this project.",
       "dialog": {
         "title": "Archive {name}?",
-        "body": "It leaves your projects, the sidebar and search. Its cards are kept, but can't be changed until you restore it.",
+        "body": "It leaves your projects, the project switcher and search. Its cards are kept, but can't be changed until you restore it.",
         "prefix": "The {prefix} prefix stays reserved, so links and card keys keep working.",
         "cancel": "Cancel"
       },
