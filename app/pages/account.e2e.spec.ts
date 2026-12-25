@@ -49,7 +49,7 @@ test('updates the display name in the sidebar and activity and navigates account
   const response = await page.request.post(base + `projects/${rows.projectId}/cards`, { data: { title: 'First issue' } })
   expect(response.status()).toBe(201)
   expect(await page.getByRole('link', { name: 'API tokens' }).count()).toBe(0)
-  await page.getByRole('button', { name: account.name + ' Account' }).press('Enter')
+  await page.getByRole('button', { name: `Account menu, ${account.name}` }).press('Enter')
   expect(await page.getByRole('menuitem', { name: 'API tokens' }).count()).toBe(0)
   await page.getByRole('menuitem', { name: 'Account' }).press('Enter')
   const nav = page.getByRole('navigation', { name: 'Account' })

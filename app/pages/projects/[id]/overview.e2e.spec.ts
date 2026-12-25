@@ -99,9 +99,7 @@ describe('project overview', { timeout: 90000 }, async () => {
     // Open is everything not done: 3 in progress + 2 to do.
     await expect.poll(() => text(page.locator('[data-overview-counts]:visible'))).toBe('5 open · 3 in progress · 2 done')
     expect(await text(page.locator('h1'))).toBe('Confetti')
-    const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' })
-    expect(await text(crumbs.locator('[data-breadcrumb-prefix]'))).toBe(prefix)
-    expect(await crumbs.getByRole('listitem').allTextContents()).toEqual([`${prefix}Confetti`, 'Overview'])
+    expect(await page.locator('[data-project-switcher]').textContent()).toBe(`${prefix} Confetti`)
 
     const epics = page.locator('[data-overview-epic]')
     await expect.poll(() => epics.count()).toBe(2)
@@ -171,7 +169,7 @@ describe('project overview', { timeout: 90000 }, async () => {
     expect(await page.locator('[data-overview-one-card]').count()).toBe(0)
   })
 
-  test('New issue opens the dialog, and the sidebar Overview link lands here from the epics page', async () => {
+  test('New issue opens the dialog, and the rail Overview link lands here from the epics page', async () => {
     const { page, projectId } = await seed(['Epic'], [])
     await open(page, projectId)
     await page.getByRole('button', { name: /New issue/ }).click()

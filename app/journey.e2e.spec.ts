@@ -40,7 +40,8 @@ describe('V1 browser journey', async () => {
     rows = { email, userId: owner!.id }
 
     // Create a project.
-    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'New project' }).click()
+    await page.locator('[data-project-switcher]').click()
+    await page.getByRole('menuitem', { name: 'New project' }).click()
     await page.getByLabel('Project name').fill('Journey')
     await page.getByLabel('Key prefix').fill(prefix)
     await page.getByRole('button', { name: 'Create project' }).click()

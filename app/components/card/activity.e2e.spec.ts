@@ -129,6 +129,8 @@ describe('card activity', async () => {
 
   test('shows the activity in the backlog side panel', { timeout: 60_000 }, async () => {
     const projectId = await seedHistory(ownerId)
+    // Narrow enough for the slideover rather than the docked panel.
+    await page.setViewportSize({ width: 1200, height: 900 })
     await page.goto(new URL(`/projects/${projectId}/backlog?card=${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
 
     await expect.poll(texts(page.getByRole('dialog'))).toEqual(expected)

@@ -140,7 +140,7 @@ describe('backlog panel', async () => {
       }
     ])
 
-    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.setViewportSize({ width: 1200, height: 800 })
     await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
     const list = page.locator('[data-backlog-list]')
     const listWidth = async () => Math.round((await list.boundingBox())?.width ?? 0)
@@ -311,7 +311,7 @@ describe('backlog panel', async () => {
       projectId, number: 1, rank: 1, title: 'Panel card', backlogSection: 'ready', epicId: epic.id
     })
 
-    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.setViewportSize({ width: 1200, height: 900 })
     await page.goto(new URL(`/projects/${projectId}/backlog?card=${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
     const dialog = page.getByRole('dialog')
     const tasks = dialog.locator('[data-card-tasks]')
