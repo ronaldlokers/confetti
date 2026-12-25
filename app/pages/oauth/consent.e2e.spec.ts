@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
 
 import { user } from '~~/server/database/schema/auth'
-import { connectedAppProject } from '~~/server/database/schema/connected-app'
+import { connectedApp, connectedAppProject } from '~~/server/database/schema/connected-app'
 import { project } from '~~/server/database/schema/project'
 import { projectMember } from '~~/server/database/schema/project-member'
 import { setupE2e } from '~~/test/e2e'
@@ -175,10 +175,36 @@ describe('the consent page', { timeout: 90000 }, async () => {
     expect(await violations(page)).toEqual([])
   })
 
-  test('someone without projects is told what to do first', async () => {
-    const { page } = await openConsent(await seed({ withProject: false }))
-    expect(await page.getByRole('heading', { level: 1 }).innerText()).toBe('You have no projects to share')
+  test('someone without projects can let an app create them, and take that back', async () => {
+    const seeded = await seed({ withProject: false })
+    const { page, calledBack } = await openConsent(seeded)
+    const permission = page.getByRole('checkbox', { name: 'Create new projects' })
+    const stored = () => database.select({ canCreateProjects: connectedApp.canCreateProjects })
+      .from(connectedApp).where(eq(connectedApp.userId, rows.userId!))
+    expect(await page.getByRole('checkbox').count()).toBe(1)
+    expect(await permission.isChecked()).toBe(false)
+    expect(await allow(page).isDisabled()).toBe(true)
     expect(await violations(page)).toEqual([])
+
+    await permission.check()
+    await allow(page).click()
+    await expect.poll(() => calledBack.length).toBe(1)
+    expect(calledBack[0]!.searchParams.has('code')).toBe(true)
+    expect(await stored()).toEqual([{ canCreateProjects: true }])
+
+    // Connecting again shows the choice, and allowing without it takes it away.
+    const projectId = randomUUID()
+    rows.projectId = projectId
+    await database.insert(project).values({ id: projectId, prefix: uniquePrefix(), name: 'Garden Party', ownerId: rows.userId! })
+    await syncProjectOwners(database)
+    await page.goto(seeded.app.authorizeUrl(), { waitUntil: 'hydration' })
+    expect(await permission.isChecked()).toBe(true)
+    await permission.uncheck()
+    expect(await allow(page).isDisabled()).toBe(true)
+    await box(page, 'Read').click()
+    await allow(page).click()
+    await expect.poll(() => calledBack.length).toBe(2)
+    expect(await stored()).toEqual([{ canCreateProjects: false }])
   })
 
   test('another site cannot answer for the person or show the page in a frame', async () => {

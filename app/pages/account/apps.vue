@@ -110,8 +110,8 @@ async function revoke() {
             {{ t('account.revoke') }}
           </UButton>
           <ul
-            v-if="app.projects.length"
-            :aria-label="t('account.apps.projects', { name: app.name })"
+            v-if="app.projects.length || app.canCreateProjects"
+            :aria-label="t('account.apps.access', { name: app.name })"
             class="flex gap-x-4 gap-y-2.5 max-lg:col-span-full max-lg:flex-col lg:col-span-2 lg:col-start-2 lg:flex-wrap"
           >
             <li
@@ -138,6 +138,12 @@ async function revoke() {
                 class="text-xs text-warning"
                 :class="{ 'max-lg:basis-full': scope.role }"
               >{{ scope.role ? t('account.reducedByRole', { role: t(`account.role.${scope.role}`) }) : t('account.noAccess') }}</span>
+            </li>
+            <li
+              v-if="app.canCreateProjects"
+              class="flex items-center text-[13px]"
+            >
+              <span class="rounded bg-tint px-2 py-0.5 text-xs text-muted lowercase">{{ t('account.createsProjects') }}</span>
             </li>
           </ul>
         </li>

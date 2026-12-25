@@ -80,7 +80,6 @@
     "created": "Created",
     "revocationHint": "Revoking takes effect immediately. Requests with a revoked or expired token get a 401.",
     "empty": "No API tokens",
-    "noProjects": "Create a project before issuing a token.",
     "loadError": "Could not load your tokens or projects.",
     "retry": "Retry",
     "tokenName": "Token name",
@@ -94,6 +93,9 @@
     "permissions": "Choose at least one permission. Write does not include read access.",
     "read": "Read",
     "write": "Write",
+    "createProjects": "Create new projects",
+    "createProjectsHint": "It gets read and write access to every project it creates.",
+    "createsProjects": "Create projects",
     "reducedByRole": "Limited by your role: {role}",
     "noAccess": "No access: you are not in this project",
     "role": {
@@ -123,7 +125,7 @@
       "connected": "connected {date}",
       "used": "last used {ago}",
       "neverUsed": "never used",
-      "projects": "Projects {name} can use",
+      "access": "What {name} can do",
       "revoke": "Revoke {name}",
       "hint": "Revoking takes effect immediately. The app has to ask for access again. To change what an app can do, connect it again from the app.",
       "empty": {
@@ -1514,7 +1516,6 @@
     "changed": "Your access to a project changed, so nothing was shared. Check your choices and try again.",
     "error": "Your answer could not be sent. Try again.",
     "home": "Go to Confetti",
-    "empty": { "title": "You have no projects to share", "text": "Join or create a project first, then connect the app again." },
     "invalid": {
       "title": "This sign-in request doesn’t work",
       "text": "The app sent a request Confetti can’t verify, so nothing was shared and you are not sent back to it. Start again from the app."
