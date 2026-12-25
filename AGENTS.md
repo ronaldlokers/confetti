@@ -45,7 +45,7 @@ The work is tracked on the production board at https://confetti.ronaldlokers.nl,
 
 ## UI rules
 
-- Read the matching page on the mockup canvas before writing UI (claude-artifacts artifact `3f08c965-c7eb-4e9d-b2b8-2fc88ad85a6e`, files `project/<Page>.dc.html`; navigation is a left sidebar). If you cannot read it, ask the owner. Match layout, copy and keycaps; solid buttons use `UKbd variant="onPrimary"`.
+- Read the matching page on the mockup canvas before writing UI (claude-artifacts artifact `fd190e34-35f0-43df-8c06-37e7cd8c9815`, files `project/<Page>.dc.html`; navigation is a top bar with a slim rail, which the app does not have yet: it still uses the left sidebar). If you cannot read it, ask the owner. Match layout, copy and keycaps; solid buttons use `UKbd variant="onPrimary"`.
 - Any Markdown input (descriptions, comments) uses the WYSIWYG `CardDescriptionEditor`, never a plain textarea.
 - The card timeline shows comments and activity newest first, with the comment box on top. Preserve the `#` reference and `:` emoji pickers when editing Markdown.
 - Icons are Tabler (`i-tabler-*`), never `i-lucide-*`. Check the name in `node_modules/@iconify-json/tabler/icons.json`.
