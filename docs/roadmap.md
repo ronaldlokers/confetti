@@ -22,6 +22,10 @@ Projects are shared. Owners add people by name or email address, or share invite
 
 People work on cards together. A card can have several assignees and watchers, descriptions and comments mention people with `@`, and the backlog and board filter by assignee. A bell and an inbox collect mentions, assignments and changes on watched cards. The backlog, the board and an open card follow changes live.
 
+## Available in v1.7.0
+
+AI tools work with Confetti directly. An [MCP server](mcp.md) lets Claude Code, Codex, Cursor and other clients read and change projects and cards. People sign in from the app, choose what it may access per project, and can revoke it from their account; API tokens work too. An OpenAPI document and a built-in API reference describe the whole REST API, and create requests are safe to retry.
+
 ## After V1 — Organize expansion
 
 ### Custom fields MVP (CF-564)
