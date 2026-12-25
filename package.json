@@ -17,7 +17,10 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
-    "@better-auth/drizzle-adapter": "^1.7.18",
+    "@better-auth/cimd": "^1.7.32",
+    "@better-auth/drizzle-adapter": "^1.7.32",
+    "@better-auth/mcp": "^1.7.32",
+    "@better-auth/oauth-provider": "^1.7.32",
     "@iconify-json/lucide": "^1.2.152",
     "@iconify-json/simple-icons": "^1.2.101",
     "@iconify-json/tabler": "^1.2.45",
@@ -31,7 +34,7 @@
     "@tiptap/extension-table": "3.33.0",
     "@tiptap/pm": "3.33.0",
     "@tiptap/suggestion": "3.33.0",
-    "better-auth": "^1.7.18",
+    "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",
     "markdown-it": "^15.0.3",
     "nuxt": "^4.6.4",
