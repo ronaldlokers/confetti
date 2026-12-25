@@ -132,6 +132,21 @@ test('an app that signed someone in works for them on the MCP endpoint only', as
   expect((await listTools(bearer(tokens.refresh_token))).status).toBe(401)
 })
 
+test('an app creates a project only when the person allowed that, and works in it', async () => {
+  const { app, browser, connect } = await seed()
+  const project = { name: 'Housewarming', prefix: uniquePrefix(), idempotencyKey: 'once' }
+  const without = (await (await app.redeem(await connect())).json()).access_token
+  expect(await (await listTools(bearer(without))).text()).not.toContain('"createProject"')
+
+  const query = await browser.openConsent(app.authorizeUrl())
+  const { access_token: access } = await (await app.redeem(await browser.answer({ query, accept: true, projects: [], canCreateProjects: true }))).json()
+  expect((await callTool(access, 'listProjects')).body).toEqual([])
+  const created = await callTool(access, 'createProject', project)
+  expect(created, JSON.stringify(created.body)).toMatchObject({ isError: false })
+  expect((await callTool(access, 'listProjects')).body).toMatchObject([{ id: created.body.id }])
+  expect(await callTool(access, 'createCard', { project: project.prefix, title: 'Hang the garlands', idempotencyKey: 'card' })).toMatchObject({ isError: false })
+})
+
 test('a made-up call key is refused, also next to a valid token', async () => {
   const { app, connect } = await seed()
   const { access_token: access } = await (await app.redeem(await connect())).json()
