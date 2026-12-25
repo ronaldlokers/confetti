@@ -29,7 +29,7 @@ Confetti is an open source project-management application for small teams and so
 - **Live updates.** The backlog, the board and an open card show what others change, without a reload.
 - **AI agents as members.** Give a script or AI agent its own name, role and API token in one project. The history shows what it did.
 - **A REST API.** Personal access tokens scoped to read or write per project, never above the role of the person or agent they belong to, with stable JSON errors.
-- **An MCP server for AI tools.** Claude Code, Codex, Cursor and other MCP clients read your projects and cards with the same tokens. See [MCP server](docs/mcp.md).
+- **An MCP server for AI tools.** Claude Code, Codex, Cursor and other MCP clients read and change your projects and cards with the same tokens. See [MCP server](docs/mcp.md).
 - **Your own sign-in.** Email and password, or your identity provider through OpenID Connect. Registration can be closed once your team has joined; an invite link still lets its person register.
 - **Easy to run.** One image for amd64 and arm64, migrations on start, a health endpoint, and backups with the standard PostgreSQL tools.
 
