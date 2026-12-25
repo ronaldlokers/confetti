@@ -159,6 +159,8 @@ export interface Operation {
   access?: 'public' | 'account'
   /** Only for a signed-in browser: an API token gets a 403. */
   session?: true
+  /** Accepts an Idempotency-Key header (see create-once.ts). */
+  retryable?: true
   /** Of the response, when it is not JSON. */
   contentType?: 'text/event-stream'
   /** The body of a 5xx, when it is not an Error. */
@@ -183,7 +185,7 @@ export const operations: Record<string, Operation> = {
   'v1/projects/[id]/mentionable.get.ts': { id: 'listMentionable', tag: 'Projects', summary: 'List who can be mentioned', response: 'MentionableList' },
 
   'v1/projects/[id]/cards/index.get.ts': { id: 'listBacklogCards', tag: 'Cards', summary: 'List the backlog', description: 'The issues of every open backlog section, in order.', query: cardListQuerySchema, response: 'CardList' },
-  'v1/projects/[id]/cards/index.post.ts': { id: 'createCard', tag: 'Cards', summary: 'Create an issue', description: 'Returns 422, and creates nothing, for a status the project does not have or a label that is archived or of another project.', body: 'CreateCard', response: 'CreatedCard', status: 201, errors: [422] },
+  'v1/projects/[id]/cards/index.post.ts': { id: 'createCard', tag: 'Cards', summary: 'Create an issue', description: 'Returns 422, and creates nothing, for a status the project does not have or a label that is archived or of another project.', body: 'CreateCard', response: 'CreatedCard', status: 201, retryable: true, errors: [422] },
   'v1/projects/[id]/board/cards/index.get.ts': { id: 'listBoardCards', tag: 'Cards', summary: 'List the cards on the board', description: 'In a project with sprints, the cards of the active sprint.', query: boardCardsQuerySchema, response: 'CardList' },
   'v1/projects/[id]/cards/search.get.ts': { id: 'searchCards', tag: 'Cards', summary: 'Find cards by key or title', description: 'At most 8 cards: an exact key first, then the latest changed.', query: cardSearchQuerySchema, response: 'CardReferenceList' },
   'v1/projects/[id]/backlog/cards.patch.ts': { id: 'moveBacklogCards', tag: 'Cards', summary: 'Move several cards to another backlog section', description: 'All or none. Returns 409 when the backlog changed in the meantime.', body: 'MoveBacklogCards', response: 'MovedCards', errors: [422] },
@@ -199,11 +201,11 @@ export const operations: Record<string, Operation> = {
   'v1/cards/[key]/watch.put.ts': { id: 'watchCard', tag: 'Cards', summary: 'Watch a card', description: 'As the person or agent the credentials belong to.', response: 'CardDetail' },
   'v1/cards/[key]/watch.delete.ts': { id: 'unwatchCard', tag: 'Cards', summary: 'Stop watching a card', response: 'CardDetail' },
 
-  'v1/cards/[key]/tasks/index.post.ts': { id: 'createTask', tag: 'Tasks', summary: 'Add a task to an issue', description: 'A task is a card with its own key: read, change and delete it like any card.', body: 'CreateTask', response: 'Card', status: 201 },
+  'v1/cards/[key]/tasks/index.post.ts': { id: 'createTask', tag: 'Tasks', summary: 'Add a task to an issue', description: 'A task is a card with its own key: read, change and delete it like any card.', body: 'CreateTask', response: 'Card', status: 201, retryable: true },
   'v1/cards/[key]/tasks/position.patch.ts': { id: 'moveTask', tag: 'Tasks', summary: 'Reorder a task within its issue', description: 'The key is that of the task. `beforeTaskKey` null puts it last.', body: 'MoveTask', response: 'Card', errors: [422] },
 
   'v1/cards/[key]/comments/index.get.ts': { id: 'listComments', tag: 'Comments', summary: 'List the comments on a card', description: 'A deleted comment stays in the list with a null body.', response: 'CommentList' },
-  'v1/cards/[key]/comments/index.post.ts': { id: 'createComment', tag: 'Comments', summary: 'Comment on a card', body: 'WriteComment', response: 'Comment', status: 201 },
+  'v1/cards/[key]/comments/index.post.ts': { id: 'createComment', tag: 'Comments', summary: 'Comment on a card', body: 'WriteComment', response: 'Comment', status: 201, retryable: true },
   'v1/cards/[key]/comments/[commentId].patch.ts': { id: 'updateComment', tag: 'Comments', summary: 'Edit a comment', description: 'Members change their own comments, Owners any.', body: 'WriteComment', response: 'Comment' },
   'v1/cards/[key]/comments/[commentId].delete.ts': { id: 'deleteComment', tag: 'Comments', summary: 'Delete a comment', description: 'Members delete their own comments, Owners any.', response: 'Comment' },
   'v1/cards/[key]/comments/[commentId]/reactions/[emoji].put.ts': { id: 'addReaction', tag: 'Comments', summary: 'React to a comment', response: 'Comment', errors: [400] },
@@ -220,7 +222,7 @@ export const operations: Record<string, Operation> = {
   'v1/projects/[id]/labels/[labelId].patch.ts': { id: 'updateLabel', tag: 'Labels', summary: 'Rename, recolour, archive or restore a label', body: 'UpdateLabel', response: 'Label' },
 
   'v1/projects/[id]/epics/index.get.ts': { id: 'listEpics', tag: 'Epics', summary: 'List the epics of a project', query: epicListQuerySchema, response: 'EpicList' },
-  'v1/projects/[id]/epics/index.post.ts': { id: 'createEpic', tag: 'Epics', summary: 'Create an epic', body: 'CreateEpic', response: 'Card', status: 201 },
+  'v1/projects/[id]/epics/index.post.ts': { id: 'createEpic', tag: 'Epics', summary: 'Create an epic', body: 'CreateEpic', response: 'Card', status: 201, retryable: true },
 
   'v1/projects/[id]/sections.get.ts': { id: 'listSections', tag: 'Sections', summary: 'List the backlog sections and sprints', response: 'SectionList' },
   'v1/projects/[id]/sections.post.ts': { id: 'createSection', tag: 'Sections', summary: 'Add a section or a planned sprint', body: 'CreateSection', response: 'Section', status: 201, errors: [422] },

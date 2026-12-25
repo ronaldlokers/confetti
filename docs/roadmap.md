@@ -32,7 +32,7 @@ Track job applications using existing issues. The [scope and design decisions](c
 
 Prioritise configurable statuses, date reminders, custom field filtering and a table view. Later work includes custom card types, structured relationships, multiple saved boards, calendar and timeline views, a personal Today page and reusable project templates. Explore dashboards, automations, calculated fields and custom terminology separately.
 
-This expansion also brings cross-project transfers with historical key aliases, a broader REST API, persistent idempotency and MCP access to the same application services. Self-hosting hardening, administrator bootstrap, MFA and recovery follow when their operational cost is justified.
+This expansion also brings cross-project transfers with historical key aliases, a broader REST API and MCP access to the same application services. Self-hosting hardening, administrator bootstrap, MFA and recovery follow when their operational cost is justified.
 
 ## Phase 2 — Collaborate & Deliver
 

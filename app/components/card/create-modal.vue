@@ -106,16 +106,10 @@ async function createCard(event: FormSubmitEvent<Schema>) {
   error.value = ''
 
   try {
-    const card = await $fetch<CardResponse>(
-      `/api/v1/projects/${props.projectId}/cards`,
-      {
-        method: 'POST',
-        body: {
-          ...event.data,
-          backlogSection: 'inbox'
-        }
-      }
-    )
+    const card = await postOnce<CardResponse>(`/api/v1/projects/${props.projectId}/cards`, {
+      ...event.data,
+      backlogSection: 'inbox'
+    })
 
     toast.add({
       title: t('cards.create.success.title'),

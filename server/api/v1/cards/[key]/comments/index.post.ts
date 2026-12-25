@@ -1,10 +1,10 @@
 import { defineEventHandler, getRouterParam, readValidatedBody, setResponseStatus } from 'nuxt/server'
 
-import { useDatabase } from '#server/database'
 import { ArchivedCardError } from '#server/services/cards/archive-card'
 import { createComment } from '#server/services/cards/create-comment'
 import { CardNotFoundError } from '#server/services/cards/update-card'
 import { apiError } from '#server/utils/api-error'
+import { createOnce } from '#server/utils/create-once'
 import { requireUser } from '#server/utils/require-user'
 import { cardKeySchema } from '#shared/contracts/card'
 import { createCommentSchema } from '#shared/contracts/comment'
@@ -16,7 +16,8 @@ export default defineEventHandler(async (event) => {
 
   const { body } = await readValidatedBody(event, createCommentSchema)
   try {
-    const comment = await createComment(useDatabase(), user.id, key.data, body)
+    const comment = await createOnce(event, user.id, { prefix: key.data.slice(0, key.data.lastIndexOf('-')) }, { body }, database =>
+      createComment(database, user.id, key.data, body))
     setResponseStatus(event, 201)
     return comment
   } catch (error) {

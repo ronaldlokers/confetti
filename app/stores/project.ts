@@ -15,6 +15,7 @@ import type { ProjectMode, SectionType } from '#shared/constants/project'
 import type { ProjectStatusResponse } from '#shared/contracts/status'
 import type { CustomFieldResponse } from '#shared/contracts/custom-field'
 import type { SectionListResponse, SectionResponse, StartSprintInput } from '#shared/contracts/section'
+import { postOnce } from '../utils/post-once'
 
 export type ProjectStoreError = {
   message: string
@@ -668,10 +669,7 @@ export const useProjectStore = defineStore('project', () => {
     const { epicKey } = input
     cancelRequest()
     reset(nextProjectId)
-    const card = await apiFetch<CardResponse>(`/api/v1/projects/${nextProjectId}/cards`, {
-      method: 'POST',
-      body: input
-    })
+    const card = await postOnce<CardResponse>(`/api/v1/projects/${nextProjectId}/cards`, input, apiFetch)
     upsertCard(card)
     createdCardKey.value = card.key
     if (epicKey) {
@@ -864,12 +862,10 @@ export const useProjectStore = defineStore('project', () => {
   }
 
   async function createTask(parentKey: string, title: string, priority: CardPriority = null, dueDate: string | null = null) {
-    const task = await apiFetch<CardResponse>(`/api/v1/cards/${encodeURIComponent(parentKey)}/tasks`, {
-      method: 'POST',
-      body: { title, priority, dueDate }
-    })
+    const task = await postOnce<CardResponse>(`/api/v1/cards/${encodeURIComponent(parentKey)}/tasks`, { title, priority, dueDate }, apiFetch)
     const parent = details.value[parentKey]
-    if (parent) setParentTasks(parentKey, parent, [...parent.tasks, task])
+    // A live update may have brought it in already.
+    if (parent) setParentTasks(parentKey, parent, [...parent.tasks.filter(existing => existing.id !== task.id), task])
     activityVersion.value++
     return task
   }
