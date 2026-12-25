@@ -94,8 +94,23 @@ export function statuses(file: string, { access, body, errors = [], query, respo
 
 interface Parameter { name: string, in: string, required: boolean, description?: string, schema: JsonSchema }
 
-/** The fields of a query or body, each with its own JSON Schema. */
-export function inputFields(schema: z.ZodObject) {
+type Field = { name: string, required: boolean, description: string | undefined, schema: JsonSchema }
+
+/** The fields of a query or body, each with its own JSON Schema. A union has those of every variant. */
+export function inputFields(schema: z.ZodObject | z.ZodDiscriminatedUnion): Field[] {
+  if (schema instanceof z.ZodDiscriminatedUnion) {
+    const variants = (schema.options as z.ZodObject[]).map(inputFields)
+    return [...new Set(variants.flat().map(field => field.name))].map((name) => {
+      const found = variants.flatMap(fields => fields.filter(field => field.name === name))
+      const schemas = [...new Map(found.map(field => [JSON.stringify(field.schema), field.schema])).values()]
+      return {
+        name,
+        required: found.length === variants.length && found.every(field => field.required),
+        description: found[0]!.description,
+        schema: schemas.length === 1 ? schemas[0]! : { anyOf: schemas }
+      }
+    })
+  }
   const { properties } = jsonSchema(schema, 'input') as { properties: Record<string, JsonSchema> }
   return Object.entries(properties).map(([name, { description, ...rest }]) => ({
     // A preprocessed field counts as required in JSON Schema, so ask the contract itself.

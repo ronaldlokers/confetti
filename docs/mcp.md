@@ -1,6 +1,6 @@
 # MCP server
 
-Confetti has a [Model Context Protocol](https://modelcontextprotocol.io) server at `/mcp`, so an AI tool such as Claude Code, Codex or Cursor can read and change your projects. It runs inside Confetti and speaks Streamable HTTP; there is nothing else to install. No tool deletes or archives a card.
+Confetti has a [Model Context Protocol](https://modelcontextprotocol.io) server at `/mcp`, so an AI tool such as Claude Code, Codex or Cursor can read and change your projects. It runs inside Confetti and speaks Streamable HTTP; there is nothing else to install. No tool permanently deletes a card.
 
 ## Connect a client
 
@@ -38,6 +38,7 @@ Each tool is an operation of the REST API with the same name, filters and JSON r
 | Tool | Reads |
 | --- | --- |
 | `listProjects` | The projects the client may read |
+| `getProject`, `getProjectOverview`, `listProjectEvents` | One project, its throughput and recent work, and its history |
 | `listSections` | The backlog sections and sprints of a project |
 | `listStatuses`, `listLabels`, `listCustomFields`, `listEpics`, `listMembers` | What the cards of a project refer to, and the people and agents in it |
 | `listPastSprints` | The completed sprints with their cards |
@@ -57,12 +58,25 @@ A client only gets these tools when it may write to at least one project.
 | `moveCard`, `moveBacklogCards` | Puts one issue in a section at a given place, or moves several cards to another section |
 | `setCardEpic` | Puts an issue in an epic, or takes it out |
 | `addCardLabel`, `removeCardLabel` | The labels of a card |
-| `createComment`, `updateComment` | Adds a comment, or edits one the client wrote |
+| `createComment`, `updateComment`, `deleteComment` | Adds a comment, edits one the client wrote, or deletes one. A Member deletes their own, an Owner any |
+| `addReaction`, `removeReaction` | Emoji reactions on a comment |
 | `createCardLink`, `deleteCardLink` | Links two cards, or removes the link |
+| `moveTask` | Reorders a task within its issue |
+| `archiveCard`, `restoreCard` | Archives a card, or brings it back. No tool deletes a card |
+| `watchCard`, `unwatchCard` | Whether the client's person or agent watches a card |
+| `createSection`, `renameSection`, `moveSection`, `setSectionType`, `deleteSection` | The backlog sections and planned sprints. Deleting one moves its cards to another |
+| `startSprint`, `completeSprint` | Starts a planned sprint, or completes the active one |
+| `createStatus`, `updateStatus`, `orderStatuses`, `deleteStatus` | The statuses of the board |
+| `createCustomField`, `updateCustomField`, `orderCustomFields` | The custom fields, archiving and restoring included |
+| `createLabel`, `updateLabel` | The labels of a project, archiving and restoring included |
+| `setProjectMode`, `setBoardSection` | Kanban or sprints, and the section that feeds a kanban board |
+| `archiveProject`, `restoreProject` | Archives a project, or brings it back |
+
+A tool needs the same role as its REST call, so many of the project tools only work for an Owner.
 
 The history of a card shows each change under the name of the token's person or agent.
 
-The tools that create a card, epic, task or comment require an `idempotencyKey`: a new unique value for each item, up to 255 ASCII characters without spaces. If an answer gets lost, the client repeats the call with the same value within 24 hours, gets the first answer and creates nothing twice.
+The tools that create something (a card, epic, task, comment, section, status, label or custom field) require an `idempotencyKey`: a new unique value for each item, up to 255 ASCII characters without spaces. If an answer gets lost, the client repeats the call with the same value within 24 hours, gets the first answer and creates nothing twice.
 
 `project` takes a project prefix such as `CF`, or the project ID. `key` takes a card key such as `CF-42`.
 
