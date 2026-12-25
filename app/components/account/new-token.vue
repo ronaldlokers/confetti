@@ -10,6 +10,8 @@ const customDate = ref('')
 const today = dayKey(new Date().toISOString(), Intl.DateTimeFormat().resolvedOptions().timeZone)
 const scopes = reactive(props.projects.map(({ id, name }) => ({ projectId: id, name, read: false, write: false })))
 const selected = computed(() => scopes.filter(scope => scope.read || scope.write))
+const canCreateProjects = ref(false)
+const allowed = computed(() => canCreateProjects.value || selected.value.length > 0)
 const pending = ref(false)
 const error = ref('')
 
@@ -29,7 +31,7 @@ async function copy() {
 }
 
 async function create() {
-  if (!name.value.trim() || !selected.value.length || pending.value) return
+  if (!name.value.trim() || !allowed.value || pending.value) return
   const expires = duration.value === 'custom' ? new Date(`${customDate.value}T23:59:59.999`) : new Date()
   if (duration.value === 'year') expires.setFullYear(expires.getFullYear() + 1)
   else if (duration.value !== 'custom') expires.setDate(expires.getDate() + Number(duration.value))
@@ -42,7 +44,8 @@ async function create() {
       body: {
         name: name.value.trim(),
         expiresAt: expires.toISOString(),
-        projects: selected.value.map(({ projectId, read, write }) => ({ projectId, read, write }))
+        projects: selected.value.map(({ projectId, read, write }) => ({ projectId, read, write })),
+        canCreateProjects: canCreateProjects.value
       }
     })
     secret.value = result.secret
@@ -140,7 +143,10 @@ async function create() {
             class="w-full"
           />
         </UFormField>
-        <fieldset class="text-sm">
+        <fieldset
+          v-if="scopes.length"
+          class="text-sm"
+        >
           <legend class="font-medium">
             {{ t('account.access') }}
           </legend>
@@ -170,6 +176,7 @@ async function create() {
             </div>
           </div>
         </fieldset>
+        <AccountCreateProjects v-model="canCreateProjects" />
         <div class="flex justify-end gap-2">
           <UButton
             color="neutral"
@@ -182,7 +189,7 @@ async function create() {
           <UButton
             type="submit"
             :loading="pending"
-            :disabled="!name.trim() || !selected.length"
+            :disabled="!name.trim() || !allowed"
           >
             {{ t('account.create') }}
           </UButton>

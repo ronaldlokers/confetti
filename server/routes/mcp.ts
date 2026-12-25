@@ -41,6 +41,7 @@ const files = [
   'v1/cards/[key]/comments/[commentId].patch.ts',
   'v1/cards/[key]/links/index.post.ts',
   'v1/cards/[key]/links/[linkId].delete.ts',
+  'v1/projects/index.post.ts',
   'v1/projects/[id].get.ts',
   'v1/projects/[id]/overview.get.ts',
   'v1/projects/[id]/timeline.get.ts',
@@ -81,7 +82,7 @@ const files = [
 ]
 
 const instructions = 'Read and change projects and cards in Confetti, a project-management app. A card key is the project prefix and a number, such as CF-42. '
-  + 'Start with listProjects to see which projects you can read. The tools that change something are only there when you may write to a project. '
+  + 'Start with listProjects to see which projects you can read. The tools that change something are only there when you may write to a project or create one. '
   + 'No tool permanently deletes a card: archive it instead. '
   + 'An error is a JSON object: branch on `error.code`.'
 
@@ -196,9 +197,12 @@ function createServer(event: RequestEvent) {
     { instructions, capabilities: { tools: { listChanged: false } } }
   )
   // The scopes already follow the role: a Viewer never has one that writes.
-  const canWrite = event.context.apiToken!.projects.some(({ write }) => write)
+  const { projects, canCreateProjects } = event.context.apiToken!
+  // A client may not read the list again after it created its first project, so the other write tools are there from the start.
+  const canWrite = canCreateProjects || projects.some(({ write }) => write)
   for (const tool of tools) {
     if (!tool.readOnly && !canWrite) continue
+    if (tool.name === 'createProject' && !canCreateProjects) continue
     server.registerTool(tool.name, tool.config, async (input) => {
       let request
       try {

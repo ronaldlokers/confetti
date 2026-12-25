@@ -14,7 +14,7 @@ import { createTokenSchema } from '#shared/contracts/token'
 const tokenHash = (secret: string) => createHash('sha256').update(secret).digest('hex')
 
 export async function createToken(database: Pick<Database, 'transaction'>, ownerId: string, input: z.input<typeof createTokenSchema>) {
-  const { name, expiresAt, projects } = createTokenSchema.parse(input)
+  const { name, expiresAt, projects, canCreateProjects } = createTokenSchema.parse(input)
   return database.transaction(async (transaction) => {
     const joined = await transaction.select({ id: project.id }).from(project)
       .where(and(isProjectMember(ownerId), inArray(project.id, projects.map(scope => scope.projectId))))
@@ -23,11 +23,11 @@ export async function createToken(database: Pick<Database, 'transaction'>, owner
 
     const secret = `cft_${randomBytes(32).toString('base64url')}`
     const [token] = await transaction.insert(personalAccessToken)
-      .values({ ownerId, name, expiresAt, prefix: secret.slice(0, 12), tokenHash: tokenHash(secret) })
+      .values({ ownerId, name, expiresAt, prefix: secret.slice(0, 12), tokenHash: tokenHash(secret), canCreateProjects })
       .returning({ id: personalAccessToken.id })
     if (!token) throw new Error('Token was not returned after creation')
 
-    await transaction.insert(tokenProject).values(projects.map(scope => ({ tokenId: token.id, ...scope })))
+    if (projects.length) await transaction.insert(tokenProject).values(projects.map(scope => ({ tokenId: token.id, ...scope })))
     return { id: token.id, secret }
   })
 }
@@ -38,6 +38,7 @@ export async function lookupToken(database: Pick<Database, 'select' | 'update'>,
   const [token] = await database.select({
     id: personalAccessToken.id,
     ownerId: personalAccessToken.ownerId,
+    canCreateProjects: personalAccessToken.canCreateProjects,
     lastUsedAt: personalAccessToken.lastUsedAt
   }).from(personalAccessToken)
     .where(and(
@@ -62,7 +63,9 @@ export async function lookupToken(database: Pick<Database, 'select' | 'update'>,
   }
   return {
     id: token.id,
+    kind: 'token' as 'token' | 'app',
     ownerId: token.ownerId,
+    canCreateProjects: token.canCreateProjects,
     projects: rows.map(({ role, ...scope }) => ({ ...scope, ...tokenCapabilities(scope, role) }))
   }
 }
@@ -86,7 +89,8 @@ export async function listTokens(database: Pick<Database, 'select'>, ownerId: st
     createdAt: personalAccessToken.createdAt,
     expiresAt: personalAccessToken.expiresAt,
     lastUsedAt: personalAccessToken.lastUsedAt,
-    revokedAt: personalAccessToken.revokedAt
+    revokedAt: personalAccessToken.revokedAt,
+    canCreateProjects: personalAccessToken.canCreateProjects
   }).from(personalAccessToken).where(eq(personalAccessToken.ownerId, ownerId))
     .orderBy(desc(personalAccessToken.createdAt))
   if (!tokens.length) return []

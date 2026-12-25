@@ -1,0 +1,2 @@
+ALTER TABLE "connected_app" ADD COLUMN "can_create_projects" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "personal_access_token" ADD COLUMN "can_create_projects" boolean DEFAULT false NOT NULL;

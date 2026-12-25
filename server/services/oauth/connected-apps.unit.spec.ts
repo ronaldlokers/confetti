@@ -44,12 +44,20 @@ const granted = async () => (await lookupConnectedApp(database, personId, client
 test('connecting again replaces the choices of the same connection', async () => {
   expect(await saveConnectedApp(database, personId, clientId, [own])).toBe(true)
   const first = await lookupConnectedApp(database, personId, clientId, now())
-  expect(first).toEqual({ id: expect.any(String), ownerId: personId, projects: [{ ...own, prefix: ownPrefix }] })
+  expect(first).toEqual({ id: expect.any(String), kind: 'app', ownerId: personId, canCreateProjects: false, projects: [{ ...own, prefix: ownPrefix }] })
 
   expect(await saveConnectedApp(database, personId, clientId, [{ projectId: viewedId, read: true, write: false }])).toBe(true)
   expect(await lookupConnectedApp(database, personId, clientId, now())).toEqual({
-    id: first!.id, ownerId: personId, projects: [{ projectId: viewedId, prefix: viewedPrefix, read: true, write: false }]
+    id: first!.id, kind: 'app', ownerId: personId, canCreateProjects: false, projects: [{ projectId: viewedId, prefix: viewedPrefix, read: true, write: false }]
   })
+})
+
+test('may create projects without having one yet, until the person connects it without that', async () => {
+  const lookup = () => lookupConnectedApp(database, personId, clientId, now())
+  expect(await saveConnectedApp(database, personId, clientId, [], true)).toBe(true)
+  expect(await lookup()).toMatchObject({ canCreateProjects: true, projects: [] })
+  expect(await saveConnectedApp(database, personId, clientId, [own], false)).toBe(true)
+  expect(await lookup()).toMatchObject({ canCreateProjects: false, projects: [own] })
 })
 
 test.each([
@@ -129,7 +137,7 @@ test('lists the apps of the person with what each can do now', async () => {
   await saveConnectedApp(database, otherId, clientId, [{ projectId: foreignId, read: true, write: false }])
   const project = { ...own, prefix: ownPrefix, name: 'Own', role: 'owner', access: { read: true, write: true } }
   const viewed = { projectId: viewedId, prefix: viewedPrefix, name: 'Viewed', role: 'viewer', read: true, write: false, access: { read: true, write: false } }
-  const app = { id: expect.any(String), name: 'app.example', host: 'app.example', createdAt: expect.any(Date), lastUsedAt: null }
+  const app = { id: expect.any(String), name: 'app.example', host: 'app.example', createdAt: expect.any(Date), lastUsedAt: null, canCreateProjects: false }
   expect(await connections(personId)).toEqual([{ ...app, projects: [project, viewed] }])
 
   await database.update(oauthClient).set({ name: 'Party Planner' }).where(eq(oauthClient.clientId, clientId))

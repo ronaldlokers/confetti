@@ -188,7 +188,7 @@ test('only sessions can manage their own tokens and metadata never includes cred
   expect(list.headers()['cache-control']).toContain('no-store')
   expect(await list.json()).toEqual([{
     id, name: data.name, expiresAt: data.expiresAt, prefix: secret.slice(0, 12),
-    createdAt: expect.any(String), lastUsedAt: expect.any(String), revokedAt: null,
+    createdAt: expect.any(String), lastUsedAt: expect.any(String), revokedAt: null, canCreateProjects: false,
     projects: [{ ...data.projects[0], prefix, name: 'Field Guide', role: 'owner', access: { read: true, write: false } }]
   }])
   const other = await createTestAccount()
@@ -200,6 +200,40 @@ test('only sessions can manage their own tokens and metadata never includes cred
     expect((await api.get(base + 'projects', { headers })).status()).toBe(200)
   } finally {
     await database.delete(user).where(eq(user.email, other.email))
+  }
+})
+
+test('someone without projects issues a token that may create them', { timeout: 30000 }, async () => {
+  const { page, base } = await open('/account/tokens')
+  await database.delete(project).where(eq(project.id, rows.projectId!))
+  await reloadPage(page)
+  await page.getByRole('button', { name: 'New token' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Token name').fill('Party starter')
+  const create = dialog.getByRole('button', { name: 'Create token' })
+  const permission = dialog.getByRole('checkbox', { name: 'Create new projects' })
+  expect(await dialog.getByRole('checkbox').count()).toBe(1)
+  expect(await permission.isChecked()).toBe(false)
+  expect(await create.isDisabled()).toBe(true)
+  await permission.check()
+  await create.click()
+  const secret = await dialog.getByRole('textbox', { name: 'Token created' }).inputValue()
+  await dialog.getByRole('button', { name: 'I’ve saved it' }).click()
+  await dialog.waitFor({ state: 'detached' })
+  const table = page.getByRole('table')
+  await table.getByText('Create projects', { exact: true }).waitFor()
+  expect(await table.getByText('Write', { exact: true }).count()).toBe(0)
+
+  const response = await fetch(base + 'projects', {
+    method: 'POST',
+    headers: { 'authorization': `Bearer ${secret}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'Housewarming', prefix: uniquePrefix() })
+  })
+  expect(response.status).toBe(201)
+  await reloadPage(page)
+  await table.getByText('Housewarming').waitFor()
+  for (const text of ['Read', 'Write', 'Create projects']) {
+    expect(await table.getByText(text, { exact: true }).count(), text).toBe(1)
   }
 })
 
@@ -245,7 +279,7 @@ test('lists connected apps with what they can do now and revokes one', async () 
   const [planner, other] = [await createOAuthApp(), await createOAuthApp()]
   const access = [{ projectId, read: true, write: true }]
   await saveConnectedApp(database, personId, other.clientId, access)
-  await saveConnectedApp(database, personId, planner.clientId, access)
+  await saveConnectedApp(database, personId, planner.clientId, access, true)
   const lookup = ({ clientId }: typeof planner) => lookupConnectedApp(database, personId, clientId, Date.now() / 1000)
   await lookup(planner)
 
@@ -254,8 +288,8 @@ test('lists connected apps with what they can do now and revokes one', async () 
   const app = page.getByRole('list', { name: 'Connected apps' }).locator('> li').first()
   await app.getByText('last used just now').waitFor()
   await app.getByText('app.example', { exact: true }).waitFor()
-  const projects = app.getByRole('list', { name: 'Projects Party Planner can use' })
-  expect((await projects.innerText()).split('\n')).toEqual([prefix, 'Field Guide', 'read', 'write'])
+  const projects = app.getByRole('list', { name: 'What Party Planner can do' })
+  expect((await projects.innerText()).split('\n')).toEqual([prefix, 'Field Guide', 'read', 'write', 'create projects'])
 
   const membership = and(eq(projectMember.projectId, projectId), eq(projectMember.userId, personId))
   await database.update(projectMember).set({ role: 'viewer' }).where(membership)

@@ -92,11 +92,13 @@ test('a retry needs write access to the project still', async () => {
   await inRollbackTransaction(async (tx) => {
     const { memberId, projectId, send } = await seed(tx)
     await send('a', 'One', memberId)
+    await send('b', 'One', memberId, '/api/v1/cards/CF-1/tasks')
     const membership = and(eq(projectMember.projectId, projectId), eq(projectMember.userId, memberId))
     await tx.update(projectMember).set({ role: 'viewer' }).where(membership)
     await expect(send('a', 'One', memberId)).rejects.toBeInstanceOf(ProjectForbiddenError)
     await tx.delete(projectMember).where(membership)
-    await expect(send('a', 'One', memberId)).rejects.toMatchObject({ statusCode: 404 })
+    await expect(send('a', 'One', memberId)).rejects.toMatchObject({ statusCode: 404, message: 'Project not found' })
+    await expect(send('b', 'One', memberId, '/api/v1/cards/CF-1/tasks')).rejects.toMatchObject({ statusCode: 404, message: 'Card not found' })
   })
 })
 

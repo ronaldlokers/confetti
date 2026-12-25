@@ -60,10 +60,11 @@ async function seed() {
   await syncProjectOwners(database)
   await createDefaultSections(database, allowed.id)
   await createDefaultSections(database, other.id)
-  const issue = async (read: boolean, write: boolean) => (await createToken(database, ownerId, {
+  const issue = async (read: boolean, write: boolean, canCreateProjects = false) => (await createToken(database, ownerId, {
     name: 'Test',
     expiresAt: new Date(Date.now() + 60_000),
-    projects: [{ projectId: allowed.id, read, write }]
+    projects: read || write ? [{ projectId: allowed.id, read, write }] : [],
+    canCreateProjects
   }))!
   return { account, ownerId, allowed, other, issue }
 }
@@ -238,6 +239,8 @@ test('lists the write tools only to a token that may write', async () => {
   expect(await names((viewer as { secret: string }).secret)).toEqual(readTools)
   expect(await names((member as { secret: string }).secret)).toEqual([...readTools, ...writeTools].sort())
 
+  expect(await names((await issue(false, false, true)).secret)).toEqual([...readTools, ...writeTools, 'createProject'].sort())
+
   const tools = await list((await issue(true, true)).secret)
   const tool = (name: string) => tools.find(tool => tool.name === name)!
   expect(tools.filter(({ annotations }) => !annotations?.readOnlyHint).map(({ name }) => name).sort()).toEqual(writeTools)
@@ -353,6 +356,40 @@ test('a token reaches only the notifications of its own projects', async () => {
     expect(response.status, `${method} ${path}`).toBe(403)
   }
   expect(await read()).toEqual({ [allowed.id]: true, [other.id]: false })
+})
+
+test('a token with the permission creates a project once and works in it', async () => {
+  const { ownerId, allowed, issue } = await seed()
+  const { call, refusal } = await connect((await issue(false, false, true)).secret)
+  const owned = () => database.$count(project, eq(project.ownerId, ownerId))
+  expect((await call('listProjects')).body).toEqual([])
+
+  const attempt = { name: 'Housewarming', prefix: uniquePrefix(), idempotencyKey: 'first' }
+  const created = await call('createProject', attempt)
+  expect(created.isError, JSON.stringify(created.body)).toBe(false)
+  expect(await call('createProject', attempt)).toEqual(created)
+  expect(await owned()).toBe(3)
+  expect(await refusal('createProject', { ...attempt, name: 'Other' })).toBe('conflict')
+  expect(await refusal('createProject', { ...attempt, prefix: uniquePrefix() })).toBe('conflict')
+  expect(await refusal('createProject', { ...attempt, idempotencyKey: undefined })).toBe('validation')
+  expect(await refusal('createProject', { ...attempt, idempotencyKey: 'second' })).toBe('conflict')
+
+  expect((await call('listProjects')).body).toMatchObject([{ id: created.body.id }])
+  expect(await call('createCard', { project: attempt.prefix, title: 'Hang the garlands', idempotencyKey: 'card' })).toMatchObject({ isError: false })
+  // It says nothing about the projects that were there already.
+  expect(await refusal('getProject', { project: allowed.prefix })).toBe('not_found')
+  expect(await owned()).toBe(3)
+})
+
+test('a token without the permission and an agent create no project', async () => {
+  const { ownerId, allowed, issue } = await seed()
+  const agent = await addAgent(database, ownerId, allowed.id, { name: 'Helper', role: 'member' }) as { secret: string }
+  for (const secret of [(await issue(true, true)).secret, agent.secret]) {
+    const refused = await rest(secret, 'projects', { name: 'Housewarming', prefix: uniquePrefix() })
+    expect(refused.status).toBe(403)
+    expect(apiErrorSchema.parse(await refused.json()).error.code).toBe('forbidden')
+  }
+  expect(await database.$count(project, eq(project.ownerId, ownerId))).toBe(2)
 })
 
 test('a create tool called again with its idempotency key creates nothing', async () => {

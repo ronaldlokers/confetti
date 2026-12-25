@@ -37,8 +37,8 @@ type Build = (f: AccessFixture) => AccessRequest | Promise<AccessRequest>
 export type AccessRule
   /** Answers without signing in. */
   = | { access: 'public', request: Build }
-  /** Any signed-in person; the role of a project plays no part. `token`: an API token may call it too. */
-    | { access: 'account', token: boolean, accept?: number[], request: Build }
+  /** Any signed-in person; the role of a project plays no part. `token`: an API token may call it too, or only one with an extra permission. */
+    | { access: 'account', token: boolean | 'with permission', accept?: number[], request: Build }
   /** Internal to a page, outside /api/v1: only the browser session counts, and an API token is not even looked at. */
     | { access: 'browser', request: Build }
   /**
@@ -69,7 +69,7 @@ export const accessRules: Record<string, AccessRule> = {
   'oauth/apps/[id].delete.ts': { access: 'browser', request: () => ({ method: 'DELETE', path: 'oauth/apps/00000000-0000-4000-8000-000000000000' }) },
 
   'v1/projects/index.get.ts': { access: 'account', token: true, request: () => ({ method: 'GET', path: 'v1/projects' }) },
-  'v1/projects/index.post.ts': { access: 'account', token: false, request: () => ({ method: 'POST', path: 'v1/projects', body: { name: 'Access', prefix: 'ACCX' } }) },
+  'v1/projects/index.post.ts': { access: 'account', token: 'with permission', request: () => ({ method: 'POST', path: 'v1/projects', body: { name: 'Access', prefix: 'ACCX' } }) },
   'v1/card-references.get.ts': { access: 'account', token: true, request: async f => ({ method: 'GET', path: `v1/card-references?key=${await f.card()}` }) },
   'v1/live.get.ts': { access: 'account', token: false, request: () => ({ method: 'GET', path: 'v1/live' }) },
   'v1/notifications/index.get.ts': { access: 'account', token: true, request: () => ({ method: 'GET', path: 'v1/notifications' }) },

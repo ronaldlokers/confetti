@@ -15,6 +15,10 @@ const failed = ref(false)
 const date = (value: string) => new Date(value).toLocaleDateString(locale.value, {
   timeZone: zone.value, month: 'short', day: 'numeric', year: 'numeric'
 })
+// A row per project, and one for creating projects. Without either the token still has a row.
+function rows<T>(projects: T[], canCreateProjects: boolean) {
+  return canCreateProjects || !projects.length ? [...projects, null] : projects
+}
 
 async function revoke() {
   if (!revoking.value) return
@@ -44,7 +48,7 @@ async function revoke() {
       </p>
       <UButton
         icon="i-tabler-plus"
-        :disabled="!projects?.length"
+        :disabled="!projects"
         @click="creating = true"
       >
         {{ t('account.newToken') }}
@@ -87,13 +91,13 @@ async function revoke() {
             :key="token.id"
           >
             <tr
-              v-for="(scope, index) in token.projects.length ? token.projects : [null]"
-              :key="scope?.projectId"
+              v-for="(scope, index) in rows(token.projects, token.canCreateProjects)"
+              :key="scope?.projectId ?? 'create'"
               class="border-t border-default"
             >
               <td
                 v-if="!index"
-                :rowspan="token.projects.length || 1"
+                :rowspan="rows(token.projects, token.canCreateProjects).length"
                 class="max-w-40 font-semibold wrap-anywhere"
               >
                 {{ token.name }}
@@ -117,6 +121,10 @@ async function revoke() {
                     v-if="scope?.access.write"
                     class="rounded bg-tint px-2 py-0.5 lowercase"
                   >{{ t('account.write') }}</span>
+                  <span
+                    v-if="!scope && token.canCreateProjects"
+                    class="rounded bg-tint px-2 py-0.5 lowercase"
+                  >{{ t('account.createsProjects') }}</span>
                 </div>
                 <p
                   v-if="scope && (scope.access.read !== scope.read || scope.access.write !== scope.write)"
@@ -127,26 +135,26 @@ async function revoke() {
               </td>
               <template v-if="!index">
                 <td
-                  :rowspan="token.projects.length || 1"
+                  :rowspan="rows(token.projects, token.canCreateProjects).length"
                   class="text-muted"
                 >
                   {{ date(token.createdAt) }}
                 </td>
                 <td
-                  :rowspan="token.projects.length || 1"
+                  :rowspan="rows(token.projects, token.canCreateProjects).length"
                   class="text-muted"
                 >
                   {{ token.lastUsedAt ? date(token.lastUsedAt) : t('account.never') }}
                 </td>
                 <td
-                  :rowspan="token.projects.length || 1"
+                  :rowspan="rows(token.projects, token.canCreateProjects).length"
                   :class="Date.parse(token.expiresAt) <= Date.now() ? 'text-error' : 'text-muted'"
                 >
                   <span v-if="Date.parse(token.expiresAt) <= Date.now()">{{ t('account.expired') }}</span>
                   {{ date(token.expiresAt) }}
                 </td>
                 <td
-                  :rowspan="token.projects.length || 1"
+                  :rowspan="rows(token.projects, token.canCreateProjects).length"
                   class="text-right"
                 >
                   <UButton
@@ -173,13 +181,7 @@ async function revoke() {
         name="i-tabler-key"
         class="size-7 text-primary"
       />
-      {{ t(projects?.length ? 'account.empty' : 'account.noProjects') }}
-      <UButton
-        v-if="!projects?.length"
-        to="/projects/new"
-      >
-        {{ t('navigation.newProject') }}
-      </UButton>
+      {{ t('account.empty') }}
     </div>
     <p
       v-if="tokens?.length"

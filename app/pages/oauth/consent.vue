@@ -24,18 +24,21 @@ watch(request, (now) => {
 const chosen = computed(() => Object.entries(choices.value)
   .filter(([, { read, write }]) => read || write)
   .map(([projectId, access]) => ({ projectId, ...access })))
+// Set once, so loading the request again keeps it as well.
+const canCreateProjects = ref(request.value?.canCreateProjects ?? false)
+const allowed = computed(() => canCreateProjects.value || chosen.value.length > 0)
 
 const pending = ref<'allow' | 'deny'>()
 const error = ref('')
 
 async function answer(accept: boolean) {
-  if (pending.value || !request.value?.projects.length || (accept && !chosen.value.length)) return
+  if (pending.value || !request.value || (accept && !allowed.value)) return
   pending.value = accept ? 'allow' : 'deny'
   error.value = ''
   try {
     const { url } = await $fetch('/api/oauth/consent', {
       method: 'POST',
-      body: accept ? { query, accept, projects: chosen.value } : { query, accept }
+      body: accept ? { query, accept, projects: chosen.value, canCreateProjects: canCreateProjects.value } : { query, accept }
     })
     // Stays pending: the browser is on its way to the app.
     await navigateTo(url, { external: true })
@@ -66,15 +69,15 @@ useSeoMeta({ title: () => request.value ? t('oauth.title', { app: request.value.
 <template>
   <AuthCard class="max-w-130!">
     <div
-      v-if="!request?.projects.length"
+      v-if="!request"
       class="flex flex-col gap-4"
     >
       <div class="flex flex-col gap-1.5">
         <h1 class="text-lg/6 font-semibold text-highlighted">
-          {{ t(`oauth.${request ? 'empty' : 'invalid'}.title`) }}
+          {{ t('oauth.invalid.title') }}
         </h1>
         <p class="text-sm text-muted">
-          {{ t(`oauth.${request ? 'empty' : 'invalid'}.text`) }}
+          {{ t('oauth.invalid.text') }}
         </p>
       </div>
       <UButton
@@ -133,7 +136,10 @@ useSeoMeta({ title: () => request.value ? t('oauth.title', { app: request.value.
             {{ t('oauth.chooseHint') }}
           </p>
         </div>
-        <div class="divide-y divide-default rounded-lg border border-default">
+        <div
+          v-if="request.projects.length"
+          class="divide-y divide-default rounded-lg border border-default"
+        >
           <fieldset
             v-for="project in request.projects"
             :key="project.projectId"
@@ -170,6 +176,7 @@ useSeoMeta({ title: () => request.value ? t('oauth.title', { app: request.value.
             </div>
           </fieldset>
         </div>
+        <AccountCreateProjects v-model="canCreateProjects" />
       </div>
 
       <UAlert
@@ -196,15 +203,15 @@ useSeoMeta({ title: () => request.value ? t('oauth.title', { app: request.value.
         <UButton
           type="submit"
           class="h-11 flex-[1_1_200px] justify-center rounded-[10px] text-sm font-semibold"
-          :class="{ 'border border-dashed border-accented': !chosen.length }"
-          :color="chosen.length ? 'primary' : 'neutral'"
-          :variant="chosen.length ? 'solid' : 'ghost'"
+          :class="{ 'border border-dashed border-accented': !allowed }"
+          :color="allowed ? 'primary' : 'neutral'"
+          :variant="allowed ? 'solid' : 'ghost'"
           :loading="pending === 'allow'"
-          :disabled="!!pending || !chosen.length"
+          :disabled="!!pending || !allowed"
         >
           {{ t('oauth.allow') }}
           <UKbd
-            v-if="chosen.length"
+            v-if="allowed"
             value="enter"
             variant="onPrimary"
             aria-hidden="true"
