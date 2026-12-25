@@ -4,12 +4,32 @@ Confetti has a [Model Context Protocol](https://modelcontextprotocol.io) server 
 
 ## Connect a client
 
+There are two ways. Sign in from the app if it supports that, as Claude, ChatGPT and Claude Code do. Use a token for a client that does not, for a script, or for an agent with its own name.
+
+### Sign in
+
+1. Add a connector or MCP server in your app with the address of your instance, such as `https://confetti.example.com/mcp`. Leave a client ID and secret empty. In Claude Code:
+
+   ```bash
+   claude mcp add --transport http confetti https://confetti.example.com/mcp
+   ```
+
+   Then run `/mcp` and choose to sign in.
+2. Sign in to Confetti. Every sign-in method of your instance works.
+3. Check the app's address and where it sends you, choose **Read** and **Write** per project and press **Allow access**. Nothing is ticked the first time.
+
+The app acts as you, so its changes show your name. It stays connected until it has not been used for 30 days. To change what it may access, connect it again: your current choices are ticked, and allowing replaces them.
+
+This needs `https://` in `CONFETTI_URL` (or `http://localhost`), and Confetti must be able to reach the internet to read the app's details. Claude and ChatGPT on the web connect from their own servers, so your instance must be reachable from the internet for them. See [Sign in to MCP with OAuth](mcp-oauth.md) for the details and the security review.
+
+### Use a token
+
 1. Create a token under **Account → API tokens**, with **read** permission for the projects the client may see and **write** permission for those it may change. Or add an agent under **Project settings** and use its token, so the client has its own name and role in that project.
 2. Add the server to your client with the address of your own instance and the token.
 
 A client sends the token as `Authorization: Bearer <token>`. A browser session does not work here, and neither does a token in the URL. Keep the token out of files you commit.
 
-### Claude Code
+#### Claude Code
 
 ```bash
 claude mcp add --transport http confetti \
@@ -17,7 +37,7 @@ claude mcp add --transport http confetti \
   --header "Authorization: Bearer <token>"
 ```
 
-### Codex
+#### Codex
 
 Set `CONFETTI_TOKEN` in your environment and add this to `~/.codex/config.toml`:
 
@@ -27,7 +47,7 @@ url = "https://confetti.example.com/mcp"
 bearer_token_env_var = "CONFETTI_TOKEN"
 ```
 
-### Cursor
+#### Cursor
 
 Add this to `.cursor/mcp.json`:
 
@@ -50,7 +70,7 @@ Each tool is an operation of the REST API with the same name, filters and JSON r
 
 | Tool | Reads |
 | --- | --- |
-| `listProjects` | The projects the token may read |
+| `listProjects` | The projects the client may read |
 | `listSections` | The backlog sections and sprints of a project |
 | `listStatuses`, `listLabels`, `listCustomFields`, `listEpics`, `listMembers` | What the cards of a project refer to, and the people and agents in it |
 | `listPastSprints` | The completed sprints with their cards |
@@ -61,7 +81,7 @@ Each tool is an operation of the REST API with the same name, filters and JSON r
 
 ### Write
 
-A client only gets these tools when its token may write to at least one project.
+A client only gets these tools when it may write to at least one project.
 
 | Tool | Changes |
 | --- | --- |
@@ -81,6 +101,8 @@ The tools that create a card, epic, task or comment require an `idempotencyKey`:
 
 ## Permissions and errors
 
+For an app you signed in to, read "token" below as what you allowed on the consent page.
+
 A tool can never do more than the token can over REST: it reads only the projects with read permission, changes only those with write permission, and never does more than the role of its person or agent. A changed role or a revoked token applies to the next call.
 
-A refused call returns the [standard error object](api-errors.md) as a tool error, for example `forbidden` for a project outside the token's scope. A prefix that belongs to none of the token's projects returns `not_found`. A missing or invalid token gets HTTP 401 before any tool runs.
+A refused call returns the [standard error object](api-errors.md) as a tool error, for example `forbidden` for a project outside the token's scope. A prefix that belongs to none of the token's projects returns `not_found`. A missing or invalid token gets HTTP 401 before any tool runs, with a header that tells an app where to sign in.
