@@ -44,14 +44,15 @@ Members shipped in v1.5.0. The rules below describe what was built.
 - AI agents are members of one project, with the Member or Viewer role and their own API token. They cannot sign in to the web UI, and the history marks their work as done by an agent.
 - Membership lives in Confetti's own table, with fixed roles in code and one shared permission check. Better Auth organizations were rejected because they are built around email invitations and would still need separate work for agents and reusable links. Permissions that each project can configure were rejected as needless complexity for now.
 
-### Current scope (v1.6.0)
+### Current scope (v1.7.0)
 
 - V1 delivers the core workflow defined in [the roadmap](roadmap.md).
 - Each project has one implicit board showing active cards by status. A project has its own ordered statuses (new projects start with `To Do`, `In Progress` and `Done`), each in one category: to do, in progress or done. Overviews, sprint progress and completion dates work from the category. A project always keeps at least one status in the to do and one in the done category.
 - The backlog starts with the `Inbox`, `Refined` and `Ready` sections. Owners can add, rename, reorder and delete sections, and run the project in kanban mode or in sprints.
 - Boards are not stored or configurable yet. A board entity becomes relevant when multiple saved views are introduced.
 - English is the only locale, while Nuxt i18n remains in place.
-- A small authenticated, versioned REST API uses the same application services as the web UI.
+- A small authenticated, versioned REST API uses the same application services as the web UI. An OpenAPI document describes every endpoint, and create requests are safe to retry.
+- An MCP server at `/mcp` gives AI tools read and write tools on top of that API. Apps sign in with OAuth, with access chosen per project, or use an API token.
 - Typed domain events are stored transactionally and appear alongside editable comments and emoji reactions in the card timeline. Descriptions and comments support inline card references and mentions.
 - Projects are shared with people and AI agents through members, invite links and the fixed roles above; every API token is capped by the role of the person or agent it belongs to. Apps that signed a person in are capped the same way, and are listed under their account, where they can be revoked.
 - Cards have several assignees and watchers. Mentions, assignments and changes on watched cards create in-app notifications, and open pages follow changes live.
