@@ -66,7 +66,7 @@ describe('buildActivity', () => {
     expect(entries.slice(1)).toMatchObject([
       { key: 'estimateSet', params: { points: 3 } },
       { key: 'estimateChanged', params: { from: 3, points: 5 } },
-      { key: 'estimateCleared', params: { from: 5 } }
+      { key: 'estimateCleared', params: { points: 5 } }
     ])
   })
 

@@ -111,7 +111,7 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
     if (changes.estimate !== undefined) {
       const from = previous?.estimate ?? undefined
       const points = changes.estimate ?? undefined
-      drafts.push({ key: points ? (from ? 'estimateChanged' : 'estimateSet') : 'estimateCleared', icon: 'i-tabler-pencil', params: { subject, from, points } })
+      drafts.push({ key: points ? (from ? 'estimateChanged' : 'estimateSet') : 'estimateCleared', icon: 'i-tabler-pencil', params: { subject, from, points: points ?? from } })
     }
     if (changes.dueDate !== undefined) {
       drafts.push({ key: 'dueChanged', icon: 'i-tabler-calendar', params: { subject, fromDate: previous?.dueDate ?? 'none', toDate: changes.dueDate ?? 'none' } })

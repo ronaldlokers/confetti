@@ -7,6 +7,6 @@ withDefaults(defineProps<{ total?: { points: number, unestimated: number } }>(),
 <template>
   <span
     class="text-xs font-normal whitespace-nowrap text-muted tabular-nums"
-    :aria-label="$t('cards.estimate.summary', total)"
-  >{{ $t('cards.estimate.total', total) }}</span>
+    :aria-label="$t('cards.estimate.summary', total, total.points)"
+  >{{ $t('cards.estimate.total', total, total.points) }}</span>
 </template>

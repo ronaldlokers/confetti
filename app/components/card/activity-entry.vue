@@ -111,7 +111,7 @@ const badgeTone = {
       <b class="font-semibold text-highlighted">{{ actor }}</b>{{ ' ' }}<AgentBadge v-if="agent" />{{ ' ' }}
       <i18n-t
         :keypath="keypath"
-        :plural="count ?? 1"
+        :plural="Number(params.points ?? count ?? 1)"
         scope="global"
         tag="span"
       >
