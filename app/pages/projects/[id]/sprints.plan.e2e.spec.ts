@@ -330,6 +330,28 @@ describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, 
     await expect.poll(() => page.locator('[data-card-row]:visible').count()).toBe(2)
   })
 
+  test('the sprint header wraps instead of squeezing when a card is docked or the page is narrow', async () => {
+    const { page, projectId } = await seed('sprints')
+    await database.update(section).set({ name: 'Sprint 12 of the party', type: 'sprint', sprintState: 'active', startDate: '2026-12-12', endDate: '2026-12-26' })
+      .where(and(eq(section.projectId, projectId), eq(section.key, 'ready')))
+    for (const [width, query] of [[1440, `?card=${prefix}-1`], [900, '']] as const) {
+      await page.setViewportSize({ width, height: 900 })
+      await open(page, `/projects/${projectId}/backlog${query}`)
+      if (query) await page.locator('[data-card-panel-docked]').waitFor()
+      const header = page.locator('[data-backlog-section="ready"] [data-section-header]')
+      await expect.poll(() => header.locator('[data-complete-sprint]').isEnabled()).toBe(true)
+      // One line of text is 20px high.
+      expect((await header.locator('[role="heading"]').boundingBox())!.height).toBeLessThan(24)
+      const menu = (await header.locator('[data-section-actions]').boundingBox())!
+      const complete = (await header.locator('[data-complete-sprint]').boundingBox())!
+      const apart = menu.x >= complete.x + complete.width || complete.x >= menu.x + menu.width
+        || menu.y >= complete.y + complete.height || complete.y >= menu.y + menu.height
+      expect(apart, `menu overlaps Complete sprint at ${width}px`).toBe(true)
+      const board = header.getByRole('link', { name: 'Open board' })
+      expect(await board.evaluate(element => getComputedStyle(element).whiteSpace)).toBe('nowrap')
+    }
+  })
+
   test('the board suggests the next sprint and completion leaves the board empty', async () => {
     const { page, projectId } = await seed('sprints')
     await database.update(section).set({ type: 'sprint', sprintState: 'active' })

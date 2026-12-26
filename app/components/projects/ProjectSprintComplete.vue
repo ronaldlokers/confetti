@@ -34,8 +34,8 @@ async function submit() {
 
 <template>
   <UButton
-    class="h-11 shrink-0 justify-center rounded-[9px] px-3 text-[13px] md:h-[34px]"
-    :class="{ 'max-md:flex-1': grow }"
+    class="h-11 shrink-0 justify-center whitespace-nowrap rounded-[9px] px-3 text-[13px] md:h-[34px]"
+    :class="{ '@max-4xl:flex-1': grow }"
     color="neutral"
     variant="outline"
     :disabled="!store.boardLoaded"
