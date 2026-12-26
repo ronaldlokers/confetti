@@ -1,3 +1,4 @@
+import { github } from '#server/connectors/github'
 import type { ConnectorRequest, ConnectorSummary, ConnectorValues } from '#shared/contracts/connectors'
 
 /** What a connector implements. It gets and returns plain JSON; Confetti checks every answer. See docs/connectors.md. */
@@ -13,4 +14,4 @@ export interface Connector extends ConnectorSummary {
 }
 
 /** The registered connectors. This file is the only one outside a connector's own folder that may name one. */
-export const connectors: Connector[] = []
+export const connectors: Connector[] = [github]

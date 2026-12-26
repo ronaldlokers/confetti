@@ -15,6 +15,7 @@ function register(overrides: Partial<Connector>) {
 }
 
 beforeEach(() => {
+  connectors.length = 0
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 afterEach(() => {

@@ -1,0 +1,202 @@
+import { createHmac, generateKeyPairSync, verify } from 'node:crypto'
+
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+
+import { isPublicAddress } from '#server/connectors/github/public-address'
+import { connectorPage, runConnectorAction, runConnectorCallback, runConnectorWebhook, type ConnectorContext } from '#server/services/connectors/connectors'
+import { readSecrets } from '#server/services/connectors/secrets'
+import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
+
+// Runs through the services, so Confetti's checks of every answer and the stored secrets take part. GitHub is a fake fetch.
+
+const context: ConnectorContext = { scope: 'admin', locale: 'en', publicUrl: 'https://confetti.example.com', canEdit: true, project: null, user: { name: 'Ada' } }
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+const pem = privateKey.export({ type: 'pkcs1', format: 'pem' }).toString()
+const created = {
+  id: 7, slug: 'confetti-example', owner: { login: 'example-org', type: 'Organization' }, pem,
+  webhook_secret: 'hook-secret', client_id: 'Iv1.abc', client_secret: 'client-secret'
+}
+
+type Answer = { status?: number, body?: unknown } | Error
+let answers: Record<string, Answer>
+const github = vi.fn<typeof fetch>(async (input, init) => {
+  const { pathname } = new URL(String(input))
+  const answer = answers[`${init?.method} ${pathname}`]
+  if (!answer) throw new Error(`Unexpected request ${init?.method} ${input}`)
+  if (answer instanceof Error) throw answer
+  return Response.json(answer.body ?? {}, { status: answer.status ?? 200 })
+})
+
+beforeEach(() => {
+  answers = {
+    'POST /app-manifests/the-code/conversions': { status: 201, body: created },
+    'GET /app/installations': { body: [{ id: 1, account: { login: 'example-org' } }, { id: 2, account: { login: 'sanne' } }] },
+    'POST /app/installations/1/access_tokens': { status: 201, body: { token: 'token-1' } },
+    'POST /app/installations/2/access_tokens': { status: 403 },
+    'GET /installation/repositories': { body: { total_count: 4 } }
+  }
+  github.mockClear()
+  vi.stubGlobal('fetch', github)
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
+})
+
+const act = (database: DatabaseTransaction, action: string, values = {}, changes: Partial<ConnectorContext> = {}) =>
+  runConnectorAction(database, 'github', { ...context, ...changes }, { action, params: {}, values, state: 'signed.state' })
+const setUp = (database: DatabaseTransaction) => runConnectorCallback(database, 'github', context, { code: 'the-code' })
+const draw = async (database: DatabaseTransaction, changes: Partial<ConnectorContext> = {}) =>
+  JSON.stringify(await connectorPage(database, 'github', { ...context, ...changes }))
+const sign = (body: string, secret = 'hook-secret') => `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`
+
+describe('setting up the app', () => {
+  test('sends the administrator to GitHub with a manifest that only reads', () => inRollbackTransaction(async (database) => {
+    const { redirect } = await act(database, 'setup')
+    expect(redirect!.url).toBe('https://github.com/settings/apps/new?state=signed.state')
+    expect(JSON.parse(redirect!.fields!.manifest!)).toEqual({
+      name: 'Confetti confetti.example.com',
+      url: 'https://confetti.example.com',
+      hook_attributes: { url: 'https://confetti.example.com/api/connectors/github/webhook', active: true },
+      redirect_url: 'https://confetti.example.com/api/connectors/github/callback',
+      callback_urls: ['https://confetti.example.com/api/connectors/github/callback'],
+      public: true,
+      default_permissions: { pull_requests: 'read', checks: 'read', statuses: 'read', metadata: 'read' },
+      default_events: ['pull_request', 'pull_request_review', 'check_run', 'status']
+    })
+  }))
+
+  test('keeps the name within the limit of GitHub', () => inRollbackTransaction(async (database) => {
+    const { redirect } = await act(database, 'setup', {}, { publicUrl: `https://${'a'.repeat(40)}.example.com` })
+    expect(JSON.parse(redirect!.fields!.manifest!).name).toHaveLength(34)
+  }))
+
+  test('can make an organization the owner, and refuses what is not a name', () => inRollbackTransaction(async (database) => {
+    expect((await act(database, 'setup', { organization: ' example-org ' })).redirect!.url)
+      .toBe('https://github.com/organizations/example-org/settings/apps/new?state=signed.state')
+    expect(await act(database, 'setup', { organization: '../evil?x=' })).toEqual({ error: expect.stringContaining('example-org') })
+  }))
+
+  test('says why it is unavailable when GitHub cannot reach Confetti', () => inRollbackTransaction(async (database) => {
+    const local = { publicUrl: 'http://localhost:3000' }
+    expect(await draw(database, local)).toMatch(/can’t reach this installation at http:\/\/localhost:3000.*"disabled":true/)
+    expect(await act(database, 'setup', {}, local)).toEqual({ error: expect.any(String) })
+    expect(await draw(database)).toMatch(/Not set up.*"disabled":false/)
+  }))
+
+  test('stores the app that GitHub created, encrypted', () => inRollbackTransaction(async (database) => {
+    expect(await setUp(database)).toEqual({})
+    const { app } = await readSecrets(database, 'github')
+    expect(JSON.parse(app!)).toEqual({
+      id: 7, slug: 'confetti-example', owner: 'example-org', ownedByOrganization: true, privateKey: pem,
+      webhookSecret: 'hook-secret', clientId: 'Iv1.abc', clientSecret: 'client-secret', setUpAt: expect.any(String), setUpBy: 'Ada'
+    })
+  }))
+
+  test('stores nothing when GitHub refuses the code or sends none', () => inRollbackTransaction(async (database) => {
+    answers['POST /app-manifests/the-code/conversions'] = { status: 404 }
+    await expect(setUp(database)).rejects.toMatchObject({ reason: 'failed' })
+    expect(await runConnectorCallback(database, 'github', context, {})).toEqual({ error: expect.any(String) })
+    expect(await readSecrets(database, 'github')).toEqual({})
+  }))
+
+  test('keeps the app that is there', () => inRollbackTransaction(async (database) => {
+    await setUp(database)
+    const before = await readSecrets(database, 'github')
+    answers['POST /app-manifests/the-code/conversions'] = { status: 201, body: { ...created, slug: 'second' } }
+    expect(await setUp(database)).toEqual({})
+    expect(await act(database, 'setup')).toEqual({ error: expect.stringContaining('already') })
+    expect(await readSecrets(database, 'github')).toEqual(before)
+  }))
+})
+
+describe('the app page', () => {
+  test('shows the app and where it is installed, without its keys', () => inRollbackTransaction(async (database) => {
+    await setUp(database)
+    const page = await draw(database)
+    for (const text of ['confetti-example', 'by Ada', '"example-org · 4 repositories"', '"sanne"', 'No events received yet',
+      'https://github.com/organizations/example-org/settings/apps/confetti-example"', 'https://github.com/apps/confetti-example/installations/new']) {
+      expect(page).toContain(text)
+    }
+    for (const secret of ['PRIVATE KEY', 'hook-secret', 'client-secret', 'token-1']) expect(page).not.toContain(secret)
+  }))
+
+  test('signs in to GitHub as the app', () => inRollbackTransaction(async (database) => {
+    await setUp(database)
+    await draw(database)
+    const [, init] = github.mock.calls.find(([url]) => String(url).includes('/app/installations?'))!
+    const [head, payload, signature] = new Headers(init!.headers).get('authorization')!.replace('Bearer ', '').split('.')
+    expect(verify('RSA-SHA256', Buffer.from(`${head}.${payload}`), publicKey, Buffer.from(signature!, 'base64url'))).toBe(true)
+    const { iss, iat, exp } = JSON.parse(Buffer.from(payload!, 'base64url').toString())
+    expect(iss).toBe('Iv1.abc')
+    // GitHub refuses more than ten minutes.
+    expect(exp - iat).toBeLessThanOrEqual(600)
+  }))
+
+  test.each<[string, Answer, string]>([
+    ['was deleted on GitHub', { status: 404 }, 'no longer accepts this app'],
+    ['cannot be checked because GitHub fails', { status: 503 }, 'did not answer'],
+    ['cannot be checked because GitHub is unreachable', new TypeError('fetch failed'), 'did not answer']
+  ])('still shows and removes an app that %s', (_, answer, notice) => inRollbackTransaction(async (database) => {
+    await setUp(database)
+    answers['GET /app/installations'] = answer
+    const page = await draw(database)
+    expect(page).toContain(notice)
+    expect(page).toContain('"action":"remove"')
+  }))
+
+  test('starts over after the app is removed', () => inRollbackTransaction(async (database) => {
+    await setUp(database)
+    await runConnectorWebhook(database, 'github', { 'x-hub-signature-256': sign('{}') }, '{}')
+    expect(await act(database, 'remove')).toEqual({})
+    expect(await readSecrets(database, 'github')).toEqual({})
+    expect(await draw(database)).toContain('Not set up')
+  }))
+
+  test('asks to set up again after CONFETTI_AUTH_SECRET changed', () => inRollbackTransaction(async (database) => {
+    await setUp(database)
+    vi.stubEnv('CONFETTI_AUTH_SECRET', 'another-secret-of-at-least-32-characters')
+    expect(await draw(database)).toContain('Not set up')
+    await setUp(database)
+    expect(await draw(database)).toContain('confetti-example')
+  }))
+})
+
+describe('webhooks', () => {
+  test('records an event with a valid signature', () => inRollbackTransaction(async (database) => {
+    await setUp(database)
+    expect(await runConnectorWebhook(database, 'github', { 'x-hub-signature-256': sign('{"a":  1}') }, '{"a":  1}')).toEqual({ status: 202 })
+    expect(await draw(database)).toContain('Last event received now')
+  }))
+
+  test('refuses any other signature and records nothing', () => inRollbackTransaction(async (database) => {
+    expect(await runConnectorWebhook(database, 'github', { 'x-hub-signature-256': sign('{}') }, '{}')).toEqual({ status: 401 })
+    await setUp(database)
+    for (const signature of [undefined, '', 'sha256=', sign('{}', 'other'), sign('{ }')]) {
+      const headers: Record<string, string> = signature === undefined ? {} : { 'x-hub-signature-256': signature }
+      expect(await runConnectorWebhook(database, 'github', headers, '{}')).toEqual({ status: 401 })
+    }
+    expect(await readSecrets(database, 'github')).not.toHaveProperty('lastEventAt')
+  }))
+})
+
+test.each([
+  ['https://confetti.example.com', true],
+  ['https://8.8.8.8', true],
+  ['https://[2606:4700::1111]', true],
+  ['http://confetti.example.com', false],
+  ['https://localhost:3000', false],
+  ['https://confetti', false],
+  ['https://confetti.lan', false],
+  ['https://confetti.home.arpa', false],
+  ['https://192.168.1.4', false],
+  ['https://172.20.0.2', false],
+  ['https://127.0.0.1', false],
+  ['https://[::1]', false],
+  ['https://[fd00::1]', false]
+])('GitHub can reach %s: %s', (url, expected) => {
+  expect(isPublicAddress(url)).toBe(expected)
+})
