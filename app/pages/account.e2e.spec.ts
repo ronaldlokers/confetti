@@ -71,9 +71,11 @@ test('updates the display name in the menus and activity and navigates account l
   // As tall as the fields in project settings.
   expect((await field.boundingBox())?.height).toBe(38)
   expect((await email.boundingBox())?.height).toBe(38)
+  expect(await field.getAttribute('aria-invalid')).not.toBe('true')
   await field.fill('   ')
   await field.press('Enter')
   await page.getByText('Enter a name between 1 and 100 characters.').waitFor()
+  expect(await field.getAttribute('aria-invalid')).toBe('true')
   await field.fill('  New Name  ')
   await page.getByRole('button', { name: 'Save changes' }).click()
   const menu = page.getByRole('button', { name: 'New Name' })

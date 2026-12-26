@@ -44,7 +44,7 @@ async function save() {
       <UFormField
         :label="t('account.name')"
         :description="t('account.nameHint')"
-        :error="error"
+        :error="error || undefined"
       >
         <UInput
           v-model="name"
