@@ -46,7 +46,7 @@ const TOKEN_PAIRS: [string, string, number][] = [
 ]
 
 // Contrast ratios below the minimum, as "foreground on background: ratio" lines, resolved by the browser (color-mix included).
-async function lowContrastPairs(page: E2ePage) {
+async function lowContrastPairs(page: E2ePage, checked = TOKEN_PAIRS) {
   return page.evaluate((pairs) => {
     const probe = document.body.appendChild(document.createElement('span'))
     const rgb = (variable: string) => {
@@ -67,7 +67,7 @@ async function lowContrastPairs(page: E2ePage) {
     })
     probe.remove()
     return low
-  }, TOKEN_PAIRS)
+  }, checked)
 }
 
 // Swatches as the page renders them, against the colour actually behind each one (translucent layers composited):
@@ -136,6 +136,10 @@ describe('accessibility', async () => {
     const page = await openPage('/login', { colorScheme })
     expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(colorScheme === 'dark')
     expect(await lowContrastPairs(page)).toEqual([])
+    // The track of a switch that is off, light theme only.
+    if (colorScheme === 'light') {
+      expect(await lowContrastPairs(page, SURFACES.slice(0, 4).map(surface => ['--cf-switch-off', surface, 3]))).toEqual([])
+    }
   })
 
   test.each(colorSchemes)('every signed-in V1 page has no axe violations in %s mode', { timeout: 120_000 }, async (colorScheme) => {
