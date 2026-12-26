@@ -63,7 +63,7 @@ Members shipped in v1.5.0. The rules below describe what was built.
 - Groups and scoped permissions.
 - Multiple boards, saved board filters, board templates and configurable statuses.
 - Cross-project transfers, historical key aliases, structured card relationships.
-- Administrator bootstrap, administrative MFA and recovery codes.
+- Administrative MFA and recovery codes.
 - Releases, analytics, public extensions and embedded AI.
 - File attachments, custom card types, custom estimation schemes and arbitrary board query languages.
 
@@ -105,7 +105,7 @@ The board is an implicit view of the cards in the section that feeds it, grouped
 
 One explicit project-wide card rank defines ordering. Its implementation only changes if concurrent real-world usage shows it is insufficient.
 
-Administrator bootstrap, TOTP MFA, recovery codes and a restricted security audit log are not V1 prerequisites.
+TOTP MFA, recovery codes and a restricted security audit log are not V1 prerequisites.
 
 Domain authorization lives in shared application services so the web UI, REST API and MCP server enforce identical rules. Personal access tokens are hashed, expiring, revocable and scoped by project and capability, with creating projects as a separate permission, and never allow more than the current role of the person or agent they belong to.
 
