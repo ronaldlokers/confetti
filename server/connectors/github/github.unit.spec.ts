@@ -1,11 +1,17 @@
-import { createHmac, generateKeyPairSync, verify } from 'node:crypto'
+import { createHmac, generateKeyPairSync, randomUUID, verify } from 'node:crypto'
 
+import { isNull } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { isPublicAddress } from '#server/connectors/github/public-address'
+import { readEvent } from '#server/connectors/github/webhook'
+import { user } from '#server/database/schema/auth'
+import { connectedRepository } from '#server/database/schema/connected-repository'
+import { project } from '#server/database/schema/project'
 import { connectorPage, runConnectorAction, runConnectorCallback, runConnectorWebhook, type ConnectorContext } from '#server/services/connectors/connectors'
 import { readSecrets } from '#server/services/connectors/secrets'
 import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
+import { uniquePrefix } from '~~/test/helpers/prefix'
 
 // Runs through the services, so Confetti's checks of every answer and the stored secrets take part. GitHub is a fake fetch.
 
@@ -180,6 +186,60 @@ describe('webhooks', () => {
       expect(await runConnectorWebhook(database, 'github', headers, '{}')).toEqual({ status: 401 })
     }
     expect(await readSecrets(database, 'github')).not.toHaveProperty('lastEventAt')
+  }))
+})
+
+describe('what an event means', () => {
+  const pull = {
+    id: 99, number: 7, html_url: 'https://github.com/example-org/confetti/pull/7', title: 'CF-1', body: null as string | null,
+    state: 'open', draft: false, merged_at: null as string | null, updated_at: '2026-01-01T10:00:00Z', head: { ref: 'feat/x', repo: { id: 5 } as { id: number } | null }
+  }
+  const read = (event: string, payload: object) => readEvent(event, JSON.stringify(payload))
+  const readPull = (changes: Partial<typeof pull>) => read('pull_request', { action: 'edited', repository: { id: 5, name: 'confetti' }, pull_request: { ...pull, ...changes } }).pullRequest
+
+  test('reads a pull request', () => {
+    expect(readPull({ body: 'Closes CF-2' })).toEqual({
+      repositoryId: '5', id: '99', number: 7, url: pull.html_url, title: 'CF-1', description: 'Closes CF-2', branch: 'feat/x', state: 'open', fork: false, updatedAt: pull.updated_at
+    })
+    expect(readPull({})!.description).toBe('')
+  })
+
+  test.each([
+    [{ draft: true }, 'draft'],
+    [{ state: 'closed', draft: true }, 'closed'],
+    [{ state: 'closed', merged_at: '2026-01-01T10:00:00Z' }, 'merged']
+  ])('%j is %s', (changes, state) => {
+    expect(readPull(changes)!.state).toBe(state)
+  })
+
+  test.each([[{ id: 6 }], [null]])('a branch in repository %j is a fork', (repo) => {
+    expect(readPull({ head: { ref: 'main', repo } })!.fork).toBe(true)
+  })
+
+  test('disconnects only repositories that were removed', () => {
+    const repositories = [{ id: 5 }, { id: 6 }]
+    expect(read('installation', { action: 'deleted', repositories })).toEqual({ disconnect: ['5', '6'] })
+    for (const action of ['created', 'suspend', 'new_permissions_accepted']) expect(read('installation', { action, repositories })).toEqual({})
+    expect(read('installation_repositories', { action: 'removed', repositories_removed: [{ id: 5 }], repositories_added: [] })).toEqual({ disconnect: ['5'] })
+    expect(read('check_run', {})).toEqual({})
+  })
+
+  test('reaches Confetti through a signed message, once per delivery', () => inRollbackTransaction(async (database) => {
+    await setUp(database)
+    const deliver = (repository: number) => {
+      const body = JSON.stringify({ action: 'deleted', repositories: [{ id: repository }] })
+      return runConnectorWebhook(database, 'github', { 'x-hub-signature-256': sign(body), 'x-github-event': 'installation', 'x-github-delivery': 'd-1' }, body)
+    }
+    const id = randomUUID()
+    await database.insert(user).values({ id, name: 'Ada', email: `${id}@example.com` })
+    const [created] = await database.insert(project).values({ ownerId: id, name: 'One', prefix: uniquePrefix() }).returning()
+    await database.insert(connectedRepository).values(['5', '6'].map(externalId => ({ connectorId: 'github', projectId: created!.id, externalId, name: externalId, url: 'https://github.com/x' })))
+    const connected = async () => (await database.select().from(connectedRepository).where(isNull(connectedRepository.disconnectedAt))).map(({ externalId }) => externalId)
+
+    expect(await deliver(5)).toEqual({ status: 202 })
+    expect(await connected()).toEqual(['6'])
+    expect(await deliver(6)).toEqual({ status: 202 })
+    expect(await connected()).toEqual(['6'])
   }))
 })
 

@@ -7,6 +7,7 @@ import { countRepositories, createApp, GITHUB_WITHIN, GitHubError, installUrl, l
 import { projectAction, projectCallback, projectPage } from './project'
 import { isPublicAddress } from './public-address'
 import { expiredLists } from './repository-list'
+import { readEvent } from './webhook'
 
 // ponytail: English only, like the rest of Confetti; pick texts by request.locale once there are more languages.
 
@@ -170,6 +171,11 @@ export const github: Connector = {
   async webhook({ headers, body, secrets }) {
     const app = readApp(secrets)
     if (!app || !isSigned(body, headers['x-hub-signature-256'], app.webhookSecret)) return { status: 401 }
-    return { status: 202, secrets: { ...expiredLists(secrets), lastEventAt: new Date().toISOString() } }
+    return {
+      status: 202,
+      secrets: { ...expiredLists(secrets), lastEventAt: new Date().toISOString() },
+      delivery: headers['x-github-delivery'],
+      ...readEvent(headers['x-github-event'], body)
+    }
   }
 }
