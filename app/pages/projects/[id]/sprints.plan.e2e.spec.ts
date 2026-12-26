@@ -350,6 +350,12 @@ describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, 
       const board = header.getByRole('link', { name: 'Open board' })
       expect(await board.evaluate(element => getComputedStyle(element).whiteSpace)).toBe('nowrap')
     }
+    // Sprint mode rows on a phone keep the padding inside the status pill.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await open(page, `/projects/${projectId}/backlog`)
+    const pill = page.locator('[data-status-pill]').first()
+    await pill.waitFor()
+    expect(await pill.evaluate(element => getComputedStyle(element).paddingInlineStart)).toBe('8px')
   })
 
   test('the board suggests the next sprint and completion leaves the board empty', async () => {

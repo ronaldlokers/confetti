@@ -477,6 +477,12 @@ describe('backlog sections and layout', async () => {
     expect(title.x + title.width).toBeLessThanOrEqual(390)
     expect(await row.locator('[data-status-label]').textContent()).toBe('In progress')
     expect((await boxOf('[data-status-label]')).width).toBeGreaterThan(20)
+    // The label keeps the same room on both sides inside its pill, and is cut off when too long.
+    const label = await boxOf('[data-status-label]')
+    const icon = await boxOf('[data-status-pill] > :first-child')
+    expect(icon.x - pill.x).toBeGreaterThanOrEqual(8)
+    expect(pill.x + pill.width - label.x - label.width).toBeCloseTo(icon.x - pill.x, 0)
+    expect(await row.locator('[data-status-label]').evaluate(el => getComputedStyle(el).textOverflow)).toBe('ellipsis')
     // Sections stay: a header with a count per section.
     for (const section of ['ready', 'refined', 'inbox']) {
       expect(await page.locator(`[data-backlog-section="${section}"] button[aria-expanded]`).first().isVisible()).toBe(true)

@@ -898,7 +898,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                           type="button"
                           :aria-label="$t('cards.backlog.changeStatus', { key: row.original.key, status: $t(`cards.detail.status.${row.original.status}`) })"
                           class="box-content inline-flex h-[22px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary"
-                          :class="[STATUS_PILL[row.original.status], { 'opacity-60': updatingCardKey === row.original.key, 'max-md:px-0': sprintMode }]"
+                          :class="[STATUS_PILL[row.original.status], { 'opacity-60': updatingCardKey === row.original.key }]"
                           :data-status-pill="row.original.status"
                         >
                           <CardStatusIcon
@@ -906,7 +906,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                             class="!size-3"
                           />
                           <span
-                            class="whitespace-nowrap"
+                            class="max-w-28 truncate"
                             data-status-label
                           >{{ $t(`cards.detail.status.${row.original.status}`) }}</span>
                         </button>
