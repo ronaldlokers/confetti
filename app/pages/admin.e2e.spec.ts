@@ -6,6 +6,7 @@ import { createToken } from '#server/services/tokens/personal-access-tokens'
 import { setupE2e } from '~~/test/e2e'
 import { database, registerCleanup, type CreatedRows } from '~~/test/e2e-cleanup'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
+import { reserveAdministration } from '~~/test/helpers/administration'
 import { openPage, waitForIdle } from '~~/test/helpers/page'
 
 let rows: CreatedRows = {}
@@ -25,6 +26,7 @@ async function account(name: string) {
 }
 
 await setupE2e()
+reserveAdministration()
 
 describe('administration', () => {
   test('an administrator gives the role; others and API tokens are refused', async () => {

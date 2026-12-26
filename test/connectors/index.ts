@@ -74,7 +74,7 @@ const fixture: Connector = {
   },
 
   async webhook(request) {
-    if (request.headers['x-fixture-signature'] !== 'valid') return { status: 401 }
+    if (request.headers['x-fixture-signature'] !== 'valid') return { status: 400 }
     return { status: 202, secrets: { webhook: request.body } }
   }
 }
