@@ -27,7 +27,7 @@ const looks: Record<PullRequestState, { icon: string, color: string }> = {
 }
 const items = computed(() => (data.value?.items ?? []).map(item => ({
   ...item,
-  name: `${item.repository.split('/').at(-1)}#${item.number}`,
+  name: `${item.repository}#${item.number}`,
   look: item.disconnected ? { icon: looks.open.icon, color: 'text-muted' } : looks[item.state],
   label: t(`cards.pullRequests.states.${item.disconnected ? 'disconnected' : item.state}`)
 })))
@@ -124,7 +124,7 @@ async function remove(id: string) {
               class="text-sm font-semibold wrap-anywhere text-highlighted hover:underline"
             >{{ item.title }}</a>
             <span class="flex flex-wrap gap-x-2 text-xs text-muted">
-              <span>{{ item.name }}</span>
+              <span class="min-w-0 wrap-anywhere">{{ item.name }}</span>
               <span :class="item.look.color">{{ item.label }}</span>
             </span>
           </div>

@@ -90,14 +90,14 @@ describe('pull requests on a card', async () => {
     const link = section.getByRole('link', { name: 'Fetched 7' })
     await expect.poll(() => link.count()).toBe(1)
     expect(await link.getAttribute('href')).toBe(address(7))
-    expect(await section.getByRole('listitem').innerText()).toMatch(/confetti#7\s+Open/)
+    expect(await section.getByRole('listitem').innerText()).toMatch(/example\/confetti#7\s+Open/)
     expect(await field.count()).toBe(0)
     await expect.poll(() => page.locator('[data-activity-entry]', { hasText: 'confetti#7' }).count()).toBe(1)
 
     expect((await report({ state: 'closed' })).ok).toBe(true)
-    await expect.poll(() => section.getByRole('listitem').innerText()).toMatch(/Hang garlands\s+confetti#7\s+Closed without merging/)
+    await expect.poll(() => section.getByRole('listitem').innerText()).toMatch(/Hang garlands\s+example\/confetti#7\s+Closed without merging/)
 
-    await section.getByRole('button', { name: 'Unlink confetti#7' }).click()
+    await section.getByRole('button', { name: 'Unlink example/confetti#7' }).click()
     await expect.poll(() => section.getByRole('listitem').count()).toBe(0)
     // Its key does not bring it back.
     expect((await report({ title: `${prefix}-1`, updatedAt: '2026-01-03T10:00:00Z' })).ok).toBe(true)
