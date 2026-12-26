@@ -301,11 +301,6 @@ void store.loadBoard(props.projectId).catch(() => undefined)
           class="ms-auto md:hidden"
         />
         <ProjectsProjectSprintProgress class="max-md:order-3 max-md:w-full" />
-        <ProjectsProjectSprintComplete
-          v-if="canEdit"
-          :project-id="projectId"
-          :section-key="store.activeSprint.key"
-        />
       </template>
       <template v-else>
         <UIcon
@@ -329,11 +324,18 @@ void store.loadBoard(props.projectId).catch(() => undefined)
           </template>
         </i18n-t>
       </template>
-      <ProjectsProjectCardFilter
-        class="ms-auto"
-        :project-id="projectId"
-        :assignees="cardAssignees"
-      />
+      <!-- One group, so the two never end up apart when the row wraps. -->
+      <div class="ms-auto flex gap-2">
+        <ProjectsProjectSprintComplete
+          v-if="store.activeSprint && canEdit"
+          :project-id="projectId"
+          :section-key="store.activeSprint.key"
+        />
+        <ProjectsProjectCardFilter
+          :project-id="projectId"
+          :assignees="cardAssignees"
+        />
+      </div>
     </div>
     <ProjectsProjectFilterSummary
       v-if="cardFilter.active.value && boardLoaded && !boardLoading && !boardError && !noSprint"

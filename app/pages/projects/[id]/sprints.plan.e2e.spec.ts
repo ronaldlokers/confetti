@@ -296,6 +296,27 @@ describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, 
         expect(await page.locator('[data-complete-sprint]').isVisible()).toBe(true)
       }
     }
+    // Board and backlog share one button style; on the board it stays beside Filters with a card open.
+    await page.setViewportSize({ width: 1440, height: 900 })
+    let style = ''
+    for (const path of [`board?card=${prefix}-1`, 'backlog']) {
+      await open(page, `/projects/${projectId}/${path}`)
+      const complete = page.locator('[data-complete-sprint]')
+      await expect.poll(() => complete.isEnabled()).toBe(true)
+      const current = () => complete.evaluate(element => `${getComputedStyle(element).backgroundColor} ${getComputedStyle(element).color}`)
+      // The button has a colour transition, so the second page's colour is polled.
+      if (path === 'backlog') {
+        await expect.poll(current).toBe(style)
+        continue
+      }
+      style = await current()
+      await page.locator('[data-card-panel-docked]').waitFor()
+      const [left, right] = await Promise.all([complete.boundingBox(), page.locator('[data-label-filter]').boundingBox()])
+      expect(right!.y).toBe(left!.y)
+      expect(right!.x - left!.x - left!.width).toBeCloseTo(8, 0)
+    }
+    await page.setViewportSize({ width: 390, height: 900 })
+    await open(page, `/projects/${projectId}/backlog`)
     expect(await page.locator('[data-sprint-tag]').innerText()).toBe('Next')
     const search = page.getByRole('searchbox')
     await page.getByRole('button', { name: 'Search key or title' }).click()
