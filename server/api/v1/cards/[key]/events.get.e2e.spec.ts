@@ -146,7 +146,7 @@ describe('card timeline API', async () => {
         type: 'card.subtask.changed',
         version: 1,
         occurredAt: valid?.occurredAt.toISOString(),
-        actor: { id: owner.id, name: owner.name, agent: false },
+        actor: { id: owner.id, name: owner.name, agent: false, app: false },
         payload: {
           key: `${prefix}-1`, taskKey: `${prefix}-2`, taskId, action: 'updated', title: stored.title,
           changes: stored.changes, previous: stored.previous
@@ -173,7 +173,7 @@ describe('card timeline API', async () => {
         type: 'card.updated',
         version: 1,
         occurredAt: updated?.occurredAt.toISOString(),
-        actor: { id: owner.id, name: owner.name, agent: false },
+        actor: { id: owner.id, name: owner.name, agent: false, app: false },
         payload
       }]
     })
@@ -211,7 +211,7 @@ describe('card timeline API', async () => {
         ...event,
         version: 1,
         occurredAt: event.occurredAt.toISOString(),
-        actor: { id: owner.id, name: owner.name, agent: false }
+        actor: { id: owner.id, name: owner.name, agent: false, app: false }
       }))
     })
   })
