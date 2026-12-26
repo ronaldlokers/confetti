@@ -10,6 +10,7 @@
   --ui-primary: #1d4f86; /* Accent */
   --cf-button: #1f5a96; /* Button */
   --cf-tint: #fbefcb; /* Selection */
+  --cf-bar: var(--cf-button); /* Progress bar fill: 3:1 on its track */
   --cf-progress: #27598a; /* Active */
   --cf-progress-soft: #dcecff; /* Active tint */
   --cf-done: #30755b; /* Done */
@@ -38,6 +39,7 @@
   --ui-primary: #8fc2f5; /* Accent */
   --cf-button: #2a68a8; /* Button */
   --cf-tint: #3d3216; /* Selection */
+  --cf-bar: #3f85cd; /* Progress bar fill: the button blue, lightened to 3:1 on its track */
   --cf-progress: #92c4ff; /* Active */
   --cf-progress-soft: #203957; /* Active tint */
   --cf-done: #3a7e60; /* Done: 3:1 on a card, 4.5:1 under white */
@@ -128,6 +130,7 @@
   --color-progress-soft: var(--cf-progress-soft);
   --color-done: var(--cf-done);
   --color-track: var(--ui-border);
+  --color-bar: var(--cf-bar);
   --color-type-epic: var(--cf-type-epic);
   --color-type-issue: var(--cf-type-issue);
   --color-type-task: var(--cf-type-task);

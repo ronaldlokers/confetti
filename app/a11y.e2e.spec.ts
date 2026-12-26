@@ -36,6 +36,8 @@ const TOKEN_PAIRS: [string, string, number][] = [
     .map((fill): [string, string, number] => ['--cf-on-solid', fill, 4.5]),
   ['--cf-progress', '--cf-progress-soft', 4.5],
   ['--cf-keycap-label', '--cf-keycap', 4.5],
+  // A progress bar's fill against its track.
+  ['--cf-bar', '--ui-border', 3],
   // Focus ring and the done status icon need 3:1 against what they sit on.
   ...SURFACES.map((surface): [string, string, number] => ['--cf-ring', surface, 3]),
   ...SURFACES.slice(0, 4).map((surface): [string, string, number] => ['--cf-done', surface, 3]),

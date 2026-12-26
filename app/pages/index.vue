@@ -229,7 +229,7 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
                     :aria-label="$t('projects.list.progress', { done: project.doneIssues, total: issueTotal(project) })"
                   >
                     <div
-                      class="h-full bg-button"
+                      class="h-full bg-bar"
                       :style="{ width: `${donePercent(project)}%` }"
                     />
                   </div>
