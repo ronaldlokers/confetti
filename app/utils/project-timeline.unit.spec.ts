@@ -198,6 +198,13 @@ describe('buildProjectTimeline', () => {
       expect(merged([update('CF-1', { title: 'A' }, '2026-12-09T11:00:00Z'), update('CF-2', { title: 'B' }, '2026-12-09T11:01:00Z')])).toHaveLength(2)
     })
 
+    test('a card created with a status keeps its own line, estimates alone still merge', () => {
+      const withExtras = (key: string, at: string, extras: object) => event('card.created', { key, title: key, description: null, backlogSection: 'inbox', status: 'todo', rank: 1, ...extras }, at, cardOf(key))
+      expect(merged([withExtras('CF-1', '2026-12-09T11:00:00Z', { estimate: 3 }), withExtras('CF-2', '2026-12-09T11:01:00Z', { estimate: 5 })])).toHaveLength(1)
+      const ready = { statusName: 'Ready', statusSet: true }
+      expect(merged([withExtras('CF-1', '2026-12-09T11:00:00Z', ready), withExtras('CF-2', '2026-12-09T11:01:00Z', ready)])).toHaveLength(2)
+    })
+
     test('assignee changes merge per save and card, the actor first', () => {
       const assignee = (type: 'added' | 'removed', key: string, person: { id: string, name: string }, at: string) =>
         event(`card.assignee.${type}`, { key, userId: person.id, assignee: { agent: false, ...person } }, at, cardOf(key))

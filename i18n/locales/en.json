@@ -1251,6 +1251,8 @@
       },
       "created": "created {subject} in {section}",
       "createdEpic": "created {subject}",
+      "createdStatus": "as {status}",
+      "createdPoints": "{points} pt | {points} pts",
       "titleChanged": "renamed {subject} to “{title}”",
       "createdWithPriority": "created {subject} in {section} with {toPriority} priority",
       "estimateSet": "set the estimate of {subject} to {points} pt | set the estimate of {subject} to {points} pts",

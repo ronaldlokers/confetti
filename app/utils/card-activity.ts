@@ -58,16 +58,18 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
 
   if (entry.type === 'card.created') {
     const { priority, backlogSection: section, dueDate, type, status, statusName, statusSet } = entry.payload
-    const drafts: Draft[] = []
-    if (priority) {
-      drafts.push({ key: 'createdWithPriority', icon: 'i-tabler-plus', params: { subject, section, toPriority: priority } })
-    } else if (type === 'epic') {
-      drafts.push({ key: 'createdEpic', icon: 'i-tabler-plus', params: { subject } })
-    } else {
-      drafts.push({ key: 'created', icon: 'i-tabler-plus', params: { subject, section } })
+    // What was set at creation reads on the created line itself; the view appends it.
+    const extras = {
+      ...(statusSet ? { createdStatus: status, createdStatusName: statusName } : {}),
+      ...(entry.payload.estimate ? { createdPoints: entry.payload.estimate } : {})
     }
-    if (statusSet) drafts.push(statusLine(undefined, { status, statusName }, 'completed', 'reopened', 'statusMoved', 'statusSet', { subject }))
-    if (entry.payload.estimate) drafts.push({ key: 'estimateSet', icon: 'i-tabler-pencil', params: { subject, points: entry.payload.estimate } })
+    const created = priority
+      ? { key: 'createdWithPriority', params: { subject, section, toPriority: priority, ...extras } }
+      : type === 'epic'
+        ? { key: 'createdEpic', params: { subject, ...extras } }
+        : { key: 'created', params: { subject, section, ...extras } }
+    const tone = !statusSet ? undefined : status === 'done' ? 'done' as const : status === 'in_progress' ? 'progress' as const : undefined
+    const drafts: Draft[] = [{ ...created, icon: 'i-tabler-plus', tone }]
     if (dueDate) drafts.push({ key: 'dueSet', icon: 'i-tabler-calendar', params: { subject, toDate: dueDate } })
     return drafts
   }

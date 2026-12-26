@@ -45,21 +45,21 @@ describe('buildActivity', () => {
     expect(feed(event('card.created', { ...created, type: 'epic' }))[0]?.key).toBe('createdEpic')
   })
 
-  test('describes the status a card was created in, only when it was set', () => {
+  test('puts the status and estimate set at creation on the created line', () => {
     const created = { key: 'CF-1', title: 'T', description: null, backlogSection: 'inbox', rank: 1 }
-    expect(feed(event('card.created', { ...created, status: 'in_progress', statusName: 'Building', statusSet: true }))).toMatchObject([
-      { key: 'created' },
-      { key: 'statusSet', params: { subject: 'issue', toStatus: 'in_progress', toStatusName: 'Building' } }
+    expect(feed(event('card.created', { ...created, status: 'in_progress', statusName: 'Building', statusSet: true, estimate: 3 }))).toMatchObject([
+      { key: 'created', tone: 'progress', params: { createdStatus: 'in_progress', createdStatusName: 'Building', createdPoints: 3 } }
     ])
-    expect(feed(event('card.created', { ...created, status: 'done', statusName: 'Shipped', statusSet: true })).map(line => line.key))
-      .toEqual(['created', 'completedAs'])
-    expect(feed(event('card.created', { ...created, status: 'todo', statusName: 'To Do' })).map(line => line.key)).toEqual(['created'])
+    expect(feed(event('card.created', { ...created, status: 'done', statusName: 'Shipped', statusSet: true })))
+      .toMatchObject([{ key: 'created', tone: 'done' }])
+    expect(lines(feed(event('card.created', { ...created, status: 'todo', statusName: 'To Do' })))[0]!.params).toEqual({ subject: 'issue', section: 'inbox' })
   })
 
   test('describes initial, changed and cleared estimates', () => {
-    const created = { key: 'CF-1', title: 'T', description: null, backlogSection: 'inbox', status: 'todo', rank: 1, estimate: 3 }
+    const created = { key: 'CF-1', title: 'T', description: null, backlogSection: 'inbox', status: 'todo', rank: 1 }
     const entries = feed(
       event('card.created', created),
+      event('card.updated', { key: 'CF-1', previous: {}, changes: { estimate: 3 } }),
       event('card.updated', { key: 'CF-1', previous: { estimate: 3 }, changes: { estimate: 5 } }),
       event('card.updated', { key: 'CF-1', previous: { estimate: 5 }, changes: { estimate: null } })
     )
