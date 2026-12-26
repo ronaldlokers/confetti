@@ -208,7 +208,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
     <header :class="panel ? '' : 'flex min-w-0 flex-col gap-2.5'">
       <div
         v-if="!panel"
-        class="flex flex-wrap items-center gap-2.5"
+        class="flex flex-wrap items-center gap-2.5 max-md:gap-1.5"
       >
         <template v-if="currentCard.parentCardKey">
           <NuxtLink
@@ -223,8 +223,10 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           :card-key="currentCard.key"
           class="text-[13px]"
         />
+        <!-- "Issue" is the default type: on a phone its name makes room for the actions. -->
         <span
           class="flex items-center gap-1 text-xs text-dimmed"
+          :class="currentCard.type === 'issue' && 'max-md:sr-only'"
           data-card-type
         >
           <CardTypeIcon
@@ -255,7 +257,8 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
         <button
           v-if="currentCard.status === 'done' && !archived"
           type="button"
-          class="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-default bg-elevated px-3 text-[13px] font-medium whitespace-nowrap text-highlighted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60 md:h-[34px]"
+          class="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-default bg-elevated px-3 text-[13px] font-medium whitespace-nowrap text-highlighted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60 max-md:size-11 max-md:justify-center max-md:px-0 md:h-[34px]"
+          :aria-label="$t('cards.detail.reopen')"
           :disabled="updating"
           data-card-reopen
           @click="updateStatus('todo')"
@@ -265,7 +268,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
             class="size-3.5"
             aria-hidden="true"
           />
-          {{ $t('cards.detail.reopen') }}
+          <span class="max-md:hidden">{{ $t('cards.detail.reopen') }}</span>
         </button>
       </div>
       <div

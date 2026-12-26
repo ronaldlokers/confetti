@@ -61,12 +61,13 @@ async function confirm() {
       color="neutral"
       variant="ghost"
       size="sm"
-      :class="panel ? 'size-7 justify-center p-0 text-dimmed hover:bg-accented hover:text-highlighted' : 'text-muted hover:bg-accented hover:text-highlighted'"
+      :class="panel ? 'size-7 justify-center p-0 text-dimmed hover:bg-accented hover:text-highlighted' : 'text-muted hover:bg-accented hover:text-highlighted max-md:size-11 max-md:justify-center'"
       data-card-delete
     >
-      <template v-if="!panel">
-        {{ $t('cards.detail.delete.button') }}
-      </template>
+      <span
+        v-if="!panel"
+        class="max-md:hidden"
+      >{{ $t('cards.detail.delete.button') }}</span>
     </UButton>
     <template
       v-if="archivable"
