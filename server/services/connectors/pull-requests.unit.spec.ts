@@ -12,6 +12,12 @@ import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
 import { projectMember } from '#server/database/schema/project-member'
 import { cardPullRequest, pullRequest } from '#server/database/schema/pull-request'
+import { cardWatch } from '#server/database/schema/card-watch'
+import { notification } from '#server/database/schema/notification'
+import { projectStatus } from '#server/database/schema/project-status'
+import { changeLink } from '#server/services/cards/card-links'
+import { getPullRequestRules, updatePullRequestRules } from '#server/services/connectors/card-moves'
+import { deleteStatus } from '#server/services/projects/statuses'
 import { addMember, PersonNotFoundError } from '#server/services/projects/members'
 import { listUsers, setAdmin } from '#server/services/admin/administrators'
 import { createDefaultSections } from '#server/services/projects/sections'
@@ -339,4 +345,135 @@ test('an archived card and an archived project keep their pull requests as they 
   await database.update(project).set({ archivedAt: new Date() }).where(eq(project.id, one.id))
   await refused()
   expect(pasted).toHaveBeenCalledTimes(1)
+}))
+
+/** The seed with a rule for both events: "opened" goes to In progress, "merged" to Done. */
+async function seedRules(database: DatabaseTransaction) {
+  const seeded = await seed(database)
+  const statuses = await database.select().from(projectStatus).where(eq(projectStatus.projectId, seeded.one.id)).orderBy(asc(projectStatus.position))
+  const idOf = (category: string) => statuses.find(status => status.category === category)!.id
+  const ids = { todo: idOf('todo'), progress: idOf('in_progress'), done: idOf('done') }
+  await updatePullRequestRules(database, seeded.ada, seeded.one.id, { opened: ids.progress, merged: ids.done })
+  return { ...seeded, ids, key: `${seeded.one.prefix}-1` }
+}
+const statusOf = async (database: DatabaseTransaction, projectId: string, number = 1) => (await database.select({ statusId: card.statusId }).from(card)
+  .where(and(eq(card.projectId, projectId), eq(card.number, number))))[0]!.statusId
+const setStatus = (database: DatabaseTransaction, projectId: string, statusId: string, number = 1) => database.update(card).set({ statusId })
+  .where(and(eq(card.projectId, projectId), eq(card.number, number)))
+
+test('moves a card when its pull request opens and merges, as the bot, and tells watchers', () => inRollbackTransaction(async (database) => {
+  const { ada, one, ids, key } = await seedRules(database)
+  const [{ id: cardId }] = await database.select({ id: card.id }).from(card).where(and(eq(card.projectId, one.id), eq(card.number, 1))) as [{ id: string }]
+  await database.insert(cardWatch).values({ projectId: one.id, cardId, userId: ada, watching: true })
+
+  await report(database, { title: key, state: 'draft' })
+  expect(await statusOf(database, one.id)).toBe(ids.todo)
+  await report(database, { title: key, updatedAt: at(2) })
+  expect(await statusOf(database, one.id)).toBe(ids.progress)
+
+  // Another change to an open pull request does not undo what a person did since.
+  await setStatus(database, one.id, ids.todo)
+  await report(database, { title: key, branch: 'more', updatedAt: at(3) })
+  expect(await statusOf(database, one.id)).toBe(ids.todo)
+
+  await report(database, { title: key, state: 'merged', updatedAt: at(4) })
+  expect(await statusOf(database, one.id)).toBe(ids.done)
+
+  const [bot] = await database.select({ id: user.id }).from(user).where(eq(user.connectorId, 'acme'))
+  const moved = await database.select({ actorId: domainEvent.actorId }).from(domainEvent)
+    .where(and(eq(domainEvent.projectId, one.id), eq(domainEvent.type, 'card.updated')))
+  expect(moved).toEqual([{ actorId: bot!.id }, { actorId: bot!.id }])
+  expect(await database.select({ reason: notification.reason }).from(notification).where(eq(notification.userId, ada)))
+    .toEqual([{ reason: 'watching' }, { reason: 'watching' }])
+}))
+
+test('a new pull request leaves a done card done', () => inRollbackTransaction(async (database) => {
+  const { one, ids, key } = await seedRules(database)
+  await setStatus(database, one.id, ids.done)
+  await report(database, { title: key })
+  expect(await statusOf(database, one.id)).toBe(ids.done)
+}))
+
+test('closing a pull request moves nothing', () => inRollbackTransaction(async (database) => {
+  const { one, ids, key } = await seedRules(database)
+  await report(database, { title: key, state: 'draft' })
+  await report(database, { title: key, state: 'closed', updatedAt: at(2) })
+  expect(await statusOf(database, one.id)).toBe(ids.todo)
+}))
+
+test.each(['merged', 'closed'] as const)('waits for every driving pull request, then moves when the last one is %s', state => inRollbackTransaction(async (database) => {
+  const { one, ids, key } = await seedRules(database)
+  const second = { id: 'pr-2', number: 8, title: key }
+  await report(database, { title: key })
+  await report(database, second)
+  await report(database, { title: key, state: 'merged', updatedAt: at(2) })
+  expect(await statusOf(database, one.id)).toBe(ids.progress)
+  await report(database, { ...second, state, updatedAt: at(3) })
+  expect(await statusOf(database, one.id)).toBe(ids.done)
+}))
+
+test('a key added later moves the card, but not a mention or a link made or removed by hand', () => inRollbackTransaction(async (database) => {
+  const { ada, one, ids, key } = await seedRules(database)
+  await report(database, { description: `See ${key}` })
+  expect(await statusOf(database, one.id)).toBe(ids.todo)
+  await report(database, { description: `Closes ${key}`, updatedAt: at(2) })
+  expect(await statusOf(database, one.id)).toBe(ids.progress)
+
+  // The other card gets a merged pull request by hand.
+  pasted.mockResolvedValue({ pullRequest: { ...base, id: 'pr-2', number: 8, state: 'merged' } })
+  const { id } = (await linkPullRequest(database, ada, `${one.prefix}-3`, 'https://acme.test/repo/8'))!
+  expect(await statusOf(database, one.id, 3)).toBe(ids.todo)
+  await unlinkPullRequest(database, ada, `${one.prefix}-3`, id)
+  expect(await statusOf(database, one.id, 3)).toBe(ids.todo)
+}))
+
+test('moves tasks, but no epics and no blocked cards', () => inRollbackTransaction(async (database) => {
+  const { ada, one, ids, key } = await seedRules(database)
+  await database.insert(card).values({ projectId: one.id, number: 4, rank: 4, title: 'Blocker' })
+  const cards = await database.select({ id: card.id, number: card.number }).from(card).where(eq(card.projectId, one.id))
+  const idOf = (number: number) => cards.find(row => row.number === number)!.id
+  await database.insert(card).values({ projectId: one.id, number: 5, rank: 5, title: 'Task', type: 'task', parentCardId: idOf(1) })
+  await changeLink(database, ada, `${one.prefix}-4`, { kind: 'blocks', target: key })
+
+  await report(database, { title: `${key} ${one.prefix}-2 ${one.prefix}-5` })
+  expect(await statusOf(database, one.id, 1)).toBe(ids.todo)
+  expect(await statusOf(database, one.id, 2)).toBe(ids.todo)
+  expect(await statusOf(database, one.id, 5)).toBe(ids.progress)
+}))
+
+test('only owners choose the statuses of their own project, and deleting one resets its rule', () => inRollbackTransaction(async (database) => {
+  const { ada, one, two, ids } = await seedRules(database)
+  const [foreign] = await database.select({ id: projectStatus.id }).from(projectStatus).where(eq(projectStatus.projectId, two.id))
+  await expect(updatePullRequestRules(database, ada, one.id, { merged: foreign!.id })).rejects.toThrow('Choose a status of this project.')
+
+  const bob = randomUUID()
+  await database.insert(user).values({ id: bob, name: 'Bob', email: `${bob}@example.com` })
+  await database.insert(projectMember).values({ projectId: one.id, userId: bob, role: 'member' })
+  await expect(updatePullRequestRules(database, bob, one.id, { merged: null })).rejects.toThrow('Your role does not allow this')
+  expect(await getPullRequestRules(database, bob, one.id)).toEqual({ opened: ids.progress, merged: ids.done })
+
+  await deleteStatus(database, ada, one.id, ids.progress)
+  expect(await getPullRequestRules(database, ada, one.id)).toEqual({ opened: null, merged: ids.done })
+}))
+
+test.each(['unlinked by hand', 'in a disconnected repository'])('does not wait for an open pull request %s', how => inRollbackTransaction(async (database) => {
+  const { ada, one, ids, key } = await seedRules(database)
+  await connect(database, one.id, 'other-repo')
+  await report(database, { title: key })
+  await report(database, { repositoryId: 'other-repo', id: 'pr-2', number: 8, title: key })
+  if (how === 'unlinked by hand') {
+    const [row] = await database.select({ id: pullRequest.id }).from(pullRequest).where(eq(pullRequest.externalId, 'pr-2'))
+    await unlinkPullRequest(database, ada, key, row!.id)
+  } else {
+    await database.update(connectedRepository).set({ disconnectedAt: new Date() }).where(eq(connectedRepository.externalId, 'other-repo'))
+  }
+  await report(database, { title: key, state: 'merged', updatedAt: at(2) })
+  expect(await statusOf(database, one.id)).toBe(ids.done)
+}))
+
+test('waits for a draft too', () => inRollbackTransaction(async (database) => {
+  const { one, ids, key } = await seedRules(database)
+  await report(database, { id: 'pr-2', number: 8, title: key, state: 'draft' })
+  await report(database, { title: key, state: 'merged' })
+  expect(await statusOf(database, one.id)).toBe(ids.todo)
 }))
