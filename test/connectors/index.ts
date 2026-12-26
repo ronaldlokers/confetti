@@ -9,6 +9,7 @@ const fixture: Connector = {
   name: 'Fixture',
   icon: 'i-tabler-puzzle',
   scopes: ['admin', 'project'],
+  pullRequestExample: 'https://fixture.example/repository/pull/12',
 
   async page(request) {
     const key = keyOf(request)
@@ -92,6 +93,17 @@ const fixture: Connector = {
     if (request.headers['x-fixture-signature'] !== 'valid') return { status: 400 }
     // A test can put the rest of the answer in the message.
     return { status: 202, secrets: { webhook: request.body }, ...JSON.parse(request.body).answer }
+  },
+
+  // The address names the repository by its id. Number 404 does not exist.
+  async pullRequest({ url, repositories }) {
+    const [, repositoryId, number] = url.match(/^https:\/\/fixture\.example\/([\w-]+)\/pull\/(\d+)$/) ?? []
+    if (!repositoryId) return {}
+    if (!repositories.some(({ id }) => id === repositoryId)) return { problem: 'not_connected' }
+    if (number === '404') return { problem: 'not_found' }
+    return { pullRequest: {
+      repositoryId, id: `${repositoryId}-${number}`, number: Number(number), url, title: `Fetched ${number}`, description: '', branch: 'work', state: 'open', fork: false, updatedAt: '2026-01-01T10:00:00Z'
+    } }
   }
 }
 

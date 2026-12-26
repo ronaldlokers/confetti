@@ -25,13 +25,14 @@ beforeEach(() => {
   connectors.length = 0
   for (const id of ['acme', 'other']) {
     connectors.push({
-      id, name: id, icon: 'i-tabler-plug', scopes: ['admin', 'project'], action,
+      id, name: id, icon: 'i-tabler-plug', scopes: ['admin', 'project'], pullRequestExample: 'https://acme.test/1', action,
       page: async ({ repositories }) => {
         seen = repositories
         return { children: [] }
       },
       callback: async () => ({}),
-      webhook: async () => ({ status: 200 })
+      webhook: async () => ({ status: 200 }),
+      pullRequest: async () => ({})
     })
   }
 })

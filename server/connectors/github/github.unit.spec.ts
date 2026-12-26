@@ -3,6 +3,7 @@ import { createHmac, generateKeyPairSync, randomUUID, verify } from 'node:crypto
 import { isNull } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { github as connector } from '#server/connectors/github'
 import { isPublicAddress } from '#server/connectors/github/public-address'
 import { readEvent } from '#server/connectors/github/webhook'
 import { user } from '#server/database/schema/auth'
@@ -192,7 +193,7 @@ describe('webhooks', () => {
 describe('what an event means', () => {
   const pull = {
     id: 99, number: 7, html_url: 'https://github.com/example-org/confetti/pull/7', title: 'CF-1', body: null as string | null,
-    state: 'open', draft: false, merged_at: null as string | null, updated_at: '2026-01-01T10:00:00Z', head: { ref: 'feat/x', repo: { id: 5 } as { id: number } | null }
+    state: 'open', draft: false, merged_at: null as string | null, updated_at: '2026-01-01T10:00:00Z', base: { repo: { id: 5 } }, head: { ref: 'feat/x', repo: { id: 5 } as { id: number } | null }
   }
   const read = (event: string, payload: object) => readEvent(event, JSON.stringify(payload))
   const readPull = (changes: Partial<typeof pull>) => read('pull_request', { action: 'edited', repository: { id: 5, name: 'confetti' }, pull_request: { ...pull, ...changes } }).pullRequest
@@ -241,6 +242,59 @@ describe('what an event means', () => {
     expect(await deliver(6)).toEqual({ status: 202 })
     expect(await connected()).toEqual(['6'])
   }))
+})
+
+describe('a pasted link', () => {
+  const pull = {
+    id: 99, number: 7, html_url: 'https://github.com/example-org/confetti/pull/7', title: 'Tidy up', body: null, state: 'open', draft: false, merged_at: null,
+    updated_at: '2026-01-01T10:00:00Z', base: { repo: { id: 5 } }, head: { ref: 'feat/x', repo: { id: 6 } }
+  }
+  const repositories = [{ id: '5', name: 'example-org/confetti', url: 'https://github.com/example-org/confetti', connectedAt: '2026-01-01T10:00:00Z', connectedBy: null }]
+  const secrets = { app: JSON.stringify({
+    id: 7, slug: 'confetti-example', owner: 'example-org', ownedByOrganization: true, privateKey: pem, webhookSecret: 'hook-secret', clientId: 'Iv1.abc', clientSecret: 'client-secret',
+    setUpAt: '2026-01-01T10:00:00Z', setUpBy: 'Ada'
+  }) }
+  const paste = (url: string) => connector.pullRequest({ url, repositories, secrets })
+
+  beforeEach(() => {
+    answers['GET /repos/example-org/confetti/installation'] = { body: { id: 1 } }
+    answers['GET /repos/example-org/confetti/pulls/7'] = { body: pull }
+  })
+
+  test.each([
+    'https://github.com/example-org/confetti/pull/7',
+    'http://www.github.com/Example-Org/Confetti/pull/7/files?w=1#diff',
+    'github.com/example-org/confetti/pull/7#issuecomment-1'
+  ])('%s is fetched as the app of that repository', async (url) => {
+    expect(await paste(url)).toEqual({ pullRequest: {
+      repositoryId: '5', id: '99', number: 7, url: pull.html_url, title: 'Tidy up', description: '', branch: 'feat/x', state: 'open', fork: true, updatedAt: pull.updated_at
+    } })
+    expect(new Headers(github.mock.calls.at(-1)![1]!.headers).get('authorization')).toBe('Bearer token-1')
+  })
+
+  test.each([
+    'https://github.com/example-org/confetti/issues/7',
+    'https://github.com/example-org/confetti/pull/7x',
+    'https://github.com/example-org/confetti',
+    'https://github.com.evil.example/example-org/confetti/pull/7',
+    'https://evil.example/github.com/example-org/confetti/pull/7'
+  ])('%s is not a pull request on GitHub', async (url) => {
+    expect(await paste(url)).toEqual({})
+    expect(github).not.toHaveBeenCalled()
+  })
+
+  test('asks nothing about a repository that is not connected', async () => {
+    expect(await paste('https://github.com/example-org/other/pull/7')).toEqual({ problem: 'not_connected' })
+    expect(github).not.toHaveBeenCalled()
+  })
+
+  test('only a missing pull request is not found', async () => {
+    answers['GET /repos/example-org/confetti/pulls/7'] = { status: 404 }
+    expect(await paste(pull.html_url)).toEqual({ problem: 'not_found' })
+    // The app is no longer on the repository.
+    answers['GET /repos/example-org/confetti/installation'] = { status: 404 }
+    await expect(paste(pull.html_url)).rejects.toThrow('GitHub answered 404')
+  })
 })
 
 test.each([

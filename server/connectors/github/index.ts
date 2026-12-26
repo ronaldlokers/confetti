@@ -1,9 +1,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
 import type { Connector } from '#server/connectors'
-import type { ConnectorNode, ConnectorPage, ConnectorRequest } from '#shared/contracts/connectors'
+import type { ConnectorLinkResult, ConnectorNode, ConnectorPage, ConnectorRequest } from '#shared/contracts/connectors'
 
-import { countRepositories, createApp, GITHUB_WITHIN, GitHubError, installUrl, listInstallations, readApp, type App } from './api'
+import { countRepositories, createApp, GITHUB_WITHIN, GitHubError, installUrl, listInstallations, readApp, readPullRequest, type App } from './api'
 import { projectAction, projectCallback, projectPage } from './project'
 import { isPublicAddress } from './public-address'
 import { expiredLists } from './repository-list'
@@ -14,6 +14,8 @@ import { readEvent } from './webhook'
 const ICON = 'i-tabler-brand-github'
 const SHOWN_ACCOUNTS = 20
 const MAX_APP_NAME = 34
+// With or without the page of its files or commits behind it.
+const PULL_REQUEST_URL = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w.-]+\/[\w.-]+)\/pull\/([1-9]\d{0,8})(?:[/?#].*)?$/i
 const ORGANIZATION = /^[a-z\d](?:-?[a-z\d])*$/i
 
 const settingsUrl = (app: App) => `https://github.com/${app.ownedByOrganization ? `organizations/${app.owner}/` : ''}settings/apps/${app.slug}`
@@ -132,6 +134,7 @@ export const github: Connector = {
   name: 'GitHub',
   icon: ICON,
   scopes: ['admin', 'project'],
+  pullRequestExample: 'https://github.com/owner/repo/pull/12',
 
   async page(request): Promise<ConnectorPage> {
     if (request.scope === 'project') return projectPage(request)
@@ -177,5 +180,17 @@ export const github: Connector = {
       delivery: headers['x-github-delivery'],
       ...readEvent(headers['x-github-event'], body)
     }
+  },
+
+  async pullRequest({ url, repositories, secrets }): Promise<ConnectorLinkResult> {
+    const [, name, number] = url.match(PULL_REQUEST_URL) ?? []
+    if (!name) return {}
+    // ponytail: by the name it had when it was connected; look it up by id once people rename repositories.
+    const repository = repositories.find(repository => repository.name.toLowerCase() === name.toLowerCase())
+    if (!repository) return { problem: 'not_connected' }
+    const app = readApp(secrets)
+    if (!app) throw new Error('GitHub is not set up')
+    const pullRequest = await readPullRequest(app, repository.name, Number(number), AbortSignal.timeout(GITHUB_WITHIN))
+    return pullRequest ? { pullRequest } : { problem: 'not_found' }
   }
 }

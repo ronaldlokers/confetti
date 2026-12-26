@@ -2,6 +2,8 @@ import { createSign } from 'node:crypto'
 
 import { z } from 'zod'
 
+import { pullRequestOf, pullSchema } from './webhook'
+
 const API = 'https://api.github.com'
 // Confetti waits 10 seconds for an answer. Giving up earlier leaves time to show the page without GitHub.
 export const GITHUB_WITHIN = 7_000
@@ -96,10 +98,27 @@ export async function listInstallations(app: App, signal: AbortSignal) {
   return installations.map(({ id, account }) => ({ id, account: account.login }))
 }
 
+async function installationToken(app: App, installationId: number, signal: AbortSignal) {
+  const { token } = await request(z.object({ token: z.string() }), `/app/installations/${installationId}/access_tokens`, { signal, method: 'POST', token: appToken(app) })
+  return token
+}
+
+/** Undefined when the repository, given as `owner/name`, has no pull request with this number. */
+export async function readPullRequest(app: App, repository: string, number: number, signal: AbortSignal) {
+  const { id } = await request(z.object({ id: z.number() }), `/repos/${repository}/installation`, { signal, token: appToken(app) })
+  const token = await installationToken(app, id, signal)
+  try {
+    return pullRequestOf(await request(pullSchema, `/repos/${repository}/pulls/${number}`, { signal, token }))
+  } catch (error) {
+    if (error instanceof GitHubError && error.status === 404) return undefined
+    throw error
+  }
+}
+
 /** How many repositories an installation covers, undefined when GitHub does not say, as for a suspended one. */
 export async function countRepositories(app: App, installationId: number, signal: AbortSignal) {
   try {
-    const { token } = await request(z.object({ token: z.string() }), `/app/installations/${installationId}/access_tokens`, { signal, method: 'POST', token: appToken(app) })
+    const token = await installationToken(app, installationId, signal)
     const { total_count: count } = await request(z.object({ total_count: z.number() }), '/installation/repositories?per_page=1', { signal, token })
     return count
   } catch {
