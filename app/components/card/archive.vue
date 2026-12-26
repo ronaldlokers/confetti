@@ -7,7 +7,7 @@ const open = ref(false)
 // `outline`: beside the outline buttons of an epics page row, instead of the ghost button of a card header.
 const look = computed(() => props.outline
   ? { variant: 'outline' as const, class: 'h-[30px] rounded-lg px-3 text-[13px] font-medium text-highlighted' }
-  : { variant: 'ghost' as const, class: props.panel ? 'size-7 justify-center p-0 text-dimmed hover:bg-accented hover:text-highlighted' : 'text-muted hover:bg-accented hover:text-highlighted' })
+  : { variant: 'ghost' as const, class: props.panel ? 'size-7 justify-center p-0 text-dimmed hover:bg-accented hover:text-highlighted' : 'text-muted hover:bg-accented hover:text-highlighted max-md:size-11 max-md:justify-center' })
 
 async function archive() {
   if (await setArchived(props.cardKey, props.title, true)) open.value = false
@@ -32,9 +32,10 @@ async function archive() {
       :class="look.class"
       data-card-archive
     >
-      <template v-if="!panel || outline">
-        {{ $t('cards.detail.archive.button') }}
-      </template>
+      <span
+        v-if="!panel || outline"
+        :class="!outline && 'max-md:hidden'"
+      >{{ $t('cards.detail.archive.button') }}</span>
     </UButton>
     <template #body>
       <div class="flex justify-end gap-2">
@@ -69,8 +70,9 @@ async function archive() {
     data-card-archive
     @click="setArchived(props.cardKey, props.title, true)"
   >
-    <template v-if="!panel || outline">
-      {{ $t('cards.detail.archive.button') }}
-    </template>
+    <span
+      v-if="!panel || outline"
+      :class="!outline && 'max-md:hidden'"
+    >{{ $t('cards.detail.archive.button') }}</span>
   </UButton>
 </template>

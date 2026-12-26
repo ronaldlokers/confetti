@@ -155,7 +155,7 @@ export function buildProjectTimeline(events: readonly TimelineInput[], timeZone?
     for (const [index, draft] of draftsFor(event, event.card?.type === 'epic' ? 'epic' : 'issue').entries()) {
       const { params, key, icon, tone = 'neutral', people } = draft
       // Same kind: same sentence with the same section or status change.
-      const kind = [key, params.section, params.fromStatus, params.fromStatusName, params.toStatus, params.toStatusName].join('|')
+      const kind = [key, params.section, params.fromStatus, params.fromStatusName, params.toStatus, params.toStatusName, params.createdStatus].join('|')
       const entry: TimelineEntry = {
         id: index ? `${event.id}:${index}` : event.id,
         actor: event.actor.name,
@@ -178,7 +178,9 @@ export function buildProjectTimeline(events: readonly TimelineInput[], timeZone?
         sameSave.people = [...sameSave.people!, ...people].sort((a, b) => Number(b.self) - Number(a.self))
         continue
       }
+      // A merged line cannot name a card's own status, so a card created in one keeps its own line.
       const mergeable = MERGEABLE.has(key)
+        && !params.createdStatus
         && last?.kind === kind
         && last.actorId === entry.actorId
         && dayKey(last.occurredAt, timeZone) === dayKey(entry.occurredAt, timeZone)

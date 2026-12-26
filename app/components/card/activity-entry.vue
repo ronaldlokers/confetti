@@ -39,7 +39,7 @@ function customFieldText(value: string, type: string, currency?: string) {
 
 // Status names render as pills in the template; everything else is translated to plain text here.
 const plain = computed(() => {
-  const { fromStatus: _from, toStatus: _to, fromStatusName: _fromName, toStatusName: _toName, valueType, currency, fieldArchived, ...rest } = props.params
+  const { fromStatus: _from, toStatus: _to, fromStatusName: _fromName, toStatusName: _toName, createdStatus: _status, createdStatusName: _statusName, createdPoints: _points, valueType, currency, fieldArchived, ...rest } = props.params
   const named: Record<string, string | number | undefined> = { ...rest, count: props.count ?? 1 }
   if (fieldArchived) named.field = `${props.params.field} (${t('cards.labels.archived')})`
   for (const key of ['fromValue', 'toValue']) {
@@ -168,6 +168,26 @@ const badgeTone = {
           >{{ params[`${name}Name`] ?? $t(`cards.detail.status.${params[name]}`) }}</span>
         </template>
       </i18n-t>
+      <!-- A merged line is about several cards, so it names no single status or estimate. -->
+      <template v-if="(count ?? 1) === 1">
+        <template v-if="params.createdStatus">
+          {{ ' ' }}
+          <i18n-t
+            keypath="cards.activity.createdStatus"
+            scope="global"
+            tag="span"
+          >
+            <template #status>
+              <span
+                class="inline-flex h-5 items-center rounded-full px-2 align-middle text-xs font-medium whitespace-nowrap"
+                :class="STATUS_PILL[params.createdStatus as CardStatus]"
+                data-activity-status-pill
+              >{{ params.createdStatusName ?? $t(`cards.detail.status.${params.createdStatus}`) }}</span>
+            </template>
+          </i18n-t>
+        </template>
+        <span v-if="params.createdPoints">, {{ $t('cards.activity.createdPoints', Number(params.createdPoints), { named: { points: params.createdPoints } }) }}</span>
+      </template>
     </span>
     <time
       class="text-xs whitespace-nowrap text-dimmed"

@@ -133,6 +133,8 @@ By default anyone who can open Confetti can create an account. Once your own acc
 
 ### Upgrade
 
+For v1.8.0, set `CONFETTI_VERSION=1.8.0`. The upgrade from v1.7.2 redesigns the interface: a top bar with a slim rail replaces the sidebar, phones get a bottom bar, and the colour theme is new. It requires no new configuration and no migration, and the API and MCP tools are unchanged.
+
 For v1.7.2, set `CONFETTI_VERSION=1.7.2`. The upgrade from v1.7.1 adds [MCP tools](docs/mcp.md#tools) to create and rename projects, read estimate totals, and read and mark notifications. It requires no new configuration, and its migration only adds two columns. Existing tokens and connected apps can now read your notifications in the projects they may read, and mark them read in the projects they may write. They cannot create projects: that is a new permission, off by default. To allow it, create a new token or connect the app again, and tick **Create new projects**.
 
 The upgrade from v1.7.0 to v1.7.1 adds [MCP tools](docs/mcp.md#tools) for sprints, board and project setup, watching, reactions, archiving cards and deleting comments, and makes creating a section, status, label or custom field safe to retry. It requires no new configuration and no migration. Apps and tokens with write permission get the new tools, within the role of their person or agent.
