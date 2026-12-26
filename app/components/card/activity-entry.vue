@@ -91,7 +91,7 @@ const badgeTone = {
         :text="initials(actor)"
         alt=""
         class="size-7 ring-[3px] ring-(--ui-bg)"
-        :style="{ background: avatarGradient(actor) }"
+        :style="{ background: avatarColor(actor) }"
         :ui="{ fallback: 'text-[11px] font-semibold text-on-solid' }"
       />
       <span

@@ -1,22 +1,23 @@
-/* Iris · light */
+/* Paper · light */
 :root {
-  --ui-bg: #fcfcfd; /* Canvas */
-  --ui-bg-muted: #f3f3f5; /* Sidebar */
-  --ui-bg-elevated: #f6f6f7; /* Lane */
+  --ui-bg: #fffdf8; /* Canvas */
+  --ui-bg-muted: #f8f5ee; /* Sidebar */
+  --ui-bg-elevated: #faf8f2; /* Lane */
   --ui-bg-accented: #ffffff; /* Card */
-  --ui-text: #23242a; /* Text */
-  --ui-text-muted: #565965; /* Muted */
-  --ui-text-dimmed: #676975; /* Key */
-  --ui-primary: #534b84; /* Accent */
-  --cf-button: #6155a0; /* Button */
-  --cf-tint: #e5e2f5; /* Selection */
+  --ui-text: #1f1c17; /* Text */
+  --ui-text-muted: #57524a; /* Muted */
+  --ui-text-dimmed: #6b665c; /* Key */
+  --ui-primary: #1d4f86; /* Accent */
+  --cf-button: #1f5a96; /* Button */
+  --cf-tint: #fbefcb; /* Selection */
+  --cf-bar: var(--cf-button); /* Progress bar fill: 3:1 on its track */
   --cf-progress: #27598a; /* Active */
   --cf-progress-soft: #dcecff; /* Active tint */
   --cf-done: #30755b; /* Done */
-  --ui-border: #e1e1e6; /* Border */
-  --ui-border-muted: #e5e5ea; /* Card edge */
-  --ui-border-accented: #cbcbd3; /* Control */
-  --cf-switch-off: #85868f; /* Track of a switch that is off: 3:1 on every surface */
+  --ui-border: #e9e4d8; /* Border */
+  --ui-border-muted: #ebe6db; /* Card edge */
+  --ui-border-accented: #d3cdbf; /* Control */
+  --cf-switch-off: #8a857b; /* Track of a switch that is off: 3:1 on every surface */
   --cf-keycap: var(--cf-tint); /* Shortcut on a solid button */
   --cf-keycap-label: var(--ui-primary);
   --ui-warning: #924100; /* Low capacity and stalled work */
@@ -26,29 +27,30 @@
   --cf-type-task: #2563a8;
 }
 
-/* Iris · dark */
+/* Charcoal · dark */
 :root.dark {
-  --ui-bg: #18191c; /* Canvas */
-  --ui-bg-muted: #131417; /* Sidebar */
-  --ui-bg-elevated: #1d1e22; /* Lane */
-  --ui-bg-accented: #25262b; /* Card */
-  --ui-text: #e8e8ed; /* Text */
-  --ui-text-muted: #b3b4c0; /* Muted */
-  --ui-text-dimmed: #a3a5b2; /* Key */
-  --ui-primary: #bbb2f4; /* Accent */
-  --cf-button: #6355a5; /* Button */
-  --cf-tint: #36314f; /* Selection */
+  --ui-bg: #171717; /* Canvas */
+  --ui-bg-muted: #101010; /* Sidebar */
+  --ui-bg-elevated: #1e1e1e; /* Lane */
+  --ui-bg-accented: #262626; /* Card */
+  --ui-text: #eeebe4; /* Text */
+  --ui-text-muted: #b9b6b0; /* Muted */
+  --ui-text-dimmed: #a8a5a0; /* Key */
+  --ui-primary: #8fc2f5; /* Accent */
+  --cf-button: #2a68a8; /* Button */
+  --cf-tint: #3d3216; /* Selection */
+  --cf-bar: #3f85cd; /* Progress bar fill: the button blue, lightened to 3:1 on its track */
   --cf-progress: #92c4ff; /* Active */
   --cf-progress-soft: #203957; /* Active tint */
   --cf-done: #3a7e60; /* Done: 3:1 on a card, 4.5:1 under white */
-  --ui-border: #303137; /* Border */
-  --ui-border-muted: #35363e; /* Card edge */
-  --ui-border-accented: #4b4c58; /* Control */
+  --ui-border: #343434; /* Border */
+  --ui-border-muted: #3b3b3b; /* Card edge */
+  --ui-border-accented: #525252; /* Control */
   --cf-switch-off: var(--ui-bg-accented);
   /* Dark green is a solid fill. Lighten it for standalone menu text. */
   --ui-success: color-mix(in srgb, var(--cf-done), var(--ui-text) 40%);
   --cf-keycap: var(--ui-primary);
-  --cf-keycap-label: var(--cf-tint);
+  --cf-keycap-label: #12263d;
   --ui-warning: #ffb35c; /* Low capacity and stalled work */
   --ui-error: #fda4af; /* Validation and destructive actions */
   --cf-type-epic: #b39cf5; /* Card type icons */
@@ -100,13 +102,13 @@
   --swatch-red: #932c21;
   --swatch-green: #2a731c;
 
-  /* Stable backgrounds for activity initials. */
-  --avatar-1: linear-gradient(120deg, #0e7490, var(--cf-button));
-  --avatar-2: linear-gradient(120deg, #be185d, #b45309);
-  --avatar-3: linear-gradient(120deg, var(--cf-done), #16617c);
-  --avatar-4: linear-gradient(120deg, #4f46e5, #a322b5);
-  --avatar-5: linear-gradient(120deg, var(--cf-button), #a65332);
-  --avatar-6: linear-gradient(120deg, var(--cf-done), #c22326);
+  /* Stable backgrounds for activity initials: 4.5:1 under white. */
+  --avatar-1: #1f5a96;
+  --avatar-2: #6b4423;
+  --avatar-3: #0e6b75;
+  --avatar-4: #9d2b55;
+  --avatar-5: #94440f;
+  --avatar-6: #2f6b45;
 }
 
 /* Issue numbers need stronger contrast on a selected row. */
@@ -128,6 +130,7 @@
   --color-progress-soft: var(--cf-progress-soft);
   --color-done: var(--cf-done);
   --color-track: var(--ui-border);
+  --color-bar: var(--cf-bar);
   --color-type-epic: var(--cf-type-epic);
   --color-type-issue: var(--cf-type-issue);
   --color-type-task: var(--cf-type-task);

@@ -17,7 +17,7 @@ const store = useProjectStore()
       aria-hidden="true"
     >
       <span
-        class="block h-full rounded-full bg-button"
+        class="block h-full rounded-full bg-bar"
         :style="{ width: `${100 * store.sprintDone / (store.boardCards.length || 1)}%` }"
       />
     </span>

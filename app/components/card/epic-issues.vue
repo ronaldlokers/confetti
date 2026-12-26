@@ -186,7 +186,7 @@ function onKeydown(event: KeyboardEvent) {
           :aria-label="$t('projects.epics.issues.progress', { done: completed, total: issues.length })"
         >
           <span
-            class="block h-full rounded-sm bg-button transition-[width]"
+            class="block h-full rounded-sm bg-bar transition-[width]"
             :style="{ width: `${completion}%` }"
           />
         </span>

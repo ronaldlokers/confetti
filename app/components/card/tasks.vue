@@ -211,7 +211,7 @@ async function remove(task: CardSummaryResponse) {
           :aria-label="$t('cards.detail.tasks.progress', { done: completedCount, total: tasks.length })"
         >
           <span
-            class="block h-full rounded-sm bg-button transition-[width]"
+            class="block h-full rounded-sm bg-bar transition-[width]"
             :style="{ width: `${completion}%` }"
           />
         </span>

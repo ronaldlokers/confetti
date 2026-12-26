@@ -207,7 +207,7 @@ async function remove() {
             <span
               aria-hidden="true"
               class="grid size-6.5 flex-none place-items-center rounded-full text-[11px] font-semibold text-white"
-              :style="{ background: avatarGradient(item.label) }"
+              :style="{ background: avatarColor(item.label) }"
             >{{ initials(item.label) }}</span>
           </template>
           <template #content-bottom>
@@ -311,7 +311,7 @@ async function remove() {
           <span
             aria-hidden="true"
             class="grid size-8 flex-none place-items-center rounded-full text-xs font-semibold text-white"
-            :style="{ background: avatarGradient(member.name) }"
+            :style="{ background: avatarColor(member.name) }"
           >{{ initials(member.name) }}</span>
           <span class="flex min-w-0 flex-[1_1_220px] flex-col">
             <span class="flex flex-wrap items-center gap-2 text-sm font-semibold">
