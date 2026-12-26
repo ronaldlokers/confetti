@@ -42,6 +42,7 @@ Each tool is an operation of the REST API with the same name, filters and JSON r
 | `listSections` | The backlog sections and sprints of a project |
 | `getProjectEstimates` | The estimate totals per backlog section |
 | `listStatuses`, `listLabels`, `listCustomFields`, `listEpics`, `listMembers` | What the cards of a project refer to, and the people and agents in it |
+| `listRepositories` | The repositories connected to a project |
 | `listPastSprints` | The completed sprints with their cards |
 | `listBacklogCards`, `listBoardCards` | The backlog and the board, with the same filters as in Confetti |
 | `searchCards` | Cards by a part of their key or title |
@@ -72,6 +73,7 @@ A client only gets these tools when it may write to at least one project or crea
 | `createCustomField`, `updateCustomField`, `orderCustomFields` | The custom fields, archiving and restoring included |
 | `createLabel`, `updateLabel` | The labels of a project, archiving and restoring included |
 | `setProjectMode`, `setBoardSection` | Kanban or sprints, and the section that feeds a kanban board |
+| `disconnectRepository` | Disconnects a repository from a project. Connecting one happens in the project settings |
 | `createProject` | Adds a project, owned by the token's person. Only listed with the permission to create projects |
 | `updateProject` | Renames a project. The prefix never changes |
 | `archiveProject`, `restoreProject` | Archives a project, or brings it back |

@@ -12,6 +12,7 @@ export interface AccessFixture {
   field: () => Promise<string>
   status: () => Promise<string>
   section: () => Promise<string>
+  repository: () => Promise<string>
   invite: () => Promise<string>
   agent: () => Promise<string>
   link: () => Promise<{ key: string, id: string }>
@@ -184,6 +185,9 @@ export const accessRules: Record<string, AccessRule> = {
   'v1/projects/[id]/members/[userId].patch.ts': owner(async f => ({ method: 'PATCH', path: project(f, `/members/${await f.member()}`), body: { role: 'member' } }), true),
   'v1/projects/[id]/members/[userId].delete.ts': owner(async f => ({ method: 'DELETE', path: project(f, `/members/${await f.member()}`) }), true),
   'v1/projects/[id]/people.get.ts': owner(f => ({ method: 'GET', path: project(f, '/people?q=nobody@example.com') }), true),
+  'v1/projects/[id]/repositories/index.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/repositories') })),
+  'v1/projects/[id]/repositories/[repositoryId].delete.ts': owner(async f => ({ method: 'DELETE', path: project(f, `/repositories/${await f.repository()}`) })),
+
   'v1/projects/[id]/invites/index.get.ts': owner(f => ({ method: 'GET', path: project(f, '/invites') }), true),
   'v1/projects/[id]/invites/index.post.ts': owner(f => ({ method: 'POST', path: project(f, '/invites'), body: { role: 'viewer', expiresInDays: 7, maxUses: 1 } }), true),
   'v1/projects/[id]/invites/[inviteId].delete.ts': owner(async f => ({ method: 'DELETE', path: project(f, `/invites/${await f.invite()}`) }), true),

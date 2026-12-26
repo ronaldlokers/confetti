@@ -4,6 +4,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, inject, test } from 'vitest'
 
 import { user } from '#server/database/schema/auth'
+import { connectedRepository } from '#server/database/schema/connected-repository'
 import { personalAccessToken, tokenProject } from '#server/database/schema/personal-access-token'
 import { projectAgent } from '#server/database/schema/project-agent'
 import { projectMember } from '#server/database/schema/project-member'
@@ -91,6 +92,12 @@ const fixture = (): AccessFixture => {
     field: async () => (await asOwner('POST', `v1/projects/${projectId}/custom-fields`, { name: unique(), type: 'text' })).id,
     status: async () => (await asOwner('POST', `v1/projects/${projectId}/statuses`, { name: unique(), category: 'todo' })).id,
     section: async () => (await asOwner('POST', `v1/projects/${projectId}/sections`, { name: unique() })).key,
+    // Only a connector connects one, after the person signed in at its service.
+    repository: async () => {
+      const [row] = await database.insert(connectedRepository).values({ connectorId: 'fixture', projectId, externalId: unique(), name: 'example/repository', url: 'https://fixture.example/repository' })
+        .returning({ id: connectedRepository.id })
+      return row!.id
+    },
     invite: async () => (await asOwner('POST', `v1/projects/${projectId}/invites`, { role: 'viewer', expiresInDays: 7, maxUses: 1 })).id,
     agent: async () => (await asOwner('POST', `v1/projects/${projectId}/agents`, { name: unique(), role: 'viewer' })).agent.userId,
     link: async () => {
