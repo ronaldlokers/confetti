@@ -116,7 +116,7 @@ export async function addMember(database: TransactionalDatabase, actorId: string
     await assertProjectNotArchived(transaction, projectId)
     const [person] = await transaction.select({ id: user.id }).from(user)
       .leftJoin(projectAgent, eq(projectAgent.userId, user.id))
-      .where(and(eq(user.id, userId), isNull(projectAgent.userId)))
+      .where(and(eq(user.id, userId), isNull(projectAgent.userId), isNull(user.connectorId)))
     if (!person) throw new PersonNotFoundError()
     const added = await transaction.insert(projectMember).values({ projectId, userId, role }).onConflictDoNothing().returning({ userId: projectMember.userId })
     if (!added.length) throw new AlreadyMemberError()

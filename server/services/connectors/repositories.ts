@@ -51,6 +51,15 @@ export async function changeRepositories(
   }
 }
 
+/** For repositories the connector itself lost access to. */
+export async function disconnectEverywhere(transaction: Pick<Database, 'update'>, connectorId: string, externalIds: string[]) {
+  await transaction.update(connectedRepository).set({ disconnectedAt: new Date() }).where(and(
+    eq(connectedRepository.connectorId, connectorId),
+    isNull(connectedRepository.disconnectedAt),
+    inArray(connectedRepository.externalId, externalIds)
+  ))
+}
+
 /** The connected repositories of a project, for every member. Undefined for someone outside it. */
 export async function listRepositories(database: Pick<Database, 'select'>, actorId: string, projectId: string) {
   if (!await requireProjectRole(database, actorId, { id: projectId }, 'viewer')) return undefined

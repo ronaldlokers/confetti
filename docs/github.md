@@ -27,6 +27,17 @@ Confetti uses your GitHub access only to make this list and does not store it. A
 
 The REST API and the MCP server can list and disconnect repositories, but not connect them, because GitHub has to know the person.
 
+## Link pull requests to cards
+
+Name a card in a pull request of a connected repository, and Confetti links the two:
+
+- A key in the title or the branch, such as `CF-12` or `feat/cf-12-garlands`, links the card.
+- So does a key in the description. Write `Closes CF-12`, `Fixes CF-12` or `Resolves CF-12` when the pull request finishes the card, and only the key to mention it. Repeat the word for every card.
+
+The timeline of the card shows when a pull request was linked, opened, merged or closed. Remove the key from the pull request to remove the link. Pull requests that were there before you connected the repository are linked the next time something about them changes.
+
+When you remove the app from a repository on GitHub, Confetti disconnects that repository in every project.
+
 ## Link card keys on GitHub
 
 GitHub can turn a key such as `CF-12` into a link to its card. An admin of the repository sets this up on GitHub; Confetti has no permission to do it.

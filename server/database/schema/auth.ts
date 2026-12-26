@@ -1,5 +1,5 @@
 import { relations } from 'drizzle-orm'
-import { pgTable, text, timestamp, boolean, index } from 'drizzle-orm/pg-core'
+import { pgTable, text, timestamp, boolean, index, varchar } from 'drizzle-orm/pg-core'
 
 export const user = pgTable('user', {
   id: text('id').primaryKey(),
@@ -9,6 +9,8 @@ export const user = pgTable('user', {
   image: text('image'),
   // Administrator of the whole installation; only server/services/admin changes it.
   isAdmin: boolean('is_admin').default(false).notNull(),
+  // Set on the bot that a connector's changes are made by. It has no account, and is not a person anyone can pick.
+  connectorId: varchar('connector_id', { length: 50 }).unique(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at')
     .defaultNow()

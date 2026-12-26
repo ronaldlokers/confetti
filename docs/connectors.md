@@ -26,7 +26,7 @@ Every function gets plain JSON and returns plain JSON.
 | `page` | Someone opens the page | `{ description?, children, openDialog? }` |
 | `action` | Someone presses a button or picks an option | `{ secrets?, repositories?, redirect?, error? }` |
 | `callback` | Someone comes back from the other service | The same. The `fields` of a redirect are ignored here. |
-| `webhook` | The other service sends a message | `{ status, secrets? }` |
+| `webhook` | The other service sends a message | `{ status, secrets?, delivery?, disconnect?, pullRequest? }` |
 
 `page`, `action` and `callback` get the `scope`, the `project` (`null` in Administration), the `id` and `name` of the `user`, `canEdit`, the `locale` to answer in, the `publicUrl` of this Confetti, the connected `repositories` of the project and the connector's `secrets`. An action also gets its `params`, the `values` of the fields and a `state`.
 
@@ -56,6 +56,27 @@ Every request for a project page has the connected ones in `repositories`, each 
 ### Webhooks
 
 The service sends webhooks to `<publicUrl>/api/connectors/<id>/webhook`, up to 5 MB. **Anyone can call this address, so the connector has to check the signature.** It gets the headers and the exact text of the body.
+
+Besides the `status` to answer with, the connector says what the message means:
+
+- **`delivery`** is the ID of the message. Confetti ignores the changes of a message it handled in the past week. When handling fails, the ID is forgotten, so the service can send the message again.
+- **`disconnect`** is a list of IDs of repositories the connector can no longer read. They are disconnected in every project.
+- **`pullRequest`** is a pull request as it is now: `{ repositoryId, id, number, url, title, description, branch, state, fork, updatedAt }`. The `state` is `draft`, `open`, `merged` or `closed`. `fork` is true when the branch is in another repository.
+
+### Pull requests
+
+The connector only translates; Confetti finds the cards. It looks for the keys of every project that uses the repository, in upper or lower case:
+
+| Where the key is | What it does |
+| --- | --- |
+| Title or branch | Links the card and drives its status |
+| Description, after `Closes`, `Fixes` or `Resolves` | Links the card and drives its status |
+| Elsewhere in the description | Only links the card |
+| Anywhere, in a pull request from a fork | Only links the card |
+
+Confetti saves whether a link drives the status of its card, but does not change any status yet. When a key is gone, the link is removed. An update that is older than the saved one is ignored, and so are archived cards, archived projects and HTML comments in the description. A pull request links at most 50 cards per project.
+
+The timeline of a card shows these changes under the name of the connector, with an "App" badge. That user has no account and cannot sign in.
 
 ### Secrets
 

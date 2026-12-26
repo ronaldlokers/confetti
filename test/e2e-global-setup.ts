@@ -113,7 +113,7 @@ async function listLeftovers(databaseUrl: string) {
   try {
     const { rows } = await client.query<{ leftover: string }>(`
       SELECT format('project %s "%s" of %s', p.prefix, p.name, u.email) AS leftover FROM project p JOIN "user" u ON u.id = p.owner_id
-      UNION ALL SELECT format('user "%s" %s', name, email) FROM "user"
+      UNION ALL SELECT format('user "%s" %s', name, email) FROM "user" WHERE connector_id IS NULL
       ORDER BY leftover`)
     return rows.map(row => row.leftover)
   } finally {

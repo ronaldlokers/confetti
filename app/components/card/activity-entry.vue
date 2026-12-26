@@ -7,6 +7,7 @@ import { useProjectStore } from '~/stores/project'
 const props = defineProps<{
   actor: string
   agent?: boolean
+  app?: boolean
   icon: string
   tone: ActivityEntry['tone']
   keypath: string
@@ -108,7 +109,7 @@ const badgeTone = {
       class="min-w-0 flex-1 break-words"
       data-activity-text
     >
-      <b class="font-semibold text-highlighted">{{ actor }}</b>{{ ' ' }}<AgentBadge v-if="agent" />{{ ' ' }}
+      <b class="font-semibold text-highlighted">{{ actor }}</b>{{ ' ' }}<AgentBadge v-if="agent" /><AppBadge v-if="app" />{{ ' ' }}
       <i18n-t
         :keypath="keypath"
         :plural="Number(params.points ?? count ?? 1)"
@@ -148,6 +149,13 @@ const badgeTone = {
             v-else-if="name === 'field'"
             class="font-semibold text-highlighted"
           >{{ plain.field }}</b>
+          <a
+            v-else-if="name === 'pullRequest'"
+            :href="String(params.url)"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-semibold text-highlighted hover:underline"
+          >{{ plain.pullRequest }}</a>
           <template v-else-if="name === 'otherKey'">
             {{ plain.otherKey }} {{ plain.title }}
           </template>

@@ -1,0 +1,37 @@
+import { sql } from 'drizzle-orm'
+import { boolean, check, index, integer, pgTable, primaryKey, text, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core'
+
+import type { PullRequestState } from '../../../shared/contracts/connectors'
+import { card } from './card'
+import { connectedRepository } from './connected-repository'
+
+/**
+ * A pull request of a connected repository, as its connector last reported it. Kept per project, and also when no card
+ * is linked, so an older message that arrives late is recognized.
+ */
+export const pullRequest = pgTable('pull_request', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  repositoryId: uuid('repository_id').notNull().references(() => connectedRepository.id, { onDelete: 'cascade' }),
+  /** The id at the service itself. */
+  externalId: varchar('external_id', { length: 100 }).notNull(),
+  number: integer('number').notNull(),
+  url: text('url').notNull(),
+  title: text('title').notNull(),
+  branch: text('branch').notNull(),
+  state: text('state').notNull().$type<PullRequestState>(),
+  /** When the service last changed it. */
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull()
+}, table => [
+  unique('pull_request_unique').on(table.repositoryId, table.externalId),
+  check('pull_request_state', sql`${table.state} in ('draft','open','merged','closed')`)
+])
+
+export const cardPullRequest = pgTable('card_pull_request', {
+  cardId: uuid('card_id').notNull().references(() => card.id, { onDelete: 'cascade' }),
+  pullRequestId: uuid('pull_request_id').notNull().references(() => pullRequest.id, { onDelete: 'cascade' }),
+  /** Whether the pull request may move the card. One that only mentions the card, or comes from a fork, may not. */
+  drives: boolean('drives').notNull()
+}, table => [
+  primaryKey({ columns: [table.cardId, table.pullRequestId] }),
+  index('card_pull_request_pull_request_idx').on(table.pullRequestId)
+])
