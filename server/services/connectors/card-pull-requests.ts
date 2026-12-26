@@ -113,7 +113,7 @@ export async function linkPullRequest(database: Pick<Database, 'select' | 'execu
     const project = { ...repository, projectId, prefix }
     await transaction.insert(domainEvent).values({ ...pullRequestEvent(project, { id: cardId, number }, 'linked', given), actorId })
     // This card only knows the pull request as it is now.
-    const events = (await saveInProject(transaction, project, given)).filter(({ aggregateId }) => aggregateId !== cardId)
+    const events = (await saveInProject(transaction, project, given)).events.filter(({ aggregateId }) => aggregateId !== cardId)
     await saveEventsOfBot(transaction, connector, events)
     return { id: pullRequestId }
   })

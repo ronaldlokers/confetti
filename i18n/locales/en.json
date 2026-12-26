@@ -1673,6 +1673,15 @@
     "cancel": "Cancel",
     "failed": "{name} didn’t answer. Try again.",
     "setupFailed": "{name} didn’t finish the setup. Start again.",
+    "cardMoves": {
+      "title": "Move cards automatically",
+      "opened": "When a pull request is opened",
+      "openedHint": "Drafts wait until they are ready. Done cards stay done.",
+      "merged": "When a pull request is merged",
+      "mergedHint": "Waits until no other pull request on the card is open.",
+      "nothing": "Do nothing",
+      "error": "The setting wasn’t saved"
+    },
     "error": {
       "title": "This page can’t be shown",
       "text": "{name} didn’t return a page Confetti can show. The rest of Confetti works as usual.",

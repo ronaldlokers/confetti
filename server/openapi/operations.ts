@@ -34,6 +34,7 @@ import {
 import { projectOverviewQuerySchema, projectOverviewResponseSchema } from '#shared/contracts/project-overview'
 import { projectTimelineEventSchema, projectTimelineQuerySchema, projectTimelineResponseSchema } from '#shared/contracts/project-timeline'
 import { cardPullRequestChangeResponseSchema, cardPullRequestListResponseSchema, linkPullRequestSchema } from '#shared/contracts/pull-request'
+import { pullRequestRulesInputSchema, pullRequestRulesSchema } from '#shared/contracts/pull-request-rules'
 import { repositoryListResponseSchema } from '#shared/contracts/repository'
 import {
   closeSectionInputSchema, moveSectionInputSchema, sectionCreateInputSchema, sectionDeleteResponseSchema, sectionListResponseSchema,
@@ -87,6 +88,7 @@ export const responseSchemas = {
   Status: projectStatusResponseSchema,
   StatusList: projectStatusListResponseSchema,
   RepositoryList: repositoryListResponseSchema,
+  PullRequestRules: pullRequestRulesSchema,
   CustomField: customFieldResponseSchema,
   CustomFieldList: customFieldListResponseSchema,
   Member: memberResponseSchema,
@@ -137,6 +139,7 @@ export const requestSchemas = {
   StartSprint: startSprintInputSchema,
   CompleteSprint: closeSectionInputSchema,
   CreateStatus: statusCreateInputSchema,
+  UpdatePullRequestRules: pullRequestRulesInputSchema,
   UpdateStatus: statusUpdateInputSchema,
   OrderStatuses: statusOrderInputSchema,
   CreateCustomField: customFieldCreateInputSchema,
@@ -256,6 +259,8 @@ export const operations: Record<string, Operation> = {
   'v1/projects/[id]/custom-fields/[fieldId].patch.ts': { id: 'updateCustomField', tag: 'Custom fields', summary: 'Change, archive or restore a custom field', description: '`options` replaces the whole list: an option left out is deleted. Returns 409 for a name that is taken.', body: 'UpdateCustomField', response: 'CustomField' },
   'v1/projects/[id]/custom-fields/order.put.ts': { id: 'orderCustomFields', tag: 'Custom fields', summary: 'Reorder the custom fields', description: '`ids` lists every active field of the project once.', body: 'OrderCustomFields', response: 'CustomFieldList', errors: [422] },
 
+  'v1/projects/[id]/pull-request-rules.get.ts': { id: 'getPullRequestRules', tag: 'Repositories', summary: 'Get the statuses that pull requests move cards to', response: 'PullRequestRules' },
+  'v1/projects/[id]/pull-request-rules.patch.ts': { id: 'updatePullRequestRules', tag: 'Repositories', summary: 'Change the statuses that pull requests move cards to', description: 'For Owners. A field that is left out stays; null moves nothing. Deleting a status resets its setting to null.', body: 'UpdatePullRequestRules', response: 'PullRequestRules', errors: [422] },
   'v1/projects/[id]/repositories/index.get.ts': { id: 'listRepositories', tag: 'Repositories', summary: 'List the connected repositories of a project', description: 'Connecting one happens in the project settings, because the service it lives at has to sign the person in.', response: 'RepositoryList' },
   'v1/projects/[id]/repositories/[repositoryId].delete.ts': { id: 'disconnectRepository', tag: 'Repositories', summary: 'Disconnect a repository', description: 'For Owners. Links from cards to the repository stay, marked disconnected.' },
 

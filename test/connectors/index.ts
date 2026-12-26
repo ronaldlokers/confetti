@@ -41,6 +41,7 @@ const fixture: Connector = {
           { type: 'text', text: name },
           { type: 'button', text: 'Disconnect', label: `Disconnect ${name}`, action: 'disconnect', params: { id } }
         ] })),
+        ...request.project ? [{ type: 'cardMoves' } as const] : [],
         { type: 'copyField', label: 'Address', value: `${request.publicUrl}/cards/<num>` },
         { type: 'text', text: `Saved: ${saved ?? 'nothing'}` },
         { type: 'textField', name: 'title', label: 'Title', placeholder: 'A title', hint: 'Shown to everyone.' },

@@ -31,6 +31,8 @@ export type ConnectorTone = typeof CONNECTOR_TONES[number]
 
 const leaves = [
   z.strictObject({ type: z.literal('heading'), text }),
+  // Where Confetti draws its own settings for moving cards as pull requests open and merge. Project pages only.
+  z.strictObject({ type: z.literal('cardMoves') }),
   z.strictObject({ type: z.literal('text'), text, tone }),
   z.strictObject({ type: z.literal('icon'), name: icon, tone }),
   z.strictObject({ type: z.literal('badge'), text, tone }),

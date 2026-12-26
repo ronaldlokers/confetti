@@ -91,7 +91,8 @@ export function projectPage(request: ConnectorRequest): ConnectorPage {
         ] },
         { type: 'stack', boxed: true, children: rows.length
           ? rows
-          : [{ type: 'emptyState', icon: 'i-tabler-git-pull-request', title: 'No repositories yet', text: `Connect one, then put a card key such as ${request.project!.key}-12 in a branch name or pull request title.` }] }
+          : [{ type: 'emptyState', icon: 'i-tabler-git-pull-request', title: 'No repositories yet', text: `Connect one, then put a card key such as ${request.project!.key}-12 in a branch name or pull request title.` }] },
+        { type: 'cardMoves' }
       ]
     : [
         { type: 'notice', text: 'GitHub isn’t set up on this installation yet. An administrator can do that under Administration › GitHub.' },
