@@ -34,14 +34,14 @@ registerCleanup(() => {
 })
 
 const readTools = [
-  'getCard', 'getProject', 'getProjectEstimates', 'getProjectOverview', 'listBacklogCards', 'listBoardCards', 'listCardEvents', 'listCardLinks', 'listComments', 'listCustomFields',
+  'getCard', 'getProject', 'getProjectEstimates', 'getProjectOverview', 'listBacklogCards', 'listBoardCards', 'listCardEvents', 'listCardLinks', 'listCardPullRequests', 'listComments', 'listCustomFields',
   'listEpics', 'listLabels', 'listMembers', 'listNotifications', 'listPastSprints', 'listProjectEvents', 'listProjects', 'listRepositories', 'listSections', 'listStatuses', 'searchCards'
 ]
 const writeTools = [
   'addCardLabel', 'addReaction', 'archiveCard', 'archiveProject', 'completeSprint', 'createCard', 'createCardLink', 'createComment', 'createCustomField',
   'createEpic', 'createLabel', 'createSection', 'createStatus', 'createTask', 'deleteCardLink', 'deleteComment', 'deleteSection', 'deleteStatus', 'disconnectRepository',
-  'moveBacklogCards', 'moveCard', 'moveSection', 'moveTask', 'orderCustomFields', 'orderStatuses', 'readAllNotifications', 'readNotification', 'removeCardLabel', 'removeReaction', 'renameSection',
-  'restoreCard', 'restoreProject', 'setBoardSection', 'setCardEpic', 'setProjectMode', 'setSectionType', 'startSprint', 'unreadNotification', 'unwatchCard', 'updateCard',
+  'linkPullRequest', 'moveBacklogCards', 'moveCard', 'moveSection', 'moveTask', 'orderCustomFields', 'orderStatuses', 'readAllNotifications', 'readNotification', 'removeCardLabel', 'removeReaction', 'renameSection',
+  'restoreCard', 'restoreProject', 'setBoardSection', 'setCardEpic', 'setProjectMode', 'setSectionType', 'startSprint', 'unlinkPullRequest', 'unreadNotification', 'unwatchCard', 'updateCard',
   'updateComment', 'updateCustomField', 'updateLabel', 'updateProject', 'updateStatus', 'watchCard'
 ]
 
@@ -163,7 +163,7 @@ test('every tool answers what REST answers, by project prefix and by id', async 
     listPastSprints: 'past-sprints', listBacklogCards: 'cards', listBoardCards: 'board/cards', searchCards: 'cards/search'
   }
   Object.assign(inProject, { getProjectOverview: 'overview', listProjectEvents: 'timeline', getProjectEstimates: 'estimates' })
-  const onCard = { getCard: '', listComments: '/comments', listCardEvents: '/events', listCardLinks: '/links' }
+  const onCard = { getCard: '', listComments: '/comments', listCardEvents: '/events', listCardLinks: '/links', listCardPullRequests: '/pull-requests' }
 
   const answers: Record<string, unknown> = {}
   const matchesRest = async (name: string, path: string, inputs: Record<string, unknown>[]) => {
@@ -307,11 +307,17 @@ test('an agent does the daily card work, under its own name', async () => {
   await run('deleteCardLink', { key, linkId: link.id })
   expect(await run('listCardLinks', { key: other })).toEqual([])
 
+  await database.insert(connectedRepository).values({ connectorId: 'fixture', projectId: allowed.id, externalId: 'party', name: 'example/party', url: 'https://fixture.example/party' })
+  const linked = await run('linkPullRequest', { key, url: 'https://fixture.example/party/pull/1' })
+  expect(await run('listCardPullRequests', { key })).toMatchObject({ items: [{ id: linked.id, repository: 'example/party', number: 1 }] })
+  await run('unlinkPullRequest', { key, pullRequestId: linked.id })
+  expect(await run('listCardPullRequests', { key })).toMatchObject({ items: [] })
+
   const events = await database.select({ type: domainEvent.type, actorId: domainEvent.actorId }).from(domainEvent)
     .where(and(eq(domainEvent.projectId, allowed.id), eq(domainEvent.actorId, added.agent.userId)))
   expect(new Set(events.map(({ type }) => type))).toEqual(new Set([
     'card.created', 'card.updated', 'card.moved', 'card.assignee.added', 'card.label.added', 'card.label.removed', 'card.custom_field.changed',
-    'card.link.changed', 'comment.created', 'comment.updated'
+    'card.link.changed', 'card.pull_request.changed', 'comment.created', 'comment.updated'
   ]))
   const history = (await run('listCardEvents', { key })) as { type: string, actor: object }[]
   expect(history.find(({ type }) => type === 'card.updated')!.actor).toMatchObject({ name: 'Helper', agent: true })
@@ -556,6 +562,8 @@ test('refuses writes outside the scope, and invalid input, without changing anyt
     removeCardLabel: { key, labelId: id },
     createCardLink: { key, target: `${other.prefix}-1`, kind: 'blocks' },
     deleteCardLink: { key, linkId: id },
+    linkPullRequest: { key, url: 'https://fixture.example/party/pull/1' },
+    unlinkPullRequest: { key, pullRequestId: id },
     archiveCard: { key },
     restoreCard: { key },
     watchCard: { key },

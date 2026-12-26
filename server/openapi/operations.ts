@@ -33,6 +33,7 @@ import {
 } from '#shared/contracts/project'
 import { projectOverviewQuerySchema, projectOverviewResponseSchema } from '#shared/contracts/project-overview'
 import { projectTimelineEventSchema, projectTimelineQuerySchema, projectTimelineResponseSchema } from '#shared/contracts/project-timeline'
+import { cardPullRequestChangeResponseSchema, cardPullRequestListResponseSchema, linkPullRequestSchema } from '#shared/contracts/pull-request'
 import { repositoryListResponseSchema } from '#shared/contracts/repository'
 import {
   closeSectionInputSchema, moveSectionInputSchema, sectionCreateInputSchema, sectionDeleteResponseSchema, sectionListResponseSchema,
@@ -65,6 +66,8 @@ export const responseSchemas = {
   CardLink: cardLinkSchema,
   CardLinkList: cardLinkListResponseSchema,
   CardLinkChange: cardLinkChangeResponseSchema,
+  CardPullRequestList: cardPullRequestListResponseSchema,
+  CardPullRequestChange: cardPullRequestChangeResponseSchema,
   Label: labelResponseSchema,
   LabelList: labelListResponseSchema,
   Project: projectResponseSchema,
@@ -119,6 +122,7 @@ export const requestSchemas = {
   MoveTask: moveTaskSchema,
   WriteComment: createCommentSchema,
   CreateLink: createLinkSchema,
+  LinkPullRequest: linkPullRequestSchema,
   CreateEpic: createEpicSchema,
   CreateLabel: labelCreateInputSchema,
   UpdateLabel: labelUpdateInputSchema,
@@ -219,6 +223,9 @@ export const operations: Record<string, Operation> = {
   'v1/cards/[key]/links/index.get.ts': { id: 'listCardLinks', tag: 'Links', summary: 'List the links of a card', response: 'CardLinkList' },
   'v1/cards/[key]/links/index.post.ts': { id: 'createCardLink', tag: 'Links', summary: 'Link a card to another', description: 'Returns 409 for a link that exists or would create a blocking cycle.', body: 'CreateLink', response: 'CardLinkChange', status: 201, errors: [422] },
   'v1/cards/[key]/links/[linkId].delete.ts': { id: 'deleteCardLink', tag: 'Links', summary: 'Remove a link, from either card', response: 'CardLinkChange' },
+  'v1/cards/[key]/pull-requests/index.get.ts': { id: 'listCardPullRequests', tag: 'Links', summary: 'List the pull requests of a card', response: 'CardPullRequestList' },
+  'v1/cards/[key]/pull-requests/index.post.ts': { id: 'linkPullRequest', tag: 'Links', summary: 'Link a pull request to a card', description: 'For a pull request that does not name the card. Its repository must be connected to the project. Returns 409 when it is already linked.', body: 'LinkPullRequest', response: 'CardPullRequestChange', status: 201, errors: [422] },
+  'v1/cards/[key]/pull-requests/[pullRequestId].delete.ts': { id: 'unlinkPullRequest', tag: 'Links', summary: 'Remove a pull request from a card', description: 'It stays away, also when it names the card, until someone links it again.', response: 'CardPullRequestChange' },
 
   'v1/cards/[key]/labels/[labelId].put.ts': { id: 'addCardLabel', tag: 'Labels', summary: 'Put a label on a card', response: 'CardDetail', errors: [422] },
   'v1/cards/[key]/labels/[labelId].delete.ts': { id: 'removeCardLabel', tag: 'Labels', summary: 'Take a label off a card', response: 'CardDetail' },
