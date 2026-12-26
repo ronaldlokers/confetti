@@ -89,7 +89,7 @@ describe('a person invited as Viewer', { timeout: 120000 }, async () => {
     // Settings: only the member list, to read.
     await page.goto(url(`/projects/${projectId}/settings`), { waitUntil: 'hydration' })
     await expect.poll(() => page.locator('[data-member-list]').isVisible()).toBe(true)
-    expect(await page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link').allInnerTexts()).toEqual(['Members'])
+    expect(await page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link').allInnerTexts()).toEqual(['Members', 'Fixture'])
     expect(await page.locator('[data-member-add]').count()).toBe(0)
   })
 })

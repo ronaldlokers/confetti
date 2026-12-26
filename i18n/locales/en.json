@@ -1642,6 +1642,17 @@
     "see": "See the {link}.",
     "newTab": "(opens in a new tab)"
   },
+  "connectors": {
+    "ownerOnly": "Only the project owner can change this.",
+    "cancel": "Cancel",
+    "failed": "{name} didn’t answer. Try again.",
+    "setupFailed": "{name} didn’t finish the setup. Start again.",
+    "error": {
+      "title": "This page can’t be shown",
+      "text": "{name} didn’t return a page Confetti can show. The rest of Confetti works as usual.",
+      "retry": "Try again"
+    }
+  },
   "admin": {
     "title": "Administration",
     "users": "Users",

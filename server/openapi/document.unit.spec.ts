@@ -14,7 +14,14 @@ const deliberatelyNotDocumented = {
   'oauth/consent.get.ts': 'internal to the consent page',
   'oauth/consent.post.ts': 'internal to the consent page',
   'oauth/apps/index.get.ts': 'browser session only, for the account page',
-  'oauth/apps/[id].delete.ts': 'browser session only, for the account page'
+  'oauth/apps/[id].delete.ts': 'browser session only, for the account page',
+  'connectors/[connector]/webhook.post.ts': 'called by the connected service',
+  'connectors/[connector]/callback.get.ts': 'called by the connected service',
+  'v1/connectors.get.ts': 'internal to connector pages',
+  'v1/admin/connectors/[connector]/index.get.ts': 'internal to connector pages',
+  'v1/admin/connectors/[connector]/actions/[action].post.ts': 'internal to connector pages',
+  'v1/projects/[id]/connectors/[connector]/index.get.ts': 'internal to connector pages',
+  'v1/projects/[id]/connectors/[connector]/actions/[action].post.ts': 'internal to connector pages'
 }
 
 const document = openApiDocument('1.2.3')

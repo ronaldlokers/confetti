@@ -50,6 +50,8 @@ export default async function setup(project: TestProject) {
       CONFETTI_OIDC_NAME: 'Test ID'
     },
     nuxtConfig: {
+      // The registry of this build holds the fixture connector.
+      alias: { '#connectors': fileURLToPath(new URL('./connectors', import.meta.url)) },
       hooks: {
         'pages:extend'(pages: Array<Record<string, unknown>>) {
           pages.push({

@@ -18,6 +18,8 @@ declare module 'nuxt/schema' {
   }
 }
 
+interface User { id: string, readableProjectIds?: string[], readablePrefixes?: string[], writableProjectIds?: string[] }
+
 async function requireProjectAccess(event: RequestEvent, token: ApiToken) {
   // Nested section routes also have a key. The project id always takes precedence.
   const id = getRouterParam(event, 'id')?.toLowerCase()
@@ -46,8 +48,11 @@ async function requireProjectAccess(event: RequestEvent, token: ApiToken) {
   }
 }
 
+/** With 'session' an API token is refused, so it is always the person themselves. */
+export async function requireUser(event: RequestEvent, resource: 'session'): Promise<{ id: string, name: string }>
+export async function requireUser(event: RequestEvent, resource?: 'account' | 'session'): Promise<User>
 /** For an API token, also the projects it may read and write, for services that reach past the route's project. */
-export async function requireUser(event: RequestEvent, resource?: 'account' | 'session'): Promise<{ id: string, readableProjectIds?: string[], readablePrefixes?: string[], writableProjectIds?: string[] }> {
+export async function requireUser(event: RequestEvent, resource?: 'account' | 'session'): Promise<User> {
   const token = event.context.apiToken
   if (token) {
     if (resource === 'session') throw apiError(403, 'Forbidden')

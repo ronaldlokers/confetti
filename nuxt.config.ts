@@ -30,6 +30,11 @@ export default defineNuxtConfig({
     }
   },
 
+  alias: {
+    // The connector registry. The e2e build points this at test/connectors.
+    '#connectors': fileURLToPath(new URL('./server/connectors', import.meta.url))
+  },
+
   routeRules: {
     // Another site must not be able to show this page in a frame and trick someone into pressing Allow.
     '/oauth/**': { headers: { 'content-security-policy': 'frame-ancestors \'none\'' } }

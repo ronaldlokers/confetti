@@ -62,7 +62,8 @@ describe('project settings', { timeout: 60000 }, async () => {
     await page.goto(url(`/projects/${projectId}/settings?tab=agents`), { waitUntil: 'hydration' })
     const links = page.getByRole('navigation', { name: 'Settings' }).getByRole('link')
     const tops = await links.evaluateAll(all => all.map(link => link.getBoundingClientRect().top))
-    expect(tops.length).toBe(8)
+    // Eight of Confetti's own and the test connector.
+    expect(tops.length).toBe(9)
     expect(new Set(tops).size).toBe(1)
     const selected = links.and(page.locator('[aria-current=page]'))
     await expect.poll(() => selected.evaluate(link => link.getBoundingClientRect().right <= window.innerWidth)).toBe(true)

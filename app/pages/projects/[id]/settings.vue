@@ -55,6 +55,8 @@ async function saveName() {
   }
 }
 
+const connectors = await useConnectors('project')
+
 // One entry per tab. The tab lives in `?tab=`.
 const tabs = computed(() => [
   { value: 'general', label: t('projects.settings.general'), minimum: 'owner' },
@@ -64,9 +66,11 @@ const tabs = computed(() => [
   { value: 'labels', label: t('projects.settings.labels'), minimum: 'member' },
   { value: 'members', label: t('projects.settings.members'), minimum: 'viewer' },
   { value: 'invites', label: t('projects.settings.invites'), minimum: 'owner' },
-  { value: 'agents', label: t('projects.settings.agents'), minimum: 'owner' }
+  { value: 'agents', label: t('projects.settings.agents'), minimum: 'owner' },
+  ...connectors.value.map(connector => ({ value: `connector-${connector.id}`, label: connector.name, minimum: 'viewer' }))
 ].filter(entry => roleAllows(role, entry.minimum as ProjectMemberRole)))
 const tab = computed(() => tabs.value.find(entry => entry.value === route.query.tab)?.value ?? tabs.value[0]!.value)
+const connector = computed(() => connectors.value.find(item => tab.value === `connector-${item.id}`))
 const breadcrumb = computed(() => [
   { label: currentProject.name, to: `/projects/${currentProject.id}` },
   { label: t('projects.detail.settings'), to: `/projects/${currentProject.id}/settings` },
@@ -270,6 +274,12 @@ useSeoMeta({ title: () => `${t('projects.detail.settings')} · ${currentProject.
           </div>
           <ProjectsProjectAgentSettings :project-id="currentProject.id" />
         </template>
+        <ConnectorsConnectorPage
+          v-else-if="connector"
+          :key="connector.id"
+          :connector="connector"
+          :base-url="`/api/v1/projects/${currentProject.id}/connectors/${connector.id}`"
+        />
       </fieldset>
     </div>
   </AppPage>
