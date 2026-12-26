@@ -14,10 +14,32 @@ The app reads pull requests, checks, commit statuses and repository names, and c
 
 **Last event received** on the same page shows whether messages from GitHub arrive. If it stays at "No events received yet" after you installed the app, GitHub probably cannot reach Confetti.
 
+## Connect repositories to a project
+
+An owner of a project connects repositories under **Project settings > GitHub**.
+
+1. Choose **Connect repository**. GitHub asks you to sign in to the app, then sends you back.
+2. Pick the repositories within ten minutes. The list has those where the app is installed and you can push. If one is missing, install the app on it with the link below the list, then start again.
+
+Confetti uses your GitHub access only to make this list and does not store it. A project can have up to 50 repositories, and a repository can belong to several projects.
+
+**Disconnect** stops new links. Links that are on cards already stay, marked disconnected.
+
+The REST API and the MCP server can list and disconnect repositories, but not connect them, because GitHub has to know the person.
+
+## Link card keys on GitHub
+
+GitHub can turn a key such as `CF-12` into a link to its card. An admin of the repository sets this up on GitHub; Confetti has no permission to do it.
+
+1. Under **Project settings > GitHub**, copy the **Reference prefix** and the **Target URL**.
+2. Open the repository from the list under **Autolink settings**, and add an autolink reference with these two values and the format **Numeric**.
+
+GitHub does not offer autolinks on every plan.
+
 ## Keys
 
 Confetti stores the keys of the app encrypted, with a key made from `CONFETTI_AUTH_SECRET`. When you change `CONFETTI_AUTH_SECRET`, Confetti can no longer read them: delete the app on GitHub and set it up again.
 
 ## Remove
 
-**Remove** in Confetti deletes the keys. GitHub does not let Confetti delete the app itself, so delete it there too: in the settings of the app, under **Advanced**.
+**Remove** in Confetti deletes the keys and disconnects the repositories of every project. Pull request links stay on their cards, marked disconnected. GitHub does not let Confetti delete the app itself, so delete it there too: in the settings of the app, under **Advanced**.
