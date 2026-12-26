@@ -1373,7 +1373,7 @@
       "assignee": "Assignee",
       "findAssignee": "Find a person or agent",
       "me": "Me",
-        "formerMember": "Former member",
+      "formerMember": "Former member",
       "assigneeNote": "Cards match any checked person. “Me” follows whoever is signed in, so a saved link works for everyone.",
       "assigneeChips": "Assignee",
       "removeAssignee": "Remove assignee filter {name}",
@@ -1501,10 +1501,22 @@
     "open": "Open {name}",
     "home": "Go to Confetti",
     "error": "We couldn't add you to the project. Try again.",
-    "expired": { "title": "This invite link has expired", "text": "Ask the person who sent it for a new one. Links work for a limited time." },
-    "revoked": { "title": "This invite link was revoked", "text": "It can't be used any more. Ask a project owner for a new link." },
-    "used": { "title": "This invite link has been used", "text": "It allowed a limited number of people to join, and they all have. Ask the person who sent it for a new one." },
-    "invalid": { "title": "This invite link doesn't work", "text": "Check that you copied the whole link, or ask for a new one." }
+    "expired": {
+      "title": "This invite link has expired",
+      "text": "Ask the person who sent it for a new one. Links work for a limited time."
+    },
+    "revoked": {
+      "title": "This invite link was revoked",
+      "text": "It can't be used any more. Ask a project owner for a new link."
+    },
+    "used": {
+      "title": "This invite link has been used",
+      "text": "It allowed a limited number of people to join, and they all have. Ask the person who sent it for a new one."
+    },
+    "invalid": {
+      "title": "This invite link doesn't work",
+      "text": "Check that you copied the whole link, or ask for a new one."
+    }
   },
   "oauth": {
     "title": "{app} wants to access Confetti",
@@ -1629,5 +1641,41 @@
     "open": "Open Confetti",
     "see": "See the {link}.",
     "newTab": "(opens in a new tab)"
+  },
+  "admin": {
+    "title": "Administration",
+    "users": "Users",
+    "intro": "Everyone with an account on this installation.",
+    "note": "Administrators manage users for the whole installation. Being an administrator doesn’t open anyone’s projects.",
+    "search": "Search by name or email",
+    "searchLabel": "Search users",
+    "noMatches": "Nobody matches your search.",
+    "count": "{count} user | {count} users",
+    "adminCount": "{count} administrator | {count} administrators",
+    "you": "(you)",
+    "activeToday": "active today",
+    "active": "active {date}",
+    "signedOut": "joined {date}, not signed in",
+    "administrator": "Administrator",
+    "member": "Member",
+    "make": "Make administrator",
+    "makeNamed": "Make {name} an administrator",
+    "remove": "Remove administrator",
+    "removeNamed": "Remove {name} as administrator",
+    "lastAdmin": "You’re the only administrator, so you can’t remove your own role. Make someone else an administrator first.",
+    "confirmMake": "Make {name} an administrator?",
+    "confirmMakeText": "{name} can then manage users, and make or remove other administrators. It doesn’t give access to anyone’s projects.",
+    "confirmRemove": "Remove {name} as administrator?",
+    "confirmRemoveText": "{name} keeps the account and every project membership, but can no longer open Administration.",
+    "cancel": "Cancel",
+    "failed": "Could not change the role. Try again.",
+    "loadError": "Could not load the users.",
+    "retry": "Try again",
+    "noAccess": {
+      "title": "You don’t have access to Administration",
+      "text": "Only administrators can manage users. If something needs changing, ask one of them.",
+      "names": "Administrators: {names}",
+      "back": "Back to projects"
+    }
   }
 }

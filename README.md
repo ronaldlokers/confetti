@@ -51,7 +51,7 @@ See the [roadmap](docs/roadmap.md) for planned improvements.
 - **Fixed project roles.** Owner, Member and Viewer are the only roles. There are no groups or per-project permission settings.
 - **Notifications stay in Confetti.** Mentions, assignments and changes on watched cards show up under the bell and in the inbox. Confetti sends no email, so people find out they were added to a project when they open Confetti.
 - **No password reset or change.** Confetti sends no email. Someone who forgets their password cannot reset it, and a signed-in person cannot change it; sign in with OpenID Connect if your team needs recovery through its identity provider.
-- **No administrator.** Registration is open or closed for everyone through `CONFETTI_ALLOW_REGISTRATION`; there is no administrator role, user list or way to remove an account from the web UI.
+- **Little administration.** An [administrator](#administrators) can see who has an account and hand out the role. There is no way to add, deactivate or remove an account from the web UI, and registration is opened or closed through `CONFETTI_ALLOW_REGISTRATION`.
 - **Deleting is permanent.** Only archiving offers Undo. Recovering a deleted issue or epic requires a [backup](#back-up-and-restore). Projects cannot be deleted.
 - **Some pages do not update live.** The backlog, the board and an open card follow changes by others as they happen. Epics, the overview, past sprints and settings show them when you open the page again.
 - **Large backlogs load at once.** The backlog is not paginated, so a project with thousands of cards loads slowly.
@@ -130,6 +130,16 @@ The database starts first; Confetti waits until it is healthy, applies its migra
 ### Close registration
 
 By default anyone who can open Confetti can create an account. Once your own account exists, set `CONFETTI_ALLOW_REGISTRATION=false` and restart: the server then refuses new accounts through every sign-in method, including a first OpenID Connect sign-in, while existing people still log in. The one exception is a working [invite link](#share-a-project): the person who opens it can register to join that project. The register page says registration is closed, and the login page no longer links to it. On an empty installation the first account can still be created, so you can set it before the first start. To add someone later, turn registration on for as long as they need to register.
+
+### Administrators
+
+An administrator manages settings that apply to the whole installation. Under **Administration** in the account menu they see everyone with an account and give or remove the role; the last administrator cannot lose it. The role opens nobody's projects, and API tokens and connected apps can never use it.
+
+The first account of a new installation becomes administrator. On an existing installation nobody is promoted by itself. Make an account administrator with:
+
+```sh
+docker compose run --rm app node .output/server/index.mjs --make-admin you@example.com
+```
 
 ### Upgrade
 

@@ -7,6 +7,7 @@ import { APIError } from 'better-auth/api'
 import { genericOAuth } from 'better-auth/plugins/generic-oauth'
 import { oauthConfig, oidcConfig } from '../server/config.ts'
 import { registrationOpen } from '../server/registration.ts'
+import { promoteFirstUser } from '../server/services/admin/administrators.ts'
 import { INVITE_COOKIE } from '../server/services/projects/join-invite.ts'
 import { displayNameSchema } from '../shared/contracts/profile.ts'
 import { useDatabase } from '../server/database/index.ts'
@@ -31,6 +32,12 @@ export const auth = betterAuth({
     provider: 'pg',
     schema: { ...authSchema, ...oauthSchema }
   }),
+  // Part of the session, so the web UI knows whether to offer Administration. `input: false`: nobody sets it on themselves.
+  user: {
+    additionalFields: {
+      isAdmin: { type: 'boolean', input: false, defaultValue: false }
+    }
+  },
   databaseHooks: {
     // Agents work through their API token only. They have no account, and this refuses a session for them anyway.
     session: {
@@ -50,6 +57,9 @@ export const auth = betterAuth({
           if (!await registrationOpen(undefined, context?.getCookie(INVITE_COOKIE) ?? undefined, newUser.email)) {
             throw new APIError('BAD_REQUEST', { code: 'registration_closed', message: 'Registration is closed' })
           }
+        },
+        after: async (created) => {
+          await promoteFirstUser(useDatabase(), created.id)
         }
       },
       update: {

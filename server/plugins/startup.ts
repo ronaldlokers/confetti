@@ -4,6 +4,7 @@ import { ConfigError, loadConfig } from '#server/config'
 import { useDatabase } from '#server/database'
 import { runMigrations } from '#server/database/migrate'
 import { useLiveUpdates } from '#server/services/live-updates'
+import { AdminError, makeAdminByEmail } from '#server/services/admin/administrators'
 
 async function migrate(databaseUrl: string) {
   try {
@@ -13,6 +14,22 @@ async function migrate(databaseUrl: string) {
     console.error('Database migration failed, Confetti will not start:', error)
     exit(1)
   }
+}
+
+async function makeAdmin(databaseUrl: string, email: string | undefined) {
+  if (!email) {
+    console.error('Usage: node .output/server/index.mjs --make-admin <email>')
+    exit(1)
+  }
+  await migrate(databaseUrl)
+  try {
+    await makeAdminByEmail(useDatabase(), email)
+  } catch (error) {
+    console.error(error instanceof AdminError ? `There is no account with the email address ${email}` : error)
+    exit(1)
+  }
+  console.info(`${email} is now an administrator`)
+  exit(0)
 }
 
 export default defineNitroPlugin((nitroApp) => {
@@ -29,6 +46,13 @@ export default defineNitroPlugin((nitroApp) => {
   // `node .output/server/index.mjs --migrate` migrates and exits, for setups that migrate as a separate step.
   if (argv.includes('--migrate')) {
     migrate(config.databaseUrl).then(() => exit(0))
+    return
+  }
+
+  // `--make-admin <email>` makes that account administrator and exits.
+  const command = argv.indexOf('--make-admin')
+  if (command !== -1) {
+    void makeAdmin(config.databaseUrl, argv[command + 1])
     return
   }
 

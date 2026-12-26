@@ -330,6 +330,13 @@
       "when": 1798234548930,
       "tag": "0046_create_projects_permission",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798293111445,
+      "tag": "0047_careful_whistler",
+      "breakpoints": true
     }
   ]
 }
