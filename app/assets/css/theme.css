@@ -102,13 +102,13 @@
   --swatch-red: #932c21;
   --swatch-green: #2a731c;
 
-  /* Stable backgrounds for activity initials. */
-  --avatar-1: linear-gradient(120deg, #0e7490, var(--cf-button));
-  --avatar-2: linear-gradient(120deg, #be185d, #b45309);
-  --avatar-3: linear-gradient(120deg, var(--cf-done), #16617c);
-  --avatar-4: linear-gradient(120deg, #4f46e5, #a322b5);
-  --avatar-5: linear-gradient(120deg, var(--cf-button), #a65332);
-  --avatar-6: linear-gradient(120deg, var(--cf-done), #c22326);
+  /* Stable backgrounds for activity initials: 4.5:1 under white. */
+  --avatar-1: #1f5a96;
+  --avatar-2: #6b4423;
+  --avatar-3: #0e6b75;
+  --avatar-4: #9d2b55;
+  --avatar-5: #94440f;
+  --avatar-6: #2f6b45;
 }
 
 /* Issue numbers need stronger contrast on a selected row. */

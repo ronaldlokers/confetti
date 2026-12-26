@@ -59,7 +59,7 @@ const actionClass = 'grid size-8 cursor-pointer place-items-center rounded-lg te
         :text="initials(notification.actor.name)"
         alt=""
         class="size-full"
-        :style="{ background: avatarGradient(notification.actor.name) }"
+        :style="{ background: avatarColor(notification.actor.name) }"
         :ui="{ fallback: 'text-[11px] font-semibold text-on-solid' }"
       />
       <span

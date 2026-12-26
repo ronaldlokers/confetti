@@ -217,7 +217,7 @@ const deleteOpen = computed({
           alt=""
           aria-hidden="true"
           class="size-7 flex-none"
-          :style="{ background: avatarGradient(userName) }"
+          :style="{ background: avatarColor(userName) }"
           :ui="{ fallback: 'text-[11px] font-semibold text-on-solid' }"
         />
         <div
@@ -306,7 +306,7 @@ const deleteOpen = computed({
                 aria-hidden="true"
                 class="size-7 flex-none ring-[3px] ring-(--ui-bg)"
                 :class="item.comment.deletedAt && 'bg-accented'"
-                :style="item.comment.deletedAt ? undefined : { background: avatarGradient(item.comment.author.name) }"
+                :style="item.comment.deletedAt ? undefined : { background: avatarColor(item.comment.author.name) }"
                 :ui="{ fallback: item.comment.deletedAt ? 'text-[11px] font-semibold text-dimmed' : 'text-[11px] font-semibold text-on-solid' }"
               />
               <p

@@ -19,7 +19,7 @@ defineProps<{ person: Pick<CardAssignee, 'name' | 'image' | 'agent'> }>()
     alt=""
     aria-hidden="true"
     class="size-6 flex-none"
-    :style="person.image ? undefined : { background: avatarGradient(person.name) }"
+    :style="person.image ? undefined : { background: avatarColor(person.name) }"
     :ui="{ fallback: 'text-[10px] font-semibold text-on-solid' }"
   />
 </template>

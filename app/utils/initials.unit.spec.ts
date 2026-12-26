@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { avatarGradient, initials } from './initials'
+import { avatarColor, initials } from './initials'
 
 test('takes the first letters of at most two words', () => {
   expect(initials('Ada Activity')).toBe('AA')
@@ -8,8 +8,8 @@ test('takes the first letters of at most two words', () => {
   expect(initials('Ada Maria Lovelace')).toBe('AM')
 })
 
-test('gives each name a stable gradient, and different names different ones', () => {
-  expect(avatarGradient('Ronald Lokers')).toBe('var(--avatar-5)')
-  expect(avatarGradient('Ada Activity')).toBe(avatarGradient('Ada Activity'))
-  expect(avatarGradient('Ada Activity')).not.toBe(avatarGradient('Ronald Lokers'))
+test('gives each name a stable colour, and different names different ones', () => {
+  expect(avatarColor('Ronald Lokers')).toBe('var(--avatar-5)')
+  expect(avatarColor('Ada Activity')).toBe(avatarColor('Ada Activity'))
+  expect(avatarColor('Ada Activity')).not.toBe(avatarColor('Ronald Lokers'))
 })
