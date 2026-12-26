@@ -80,7 +80,7 @@ async function create() {
           :aria-label="t('account.secretTitle')"
           readonly
           autocomplete="off"
-          class="h-10 min-w-0 flex-auto rounded-lg border border-default bg-default px-3 font-mono text-sm sm:w-56"
+          class="h-[38px] min-w-0 flex-auto rounded-lg border border-default bg-default px-3 font-mono text-sm sm:w-56"
           @focus="secretInput?.select()"
         >
         <UButton
@@ -113,13 +113,14 @@ async function create() {
             required
             maxlength="100"
             class="w-full"
+            :ui="{ base: 'h-[38px]' }"
           />
         </UFormField>
         <label class="flex flex-col gap-1.5 text-sm font-medium">
           {{ t('account.expiration') }}
           <select
             v-model="duration"
-            class="h-10 rounded-lg border border-accented bg-default px-2"
+            class="h-[38px] rounded-lg border border-accented bg-default px-2"
           >
             <option
               v-for="days in [7, 30, 90, 180]"
@@ -141,6 +142,7 @@ async function create() {
             :min="today"
             required
             class="w-full"
+            :ui="{ base: 'h-[38px]' }"
           />
         </UFormField>
         <fieldset

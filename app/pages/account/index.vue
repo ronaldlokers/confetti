@@ -52,6 +52,7 @@ async function save() {
           maxlength="100"
           required
           class="w-full"
+          :ui="{ base: 'h-[38px]' }"
         />
       </UFormField>
       <UFormField :label="t('account.email')">
@@ -60,7 +61,7 @@ async function save() {
           type="email"
           readonly
           class="w-full"
-          :ui="{ base: 'text-muted' }"
+          :ui="{ base: 'h-[38px] text-muted' }"
         />
       </UFormField>
       <UButton

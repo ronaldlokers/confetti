@@ -276,6 +276,7 @@ function remaining(invite: InviteResponse) {
               v-model="days"
               :items="expiryItems"
               class="w-full"
+              :ui="{ base: 'h-[38px]' }"
               data-invite-expiry
             />
           </UFormField>
