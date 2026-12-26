@@ -11,7 +11,7 @@ Tooling is pinned in `mise.toml`; use `mise exec -- <cmd>` if `node`/`pnpm` are 
 - `pnpm test:unit`, `pnpm test:e2e`, `pnpm test` (both)
 - `pnpm db:generate`: new migration after a schema change
 
-Run lint, typecheck and the affected tests yourself before calling work done.
+Run lint, typecheck and the affected tests yourself before calling work done. Do not run the whole suite (`pnpm test`) locally: CI runs it, and the build, on every PR. After opening the PR, watch its checks and fix what fails.
 
 ## Databases
 
