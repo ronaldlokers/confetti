@@ -1,6 +1,6 @@
 # Connectors
 
-A connector links Confetti to another service, such as a code host. Confetti knows nothing about that service: the connector describes its own pages in JSON, and Confetti checks and draws them. No connector ships with Confetti yet.
+A connector links Confetti to another service, such as a code host. Confetti knows nothing about that service: the connector describes its own pages in JSON, and Confetti checks and draws them. Confetti ships with one connector, [GitHub](github.md).
 
 Connectors are part of the Confetti build. You cannot install one while Confetti runs.
 
