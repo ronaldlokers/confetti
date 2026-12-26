@@ -16,6 +16,7 @@ Connectors are part of the Confetti build. You cannot install one while Confetti
 | `id` | Used in addresses and in the database. Lowercase, and never changed afterwards. |
 | `name`, `icon` | Shown to people. The icon is a Tabler icon, such as `i-tabler-plug`. |
 | `scopes` | `admin` adds a page to **Administration**, `project` adds a tab to the settings of every project. |
+| `pullRequestExample` | The address of a made-up pull request, shown in the empty field for a link on a card. |
 
 ## What Confetti calls
 
@@ -27,6 +28,7 @@ Every function gets plain JSON and returns plain JSON.
 | `action` | Someone presses a button or picks an option | `{ secrets?, repositories?, redirect?, error? }` |
 | `callback` | Someone comes back from the other service | The same. The `fields` of a redirect are ignored here. |
 | `webhook` | The other service sends a message | `{ status, secrets?, delivery?, disconnect?, pullRequest? }` |
+| `pullRequest` | Someone pastes a link on a card | `{ pullRequest?, problem? }` |
 
 `page`, `action` and `callback` get the `scope`, the `project` (`null` in Administration), the `id` and `name` of the `user`, `canEdit`, the `locale` to answer in, the `publicUrl` of this Confetti, the connected `repositories` of the project and the connector's `secrets`. An action also gets its `params`, the `values` of the fields and a `state`.
 
@@ -74,9 +76,20 @@ The connector only translates; Confetti finds the cards. It looks for the keys o
 | Elsewhere in the description | Only links the card |
 | Anywhere, in a pull request from a fork | Only links the card |
 
-Confetti saves whether a link drives the status of its card, but does not change any status yet. When a key is gone, the link is removed. An update that is older than the saved one is ignored, and so are archived cards, archived projects and HTML comments in the description. A pull request links at most 50 cards per project.
+Confetti saves whether a link drives the status of its card, but does not change any status yet. When a key is gone, the link is removed, unless a person made it. An update that is older than the saved one is ignored, and so are archived cards, archived projects and HTML comments in the description. A pull request links at most 50 cards per project.
 
-The timeline of a card shows these changes under the name of the connector, with an "App" badge. That user has no account and cannot sign in.
+A member can also paste a link on a card. Confetti then calls `pullRequest` of each connector for projects with the `url` as it was typed, the connected `repositories` of the project and the `secrets`:
+
+- For an address that is not one of its pull requests, the connector returns nothing.
+- For one in a repository that is not in the list, it returns `problem: 'not_connected'`.
+- For one that does not exist, it returns `problem: 'not_found'`.
+- Otherwise it fetches the pull request once and returns it as `pullRequest`, in the same form as in a webhook.
+
+A pasted link drives the status like a key in the title does, except from a fork. A link that a person removes stays away, whatever later webhooks say, until someone pastes it again.
+
+Confetti draws the pull requests on a card itself, from what it saved, and does not call the connector for it. The connector only gives the example in the empty field, as its `pullRequestExample`.
+
+The timeline of a card shows these changes under the name of the connector, with an "App" badge. That user has no account and cannot sign in. Links that a person makes or removes are under their own name.
 
 ### Secrets
 
