@@ -80,24 +80,14 @@ useSeoMeta({ title: () => `${t('projects.detail.settings')} · ${currentProject.
   <AppPage
     :breadcrumb="breadcrumb"
   >
-    <div class="mx-auto flex w-full max-w-[1040px] flex-wrap items-start gap-8 px-6 pb-14 pt-7">
-      <nav
-        :aria-label="$t('projects.settings.tabs')"
-        class="flex max-w-50 flex-[1_1_180px] flex-col gap-0.5"
-      >
-        <NuxtLink
-          v-for="entry in tabs"
-          :key="entry.value"
-          :to="{ query: { tab: entry.value } }"
-          :aria-current="tab === entry.value ? 'page' : undefined"
-          class="flex h-9 items-center rounded-lg px-3 text-[13px] font-medium text-muted aria-[current=page]:bg-accented aria-[current=page]:text-highlighted"
-        >
-          {{ entry.label }}
-        </NuxtLink>
-      </nav>
+    <div class="mx-auto grid w-full max-w-[1080px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[180px_minmax(0,1fr)] lg:gap-8 lg:py-9">
+      <SectionNav
+        :label="$t('projects.settings.tabs')"
+        :items="tabs.map(entry => ({ label: entry.label, to: { query: { tab: entry.value } }, current: tab === entry.value }))"
+      />
       <fieldset
         :disabled="!!project?.archivedAt"
-        class="flex min-w-0 flex-[999_1_480px] flex-col gap-6"
+        class="flex min-w-0 flex-col gap-6"
       >
         <template v-if="tab === 'general'">
           <div class="flex flex-col gap-1">

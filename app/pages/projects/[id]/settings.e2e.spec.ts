@@ -56,6 +56,19 @@ describe('project settings', { timeout: 60000 }, async () => {
     expect(new URL(page.url()).searchParams.get('tab')).toBe('general')
   })
 
+  test('on a phone the sections are one row of chips with the selected one in view', async () => {
+    const { page, projectId } = await seedCardPage(created => (rows = created))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(url(`/projects/${projectId}/settings?tab=agents`), { waitUntil: 'hydration' })
+    const links = page.getByRole('navigation', { name: 'Settings' }).getByRole('link')
+    const tops = await links.evaluateAll(all => all.map(link => link.getBoundingClientRect().top))
+    expect(tops.length).toBe(8)
+    expect(new Set(tops).size).toBe(1)
+    const selected = links.and(page.locator('[aria-current=page]'))
+    await expect.poll(() => selected.evaluate(link => link.getBoundingClientRect().right <= window.innerWidth)).toBe(true)
+    expect(await selected.innerText()).toBe('Agents')
+  })
+
   test('someone else gets the 404 page', async () => {
     const { page } = await seedCardPage(created => (rows = created))
     let other: CreatedRows = {}
