@@ -26,7 +26,7 @@ export function findConnector(id: string, scope?: ConnectorRequest['scope']) {
 }
 
 /** Calls the connector and checks its answer. Whatever goes wrong inside it becomes one ConnectorError. */
-async function ask<T>(connector: Connector, schema: z.ZodType<T>, call: () => Promise<unknown>) {
+export async function ask<T>(connector: Connector, schema: z.ZodType<T>, call: () => Promise<unknown>) {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     return schema.parse(await Promise.race([

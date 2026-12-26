@@ -1,0 +1,2 @@
+ALTER TABLE "card_pull_request" ADD COLUMN "origin" text DEFAULT 'key' NOT NULL;--> statement-breakpoint
+ALTER TABLE "card_pull_request" ADD CONSTRAINT "card_pull_request_origin" CHECK ("card_pull_request"."origin" in ('key','hand','removed'));
