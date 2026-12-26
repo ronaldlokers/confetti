@@ -50,7 +50,7 @@ describe('project roles in the UI', { timeout: 60000 }, async () => {
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Settings' }).click()
     await page.waitForURL(`**/projects/${projectId}/settings`)
     await expect.poll(() => page.locator('[data-member-list]').isVisible()).toBe(true)
-    expect(await page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link').allInnerTexts()).toEqual(['Members'])
+    expect(await page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link').allInnerTexts()).toEqual(['Members', 'Fixture'])
     expect(await page.locator('[data-member-add]').count()).toBe(0)
 
     const [{ prefix }] = await database.select({ prefix: project.prefix }).from(project).where(eq(project.id, projectId)) as [{ prefix: string }]
@@ -73,7 +73,7 @@ describe('project roles in the UI', { timeout: 60000 }, async () => {
 
     await expect.poll(() => page.getByRole('link', { name: 'Labels' }).isVisible()).toBe(true)
     const tabs = page.getByRole('navigation', { name: 'Settings', exact: true })
-    expect(await tabs.getByRole('link').allInnerTexts()).toEqual(['Labels', 'Members'])
+    expect(await tabs.getByRole('link').allInnerTexts()).toEqual(['Labels', 'Members', 'Fixture'])
     expect(await page.locator('[data-project-role]').textContent()).toBe('Member')
 
     await page.goto(url(`/projects/${projectId}/backlog`), { waitUntil: 'hydration' })

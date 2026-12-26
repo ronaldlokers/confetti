@@ -1,0 +1,79 @@
+# Connectors
+
+A connector links Confetti to another service, such as a code host. Confetti knows nothing about that service: the connector describes its own pages in JSON, and Confetti checks and draws them. No connector ships with Confetti yet.
+
+Connectors are part of the Confetti build. You cannot install one while Confetti runs.
+
+## Add a connector
+
+1. Create `server/connectors/<id>/` and export an object that implements `Connector` from `server/connectors/index.ts`. Everything about the service stays in that folder.
+2. Add it to the `connectors` list in `server/connectors/index.ts`. This is the only file outside the folder that may name a connector; a unit test checks that.
+
+`test/connectors/index.ts` is a complete example. It replaces the list in the end-to-end tests and uses every building block.
+
+| Property | Meaning |
+| --- | --- |
+| `id` | Used in addresses and in the database. Lowercase, and never changed afterwards. |
+| `name`, `icon` | Shown to people. The icon is a Tabler icon, such as `i-tabler-plug`. |
+| `scopes` | `admin` adds a page to **Administration**, `project` adds a tab to the settings of every project. |
+
+## What Confetti calls
+
+Every function gets plain JSON and returns plain JSON.
+
+| Function | Called when | Returns |
+| --- | --- | --- |
+| `page` | Someone opens the page | `{ description?, children }` |
+| `action` | Someone presses a button or picks an option | `{ secrets?, redirect?, error? }` |
+| `callback` | Someone comes back from the other service | The same. The `fields` of a redirect are ignored here. |
+| `webhook` | The other service sends a message | `{ status, secrets? }` |
+
+`page`, `action` and `callback` get the `scope`, the `project` (`null` in Administration), the name of the `user`, `canEdit`, the `locale` to answer in, the `publicUrl` of this Confetti and the connector's `secrets`. An action also gets its `params`, the `values` of the fields and a `state`.
+
+- **`error`** is shown to the person after an action, and what they typed stays. After a callback, Confetti shows its own text instead.
+- **`redirect`** sends the person to an `https` address. With `fields`, Confetti sends them there with a POST form.
+- After an action without either, Confetti asks for the page again.
+
+### Who may do what
+
+Confetti checks this before it calls the connector. Only administrators open the page in Administration. Every member of a project can open its tab, and only an owner of a project that is not archived can run actions. API tokens and connected apps cannot reach these pages.
+
+### Send someone to the other service and back
+
+Put the `state` of the action in the redirect, and let the service send the person back to `<publicUrl>/api/connectors/<id>/callback` with the same `state` in the query. Confetti signs the state. It accepts it for one hour, only from the person who started, and only while they still have the role. The connector does not have to check any of that.
+
+### Webhooks
+
+The service sends webhooks to `<publicUrl>/api/connectors/<id>/webhook`, up to 5 MB. **Anyone can call this address, so the connector has to check the signature.** It gets the headers and the exact text of the body.
+
+### Secrets
+
+Return `secrets` to save them; `null` deletes one. They belong to the connector, not to a project, so put the project ID in the name when a secret belongs to one. Confetti encrypts them with a key made from `CONFETTI_AUTH_SECRET` and never sends them to the browser. When `CONFETTI_AUTH_SECRET` changes, they can no longer be read: the connector gets none and should show its page as if it was never set up.
+
+## Building blocks
+
+| Type | Properties |
+| --- | --- |
+| `stack` | `children`, `boxed?` for a frame with a line between the children |
+| `row` | `children`, next to each other |
+| `heading` | `text` |
+| `text` | `text`, `tone?` |
+| `icon` | `name`, `tone?` |
+| `badge` | `text`, `tone?` |
+| `link` | `text`, `href`: an `https` address or a path in Confetti |
+| `notice` | `text`, `tone?` |
+| `emptyState` | `title`, `text?`, `icon?` |
+| `textField` | `name`, `label`, `value?`, `placeholder?`, `hint?` |
+| `select` | `name`, `label`, `options`, `value?`, `action?` that runs when another option is picked |
+| `checkboxList` | `name`, `label`, `options`, each with `checked?` |
+| `button` | `text`, `action`, `params?`, `tone?`, `icon?`, `disabled?`, and `confirm?` or `dialog?` |
+
+A tone is `neutral`, `primary`, `success`, `warning` or `error`. An icon is the connector's own or one of `CONNECTOR_ICONS` in `shared/contracts/connectors.ts`.
+
+A button sends the values of all fields on the page. With a `dialog`, it sends only the values of the fields in that dialog. After an action, a field keeps what was typed unless the connector returns another value than before.
+
+## Limits
+
+- A page has at most 500 blocks and 8 levels, and a text at most 2,000 characters.
+- There is no HTML, CSS or script, and an unknown block or property is refused.
+- A connector has 10 seconds to answer. When it is too late, fails or returns something that is not allowed, Confetti logs the reason and shows that the page or action failed. The rest of Confetti keeps working.

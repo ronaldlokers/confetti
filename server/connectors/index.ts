@@ -1,0 +1,16 @@
+import type { ConnectorRequest, ConnectorSummary, ConnectorValues } from '#shared/contracts/connectors'
+
+/** What a connector implements. It gets and returns plain JSON; Confetti checks every answer. See docs/connectors.md. */
+export interface Connector extends ConnectorSummary {
+  /** Returns a ConnectorPage. */
+  page: (request: ConnectorRequest) => Promise<unknown>
+  /** Returns a ConnectorResult. `state` belongs in the redirect to a service that sends the person back to the callback. */
+  action: (request: ConnectorRequest & { action: string, params: Record<string, string>, values: ConnectorValues, state: string }) => Promise<unknown>
+  /** Returns a ConnectorResult. Confetti has checked the state and the person's role. */
+  callback: (request: ConnectorRequest & { query: Record<string, string> }) => Promise<unknown>
+  /** Returns `{ status, secrets? }`. Anyone can call it, so the connector checks the signature. */
+  webhook: (request: { headers: Record<string, string>, body: string, secrets: Record<string, string> }) => Promise<unknown>
+}
+
+/** The registered connectors. This file is the only one outside a connector's own folder that may name one. */
+export const connectors: Connector[] = []

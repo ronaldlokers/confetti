@@ -68,6 +68,10 @@ export const accessRules: Record<string, AccessRule> = {
   'oauth/apps/index.get.ts': { access: 'browser', request: () => ({ method: 'GET', path: 'oauth/apps' }) },
   'oauth/apps/[id].delete.ts': { access: 'browser', request: () => ({ method: 'DELETE', path: 'oauth/apps/00000000-0000-4000-8000-000000000000' }) },
 
+  // The e2e build has one connector, the fixture in test/connectors.
+  'connectors/[connector]/webhook.post.ts': { access: 'public', request: () => ({ method: 'POST', path: 'connectors/fixture/webhook', body: {} }) },
+  'connectors/[connector]/callback.get.ts': { access: 'browser', request: () => ({ method: 'GET', path: 'connectors/fixture/callback' }) },
+
   'v1/projects/index.get.ts': { access: 'account', token: true, request: () => ({ method: 'GET', path: 'v1/projects' }) },
   'v1/projects/index.post.ts': { access: 'account', token: 'with permission', request: () => ({ method: 'POST', path: 'v1/projects', body: { name: 'Access', prefix: 'ACCX' } }) },
   'v1/card-references.get.ts': { access: 'account', token: true, request: async f => ({ method: 'GET', path: `v1/card-references?key=${await f.card()}` }) },
@@ -81,6 +85,9 @@ export const accessRules: Record<string, AccessRule> = {
   'v1/admin/users/index.get.ts': { access: 'account', token: false, accept: [403], request: () => ({ method: 'GET', path: 'v1/admin/users' }) },
   'v1/admin/users/[id]/admin.put.ts': { access: 'account', token: false, accept: [403], request: f => ({ method: 'PUT', path: `v1/admin/users/${f.stranger}/admin` }) },
   'v1/admin/users/[id]/admin.delete.ts': { access: 'account', token: false, accept: [403], request: f => ({ method: 'DELETE', path: `v1/admin/users/${f.stranger}/admin` }) },
+  'v1/connectors.get.ts': { access: 'account', token: false, request: () => ({ method: 'GET', path: 'v1/connectors' }) },
+  'v1/admin/connectors/[connector]/index.get.ts': { access: 'account', token: false, accept: [403], request: () => ({ method: 'GET', path: 'v1/admin/connectors/fixture' }) },
+  'v1/admin/connectors/[connector]/actions/[action].post.ts': { access: 'account', token: false, accept: [403], request: () => ({ method: 'POST', path: 'v1/admin/connectors/fixture/actions/save', body: {} }) },
   'v1/tokens/index.get.ts': { access: 'account', token: false, request: () => ({ method: 'GET', path: 'v1/tokens' }) },
   'v1/tokens/index.post.ts': { access: 'account', token: false, request: () => ({ method: 'POST', path: 'v1/tokens', body: {} }) },
   'v1/tokens/[id].delete.ts': { access: 'account', token: false, request: () => ({ method: 'DELETE', path: 'v1/tokens/00000000-0000-4000-8000-000000000000' }) },
@@ -155,6 +162,8 @@ export const accessRules: Record<string, AccessRule> = {
   'v1/cards/[key]/tasks/index.post.ts': member(async f => ({ method: 'POST', path: `v1/cards/${await f.card()}/tasks`, body: { title: 'Made' } })),
   'v1/cards/[key]/tasks/position.patch.ts': member(async f => ({ method: 'PATCH', path: `v1/cards/${await f.task()}/tasks/position`, body: { beforeTaskKey: null } })),
 
+  'v1/projects/[id]/connectors/[connector]/index.get.ts': { access: 'project', minimum: 'viewer', session: true, request: f => ({ method: 'GET', path: project(f, '/connectors/fixture') }) },
+  'v1/projects/[id]/connectors/[connector]/actions/[action].post.ts': owner(f => ({ method: 'POST', path: project(f, '/connectors/fixture/actions/save'), body: {} }), true),
   'v1/projects/[id].patch.ts': owner(f => ({ method: 'PATCH', path: project(f), body: { name: 'Renamed' } })),
   // Restore comes right after archive, so the rest of the table finds the project as it was.
   'v1/projects/[id]/archive.post.ts': owner(f => ({ method: 'POST', path: project(f, '/archive') })),
