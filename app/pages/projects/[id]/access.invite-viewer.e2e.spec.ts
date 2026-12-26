@@ -83,8 +83,8 @@ describe('a person invited as Viewer', { timeout: 120000 }, async () => {
     await page.goto(url(`/cards/${prefix}-1?timeline=comments`), { waitUntil: 'hydration' })
     await expect.poll(() => page.locator('[data-viewer-note]').isVisible()).toBe(true)
     expect(await page.locator('[data-comment-composer]').count()).toBe(0)
-    const usable = page.locator('main').locator('button:enabled, input:enabled, textarea, [contenteditable=true], [draggable=true]')
-    await expect.poll(() => usable.allInnerTexts()).toEqual(['', 'Watch', 'Mixed', 'Comments', 'Activity'])
+    const usable = page.locator('main, [data-page-actions]').locator('button:enabled, input:enabled, textarea, [contenteditable=true], [draggable=true]')
+    await expect.poll(() => usable.allInnerTexts()).toEqual(['Watch', 'Mixed', 'Comments', 'Activity'])
 
     // Settings: only the member list, to read.
     await page.goto(url(`/projects/${projectId}/settings`), { waitUntil: 'hydration' })

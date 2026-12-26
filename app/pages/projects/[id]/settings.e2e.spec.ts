@@ -22,7 +22,7 @@ registerCleanup(() => {
 describe('project settings', { timeout: 60000 }, async () => {
   await setupE2e()
 
-  test('the owner opens Settings from the sidebar and the command palette', async () => {
+  test('the owner opens Settings from the rail and the command palette', async () => {
     const { page, projectId } = await seedCardPage(created => (rows = created), { prefix })
     await page.goto(url(`/projects/${projectId}/backlog`), { waitUntil: 'hydration' })
 
@@ -37,7 +37,6 @@ describe('project settings', { timeout: 60000 }, async () => {
     expect(await page.locator('[data-settings-prefix]').inputValue()).toBe(prefix)
     expect(await page.getByText('The prefix is part of every card key, so it can\'t change.').count()).toBe(1)
     expect(await page.getByRole('link', { name: 'Labels' }).count()).toBe(1)
-    expect(await page.locator('[data-breadcrumb-prefix]').textContent()).toBe(prefix)
 
     await page.goto(url(`/projects/${projectId}/backlog`), { waitUntil: 'hydration' })
     await page.keyboard.press('j')

@@ -1,9 +1,10 @@
 import { ArchivedProjectError } from '#server/services/projects/archive-project'
 import { ProjectForbiddenError } from '#server/services/projects/project-access'
-import { apiError, apiErrorBody } from '#server/utils/api-error'
+import { apiError, apiErrorBody, isApiPath } from '#server/utils/api-error'
+import { oauth } from '~~/lib/auth'
 
 export default defineNitroErrorHandler((error, event) => {
-  if (!event.path.startsWith('/api/v1/')) return
+  if (!isApiPath(event.path)) return
 
   // Any write service refuses an archived project the same way; one place turns that into a 409, and a role that is too low into a 403.
   const mapped = error.cause instanceof ArchivedProjectError
@@ -14,5 +15,9 @@ export default defineNitroErrorHandler((error, event) => {
 
   event.node.res.statusCode = statusCode
   event.node.res.setHeader('content-type', 'application/json; charset=utf-8')
+  // Tells an MCP app where to sign the person in.
+  if (oauth && statusCode === 401 && !event.path.startsWith('/api/')) {
+    event.node.res.setHeader('www-authenticate', `Bearer resource_metadata="${oauth.origin}/.well-known/oauth-protected-resource/mcp"`)
+  }
   event.node.res.end(JSON.stringify(apiErrorBody(statusCode, data)))
 })

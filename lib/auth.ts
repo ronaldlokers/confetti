@@ -1,18 +1,24 @@
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
+import { fetchClientMetadataResource } from '@better-auth/cimd/node'
 import { env } from 'node:process'
 import { eq } from 'drizzle-orm'
 import { betterAuth } from 'better-auth'
 import { APIError } from 'better-auth/api'
 import { genericOAuth } from 'better-auth/plugins/generic-oauth'
-import { oidcConfig } from '../server/config.ts'
+import { oauthConfig, oidcConfig } from '../server/config.ts'
 import { registrationOpen } from '../server/registration.ts'
 import { INVITE_COOKIE } from '../server/services/projects/join-invite.ts'
 import { displayNameSchema } from '../shared/contracts/profile.ts'
 import { useDatabase } from '../server/database/index.ts'
-import * as schema from '../server/database/schema/auth.ts'
+import * as authSchema from '../server/database/schema/auth.ts'
+import * as oauthSchema from '../server/database/schema/oauth.ts'
 import { projectAgent } from '../server/database/schema/project-agent.ts'
+import { closedOAuthPaths, oauthPlugins } from './oauth.ts'
 
 const oidc = oidcConfig(env)
+
+/** Null when MCP apps cannot sign people in here; tokens still work then. */
+export const oauth = oauthConfig(env)
 
 // The callback is <CONFETTI_URL>/api/auth/callback/oidc.
 export const oidcProviderId = 'oidc'
@@ -23,7 +29,7 @@ export const auth = betterAuth({
   baseURL: env.CONFETTI_URL || undefined,
   database: drizzleAdapter(useDatabase(), {
     provider: 'pg',
-    schema
+    schema: { ...authSchema, ...oauthSchema }
   }),
   databaseHooks: {
     // Agents work through their API token only. They have no account, and this refuses a session for them anyway.
@@ -71,18 +77,22 @@ export const auth = betterAuth({
       allowDifferentEmails: true
     }
   },
-  plugins: oidc
-    ? [genericOAuth({
-        config: [{
-          providerId: oidcProviderId,
-          name: oidc.name,
-          discoveryUrl: new URL('.well-known/openid-configuration', oidc.issuer.endsWith('/') ? oidc.issuer : `${oidc.issuer}/`).href,
-          requireIdTokenVerification: true,
-          pkce: true,
-          clientId: oidc.clientId,
-          clientSecret: oidc.clientSecret,
-          scopes: ['openid', 'email', 'profile']
-        }]
-      })]
-    : []
+  disabledPaths: oauth ? closedOAuthPaths : [],
+  plugins: [
+    ...oidc
+      ? [genericOAuth({
+          config: [{
+            providerId: oidcProviderId,
+            name: oidc.name,
+            discoveryUrl: new URL('.well-known/openid-configuration', oidc.issuer.endsWith('/') ? oidc.issuer : `${oidc.issuer}/`).href,
+            requireIdTokenVerification: true,
+            pkce: true,
+            clientId: oidc.clientId,
+            clientSecret: oidc.clientSecret,
+            scopes: ['openid', 'email', 'profile']
+          }]
+        })]
+      : [],
+    ...oauth ? oauthPlugins(oauth, fetchClientMetadataResource) : []
+  ]
 })

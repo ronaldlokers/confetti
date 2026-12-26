@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useProjectStore } from '~/stores/project'
 
-const props = defineProps<{ projectId: string, sectionKey: string, primary?: boolean }>()
+const props = defineProps<{ projectId: string, sectionKey: string, grow?: boolean }>()
 const store = useProjectStore()
 const open = ref(false)
 const pending = ref(false)
@@ -35,9 +35,9 @@ async function submit() {
 <template>
   <UButton
     class="h-11 shrink-0 justify-center rounded-[9px] px-3 text-[13px] md:h-[34px]"
-    :class="primary ? 'max-md:flex-1' : 'ms-auto'"
-    :color="primary ? 'primary' : 'neutral'"
-    :variant="primary ? 'solid' : 'outline'"
+    :class="{ 'max-md:flex-1': grow }"
+    color="neutral"
+    variant="outline"
     :disabled="!store.boardLoaded"
     :aria-label="$t('sprint.complete')"
     data-complete-sprint

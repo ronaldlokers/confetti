@@ -37,8 +37,10 @@ type Build = (f: AccessFixture) => AccessRequest | Promise<AccessRequest>
 export type AccessRule
   /** Answers without signing in. */
   = | { access: 'public', request: Build }
-  /** Any signed-in person; the role of a project plays no part. `token`: an API token may call it too. */
-    | { access: 'account', token: boolean, request: Build }
+  /** Any signed-in person; the role of a project plays no part. `token`: an API token may call it too, or only one with an extra permission. */
+    | { access: 'account', token: boolean | 'with permission', accept?: number[], request: Build }
+  /** Internal to a page, outside /api/v1: only the browser session counts, and an API token is not even looked at. */
+    | { access: 'browser', request: Build }
   /**
    * A project route: `minimum` is the lowest role that may call it. `session`: an API token never may, whatever its scope.
    * `accept`: statuses besides 2xx that the first allowed call may answer, because the fixture cannot be in the right state.
@@ -61,14 +63,19 @@ export const accessRules: Record<string, AccessRule> = {
   'v1/openapi.json.get.ts': { access: 'public', request: () => ({ method: 'GET', path: 'v1/openapi.json' }) },
   'v1/invites/[secret]/index.get.ts': { access: 'public', request: () => ({ method: 'GET', path: 'v1/invites/no-such-secret' }) },
 
+  'oauth/consent.get.ts': { access: 'browser', request: () => ({ method: 'GET', path: 'oauth/consent' }) },
+  'oauth/consent.post.ts': { access: 'browser', request: () => ({ method: 'POST', path: 'oauth/consent', body: { query: '', accept: false } }) },
+  'oauth/apps/index.get.ts': { access: 'browser', request: () => ({ method: 'GET', path: 'oauth/apps' }) },
+  'oauth/apps/[id].delete.ts': { access: 'browser', request: () => ({ method: 'DELETE', path: 'oauth/apps/00000000-0000-4000-8000-000000000000' }) },
+
   'v1/projects/index.get.ts': { access: 'account', token: true, request: () => ({ method: 'GET', path: 'v1/projects' }) },
-  'v1/projects/index.post.ts': { access: 'account', token: false, request: () => ({ method: 'POST', path: 'v1/projects', body: { name: 'Access', prefix: 'ACCX' } }) },
+  'v1/projects/index.post.ts': { access: 'account', token: 'with permission', request: () => ({ method: 'POST', path: 'v1/projects', body: { name: 'Access', prefix: 'ACCX' } }) },
   'v1/card-references.get.ts': { access: 'account', token: true, request: async f => ({ method: 'GET', path: `v1/card-references?key=${await f.card()}` }) },
   'v1/live.get.ts': { access: 'account', token: false, request: () => ({ method: 'GET', path: 'v1/live' }) },
-  'v1/notifications/index.get.ts': { access: 'account', token: false, request: () => ({ method: 'GET', path: 'v1/notifications' }) },
-  'v1/notifications/read.post.ts': { access: 'account', token: false, request: () => ({ method: 'POST', path: 'v1/notifications/read' }) },
-  'v1/notifications/[id]/read.put.ts': { access: 'account', token: false, request: () => ({ method: 'PUT', path: 'v1/notifications/00000000-0000-4000-8000-000000000000/read' }) },
-  'v1/notifications/[id]/read.delete.ts': { access: 'account', token: false, request: () => ({ method: 'DELETE', path: 'v1/notifications/00000000-0000-4000-8000-000000000000/read' }) },
+  'v1/notifications/index.get.ts': { access: 'account', token: true, request: () => ({ method: 'GET', path: 'v1/notifications' }) },
+  'v1/notifications/read.post.ts': { access: 'account', token: true, request: () => ({ method: 'POST', path: 'v1/notifications/read' }) },
+  'v1/notifications/[id]/read.put.ts': { access: 'account', token: true, accept: [404], request: () => ({ method: 'PUT', path: 'v1/notifications/00000000-0000-4000-8000-000000000000/read' }) },
+  'v1/notifications/[id]/read.delete.ts': { access: 'account', token: true, accept: [404], request: () => ({ method: 'DELETE', path: 'v1/notifications/00000000-0000-4000-8000-000000000000/read' }) },
   'v1/tokens/index.get.ts': { access: 'account', token: false, request: () => ({ method: 'GET', path: 'v1/tokens' }) },
   'v1/tokens/index.post.ts': { access: 'account', token: false, request: () => ({ method: 'POST', path: 'v1/tokens', body: {} }) },
   'v1/tokens/[id].delete.ts': { access: 'account', token: false, request: () => ({ method: 'DELETE', path: 'v1/tokens/00000000-0000-4000-8000-000000000000' }) },

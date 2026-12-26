@@ -197,6 +197,18 @@ describe('project store', () => {
     expect(store.cardDetailByKey('CF-1')?.status).toBe('done')
   })
 
+  test('a created task that a live update already brought in is listed once', async () => {
+    const task = { ...card, id: '00000000-0000-4000-8000-000000000002', key: 'CF-2', type: 'task' as const }
+    apiFetch.mockResolvedValueOnce({ ...card, project: { id: 'project-a', name: 'Confetti' }, tasks: [task] })
+    const store = useProjectStore()
+    await store.loadCard('CF-1')
+
+    apiFetch.mockResolvedValueOnce(task)
+    await store.createTask('CF-1', task.title)
+
+    expect(store.cardDetailByKey('CF-1')?.tasks.map(item => item.key)).toEqual(['CF-2'])
+  })
+
   test('keeps epic details out of the issue backlog and board', async () => {
     apiFetch.mockResolvedValueOnce({
       ...card,

@@ -646,7 +646,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
               </UButton>
               <ProjectsProjectSprintComplete
                 v-if="canEdit"
-                primary
+                grow
                 :project-id="projectId"
                 :section-key="section"
               />

@@ -23,11 +23,11 @@ function jsonSchema(schema: z.ZodType, io: 'input' | 'output'): JsonSchema {
 }
 
 const errorDescriptions: Partial<Record<ErrorStatus, string>> = {
-  400: 'Invalid JSON, fields or query parameters. `details` lists the paths of the invalid fields.',
+  400: 'Invalid JSON, fields, query parameters or `Idempotency-Key`. `details` lists the paths of the invalid fields.',
   401: 'Missing, invalid, expired or revoked credentials.',
   403: 'The token lacks the scope, the operation needs a session, or the role in the project does not allow this.',
   404: 'Not found, or not in a project the caller is a member of.',
-  409: 'In conflict with the current state, such as an archived card or project.',
+  409: 'In conflict with the current state, such as an archived card or project, or an `Idempotency-Key` used for another request.',
   422: 'The input breaks a business rule.',
   429: 'Too many requests; try again in a minute.'
 }
@@ -36,7 +36,7 @@ const uuid = { type: 'string', format: 'uuid' }
 const userId = { schema: jsonSchema(memberResponseSchema.shape.userId, 'input') }
 
 // By the path segment before it too: an `id` or `key` is not always the same thing.
-const pathParameters: Record<string, JsonSchema> = {
+const pathParameters: Record<string, Pick<Parameter, 'schema' | 'description'>> = {
   'projects/{id}': { schema: uuid, description: 'The project id.' },
   'cards/{key}': { schema: jsonSchema(cardKeySchema, 'input') },
   'comments/{commentId}': { schema: uuid },
@@ -52,6 +52,14 @@ const pathParameters: Record<string, JsonSchema> = {
   'invites/{secret}': { schema: jsonSchema(inviteSecretSchema, 'input'), description: 'The last part of the invite link.' },
   'notifications/{id}': { schema: uuid },
   'tokens/{id}': { schema: uuid }
+}
+
+const idempotencyKey = {
+  name: 'Idempotency-Key',
+  in: 'header',
+  required: false,
+  description: 'A unique value, such as a UUID, that makes the request safe to send again for 24 hours: a retry gets the first response and creates nothing. Returns 409 when the key was used for another request.',
+  schema: { type: 'string', minLength: 1, maxLength: 255, pattern: '^[!-~]+$' }
 }
 
 const reference = (kind: 'schemas' | 'responses', name: string | number) => ({ $ref: `#/components/${kind}/${name}` })
@@ -84,21 +92,44 @@ export function statuses(file: string, { access, body, errors = [], query, respo
   return [response ? status ?? 200 : 204, ...[...new Set(all)].sort()]
 }
 
-function parameters(path: string, query?: z.ZodObject) {
-  const fields = query ? jsonSchema(query, 'input') as { properties: Record<string, JsonSchema> } : { properties: {} }
-  return [
-    ...[...path.matchAll(/[\w-]+\/\{(\w+)\}/g)].map(([segment, name]) => ({ name, in: 'path', required: true, ...pathParameters[segment] })),
+interface Parameter { name: string, in: string, required: boolean, description?: string, schema: JsonSchema }
+
+type Field = { name: string, required: boolean, description: string | undefined, schema: JsonSchema }
+
+/** The fields of a query or body, each with its own JSON Schema. A union has those of every variant. */
+export function inputFields(schema: z.ZodObject | z.ZodDiscriminatedUnion): Field[] {
+  if (schema instanceof z.ZodDiscriminatedUnion) {
+    const variants = (schema.options as z.ZodObject[]).map(inputFields)
+    return [...new Set(variants.flat().map(field => field.name))].map((name) => {
+      const found = variants.flatMap(fields => fields.filter(field => field.name === name))
+      const schemas = [...new Map(found.map(field => [JSON.stringify(field.schema), field.schema])).values()]
+      return {
+        name,
+        required: found.length === variants.length && found.every(field => field.required),
+        description: found[0]!.description,
+        schema: schemas.length === 1 ? schemas[0]! : { anyOf: schemas }
+      }
+    })
+  }
+  const { properties } = jsonSchema(schema, 'input') as { properties: Record<string, JsonSchema> }
+  return Object.entries(properties).map(([name, { description, ...rest }]) => ({
     // A preprocessed field counts as required in JSON Schema, so ask the contract itself.
-    ...Object.entries(fields.properties).map(([name, { description, ...schema }]) => ({
-      name, in: 'query', required: !query!.shape[name]!.safeParse(undefined).success, description, schema
-    }))
+    name, required: !schema.shape[name]!.safeParse(undefined).success, description: description as string | undefined, schema: rest
+  }))
+}
+
+export function parameters(path: string, query?: z.ZodObject, retryable?: true): Parameter[] {
+  return [
+    ...[...path.matchAll(/[\w-]+\/\{(\w+)\}/g)].map(([segment, name]) => ({ name: name!, in: 'path', required: true, ...pathParameters[segment]! })),
+    ...query ? inputFields(query).map(field => ({ ...field, in: 'query' })) : [],
+    ...retryable ? [idempotencyKey] : []
   ]
 }
 
 const content = (schema: keyof typeof responseSchemas, type = 'application/json') => ({ [type]: { schema: reference('schemas', schema) } })
 
 function describeOperation(file: string, operation: Operation) {
-  const { access, body, contentType, description, failure, id, query, response, session, summary, tag } = operation
+  const { access, body, contentType, description, failure, id, query, response, retryable, session, summary, tag } = operation
   const { method, path } = route(file)
   const [success, ...errors] = statuses(file, operation)
   return {
@@ -107,7 +138,7 @@ function describeOperation(file: string, operation: Operation) {
     summary,
     description,
     security: access === 'public' ? [] : [...session ? [] : [{ token: [method === 'get' ? 'read' : 'write'] }], { session: [] }],
-    parameters: parameters(path, query),
+    parameters: parameters(path, query, retryable),
     requestBody: body && { required: true, content: { 'application/json': { schema: reference('schemas', body) } } },
     responses: {
       [success!]: response
@@ -134,6 +165,10 @@ curl https://confetti.example.com/api/v1/projects \\
 \`\`\`
 
 An operation that lists only \`session\` under its security refuses API tokens.
+
+## Safe retries
+
+Send an \`Idempotency-Key\` header with a new unique value when you create a card, epic, task, comment, section, status, label or custom field. If the response gets lost, send the same request with the same key: you get the first response and nothing is created twice.
 
 ## Errors
 

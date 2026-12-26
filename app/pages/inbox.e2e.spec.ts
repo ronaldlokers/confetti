@@ -182,17 +182,14 @@ describe('notifications', { timeout: 90_000 }, async () => {
     expect(await listed(page).nth(0).innerText()).toContain('Newest')
   })
 
-  test('a small screen has the inbox in the drawer, and no bell or row actions', async () => {
+  test('a small screen has the inbox behind the bell, and no row actions', async () => {
     const { page, ownerId, comment } = await seed({ width: 390, height: 844 })
     await comment('One')
     await comment('Two')
     await visit(page, '/')
-    expect(await bell(page).count()).toBe(0)
-    await page.getByRole('button', { name: 'Open navigation' }).click()
-    const link = page.locator('[data-inbox-link]:visible')
-    await expect.poll(() => link.innerText()).toMatch(/Inbox\s*2/)
-    expect(await bell(page).count()).toBe(0)
-    await link.click()
+    await expect.poll(() => bell(page).getAttribute('aria-label')).toBe('Notifications, 2 unread')
+    await bell(page).click()
+    await page.getByRole('dialog', { name: 'Notifications' }).getByRole('link', { name: 'Open inbox' }).click()
     await page.waitForURL('**/inbox')
     await expect.poll(() => listed(page).count()).toBe(2)
     expect(await page.locator('[data-notification-actions]:visible').count()).toBe(0)
@@ -200,19 +197,6 @@ describe('notifications', { timeout: 90_000 }, async () => {
     await page.locator('[data-mark-all-mobile]').click()
     await expect.poll(() => unreadOf(ownerId)).toBe(0)
     await expect.poll(() => page.locator('[data-mark-all-mobile]').count()).toBe(0)
-  })
-
-  test('the collapsed sidebar keeps the bell above the button that expands it', async () => {
-    const { page, comment } = await seed()
-    await comment('One')
-    await visit(page, '/')
-    await page.getByRole('button', { name: 'Collapse sidebar' }).click()
-    const expand = page.getByRole('button', { name: 'Expand sidebar' })
-    await expect.poll(async () => {
-      const [above, below] = [await bell(page).boundingBox(), await expand.boundingBox()]
-      return !!above && !!below && above.y + above.height <= below.y && above.x >= 0 && above.x + above.width <= 56
-    }).toBe(true)
-    expect(await bell(page).getAttribute('aria-label')).toBe('Notifications, 1 unread')
   })
 
   test('G then I on a card opens the inbox without the card taking the I for itself', async () => {

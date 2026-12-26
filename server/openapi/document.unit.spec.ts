@@ -10,7 +10,11 @@ import { operations } from './operations'
 // Handlers the document leaves out on purpose, with the reason. Document any other handler in operations.ts.
 const deliberatelyNotDocumented = {
   'auth/[...all].ts': 'better-auth owns these routes',
-  'sign-in-options.get.ts': 'internal to the login page'
+  'sign-in-options.get.ts': 'internal to the login page',
+  'oauth/consent.get.ts': 'internal to the consent page',
+  'oauth/consent.post.ts': 'internal to the consent page',
+  'oauth/apps/index.get.ts': 'browser session only, for the account page',
+  'oauth/apps/[id].delete.ts': 'browser session only, for the account page'
 }
 
 const document = openApiDocument('1.2.3')
@@ -77,4 +81,13 @@ test('answers that are not JSON or not an error object say so', () => {
   const { responses } = document.paths['/api/health'].get
   expect(Object.keys(responses)).toEqual(['200', '5XX'])
   expect(responses['5XX'].content['application/json'].schema).toEqual({ $ref: '#/components/schemas/Health' })
+})
+
+test('exactly the create operations of a project and in a project take an Idempotency-Key', () => {
+  const retryable = Object.values(document.paths).flatMap(path => Object.values(path as Record<string, { operationId: string, parameters: { name: string, in: string }[] }>))
+    .filter(operation => operation.parameters.some(parameter => parameter.in === 'header' && parameter.name === 'Idempotency-Key'))
+    .map(operation => operation.operationId)
+  expect(retryable.sort()).toEqual([
+    'createCard', 'createComment', 'createCustomField', 'createEpic', 'createLabel', 'createProject', 'createSection', 'createStatus', 'createTask'
+  ])
 })

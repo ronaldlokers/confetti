@@ -192,7 +192,7 @@ describe('access by role', { timeout: 120_000 }, () => {
         const response = await call(request, headers)
         const { status } = response
         const text = await response.text()
-        const accepted = rule.access === 'project' ? rule.accept ?? [] : []
+        const accepted = rule.access === 'project' || rule.access === 'account' ? rule.accept ?? [] : []
         const fine = wanted === 'allowed'
           ? (strict ? status < 300 || accepted.includes(status) : ![401, 403].includes(status) && status < 500)
           // A route that answers a list for a stranger must answer an empty one.
@@ -206,9 +206,13 @@ describe('access by role', { timeout: 120_000 }, () => {
         const response = await call(request, {})
         expect(response.status, 'without signing in').toBeLessThan(401)
         expect(undocumented(file, response.status, await response.text())).toBeUndefined()
+      } else if (rule.access === 'browser') {
+        await check(anonymous, 'none', 401)
+        await check(actors[4]!, 'token', 401)
       } else if (rule.access === 'account') {
         await check(anonymous, 'none', 401)
-        if (rule.token) {
+        // The tokens here have no extra permission.
+        if (rule.token === true) {
           await check(actors[4]!, 'session', 'allowed', true)
           await check(actors[4]!, 'token', 'allowed', true)
         } else {

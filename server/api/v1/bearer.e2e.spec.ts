@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { describe, expect, inject, test } from 'vitest'
 
 import { user } from '#server/database/schema/auth'
@@ -16,7 +16,7 @@ import { database, registerCleanup, type CreatedRows } from '~~/test/e2e-cleanup
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { openPage } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
-import { syncProjectOwners } from '~~/test/helpers/project-owners'
+import { removeProjectOwner, syncProjectOwners } from '~~/test/helpers/project-owners'
 
 const excludedPrefix = uniquePrefix()
 const privatePrefix = uniquePrefix()
@@ -127,7 +127,7 @@ describe('project-scoped bearer credentials', () => {
     await database.update(projectMember).set({ role: 'viewer' }).where(eq(projectMember.projectId, projectId))
     expect((await request(secret, cards)).status).toBe(200)
     expect((await request(secret, cards, 'POST', { title: 'As viewer' })).status).toBe(403)
-    await database.delete(projectMember).where(and(eq(projectMember.projectId, projectId), eq(projectMember.userId, ownerId)))
+    rows.emails = [await removeProjectOwner(database, projectId, ownerId)]
     expect((await request(secret, cards)).status).toBe(404)
   })
 

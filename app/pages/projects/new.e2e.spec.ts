@@ -34,9 +34,8 @@ describe('create project page', { timeout: 30000 }, async () => {
     await loginTestAccount(page, account)
     await page.goto(new URL('/', page.url()).href, { waitUntil: 'hydration' })
 
-    const newProjectLink = page
-      .getByRole('navigation', { name: 'Main navigation' })
-      .getByRole('link', { name: 'New project' })
+    await page.locator('[data-project-switcher]').click()
+    const newProjectLink = page.getByRole('menuitem', { name: 'New project' })
     await expect.poll(() => newProjectLink.count()).toBe(1)
     await expect.poll(() => newProjectLink.getAttribute('href')).toBe('/projects/new')
     await newProjectLink.click()

@@ -118,15 +118,8 @@ async function addCreatedCard(card: CardResponse) {
 <template>
   <AppPage
     :breadcrumb="breadcrumb"
-    :prefix="currentProject.prefix"
   >
     <template #actions>
-      <p
-        class="hidden text-[13px] whitespace-nowrap text-muted sm:block"
-        data-overview-counts
-      >
-        {{ counts }}
-      </p>
       <ProjectsProjectNewIssue
         v-if="canEdit"
         :project-id="currentProject.id"
@@ -142,7 +135,7 @@ async function addCreatedCard(card: CardResponse) {
     >
       <p
         data-area="counts"
-        class="text-[13px] text-muted sm:hidden"
+        class="text-[13px] text-muted"
         data-overview-counts
       >
         {{ counts }}
@@ -615,8 +608,8 @@ async function addCreatedCard(card: CardResponse) {
 @media (min-width: 1024px) {
   [data-overview-grid] {
     grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
-    grid-template-rows: auto auto auto auto auto 1fr;
-    grid-template-areas: 'throughput throughput' 'epics epics' 'timeline health' 'timeline progress' 'timeline done' 'timeline .';
+    grid-template-rows: auto auto auto auto auto auto 1fr;
+    grid-template-areas: 'counts counts' 'throughput throughput' 'epics epics' 'timeline health' 'timeline progress' 'timeline done' 'timeline .';
   }
 }
 </style>

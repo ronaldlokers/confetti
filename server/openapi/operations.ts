@@ -154,11 +154,13 @@ export interface Operation {
   /** Set when a success is not 200. */
   status?: 201
   /** Error statuses besides those that follow from the method, query and body (see document.ts). */
-  errors?: (400 | 404 | 409 | 422 | 429)[]
+  errors?: (400 | 403 | 404 | 409 | 422 | 429)[]
   /** Not about one project, so no 403 or 404 by itself. `public` needs no credentials either. */
   access?: 'public' | 'account'
   /** Only for a signed-in browser: an API token gets a 403. */
   session?: true
+  /** Accepts an Idempotency-Key header (see create-once.ts). */
+  retryable?: true
   /** Of the response, when it is not JSON. */
   contentType?: 'text/event-stream'
   /** The body of a 5xx, when it is not an Error. */
@@ -168,7 +170,7 @@ export interface Operation {
 /** What the OpenAPI document says about each handler, keyed by its file under server/api like test/access-rules.ts. */
 export const operations: Record<string, Operation> = {
   'v1/projects/index.get.ts': { id: 'listProjects', tag: 'Projects', summary: 'List your projects', description: 'With a token, only the projects it may read.', query: projectListQuerySchema, response: 'ProjectList', access: 'account' },
-  'v1/projects/index.post.ts': { id: 'createProject', tag: 'Projects', summary: 'Create a project', description: 'You become its Owner. Returns 409 for a prefix that is taken.', body: 'CreateProject', response: 'Project', status: 201, errors: [409], access: 'account', session: true },
+  'v1/projects/index.post.ts': { id: 'createProject', tag: 'Projects', summary: 'Create a project', description: 'You become its Owner. A token needs the permission to create projects, and gets read and write access to the new project. Returns 409 for a prefix that is taken.', body: 'CreateProject', response: 'Project', status: 201, retryable: true, errors: [403, 404, 409], access: 'account' },
   'v1/projects/[id].get.ts': { id: 'getProject', tag: 'Projects', summary: 'Read a project', response: 'ProjectDetail' },
   'v1/projects/[id].patch.ts': { id: 'updateProject', tag: 'Projects', summary: 'Rename a project', description: 'The prefix never changes: it is part of every card key.', body: 'UpdateProject', response: 'ProjectDetail' },
   'v1/projects/[id]/archive.post.ts': { id: 'archiveProject', tag: 'Projects', summary: 'Archive a project', description: 'An archived project is read-only. Returns 409 while a sprint is running.', response: 'ProjectDetail' },
@@ -176,14 +178,14 @@ export const operations: Record<string, Operation> = {
   'v1/projects/[id]/board.patch.ts': { id: 'setBoardSection', tag: 'Projects', summary: 'Choose the section that feeds the board', description: 'Only for a kanban project: with sprints the active sprint feeds the board.', body: 'SetBoardSection', response: 'SectionList', errors: [422] },
   'v1/projects/[id]/mode.patch.ts': { id: 'setProjectMode', tag: 'Projects', summary: 'Switch between kanban and sprints', description: 'A project with an active sprint cannot go back to kanban.', body: 'SetProjectMode', response: 'SectionList', errors: [422] },
   'v1/projects/[id]/overview.get.ts': { id: 'getProjectOverview', tag: 'Projects', summary: 'Read the throughput and recent work of a project', query: projectOverviewQuerySchema, response: 'ProjectOverview' },
-  'v1/projects/[id]/estimates.get.ts': { id: 'getProjectEstimates', tag: 'Projects', summary: 'Add up the estimates per backlog section', description: 'By section key, archived issues left out.', response: 'ProjectEstimates' },
+  'v1/projects/[id]/estimates.get.ts': { id: 'getProjectEstimates', tag: 'Projects', summary: 'Add up the estimates per backlog section', description: 'By section key, with the name of the section, archived issues left out.', response: 'ProjectEstimates' },
   'v1/projects/[id]/past-sprints.get.ts': { id: 'listPastSprints', tag: 'Projects', summary: 'List the completed sprints with their cards', response: 'PastSprints' },
   'v1/projects/[id]/timeline.get.ts': { id: 'listProjectEvents', tag: 'Projects', summary: 'Read the history of a project', description: 'Newest first, in pages.', query: projectTimelineQuerySchema, response: 'ProjectEventPage' },
   'v1/projects/[id]/assignees.get.ts': { id: 'listAssignees', tag: 'Projects', summary: 'List who can be assigned to cards', response: 'AssignableList' },
   'v1/projects/[id]/mentionable.get.ts': { id: 'listMentionable', tag: 'Projects', summary: 'List who can be mentioned', response: 'MentionableList' },
 
   'v1/projects/[id]/cards/index.get.ts': { id: 'listBacklogCards', tag: 'Cards', summary: 'List the backlog', description: 'The issues of every open backlog section, in order.', query: cardListQuerySchema, response: 'CardList' },
-  'v1/projects/[id]/cards/index.post.ts': { id: 'createCard', tag: 'Cards', summary: 'Create an issue', description: 'Returns 422, and creates nothing, for a status the project does not have or a label that is archived or of another project.', body: 'CreateCard', response: 'CreatedCard', status: 201, errors: [422] },
+  'v1/projects/[id]/cards/index.post.ts': { id: 'createCard', tag: 'Cards', summary: 'Create an issue', description: 'Returns 422, and creates nothing, for a status the project does not have or a label that is archived or of another project.', body: 'CreateCard', response: 'CreatedCard', status: 201, retryable: true, errors: [422] },
   'v1/projects/[id]/board/cards/index.get.ts': { id: 'listBoardCards', tag: 'Cards', summary: 'List the cards on the board', description: 'In a project with sprints, the cards of the active sprint.', query: boardCardsQuerySchema, response: 'CardList' },
   'v1/projects/[id]/cards/search.get.ts': { id: 'searchCards', tag: 'Cards', summary: 'Find cards by key or title', description: 'At most 8 cards: an exact key first, then the latest changed.', query: cardSearchQuerySchema, response: 'CardReferenceList' },
   'v1/projects/[id]/backlog/cards.patch.ts': { id: 'moveBacklogCards', tag: 'Cards', summary: 'Move several cards to another backlog section', description: 'All or none. Returns 409 when the backlog changed in the meantime.', body: 'MoveBacklogCards', response: 'MovedCards', errors: [422] },
@@ -199,12 +201,12 @@ export const operations: Record<string, Operation> = {
   'v1/cards/[key]/watch.put.ts': { id: 'watchCard', tag: 'Cards', summary: 'Watch a card', description: 'As the person or agent the credentials belong to.', response: 'CardDetail' },
   'v1/cards/[key]/watch.delete.ts': { id: 'unwatchCard', tag: 'Cards', summary: 'Stop watching a card', response: 'CardDetail' },
 
-  'v1/cards/[key]/tasks/index.post.ts': { id: 'createTask', tag: 'Tasks', summary: 'Add a task to an issue', description: 'A task is a card with its own key: read, change and delete it like any card.', body: 'CreateTask', response: 'Card', status: 201 },
+  'v1/cards/[key]/tasks/index.post.ts': { id: 'createTask', tag: 'Tasks', summary: 'Add a task to an issue', description: 'A task is a card with its own key: read, change and delete it like any card.', body: 'CreateTask', response: 'Card', status: 201, retryable: true },
   'v1/cards/[key]/tasks/position.patch.ts': { id: 'moveTask', tag: 'Tasks', summary: 'Reorder a task within its issue', description: 'The key is that of the task. `beforeTaskKey` null puts it last.', body: 'MoveTask', response: 'Card', errors: [422] },
 
   'v1/cards/[key]/comments/index.get.ts': { id: 'listComments', tag: 'Comments', summary: 'List the comments on a card', description: 'A deleted comment stays in the list with a null body.', response: 'CommentList' },
-  'v1/cards/[key]/comments/index.post.ts': { id: 'createComment', tag: 'Comments', summary: 'Comment on a card', body: 'WriteComment', response: 'Comment', status: 201 },
-  'v1/cards/[key]/comments/[commentId].patch.ts': { id: 'updateComment', tag: 'Comments', summary: 'Edit a comment', description: 'Members change their own comments, Owners any.', body: 'WriteComment', response: 'Comment' },
+  'v1/cards/[key]/comments/index.post.ts': { id: 'createComment', tag: 'Comments', summary: 'Comment on a card', body: 'WriteComment', response: 'Comment', status: 201, retryable: true },
+  'v1/cards/[key]/comments/[commentId].patch.ts': { id: 'updateComment', tag: 'Comments', summary: 'Edit a comment', description: 'Only its author can. Earlier versions are kept.', body: 'WriteComment', response: 'Comment' },
   'v1/cards/[key]/comments/[commentId].delete.ts': { id: 'deleteComment', tag: 'Comments', summary: 'Delete a comment', description: 'Members delete their own comments, Owners any.', response: 'Comment' },
   'v1/cards/[key]/comments/[commentId]/reactions/[emoji].put.ts': { id: 'addReaction', tag: 'Comments', summary: 'React to a comment', response: 'Comment', errors: [400] },
   'v1/cards/[key]/comments/[commentId]/reactions/[emoji].delete.ts': { id: 'removeReaction', tag: 'Comments', summary: 'Remove a reaction from a comment', response: 'Comment', errors: [400] },
@@ -216,14 +218,14 @@ export const operations: Record<string, Operation> = {
   'v1/cards/[key]/labels/[labelId].put.ts': { id: 'addCardLabel', tag: 'Labels', summary: 'Put a label on a card', response: 'CardDetail', errors: [422] },
   'v1/cards/[key]/labels/[labelId].delete.ts': { id: 'removeCardLabel', tag: 'Labels', summary: 'Take a label off a card', response: 'CardDetail' },
   'v1/projects/[id]/labels/index.get.ts': { id: 'listLabels', tag: 'Labels', summary: 'List the labels of a project', query: labelListQuerySchema, response: 'LabelList' },
-  'v1/projects/[id]/labels/index.post.ts': { id: 'createLabel', tag: 'Labels', summary: 'Create a label', body: 'CreateLabel', response: 'Label', status: 201 },
+  'v1/projects/[id]/labels/index.post.ts': { id: 'createLabel', tag: 'Labels', summary: 'Create a label', body: 'CreateLabel', response: 'Label', status: 201, retryable: true },
   'v1/projects/[id]/labels/[labelId].patch.ts': { id: 'updateLabel', tag: 'Labels', summary: 'Rename, recolour, archive or restore a label', body: 'UpdateLabel', response: 'Label' },
 
   'v1/projects/[id]/epics/index.get.ts': { id: 'listEpics', tag: 'Epics', summary: 'List the epics of a project', query: epicListQuerySchema, response: 'EpicList' },
-  'v1/projects/[id]/epics/index.post.ts': { id: 'createEpic', tag: 'Epics', summary: 'Create an epic', body: 'CreateEpic', response: 'Card', status: 201 },
+  'v1/projects/[id]/epics/index.post.ts': { id: 'createEpic', tag: 'Epics', summary: 'Create an epic', body: 'CreateEpic', response: 'Card', status: 201, retryable: true },
 
   'v1/projects/[id]/sections.get.ts': { id: 'listSections', tag: 'Sections', summary: 'List the backlog sections and sprints', response: 'SectionList' },
-  'v1/projects/[id]/sections.post.ts': { id: 'createSection', tag: 'Sections', summary: 'Add a section or a planned sprint', body: 'CreateSection', response: 'Section', status: 201, errors: [422] },
+  'v1/projects/[id]/sections.post.ts': { id: 'createSection', tag: 'Sections', summary: 'Add a section or a planned sprint', body: 'CreateSection', response: 'Section', status: 201, retryable: true, errors: [422] },
   'v1/projects/[id]/sections/[key].patch.ts': { id: 'renameSection', tag: 'Sections', summary: 'Rename a section', body: 'RenameSection', response: 'Section' },
   'v1/projects/[id]/sections/[key].delete.ts': { id: 'deleteSection', tag: 'Sections', summary: 'Delete a section', description: 'Its cards move to another section. Inbox and the section that feeds the board cannot be deleted.', query: closeSectionInputSchema, response: 'DeletedSection', errors: [422] },
   'v1/projects/[id]/sections/[key]/position.patch.ts': { id: 'moveSection', tag: 'Sections', summary: 'Reorder a section', description: 'Puts the section above another one, or last when `beforeKey` is null.', body: 'MoveSection', response: 'SectionList', errors: [422] },
@@ -232,13 +234,13 @@ export const operations: Record<string, Operation> = {
   'v1/projects/[id]/sections/[key]/complete.post.ts': { id: 'completeSprint', tag: 'Sections', summary: 'Complete the active sprint', description: 'Its unfinished cards move to another section.', body: 'CompleteSprint', response: 'SectionList', errors: [422] },
 
   'v1/projects/[id]/statuses.get.ts': { id: 'listStatuses', tag: 'Statuses', summary: 'List the statuses of a project, in board order', response: 'StatusList' },
-  'v1/projects/[id]/statuses.post.ts': { id: 'createStatus', tag: 'Statuses', summary: 'Add a status, last on the board', description: 'Returns 409 for a name that is taken.', body: 'CreateStatus', response: 'Status', status: 201 },
+  'v1/projects/[id]/statuses.post.ts': { id: 'createStatus', tag: 'Statuses', summary: 'Add a status, last on the board', description: 'Returns 409 for a name that is taken.', body: 'CreateStatus', response: 'Status', status: 201, retryable: true },
   'v1/projects/[id]/statuses/[statusId].patch.ts': { id: 'updateStatus', tag: 'Statuses', summary: 'Rename a status or change its category', description: 'Returns 409 for a name that is taken.', body: 'UpdateStatus', response: 'Status', errors: [422] },
   'v1/projects/[id]/statuses/[statusId].delete.ts': { id: 'deleteStatus', tag: 'Statuses', summary: 'Delete a status', description: 'Returns the statuses that are left. A project keeps at least one to do and one done status.', query: statusDeleteQuerySchema, response: 'StatusList', errors: [422] },
   'v1/projects/[id]/statuses/order.put.ts': { id: 'orderStatuses', tag: 'Statuses', summary: 'Reorder the statuses', description: '`ids` lists every status of the project once.', body: 'OrderStatuses', response: 'StatusList', errors: [422] },
 
   'v1/projects/[id]/custom-fields/index.get.ts': { id: 'listCustomFields', tag: 'Custom fields', summary: 'List the custom fields of a project', query: customFieldListQuerySchema, response: 'CustomFieldList' },
-  'v1/projects/[id]/custom-fields/index.post.ts': { id: 'createCustomField', tag: 'Custom fields', summary: 'Add a custom field', description: 'The type never changes afterwards. Returns 409 for a name that is taken.', body: 'CreateCustomField', response: 'CustomField', status: 201 },
+  'v1/projects/[id]/custom-fields/index.post.ts': { id: 'createCustomField', tag: 'Custom fields', summary: 'Add a custom field', description: 'The type never changes afterwards. Returns 409 for a name that is taken.', body: 'CreateCustomField', response: 'CustomField', status: 201, retryable: true },
   'v1/projects/[id]/custom-fields/[fieldId].patch.ts': { id: 'updateCustomField', tag: 'Custom fields', summary: 'Change, archive or restore a custom field', description: '`options` replaces the whole list: an option left out is deleted. Returns 409 for a name that is taken.', body: 'UpdateCustomField', response: 'CustomField' },
   'v1/projects/[id]/custom-fields/order.put.ts': { id: 'orderCustomFields', tag: 'Custom fields', summary: 'Reorder the custom fields', description: '`ids` lists every active field of the project once.', body: 'OrderCustomFields', response: 'CustomFieldList', errors: [422] },
 
@@ -260,10 +262,10 @@ export const operations: Record<string, Operation> = {
   'v1/projects/[id]/agents/[agentId].delete.ts': { id: 'removeAgent', tag: 'Agents', summary: 'Remove an agent and revoke its token', session: true },
   'v1/projects/[id]/agents/[agentId]/token.post.ts': { id: 'regenerateAgentToken', tag: 'Agents', summary: 'Give an agent a new token', description: 'The old token stops working at once. The new secret is not shown again.', body: 'RegenerateAgentToken', response: 'AgentToken', session: true },
 
-  'v1/notifications/index.get.ts': { id: 'listNotifications', tag: 'Notifications', summary: 'List your notifications', description: 'Newest first, in pages.', query: notificationQuerySchema, response: 'NotificationList', access: 'account', session: true },
-  'v1/notifications/read.post.ts': { id: 'readAllNotifications', tag: 'Notifications', summary: 'Mark all notifications as read', access: 'account', session: true },
-  'v1/notifications/[id]/read.put.ts': { id: 'readNotification', tag: 'Notifications', summary: 'Mark a notification as read', errors: [404], access: 'account', session: true },
-  'v1/notifications/[id]/read.delete.ts': { id: 'unreadNotification', tag: 'Notifications', summary: 'Mark a notification as unread', errors: [404], access: 'account', session: true },
+  'v1/notifications/index.get.ts': { id: 'listNotifications', tag: 'Notifications', summary: 'List your notifications', description: 'Newest first, in pages. A token sees those of the projects it may read; agents get no notifications.', query: notificationQuerySchema, response: 'NotificationList', access: 'account' },
+  'v1/notifications/read.post.ts': { id: 'readAllNotifications', tag: 'Notifications', summary: 'Mark all notifications as read', description: 'A token marks those of the projects it may write, and needs at least one.', errors: [403], access: 'account' },
+  'v1/notifications/[id]/read.put.ts': { id: 'readNotification', tag: 'Notifications', summary: 'Mark a notification as read', errors: [403, 404], access: 'account' },
+  'v1/notifications/[id]/read.delete.ts': { id: 'unreadNotification', tag: 'Notifications', summary: 'Mark a notification as unread', errors: [403, 404], access: 'account' },
 
   'v1/tokens/index.get.ts': { id: 'listTokens', tag: 'Tokens', summary: 'List your personal access tokens', description: 'Expired and revoked ones included, without their secrets.', response: 'TokenList', access: 'account', session: true },
   'v1/tokens/index.post.ts': { id: 'createToken', tag: 'Tokens', summary: 'Create a personal access token', description: 'The secret is not shown again. Returns 404 when you are not a member of one of the projects.', body: 'CreateToken', response: 'CreatedToken', status: 201, errors: [404], access: 'account', session: true },

@@ -22,6 +22,10 @@ Projects are shared. Owners add people by name or email address, or share invite
 
 People work on cards together. A card can have several assignees and watchers, descriptions and comments mention people with `@`, and the backlog and board filter by assignee. A bell and an inbox collect mentions, assignments and changes on watched cards. The backlog, the board and an open card follow changes live.
 
+## Available in v1.7.0
+
+AI tools work with Confetti directly. An [MCP server](mcp.md) lets Claude Code, Codex, Cursor and other clients read and change projects and cards. People sign in from the app, choose what it may access per project, and can revoke it from their account; API tokens work too. An OpenAPI document and a built-in API reference describe the whole REST API, and create requests are safe to retry. v1.7.1 adds the MCP tools for sprints, board and project setup, watching, reactions and archiving. v1.7.2 adds the tools to create and rename projects, read estimate totals and handle notifications.
+
 ## After V1 — Organize expansion
 
 ### Custom fields MVP (CF-564)
@@ -32,7 +36,7 @@ Track job applications using existing issues. The [scope and design decisions](c
 
 Prioritise configurable statuses, date reminders, custom field filtering and a table view. Later work includes custom card types, structured relationships, multiple saved boards, calendar and timeline views, a personal Today page and reusable project templates. Explore dashboards, automations, calculated fields and custom terminology separately.
 
-This expansion also brings cross-project transfers with historical key aliases, a broader REST API, persistent idempotency and MCP access to the same application services. Self-hosting hardening, administrator bootstrap, MFA and recovery follow when their operational cost is justified.
+This expansion also brings cross-project transfers with historical key aliases and a broader REST API. Self-hosting hardening, administrator bootstrap, MFA and recovery follow when their operational cost is justified.
 
 ## Phase 2 — Collaborate & Deliver
 

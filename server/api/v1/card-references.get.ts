@@ -7,7 +7,7 @@ import { requireUser } from '#server/utils/require-user'
 import { cardReferenceListResponseSchema, cardReferencesQuerySchema } from '#shared/contracts/card'
 
 export default defineEventHandler(async (event) => {
-  const user = await requireUser(event, 'project-list')
+  const user = await requireUser(event, 'account')
   const query = cardReferencesQuerySchema.safeParse(getQuery(event))
   if (!query.success) throw apiError(400, 'Invalid card references query')
 

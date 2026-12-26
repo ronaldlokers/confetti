@@ -17,11 +17,15 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
-    "@better-auth/drizzle-adapter": "^1.7.18",
+    "@better-auth/cimd": "^1.7.32",
+    "@better-auth/drizzle-adapter": "^1.7.32",
+    "@better-auth/mcp": "^1.7.32",
+    "@better-auth/oauth-provider": "^1.7.32",
     "@iconify-json/lucide": "^1.2.152",
     "@iconify-json/simple-icons": "^1.2.101",
     "@iconify-json/tabler": "^1.2.45",
     "@internationalized/date": "3.12.4",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@nuxt/ui": "~4.12.2",
     "@nuxtjs/i18n": "10.6.0",
     "@scalar/api-reference": "1.89.0",
@@ -30,7 +34,7 @@
     "@tiptap/extension-table": "3.33.0",
     "@tiptap/pm": "3.33.0",
     "@tiptap/suggestion": "3.33.0",
-    "better-auth": "^1.7.18",
+    "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",
     "markdown-it": "^15.0.3",
     "nuxt": "^4.6.4",
@@ -42,6 +46,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
     "@nuxt/eslint": "^1.17.0",
     "@nuxt/test-utils": "^4.4.0",
     "@seriousme/openapi-schema-validator": "^2.12.0",

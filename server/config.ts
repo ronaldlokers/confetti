@@ -25,6 +25,17 @@ export function oidcConfig(env: Record<string, string | undefined>) {
   return { issuer, clientId, clientSecret, name: env.CONFETTI_OIDC_NAME || 'single sign-on' }
 }
 
+/**
+ * Where MCP apps sign people in, or null when that is off. OAuth needs https, except on this machine; without a public
+ * URL there is no fixed address to issue tokens for.
+ */
+export function oauthConfig(env: Record<string, string | undefined>) {
+  if (!env.CONFETTI_URL || !URL.canParse(env.CONFETTI_URL)) return null
+  const { protocol, hostname, origin } = new URL(env.CONFETTI_URL)
+  const local = protocol === 'http:' && ['localhost', '127.0.0.1'].includes(hostname)
+  return protocol === 'https:' || local ? { origin, resource: `${origin}/mcp` } : null
+}
+
 export function loadConfig(env: Record<string, string | undefined>) {
   // Compose passes unset variables as empty text.
   const set = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== ''))

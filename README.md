@@ -29,6 +29,7 @@ Confetti is an open source project-management application for small teams and so
 - **Live updates.** The backlog, the board and an open card show what others change, without a reload.
 - **AI agents as members.** Give a script or AI agent its own name, role and API token in one project. The history shows what it did.
 - **A REST API.** Personal access tokens scoped to read or write per project, never above the role of the person or agent they belong to, with stable JSON errors.
+- **An MCP server for AI tools.** Claude Code, Codex, Cursor and other MCP clients read and change your projects and cards. Sign in from the app and choose what it may access per project, or use the same tokens as the API. See [MCP server](docs/mcp.md).
 - **Your own sign-in.** Email and password, or your identity provider through OpenID Connect. Registration can be closed once your team has joined; an invite link still lets its person register.
 - **Easy to run.** One image for amd64 and arm64, migrations on start, a health endpoint, and backups with the standard PostgreSQL tools.
 
@@ -55,7 +56,7 @@ See the [roadmap](docs/roadmap.md) for planned improvements.
 - **Some pages do not update live.** The backlog, the board and an open card follow changes by others as they happen. Epics, the overview, past sprints and settings show them when you open the page again.
 - **Large backlogs load at once.** The backlog is not paginated, so a project with thousands of cards loads slowly.
 - **Text-only descriptions.** Markdown descriptions cannot hold images.
-- **No export or MCP server.** Back up the database to keep your data.
+- **No export.** Back up the database to keep your data.
 
 ## Share a project
 
@@ -132,7 +133,13 @@ By default anyone who can open Confetti can create an account. Once your own acc
 
 ### Upgrade
 
-For v1.6.0, set `CONFETTI_VERSION=1.6.0`. The upgrade from v1.5.0 adds assignees, watchers, mentions, notifications and live updates. It requires no new configuration. Notifications start with changes made after the upgrade. Open pages now keep one connection to `/api/v1/live`; if Confetti runs behind a reverse proxy, check that it allows this (see [Behind a reverse proxy with HTTPS](#behind-a-reverse-proxy-with-https)). Live updates use PostgreSQL's `LISTEN`, so `CONFETTI_DATABASE_URL` has to reach the server directly or through a pooler in session mode.
+For v1.7.2, set `CONFETTI_VERSION=1.7.2`. The upgrade from v1.7.1 adds [MCP tools](docs/mcp.md#tools) to create and rename projects, read estimate totals, and read and mark notifications. It requires no new configuration, and its migration only adds two columns. Existing tokens and connected apps can now read your notifications in the projects they may read, and mark them read in the projects they may write. They cannot create projects: that is a new permission, off by default. To allow it, create a new token or connect the app again, and tick **Create new projects**.
+
+The upgrade from v1.7.0 to v1.7.1 adds [MCP tools](docs/mcp.md#tools) for sprints, board and project setup, watching, reactions, archiving cards and deleting comments, and makes creating a section, status, label or custom field safe to retry. It requires no new configuration and no migration. Apps and tokens with write permission get the new tools, within the role of their person or agent.
+
+The upgrade from v1.6.0 to v1.7.0 adds an [MCP server](docs/mcp.md) for AI tools at `/mcp`, an API reference at `/docs/api` and safe retries for create requests. It requires no new configuration, and existing API tokens keep working. AI tools can sign in with OAuth when `CONFETTI_URL` is an `https://` address. For that, a reverse proxy has to pass `/mcp`, `/api/auth/` and `/.well-known/` to Confetti, and Confetti needs outgoing HTTPS access to the internet to check the app that signs in (see [Signing in to MCP](docs/mcp-oauth.md)). Without it, AI tools can still connect with an API token.
+
+The upgrade from v1.5.0 to v1.6.0 adds assignees, watchers, mentions, notifications and live updates. It requires no new configuration. Notifications start with changes made after the upgrade. Open pages now keep one connection to `/api/v1/live`; if Confetti runs behind a reverse proxy, check that it allows this (see [Behind a reverse proxy with HTTPS](#behind-a-reverse-proxy-with-https)). Live updates use PostgreSQL's `LISTEN`, so `CONFETTI_DATABASE_URL` has to reach the server directly or through a pooler in session mode.
 
 The upgrade from v1.4.0 to v1.5.0 adds project members, roles, invite links and agents. Every existing project keeps its creator as its Owner and stays private until they share it. It requires no new configuration. Invite links are stored encrypted with a key derived from `CONFETTI_AUTH_SECRET`, so keep that value when you upgrade, move or restore an installation.
 
@@ -255,7 +262,7 @@ All settings are environment variables; the image holds no secrets.
 | --- | --- |
 | `CONFETTI_DATABASE_URL` | Required. A `postgres://` URL. |
 | `CONFETTI_AUTH_SECRET` | Required. At least 32 random characters. |
-| `CONFETTI_URL` | Required in production. The public `http(s)://` URL people open. |
+| `CONFETTI_URL` | Required in production. The public `http(s)://` URL people open. AI tools can only [sign in with OAuth](docs/mcp-oauth.md) when it is `https://`. |
 | `CONFETTI_MIGRATE_ON_START` | `true` (default) or `false`. |
 | `CONFETTI_ALLOW_REGISTRATION` | `true` (default) or `false`: whether new people can create an account. See "Close registration". |
 | `CONFETTI_OIDC_ISSUER` | Optional. The `http(s)://` issuer URL of an OpenID Connect provider. Set together with the next two. |
@@ -294,15 +301,62 @@ Use `psql` with your own connection details for another PostgreSQL server. The p
 
 Routes under `/api/v1/` accept a browser session or an `Authorization: Bearer <personal-access-token>` header. The header takes precedence over cookies. Invalid, expired, revoked or query-string credentials return `401`.
 
-Read and write permissions are independent per project, and a token never does more than the person or agent it belongs to: a Viewer's token only reads, even with write permission, and a token stops working in a project as soon as its person leaves it. The project list includes only readable projects. Access to a project outside a token’s scope, or an action the role does not allow, returns `403`. Projects the person is not a member of return `404`. Creating a project, and managing members, invite links, agents and tokens (see [Share a project](#share-a-project)), requires a session.
+Read and write permissions are independent per project, and a token never does more than the person or agent it belongs to: a Viewer's token only reads, even with write permission, and a token stops working in a project as soon as its person leaves it. The project list includes only readable projects. Access to a project outside a token’s scope, or an action the role does not allow, returns `403`. Projects the person is not a member of return `404`. Creating a project with a token requires the separate **Create new projects** permission, which an agent's token never has. The token gets read and write access to the project it creates. Managing members, invite links, agents and tokens (see [Share a project](#share-a-project)) requires a session.
 
-Manage personal access tokens under **Account → API tokens**. Creating, listing and revoking tokens requires a browser session. Choose read and write permissions per project and copy the secret when it appears. It cannot be recovered. Tokens expire after 90 days by default. A custom date can extend beyond one year. Revocation takes effect on the next request.
+Manage personal access tokens under **Account → API tokens**. Creating, listing and revoking tokens requires a browser session. Choose read and write permissions per project, and whether the token may create projects, and copy the secret when it appears. It cannot be recovered. Tokens expire after 90 days by default. A custom date can extend beyond one year. Revocation takes effect on the next request.
 
 [`GET /api/v1/openapi.json`](http://localhost:3000/api/v1/openapi.json) returns an OpenAPI 3.1 document of the whole API, with the parameters, bodies and errors of each endpoint, and the token scope it needs or that it only accepts a browser session. It needs no login, so API clients and AI tools can load it by URL from your own instance.
 
 Read the same document as a searchable API reference at [`/docs/api`](http://localhost:3000/docs/api) on your instance, without logging in. You can send requests from it with your own token. They go straight to your instance, and the page loads nothing from other hosts.
 
 See [API errors](docs/api-errors.md) for the JSON response format and stable error codes.
+
+### Connect an AI tool
+
+Confetti has an [MCP server](docs/mcp.md) at `/mcp`. Apps that support it can [sign in](docs/mcp.md#sign-in) without a token. For any other client, create a token under **Account → API tokens**, or add an agent under **Project settings → Agents**. The dialog that shows the new token also shows the setup below, with your own address and token filled in. Keep the token out of files you commit.
+
+#### Claude Code
+
+Run this in a terminal:
+
+```bash
+claude mcp add --transport http confetti \
+  https://confetti.example.com/mcp \
+  --header "Authorization: Bearer <token>"
+```
+
+#### Codex
+
+Set the token in the terminal you start Codex from:
+
+```bash
+export CONFETTI_TOKEN="<token>"
+```
+
+Add this to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.confetti]
+url = "https://confetti.example.com/mcp"
+bearer_token_env_var = "CONFETTI_TOKEN"
+```
+
+#### Cursor
+
+Add this to `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "confetti": {
+      "url": "https://confetti.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer <token>"
+      }
+    }
+  }
+}
+```
 
 ### Create an issue
 
@@ -322,6 +376,25 @@ See [API errors](docs/api-errors.md) for the JSON response format and stable err
 ```
 
 `status` takes a status name of the project in any case, or a category: `todo`, `in_progress` or `done`. Without it the issue starts in the first To Do status. `labelIds` takes the IDs that `GET /api/v1/projects/{id}/labels` lists. The response is the new card with its `labels` and `assignees`. An unknown status, an archived label or a label of another project returns 422, and nothing is created.
+
+### Retry safely
+
+A response can get lost after Confetti has done the work. Send an `Idempotency-Key` header with a new unique value, such as a UUID, when creating a card, epic, task, comment, section, status, label or custom field, and send the same key again when you retry:
+
+```bash
+curl https://confetti.example.com/api/v1/projects/{id}/cards \
+  -H "Authorization: Bearer $CONFETTI_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 0b7f3c1e-5d0a-4c8e-9a51-2f6f1f0c7d11" \
+  -d '{"title":"Fix the login redirect"}'
+```
+
+- The same key with the same request returns the first response and creates nothing, even if the item has since changed or been deleted. Requests sent at the same time also create one item.
+- The same key with another body or path returns 409.
+- A refused request does not use up its key, so you can correct it and send it again.
+- Keys belong to the person or agent, not to one token, and expire after 24 hours. Confetti keeps the response until then.
+
+A key has 1 to 255 ASCII characters without spaces. Requests without the header work as before.
 
 ### Card links
 

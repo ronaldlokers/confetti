@@ -30,12 +30,13 @@ Run lint, typecheck and the affected tests yourself before calling work done.
 
 ## Board and workflow words
 
-The work is tracked on the production board at https://confetti.ronaldlokers.nl, project "Confetti App" (id `37dd63f5-8ded-48a9-a75f-10e82e95ac26`, prefix CF). Change the board through the API only, never SQL.
+The work is tracked on the production board at https://confetti.ronaldlokers.nl, project "Confetti App" (prefix CF). Change the board with the `confetti` MCP tools, never SQL.
 
-- Token: Proton Pass vault `Agents`, item "Confetti API token (production)", hidden custom field "API token". Read it inside the command that needs it; never print or store it.
+- `listBoardCards` (active sprint), `listBacklogCards`, `getCard`, `updateCard` with `status`: a category (`todo`, `in_progress`, `done`) or a status name such as `"In Review"`. Tasks are cards too.
+- If a tool is missing (production only has it after a release) or there is no `confetti` MCP server, use the REST API under `/api/v1` with the same operation, described at `/docs/api`. Do not fall back to SQL.
+- API token, only for that: Proton Pass vault `Agents`, item "Confetti API token (production)", hidden custom field "API token". Read it inside the command that needs it; never print or store it.
   `token=$(pass-cli item view --vault-name Agents --item-title "Confetti API token (production)" --output json | jq -r '.item.content.content.Custom.sections[0].section_fields[0].content.Hidden')`
   In a devcontainer, set `PROTON_PASS_SESSION_DIR=/tmp/pass-agent PROTON_PASS_KEY_PROVIDER=fs` first and give `PROTON_PASS_AGENT_REASON`.
-- Endpoints: `GET /api/v1/projects/<id>/board/cards` (active sprint), `GET /api/v1/projects/<id>/cards`, `PATCH /api/v1/cards/CF-N {"status":"done"}`. `status` takes a category (`todo`, `in_progress`, `done`) or a status name such as `"In Review"`. Tasks are cards too. If an endpoint is missing, say so; do not fall back to SQL.
 - **"next"**: branch from fresh main, set the top open card of the active sprint to `in_progress`, and pick it up. If the sprint has no open cards left, ask before completing it or starting another.
 - **Review**: once the PR for the current card is open, set the card to `"In Review"`.
 - **"go"**: the PR for the current card is open and the card is In Review. Wait for CI, `gh pr merge N --squash` once green (pass `--subject`/`--body` without attribution), set the card and its tasks to `done`, then stop and tell the owner to start a fresh session and say `next`. Do not start another card.
@@ -45,7 +46,7 @@ The work is tracked on the production board at https://confetti.ronaldlokers.nl,
 
 ## UI rules
 
-- Read the matching page on the mockup canvas before writing UI (claude-artifacts artifact `3f08c965-c7eb-4e9d-b2b8-2fc88ad85a6e`, files `project/<Page>.dc.html`; navigation is a left sidebar). If you cannot read it, ask the owner. Match layout, copy and keycaps; solid buttons use `UKbd variant="onPrimary"`.
+- Read the matching page on the mockup canvas before writing UI (claude-artifacts artifact `fd190e34-35f0-43df-8c06-37e7cd8c9815`, files `project/<Page>.dc.html`; navigation is a top bar with a slim rail, which the app does not have yet: it still uses the left sidebar). If you cannot read it, ask the owner. Match layout, copy and keycaps; solid buttons use `UKbd variant="onPrimary"`.
 - Any Markdown input (descriptions, comments) uses the WYSIWYG `CardDescriptionEditor`, never a plain textarea.
 - The card timeline shows comments and activity newest first, with the comment box on top. Preserve the `#` reference and `:` emoji pickers when editing Markdown.
 - Icons are Tabler (`i-tabler-*`), never `i-lucide-*`. Check the name in `node_modules/@iconify-json/tabler/icons.json`.

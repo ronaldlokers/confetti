@@ -54,9 +54,11 @@ describe('project epics', async () => {
     })
 
     await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
-    const sidebar = page.getByRole('navigation', { name: 'Main navigation' })
-    const epicsLink = sidebar.getByRole('link', { name: 'Epics' })
+    const plan = page.getByRole('navigation', { name: 'Plan' })
+    const epicsLink = plan.getByRole('link', { name: 'Epics' })
     await expect.poll(() => epicsLink.getAttribute('href')).toBe(`/projects/${projectId}/epics`)
+    // Narrow enough for the slideover rather than the docked panel.
+    await page.setViewportSize({ width: 1200, height: 900 })
     await epicsLink.click({ timeout: 2000 })
     await createEpic(page, 'Launch')
     await page.getByRole('button', { name: new RegExp(`${prefix}-3.*Launch`) }).waitFor()
@@ -69,7 +71,7 @@ describe('project epics', async () => {
     await page.waitForURL(url => url.pathname === `/projects/${projectId}/epics` && url.searchParams.get('card') === `${prefix}-4`)
     await page.getByRole('dialog').getByRole('heading', { name: 'Follow-up' }).waitFor()
     await page.getByRole('button', { name: 'Close card details' }).click()
-    await sidebar.getByRole('link', { name: 'Backlog' }).click()
+    await plan.getByRole('link', { name: 'Backlog' }).click()
     expect(await page.locator('[data-backlog-list]').getByRole('link', { name: /Launch|Follow-up/ }).count()).toBe(0)
     const backlogRow = page.locator(`[data-card-row="${prefix}-1"]`).locator('xpath=ancestor::tr')
     const launchEpic = backlogRow.getByRole('link', { name: 'Launch', exact: true })

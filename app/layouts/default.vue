@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { ButtonProps, CommandPaletteGroup, CommandPaletteItem, DropdownMenuItem, NavigationMenuItem } from '@nuxt/ui'
+import type { PastSprintsResponse } from '~~/shared/contracts/past-sprints'
+import type { CommandPaletteGroup, CommandPaletteItem, DropdownMenuItem } from '@nuxt/ui'
 import { authClient } from '~~/lib/auth-client'
 import type { NotificationListResponse } from '~~/shared/contracts/notification'
 import type { ProjectSummaryResponse } from '~~/shared/contracts/project'
@@ -16,7 +17,7 @@ const { data: projects, refresh } = await useFetch<ProjectSummaryResponse[]>('/a
   key: 'sidebar-projects',
   default: () => []
 })
-// Archived projects stay out of the lists; the sidebar shows the one that is open.
+// Archived projects stay out of the lists; the switcher shows the one that is open.
 const { data: archivedProjects, refresh: refreshArchived } = await useFetch<ProjectSummaryResponse[]>('/api/v1/projects', {
   key: 'archived-projects',
   query: { archived: true },
@@ -24,16 +25,8 @@ const { data: archivedProjects, refresh: refreshArchived } = await useFetch<Proj
 })
 
 await useFetch<NotificationListResponse>('/api/v1/notifications', { key: NOTIFICATIONS_KEY, query: { limit: LATEST_NOTIFICATIONS } })
-const { unread } = useNotifications()
 
-const closeToggle = { 'aria-label': t('navigation.close') } as ButtonProps
 const searchOpen = ref(false)
-// The sidebar's own auto-close watches the layout's route, which does not follow client-side navigation, so close on the router instead.
-const drawerOpen = ref(false)
-// The hook outlives the layout unless removed: the layout remounts after logging out and in again.
-onBeforeUnmount(useRouter().afterEach(() => {
-  drawerOpen.value = false
-}))
 const shortcuts = useCharacterShortcut('j', () => {
   searchOpen.value = !searchOpen.value
 })
@@ -95,14 +88,6 @@ const pages = computed(() => {
 // Project items carry their key prefix for the leading tile; Nuxt UI's slot types don't know the extra field.
 const prefixOf = (item: unknown) => (item as { prefix?: string }).prefix ?? ''
 
-const navigation = computed<NavigationMenuItem[]>(() => [
-  { label: t('projects.list.title'), type: 'label' },
-  ...[...projects.value, ...(openArchived.value ? [openArchived.value] : [])].map(project => project.id === projectId.value
-    ? { label: project.name, prefix: project.prefix, slot: 'project' as const, defaultOpen: true, children: pages.value, ...(project.archivedAt ? { trailingIcon: 'i-tabler-archive' } : {}) }
-    : { label: project.name, prefix: project.prefix, slot: 'project' as const, to: `/projects/${project.id}` }),
-  { label: t('navigation.newProject'), icon: 'i-tabler-plus', to: '/projects/new' }
-])
-
 const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
   {
     id: 'projects',
@@ -129,125 +114,75 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
 ])
 
 const version = useRuntimeConfig().public.version
+
+const shownProject = computed(() => currentProject.value ?? openArchived.value ?? undefined)
+
+// Sprints is a tab only where the past sprints page has something to show (it answers 404 otherwise).
+const requestFetch = useRequestFetch()
+const { data: hasSprints } = await useAsyncData('shell-sprint-history', async () => {
+  const project = shownProject.value
+  if (!project) return false
+  if (project.mode === 'sprints') return true
+  return (await requestFetch<PastSprintsResponse>(`/api/v1/projects/${project.id}/past-sprints`)).items.length > 0
+}, { watch: [() => shownProject.value?.id, () => shownProject.value?.mode], default: () => false })
+
+const planCookie = useCookie('confetti-plan-tab', { default: () => 'backlog', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' })
+const planPage = computed(() => route.path.match(/^\/projects\/[^/]+\/(backlog|epics|past-sprints)\/?$/)?.[1])
+watch(planPage, (page) => {
+  if (page) planCookie.value = page
+}, { immediate: true })
+
+const planTabs = computed(() => [
+  { key: 'backlog', label: t('projects.detail.backlog') },
+  { key: 'epics', label: t('projects.epics.title') },
+  ...(hasSprints.value ? [{ key: 'past-sprints', label: t('navigation.sprints') }] : [])
+])
+
+const rail = computed<ShellLink[]>(() => {
+  const base = `/projects/${projectId.value}`
+  const path = route.path.replace(/\/$/, '')
+  // A remembered tab that this project does not have (or a cookie someone edited) falls back to the backlog.
+  const last = planTabs.value.find(tab => tab.key === planCookie.value)?.key ?? 'backlog'
+  return [
+    { key: 'overview', label: t('projects.detail.overview'), icon: 'i-tabler-layout-dashboard', to: base, active: path === base },
+    { key: 'plan', label: t('navigation.plan'), icon: 'i-tabler-clipboard-list', to: `${base}/${last}`, active: !!planPage.value },
+    { key: 'board', label: t('projects.detail.board'), icon: 'i-tabler-layout-kanban', to: `${base}/board`, active: path === `${base}/board` },
+    { key: 'settings', label: t('projects.detail.settings'), icon: 'i-tabler-settings', to: `${base}/settings`, active: path === `${base}/settings` }
+  ]
+})
+
 const userMenu = computed<DropdownMenuItem[][]>(() => [[
   { label: t('account.title'), icon: 'i-tabler-user', to: '/account' },
   { label: t('auth.logout.submit'), icon: 'i-tabler-logout', onSelect: logout }
 ], [
   { type: 'label', label: t('app.version', { version }) }
 ]])
+
+provide(SHELL_KEY, reactive({
+  project: shownProject,
+  projects,
+  rail,
+  tabs: computed(() => planPage.value
+    ? planTabs.value.map(tab => ({ ...tab, to: `/projects/${projectId.value}/${tab.key}`, active: tab.key === planPage.value }))
+    : []),
+  userName,
+  initials,
+  userMenu: computed<DropdownMenuItem[][]>(() => [
+    [{ type: 'label', label: userName.value }],
+    ...userMenu.value
+  ]),
+  searchKbds: computed(() => shortcuts.value ? ['J'] : ['meta', 'K']),
+  openSearch: () => {
+    searchOpen.value = true
+  }
+}))
 </script>
 
 <template>
   <UDashboardGroup
     unit="rem"
-    storage-key="confetti-sidebar"
+    class="ps-[env(safe-area-inset-left)] pe-[env(safe-area-inset-right)]"
   >
-    <UDashboardSidebar
-      v-model:open="drawerOpen"
-      role="complementary"
-      :aria-label="$t('navigation.sidebar')"
-      collapsible
-      :default-size="15"
-      :collapsed-size="3.5"
-      :ui="{ root: 'min-w-14 bg-muted', content: 'w-76 max-w-[calc(100%-3rem)]', header: 'px-3 has-[[data-stacked]]:h-auto has-[[data-stacked]]:flex-col has-[[data-stacked]]:py-3', body: 'px-2', footer: 'px-2' }"
-      :toggle="closeToggle"
-      :menu="{ title: $t('navigation.drawer'), description: $t('navigation.drawerDescription') }"
-    >
-      <template #header="{ collapsed }">
-        <NuxtLink
-          v-if="!collapsed"
-          to="/"
-          class="flex min-w-0 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-primary"
-        >
-          <img
-            src="/brand/confetti-icon-128.png"
-            alt=""
-            width="28"
-            height="28"
-          >
-          <span class="truncate text-lg font-semibold">{{ $t('app.name') }}</span>
-        </NuxtLink>
-        <!-- The drawer on small screens has an Inbox link instead. -->
-        <div
-          class="max-lg:hidden"
-          :class="{ 'ms-auto': !collapsed }"
-          :data-stacked="collapsed || undefined"
-        >
-          <NotificationsBell />
-        </div>
-        <UDashboardSidebarCollapse />
-      </template>
-
-      <template #default="{ collapsed }">
-        <UDashboardSearchButton
-          :collapsed="collapsed"
-          :label="$t('navigation.search')"
-          :kbds="shortcuts ? ['J'] : ['meta', 'K']"
-        />
-        <NuxtLink
-          to="/inbox"
-          class="flex h-11 flex-none items-center gap-2.5 rounded-md px-2.5 text-sm font-medium text-muted hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary aria-[current=page]:bg-tint aria-[current=page]:text-primary lg:hidden"
-          data-inbox-link
-        >
-          <UIcon
-            name="i-tabler-inbox"
-            class="size-5"
-          />
-          <span class="flex-1">{{ $t('notifications.inbox') }}</span>
-          <NotificationsCount :count="unread" />
-        </NuxtLink>
-        <UNavigationMenu
-          :key="projectId"
-          :items="navigation"
-          :collapsed="collapsed"
-          :aria-label="$t('navigation.main')"
-          orientation="vertical"
-          tooltip
-          popover
-        >
-          <template #project-leading="{ item }">
-            <ProjectTile
-              :prefix="prefixOf(item)"
-              :current="prefixOf(item) === currentProject?.prefix"
-            />
-          </template>
-        </UNavigationMenu>
-      </template>
-
-      <template #footer="{ collapsed }">
-        <div class="w-full border-t border-default pt-3">
-          <UDropdownMenu
-            :items="userMenu"
-            :content="{ align: 'start' }"
-          >
-            <UButton
-              color="neutral"
-              variant="ghost"
-              block
-              :square="collapsed"
-              :aria-label="collapsed ? userName : undefined"
-              :class="collapsed ? 'justify-center px-0' : 'justify-start gap-2.5'"
-            >
-              <span
-                aria-hidden="true"
-                class="grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold text-on-solid [background:var(--avatar-2)]"
-              >{{ initials }}</span>
-              <template v-if="!collapsed">
-                <span class="min-w-0 flex-1 text-left">
-                  <span class="block truncate text-sm font-semibold text-highlighted">{{ userName }}</span>
-                  <span class="block text-xs font-normal text-muted">{{ t('account.title') }}</span>
-                </span>
-                <UIcon
-                  name="i-tabler-chevron-down"
-                  class="size-4 shrink-0 text-muted"
-                />
-              </template>
-            </UButton>
-          </UDropdownMenu>
-        </div>
-      </template>
-    </UDashboardSidebar>
-
     <UDashboardSearch
       v-model:open="searchOpen"
       :groups="groups"
@@ -264,8 +199,8 @@ const userMenu = computed<DropdownMenuItem[][]>(() => [[
       </template>
     </UDashboardSearch>
 
-    <main class="flex min-w-0 flex-1">
+    <div class="flex min-w-0 flex-1">
       <slot />
-    </main>
+    </div>
   </UDashboardGroup>
 </template>

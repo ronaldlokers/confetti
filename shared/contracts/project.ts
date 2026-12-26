@@ -60,6 +60,7 @@ export const projectListQuerySchema = z.object({
 
 /** Answer of GET /projects/:id/estimates, by section key; a section without issues is left out. */
 export const projectEstimatesResponseSchema = z.record(z.string(), z.object({
+  name: z.string().describe('The name of the section.'),
   points: z.number().nonnegative(),
   unestimated: count.describe('How many issues have no estimate.')
 }))

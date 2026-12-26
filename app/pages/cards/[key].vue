@@ -35,7 +35,7 @@ const breadcrumb = [
 <template>
   <AppPage
     :breadcrumb="breadcrumb"
-    :prefix="currentCard.key.slice(0, currentCard.key.lastIndexOf('-'))"
+    crumbs-in-page
   >
     <CardDetail :card="currentCard" />
   </AppPage>

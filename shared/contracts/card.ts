@@ -269,7 +269,7 @@ export type CardReference = z.infer<typeof cardReferenceResponseSchema>
 
 export const createLinkSchema = z.strictObject({
   target: cardKeySchema,
-  kind: z.enum(['blocks', 'duplicates', 'relates_to'])
+  kind: z.enum(['blocks', 'duplicates', 'relates_to']).describe('What this card does to the target.')
 })
 export const relationshipSchema = z.enum([...createLinkSchema.shape.kind.options, 'blocked_by', 'duplicated_by'])
 export type CreateLink = z.infer<typeof createLinkSchema>

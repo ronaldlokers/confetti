@@ -66,7 +66,7 @@
     "profile": "Profile",
     "tokens": "API tokens",
     "name": "Display name",
-    "nameHint": "Shown in the sidebar and activity history.",
+    "nameHint": "Shown in menus and activity history.",
     "invalidName": "Enter a name between 1 and 100 characters.",
     "email": "Email address",
     "save": "Save changes",
@@ -80,7 +80,6 @@
     "created": "Created",
     "revocationHint": "Revoking takes effect immediately. Requests with a revoked or expired token get a 401.",
     "empty": "No API tokens",
-    "noProjects": "Create a project before issuing a token.",
     "loadError": "Could not load your tokens or projects.",
     "retry": "Retry",
     "tokenName": "Token name",
@@ -94,6 +93,9 @@
     "permissions": "Choose at least one permission. Write does not include read access.",
     "read": "Read",
     "write": "Write",
+    "createProjects": "Create new projects",
+    "createProjectsHint": "It gets read and write access to every project it creates.",
+    "createsProjects": "Create projects",
     "reducedByRole": "Limited by your role: {role}",
     "noAccess": "No access: you are not in this project",
     "role": {
@@ -115,20 +117,45 @@
     "expired": "Expired",
     "revoke": "Revoke",
     "confirm": "Revoke {name}?",
-    "warning": "Integrations using this token will lose access immediately. This cannot be undone."
+    "warning": "Integrations using this token will lose access immediately. This cannot be undone.",
+    "apps": {
+      "title": "Connected apps",
+      "intro": "Apps you signed in to Confetti. They act as you, only in the projects and with the permissions you chose.",
+      "loadError": "Could not load your connected apps.",
+      "connected": "connected {date}",
+      "used": "last used {ago}",
+      "neverUsed": "never used",
+      "access": "What {name} can do",
+      "revoke": "Revoke {name}",
+      "hint": "Revoking takes effect immediately. The app has to ask for access again. To change what an app can do, connect it again from the app.",
+      "empty": {
+        "title": "No connected apps",
+        "text": "Add this address as a connector in an app such as Claude or ChatGPT. You sign in and choose what it may access."
+      },
+      "address": "MCP address",
+      "copyFailed": "Select and copy the address manually.",
+      "off": {
+        "title": "Apps can’t connect here yet",
+        "text": "Signing in from an app needs an https address, and this Confetti does not have one. Use an API token instead.",
+        "tokens": "Go to API tokens"
+      },
+      "confirm": "Revoke {name}’s access?",
+      "warning": "It stops working with its next request. Changes it made stay in the history.",
+      "failed": "Could not revoke access. Try again."
+    }
   },
   "navigation": {
     "main": "Main navigation",
-    "sidebar": "Sidebar",
-    "open": "Open navigation",
-    "close": "Close navigation",
-    "drawer": "Navigation",
-    "drawerDescription": "Switch between your projects and their pages.",
     "search": "Search or jump to…",
     "searchDescription": "Search projects and actions, then press Enter to go there.",
     "searchPlaceholder": "Type a project or action…",
     "actions": "Actions",
-    "newProject": "New project"
+    "newProject": "New project",
+    "plan": "Plan",
+    "sprints": "Sprints",
+    "allProjects": "All projects",
+    "switchProject": "{name}, switch project",
+    "accountMenu": "Account menu, {name}"
   },
   "notifications": {
     "inbox": "Inbox",
@@ -612,7 +639,7 @@
       "blocked": "Complete {sprint} before you archive this project.",
       "dialog": {
         "title": "Archive {name}?",
-        "body": "It leaves your projects, the sidebar and search. Its cards are kept, but can't be changed until you restore it.",
+        "body": "It leaves your projects, the project switcher and search. Its cards are kept, but can't be changed until you restore it.",
         "prefix": "The {prefix} prefix stays reserved, so links and card keys keep working.",
         "cancel": "Cancel"
       },
@@ -1476,6 +1503,24 @@
     "used": { "title": "This invite link has been used", "text": "It allowed a limited number of people to join, and they all have. Ask the person who sent it for a new one." },
     "invalid": { "title": "This invite link doesn't work", "text": "Check that you copied the whole link, or ask for a new one." }
   },
+  "oauth": {
+    "title": "{app} wants to access Confetti",
+    "lead": "It will act as you. Changes show your name.",
+    "app": "App",
+    "redirect": "Sends you to",
+    "choose": "Choose what it may access",
+    "chooseHint": "Pick at least one permission. Write does not include read access. It can never do more than your role, and it can’t permanently delete cards or projects over MCP.",
+    "viewer": "You’re a viewer, so write isn’t available",
+    "deny": "Deny",
+    "allow": "Allow access",
+    "changed": "Your access to a project changed, so nothing was shared. Check your choices and try again.",
+    "error": "Your answer could not be sent. Try again.",
+    "home": "Go to Confetti",
+    "invalid": {
+      "title": "This sign-in request doesn’t work",
+      "text": "The app sent a request Confetti can’t verify, so nothing was shared and you are not sent back to it. Start again from the app."
+    }
+  },
   "auth": {
     "account": "Account",
     "register": {
@@ -1544,6 +1589,35 @@
   },
   "agents": {
     "mark": "Agent"
+  },
+  "mcpSetup": {
+    "title": "Connect over MCP",
+    "intro": "Paste this into your client. The token is already filled in.",
+    "client": "Client",
+    "clients": {
+      "claudeCode": "Claude Code",
+      "codex": "Codex",
+      "cursor": "Cursor"
+    },
+    "where": {
+      "claudeCode": {
+        "command": "Run in a terminal"
+      },
+      "codex": {
+        "variable": "Run in the terminal you start Codex from",
+        "config": "~/.codex/config.toml"
+      },
+      "cursor": {
+        "config": ".cursor/mcp.json"
+      }
+    },
+    "blocks": {
+      "command": "command",
+      "variable": "token variable",
+      "config": "configuration"
+    },
+    "copyFailed": "We couldn’t copy it. It is selected now, so copy it yourself.",
+    "rest": "Using the REST API instead?"
   },
   "apiReference": {
     "title": "API reference",

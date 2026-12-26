@@ -5,20 +5,20 @@ import { useDatabase } from '#server/database'
 import { project } from '#server/database/schema/project'
 import { isProjectMember } from '#server/services/projects/project-access'
 import { apiError } from '#server/utils/api-error'
-import type { lookupToken } from '#server/services/tokens/personal-access-tokens'
+import type { ApiToken } from '#server/services/tokens/personal-access-tokens'
 import { cardKeySchema } from '#shared/contracts/card'
 import { projectResponseSchema } from '#shared/contracts/project'
 import { auth } from '~~/lib/auth'
 
 declare module 'nuxt/schema' {
   interface RequestEventContext {
-    apiToken?: Token
+    apiToken?: ApiToken
+    /** The caller of /mcp signed in with OAuth, so its credential means nothing to the REST API. */
+    signedInWithOAuth?: boolean
   }
 }
 
-type Token = NonNullable<Awaited<ReturnType<typeof lookupToken>>>
-
-async function requireProjectAccess(event: RequestEvent, token: Token) {
+async function requireProjectAccess(event: RequestEvent, token: ApiToken) {
   // Nested section routes also have a key. The project id always takes precedence.
   const id = getRouterParam(event, 'id')?.toLowerCase()
   const rawKey = getRouterParam(event, 'key')
@@ -47,13 +47,17 @@ async function requireProjectAccess(event: RequestEvent, token: Token) {
 }
 
 /** For an API token, also the projects it may read and write, for services that reach past the route's project. */
-export async function requireUser(event: RequestEvent, resource?: 'project-list' | 'session'): Promise<{ id: string, readableProjectIds?: string[], readablePrefixes?: string[], writableProjectIds?: string[] }> {
+export async function requireUser(event: RequestEvent, resource?: 'account' | 'session'): Promise<{ id: string, readableProjectIds?: string[], readablePrefixes?: string[], writableProjectIds?: string[] }> {
   const token = event.context.apiToken
   if (token) {
     if (resource === 'session') throw apiError(403, 'Forbidden')
-    if (resource === 'project-list') {
-      const readableProjectIds = token.projects.filter(scope => scope.read).map(scope => scope.projectId)
-      return { id: token.ownerId, readableProjectIds }
+    // Not about one project: the caller limits itself to these.
+    if (resource === 'account') {
+      return {
+        id: token.ownerId,
+        readableProjectIds: token.projects.filter(scope => scope.read).map(scope => scope.projectId),
+        writableProjectIds: token.projects.filter(scope => scope.write).map(scope => scope.projectId)
+      }
     }
     await requireProjectAccess(event, token)
     return {
