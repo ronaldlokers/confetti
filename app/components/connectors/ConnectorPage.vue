@@ -5,6 +5,7 @@ import type { ConnectorActionResponse, ConnectorButton, ConnectorNode, Connector
 const props = defineProps<{ connector: ConnectorSummary, baseUrl: string }>()
 const { t } = useI18n()
 const route = useRoute()
+const router = useRouter()
 const archived = useArchivedProject()
 
 // Not on the server: a connector may take seconds to answer, and the page around it does not wait.
@@ -85,6 +86,14 @@ function press(button: ConnectorButton, sent?: ConnectorValues) {
 async function runFromDialog(button: ConnectorButton, sent?: ConnectorValues) {
   if (await run(button, sent)) askOpen.value = false
 }
+
+// Only right after the other service: a reload does not open it again.
+watch(data, (page) => {
+  const { connectorReturned, ...query } = route.query
+  if (!page || !connectorReturned) return
+  if (page.openDialog) press(page.openDialog)
+  router.replace({ query, hash: route.hash })
+}, { immediate: true })
 
 provide(CONNECTOR_FORM_KEY, reactive({
   values,

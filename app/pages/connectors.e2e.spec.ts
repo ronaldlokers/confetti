@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
 
 import { user } from '#server/database/schema/auth'
+import { connectedRepository } from '#server/database/schema/connected-repository'
 import { projectMember } from '#server/database/schema/project-member'
 import { setupE2e } from '~~/test/e2e'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
@@ -10,7 +11,7 @@ import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { reserveAdministration, setAdministrator } from '~~/test/helpers/administration'
 import { violations } from '~~/test/helpers/axe'
 import { seedCardPage } from '~~/test/helpers/card-page'
-import { type E2ePage, openPage, waitForIdle } from '~~/test/helpers/page'
+import { type E2ePage, openPage, reloadPage, waitForIdle } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 
 await setupE2e()
@@ -78,6 +79,7 @@ describe('a page drawn from connector JSON', { timeout: 120_000 }, () => {
     const title = main.getByRole('textbox', { name: 'Title' })
     expect(await title.getAttribute('placeholder')).toBe('A title')
     await main.getByText('Shown to everyone.').waitFor()
+    expect(await main.getByRole('textbox', { name: 'Address' }).inputValue()).toMatch(/^http.*\/cards\/<num>$/)
     const items = main.getByRole('group', { name: 'Which items' })
     expect(await items.getByRole('checkbox', { name: 'Item A' }).isChecked()).toBe(true)
     expect(await items.getByRole('checkbox', { name: 'Item B' }).isChecked()).toBe(false)
@@ -88,8 +90,9 @@ describe('a page drawn from connector JSON', { timeout: 120_000 }, () => {
     await expectAccessible(page)
     await page.setViewportSize({ width: 390, height: 844 })
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+    // A long value scrolls inside its own input.
     const wide = await main.evaluate(element => [...element.querySelectorAll('[data-connector-page], [data-connector-page] *')]
-      .filter(node => node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).display !== 'inline' && !node.classList.contains('sr-only')).map(node => `${node.tagName}.${node.className}`))
+      .filter(node => node.tagName !== 'INPUT' && node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).display !== 'inline' && !node.classList.contains('sr-only')).map(node => `${node.tagName}.${node.className}`))
     expect(wide).toEqual([])
     await main.getByRole('button', { name: 'Remove', exact: true }).click()
     await page.getByRole('dialog', { name: 'Remove this item?' }).waitFor()
@@ -190,6 +193,52 @@ describe('a page drawn from connector JSON', { timeout: 120_000 }, () => {
     expect(await page.getByText('didn’t finish the setup').count()).toBe(0)
     await page.goto(url(`/api/connectors/fixture/callback?code=refused&state=${encodeURIComponent(sent!.body.get('state')!)}`))
     await page.getByText('Fixture didn’t finish the setup. Start again.').waitFor()
+  })
+
+  test('coming back opens the dialog once, and connects what was chosen', async () => {
+    const { page, projectId } = await ownerPage()
+    let state = ''
+    await page.route('https://fixture.example/**', async (route) => {
+      state = new URLSearchParams(route.request().postData() ?? '').get('state')!
+      await route.fulfill({ contentType: 'text/html', body: '<h1>Other site</h1>' })
+    })
+    await page.getByRole('button', { name: 'Set up' }).click()
+    await page.getByRole('heading', { name: 'Other site' }).waitFor()
+    const comeBack = () => page.goto(url(`/api/connectors/fixture/callback?code=choose&state=${encodeURIComponent(state)}`), { waitUntil: 'hydration' })
+
+    await comeBack()
+    const dialog = page.getByRole('dialog', { name: 'Choose repositories' })
+    await dialog.waitFor()
+    await expect.poll(() => new URL(page.url()).search).toBe('?tab=connector-fixture')
+    await expectAccessible(page)
+    // The connector still offers the dialog, but this is no return.
+    await reloadPage(page)
+    await page.getByText('Finished setups: choose').waitFor()
+    await waitForIdle(page)
+    expect(await dialog.count()).toBe(0)
+
+    await comeBack()
+    await dialog.getByRole('checkbox', { name: 'garlands' }).check()
+    await dialog.getByRole('button', { name: 'Connect' }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    const disconnect = page.getByRole('button', { name: 'Disconnect garlands' })
+    await disconnect.waitFor()
+    expect(await page.getByRole('button', { name: 'Disconnect balloons' }).count()).toBe(0)
+    const connected = () => database.select({ name: connectedRepository.name, disconnectedAt: connectedRepository.disconnectedAt })
+      .from(connectedRepository).where(eq(connectedRepository.projectId, projectId))
+    expect(await connected()).toEqual([{ name: 'garlands', disconnectedAt: null }])
+
+    await disconnect.click()
+    await disconnect.waitFor({ state: 'detached' })
+    expect(await connected()).toEqual([{ name: 'garlands', disconnectedAt: expect.any(Date) }])
+  })
+
+  test('a value can be copied', async () => {
+    const { page } = await ownerPage()
+    await page.context().grantPermissions(['clipboard-write', 'clipboard-read'])
+    await page.getByRole('button', { name: 'Copy Address' }).click()
+    await page.getByRole('button', { name: 'Copied Address' }).waitFor()
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await page.getByRole('textbox', { name: 'Address' }).inputValue())
   })
 
   test('a page that cannot be drawn shows an error block, and the other tabs keep working', async () => {

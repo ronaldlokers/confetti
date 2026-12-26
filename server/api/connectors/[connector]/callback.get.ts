@@ -18,12 +18,13 @@ export default defineEventHandler(async (event) => {
   }
 
   const page = setup.projectId ? `/projects/${setup.projectId}/settings?tab=connector-${connectorId}` : `/admin/connectors/${connectorId}`
-  const failed = `${page}${setup.projectId ? '&' : '?'}connectorError=1`
+  const separator = setup.projectId ? '&' : '?'
+  const failed = `${page}${separator}connectorError=1`
   try {
     const context = await returningContext(event, user, setup.projectId)
     if (!context) return sendRedirect(event, failed)
     const { error, redirect } = await runConnectorCallback(useDatabase(), connectorId, context, query)
-    return sendRedirect(event, error ? failed : redirect?.url ?? page)
+    return sendRedirect(event, error ? failed : redirect?.url ?? `${page}${separator}connectorReturned=1`)
   } catch (error) {
     console.error(`Setup of connector ${connectorId} was not finished:`, error)
     return sendRedirect(event, failed)

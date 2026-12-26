@@ -13,11 +13,12 @@ const fixture: Connector = {
   async page(request) {
     const key = keyOf(request)
     if (request.secrets[`broken ${key}`]) return { children: [{ type: 'html', text: '<b>Not allowed</b>' }] }
+    const finished = request.secrets[`callback ${key}`]
     const saved = request.secrets[`saved ${key}`]
     return {
       description: 'Shows everything a connector can draw.',
       children: [
-        { type: 'notice', text: `Finished setups: ${request.secrets[`callback ${key}`] ?? 'none'}`, tone: 'warning' },
+        { type: 'notice', text: `Finished setups: ${finished ?? 'none'}`, tone: 'warning' },
         { type: 'heading', text: 'Items' },
         { type: 'stack', boxed: true, children: [
           { type: 'row', children: [
@@ -35,6 +36,11 @@ const fixture: Connector = {
             { type: 'button', text: 'Not available', action: 'save', disabled: true }
           ] }
         ] },
+        ...request.repositories.map(({ id, name }) => ({ type: 'row', children: [
+          { type: 'text', text: name },
+          { type: 'button', text: 'Disconnect', label: `Disconnect ${name}`, action: 'disconnect', params: { id } }
+        ] })),
+        { type: 'copyField', label: 'Address', value: `${request.publicUrl}/cards/<num>` },
         { type: 'text', text: `Saved: ${saved ?? 'nothing'}` },
         { type: 'textField', name: 'title', label: 'Title', placeholder: 'A title', hint: 'Shown to everyone.' },
         { type: 'checkboxList', name: 'items', label: 'Which items', options: [{ value: 'a', label: 'Item A', checked: true }, { value: 'b', label: 'Item B' }] },
@@ -52,7 +58,14 @@ const fixture: Connector = {
         ] },
         { type: 'select', name: 'size', label: 'Size', value: 'small', options: [{ value: 'small', label: 'Small' }, { value: 'large', label: 'Large' }], action: 'save' },
         { type: 'emptyState', title: 'No history yet', text: 'Changes appear here.', icon: 'i-tabler-clock' }
-      ]
+      ],
+      openDialog: finished === 'choose'
+        ? { type: 'button', text: 'Connect', action: 'connect', dialog: {
+            title: 'Choose repositories',
+            children: [{ type: 'checkboxList', name: 'repositories', label: 'Repositories', options: ['garlands', 'balloons'].map(value => ({ value, label: value })) }],
+            button: 'Connect'
+          } }
+        : undefined
     }
   },
 
@@ -61,6 +74,8 @@ const fixture: Connector = {
     switch (request.action) {
       case 'save': return { secrets: { [`saved ${key}`]: JSON.stringify(request.values) } }
       case 'remove': return { secrets: { [`saved ${key}`]: `removed ${request.params.id}` } }
+      case 'connect': return { repositories: { connect: [request.values.repositories ?? []].flat().map(id => ({ id, name: id, url: `https://fixture.example/${id}` })) } }
+      case 'disconnect': return { repositories: { disconnect: [request.params.id] } }
       case 'broken': return { secrets: { [`broken ${key}`]: 'yes' } }
       case 'redirect': return { redirect: { url: 'https://fixture.example/new', fields: { state: request.state, manifest: '{"name":"Confetti"}' } } }
       case 'fail': return { error: 'The fixture refused this.' }
