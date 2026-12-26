@@ -283,7 +283,7 @@ async function change(item?: CardLink) {
               class="text-xs whitespace-nowrap text-dimmed"
               :class="{ capitalize: !item.reason }"
             >
-              {{ item.reason ? t(`cards.relationships.${mobile && item.reason === 'linked' ? 'shortLinked' : item.reason}`) : t(`cards.detail.status.${item.status}`) }}
+              {{ item.reason ? t(`cards.relationships.${mobile && item.reason === 'linked' ? 'shortLinked' : item.reason}`) : item.statusName }}
             </span>
           </li>
         </ul>
@@ -372,7 +372,7 @@ async function change(item?: CardLink) {
               class="inline-flex h-[18px] items-center rounded-full px-2 text-[11px] font-medium capitalize"
               :class="link.archived ? 'text-muted' : STATUS_PILL[link.status]"
             >
-              {{ link.archived ? t('cards.relationships.archived') : t(`cards.detail.status.${link.status}`) }}
+              {{ link.archived ? t('cards.relationships.archived') : link.statusName }}
             </span>
           </span>
           <span class="truncate">{{ link.title }}</span>

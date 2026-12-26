@@ -32,14 +32,13 @@ const key = 'CF-1'
   })
 
   const references: Record<string, CardReference | null> = {
-    'CF-12': { key: 'CF-12', type: 'issue', title: 'Assign <b>epics</b>', status: 'in_progress', epic: null, taskCount: 0, doneTaskCount: 0 },
+    'CF-12': { key: 'CF-12', type: 'issue', title: 'Assign <b>epics</b>', status: 'in_progress', statusName: 'In Review', epic: null, taskCount: 0, doneTaskCount: 0 },
     'CF-31': null
   }
   const cardLinks: CardLinkOptions = {
     reference: key => references[key],
     labels: {
       type: { issue: 'Issue', epic: 'Epic', task: 'Task' },
-      status: { todo: 'To do', in_progress: 'In progress', done: 'Done' },
       unavailable: 'Deleted, or you can\'t see this card',
       unavailableSuffix: ' (unavailable)'
     }
@@ -51,7 +50,7 @@ const key = 'CF-1'
     expect(rendered).toContain('<a class="card-ref" href="/cards/CF-12" data-card-ref="CF-12">')
     expect(rendered).toContain('aria-label="Issue"')
     expect(rendered).toContain('<span class="card-ref-title">Assign &lt;b&gt;epics&lt;/b&gt;</span>')
-    expect(rendered).toContain('>In progress</span></a>.')
+    expect(rendered).toContain('>In Review</span></a>.')
   })
 
   test('renders a card link with its own text as a link with the type icon and status', () => {

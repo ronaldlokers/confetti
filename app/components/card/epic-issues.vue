@@ -375,7 +375,7 @@ function onKeydown(event: KeyboardEvent) {
               size="size-4"
             />
             <CardKey :card-key="issue.key" />
-            <span class="min-w-0 flex-1 break-words">{{ issue.title }}<span class="text-[0px]">, {{ $t(`cards.detail.status.${issue.status}`) }}</span></span>
+            <span class="min-w-0 flex-1 break-words">{{ issue.title }}<span class="text-[0px]">, {{ issue.statusName }}</span></span>
             <CardAssigneeStack
               :assignees="issue.assignees"
             />

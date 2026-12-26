@@ -67,7 +67,7 @@ function onFocusOut(event: FocusEvent) {
         @input="updateDraft"
         @keydown.enter.stop.prevent="finishDraft()"
       >
-      <span class="text-[13px] text-muted">{{ $t('cards.estimate.unit') }}</span>
+      <span class="text-[13px] text-muted">{{ $t('cards.estimate.unit', Number(draft)) }}</span>
       <UButton
         color="neutral"
         variant="ghost"
@@ -101,7 +101,7 @@ function onFocusOut(event: FocusEvent) {
       type="button"
       class="flex h-full flex-1 cursor-pointer items-center gap-1.5 rounded-[inherit] px-2 whitespace-nowrap hover:bg-elevated disabled:cursor-default"
       :disabled="disabled"
-      :aria-label="modelValue ? $t('cards.estimate.change', { points: modelValue }) : undefined"
+      :aria-label="modelValue ? $t('cards.estimate.change', { points: modelValue }, modelValue) : undefined"
       @click="edit"
     >
       <template v-if="detail && modelValue">
@@ -116,7 +116,7 @@ function onFocusOut(event: FocusEvent) {
         />
       </template>
       <template v-else-if="modelValue">
-        {{ $t('cards.estimate.points', { points: modelValue }) }}
+        {{ $t('cards.estimate.points', { points: modelValue }, modelValue) }}
       </template>
       <template v-else>
         <UIcon

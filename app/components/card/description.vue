@@ -91,7 +91,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', hideOnScroll, { captu
           <span
             class="inline-flex h-5 items-center rounded-full px-2 text-xs font-medium"
             :class="STATUS_PILL[preview.card.status]"
-          >{{ $t(`cards.detail.status.${preview.card.status}`) }}</span>
+          >{{ preview.card.statusName }}</span>
         </span>
         <b class="text-sm font-semibold text-highlighted">{{ preview.card.title }}</b>
         <span

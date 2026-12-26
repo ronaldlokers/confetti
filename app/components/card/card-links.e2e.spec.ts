@@ -91,10 +91,10 @@ describe('card links', async () => {
     const chip = description.locator(`a.card-ref[data-card-ref="${prefix}-2"]`)
     await expect.poll(() => chip.count()).toBe(1)
     expect(lookups).toHaveLength(1)
-    expect(await chip.textContent()).toBe(`${prefix}-2Filter the backlog by epicIn progress`)
+    expect(await chip.textContent()).toBe(`${prefix}-2Filter the backlog by epicIn Progress`)
     expect(await chip.locator('.card-ref-icon').getAttribute('aria-label')).toBe('Issue')
     const custom = description.locator(`a.card-link[data-card-ref="${prefix}-3"]`)
-    expect(await custom.textContent()).toBe(`the epic (epic ${prefix}-3)To do`)
+    expect(await custom.textContent()).toBe(`the epic (epic ${prefix}-3)To Do`)
 
     // A deleted card and another owner's card show only their struck-through key, never a title.
     expect(await description.locator(`[data-card-ref-gone="${prefix}-99"] s`).innerText()).toBe(`${prefix}-99`)
@@ -147,7 +147,7 @@ describe('card links', async () => {
     // The editor already shows the chip the comment will show; the Markdown keeps only the key.
     const editorChip = input.locator('a:has(> .card-ref-key)')
     await expect.poll(() => editorChip.locator('.card-ref-title').count()).toBe(1)
-    expect(await editorChip.textContent()).toBe(`${prefix}-2Filter the backlog by epicIn progress`)
+    expect(await editorChip.textContent()).toBe(`${prefix}-2Filter the backlog by epicIn Progress`)
     // The type icon is the icon set's filled icon, drawn by its CSS.
     const iconMask = (chip: typeof editorChip) => chip.locator('.card-ref-icon').evaluate(icon => getComputedStyle(icon).maskImage)
     await expect.poll(() => iconMask(editorChip)).toContain('url(')

@@ -52,10 +52,10 @@ function decorations(state: EditorState, options: Options) {
         const rest = element('span', 'card-ref-rest')
         rest.append(
           element('span', 'card-ref-title', card.title),
-          element('span', `card-ref-status ${STATUS_PILL[card.status]}`, options.labels.status[card.status])
+          element('span', `card-ref-status ${STATUS_PILL[card.status]}`, card.statusName)
         )
         return rest
-      }, { side: -1, marks, key: `${key}-rest-${card.status}-${card.title}` })
+      }, { side: -1, marks, key: `${key}-rest-${card.status}-${card.statusName}-${card.title}` })
     )
   }
   return DecorationSet.create(state.doc, result)

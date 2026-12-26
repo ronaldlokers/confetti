@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CardSummaryResponse } from '#shared/contracts/card'
-import { CARD_STATUSES, type CardPriority, type CardStatus } from '#shared/constants/card'
+import type { CardPriority } from '#shared/constants/card'
 import { useProjectStore } from '~/stores/project'
 
 const props = defineProps<{
@@ -15,6 +15,7 @@ const { t } = useI18n()
 const route = useRoute()
 const toast = useToast()
 const store = useProjectStore()
+void store.loadStatuses(props.projectId).catch(() => undefined)
 const dueDate = ref<string | null>(null)
 const priority = ref<CardPriority>(null)
 const title = ref('')
@@ -95,8 +96,7 @@ async function save(task: CardSummaryResponse) {
   }
 }
 
-async function updateStatus(task: CardSummaryResponse, status: CardStatus) {
-  if (task.status === status) return
+async function updateStatus(task: CardSummaryResponse, status: string) {
   try {
     await store.updateCard(task.key, { status })
   } catch {
@@ -104,19 +104,8 @@ async function updateStatus(task: CardSummaryResponse, status: CardStatus) {
   }
 }
 
-function statusLabel(status: CardSummaryResponse['status']) {
-  return t(`cards.detail.status.${status}`)
-}
-
 function statusItems(task: CardSummaryResponse) {
-  return [CARD_STATUSES.map(status => ({
-    label: statusLabel(status),
-    type: 'checkbox' as const,
-    checked: task.status === status,
-    color: statusColor(status),
-    disabled: task.status === status || pending.value || cannotStart(task, status),
-    onSelect: () => updateStatus(task, status)
-  }))]
+  return statusMenuItems(store.statusesOf(props.projectId), task, pending.value, statusId => updateStatus(task, statusId))
 }
 
 function move(task: CardSummaryResponse, direction: -1 | 1) {
@@ -285,7 +274,7 @@ async function remove(task: CardSummaryResponse) {
           <button
             type="button"
             class="-m-1 grid size-6 shrink-0 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-primary"
-            :aria-label="$t('cards.detail.changeStatus', { key: task.key, status: $t(`cards.detail.status.${task.status}`) })"
+            :aria-label="$t('cards.detail.changeStatus', { key: task.key, status: task.statusName })"
             :data-task-status="task.status"
             @click.stop
           >

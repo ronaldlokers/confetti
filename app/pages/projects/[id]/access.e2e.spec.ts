@@ -95,7 +95,7 @@ describe('project roles in the UI', { timeout: 60000 }, async () => {
 
     await setRole(projectId, 'viewer')
     await page.getByRole('button', { name: /change the status of/ }).first().click()
-    await page.getByRole('menuitemcheckbox', { name: 'In progress' }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'In Progress' }).click()
 
     await expect.poll(() => page.getByText('Your role does not allow this', { exact: true }).isVisible()).toBe(true)
     await expect.poll(() => page.locator('[data-new-issue]').count()).toBe(0)

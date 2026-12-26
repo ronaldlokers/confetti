@@ -51,11 +51,12 @@ test('resolves visible keys with epic and task progress, and leaves out the rest
         type: 'issue',
         title: 'Filter the backlog',
         status: 'in_progress',
+        statusName: 'In Progress',
         epic: { key: 'RFA-1', title: 'Project epics' },
         taskCount: 2,
         doneTaskCount: 1
       },
-      { key: 'RFB-1', type: 'issue', title: 'Second project card', status: 'todo', epic: null, taskCount: 0, doneTaskCount: 0 }
+      { key: 'RFB-1', type: 'issue', title: 'Second project card', status: 'todo', statusName: 'To Do', epic: null, taskCount: 0, doneTaskCount: 0 }
     ])
   })
 })
