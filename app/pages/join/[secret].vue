@@ -3,6 +3,7 @@ import type { InvitePreview } from '#shared/contracts/invite'
 import { authClient } from '~~/lib/auth-client'
 
 const { t, d } = useI18n()
+useSeoMeta({ title: () => t('join.tab') })
 const route = useRoute()
 const secret = computed(() => String(route.params.secret))
 const returnTo = computed(() => ({ redirect: route.path }))

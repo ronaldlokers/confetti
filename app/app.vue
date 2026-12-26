@@ -23,7 +23,6 @@ useHead({
 })
 
 useSeoMeta({
-  title: () => t('app.name'),
   description: () => t('app.tagline'),
   ogTitle: () => t('app.name'),
   ogDescription: () => t('app.tagline'),

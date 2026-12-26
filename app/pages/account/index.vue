@@ -3,6 +3,7 @@ import { authClient } from '~~/lib/auth-client'
 import { displayNameSchema } from '#shared/contracts/profile'
 
 const { t } = useI18n()
+useSeoMeta({ title: () => t('account.profile') })
 const { data: session } = await authClient.useSession(useFetch)
 const name = ref(session.value?.user.name ?? '')
 const pending = ref(false)

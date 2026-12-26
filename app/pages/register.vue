@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { authClient } from '~~/lib/auth-client'
 
 const { t } = useI18n()
+useSeoMeta({ title: () => t('auth.register.title') })
 const route = useRoute()
 
 const schema = z.object({

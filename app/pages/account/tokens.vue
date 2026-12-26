@@ -2,6 +2,7 @@
 import type { ProjectResponse } from '#shared/contracts/project'
 
 const { t, locale } = useI18n()
+useSeoMeta({ title: () => t('account.tokens') })
 const zone = useTimeZone()
 const { data: tokens, error, refresh } = await useFetch('/api/v1/tokens', {
   key: 'account-tokens',
