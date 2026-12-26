@@ -154,14 +154,7 @@ async function updateBacklogSection(backlogSection: string) {
   }
 }
 
-const statusItems = computed(() => [statuses.value.map(status => ({
-  label: status.name,
-  type: 'checkbox' as const,
-  checked: status.id === currentCard.value.statusId,
-  color: statusColor(status.category),
-  disabled: updating.value || cannotStart(currentCard.value, status.category),
-  onSelect: () => updateStatus(status.id)
-}))])
+const statusItems = computed(() => statusMenuItems(statuses.value, currentCard.value, updating.value, updateStatus))
 
 const MOVES = [
   { move: 'top', icon: 'i-tabler-arrow-bar-up', label: 'moveTop' },

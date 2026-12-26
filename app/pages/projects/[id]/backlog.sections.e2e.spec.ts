@@ -126,15 +126,15 @@ describe('backlog sections and layout', async () => {
       () => ready.getByRole('link').evaluateAll(
         links => links.map(link => link.getAttribute('aria-label'))
       )
-    ).toEqual([`${prefix}-2: Ready first, To do`, `${prefix}-1: Ready later, To do`])
+    ).toEqual([`${prefix}-2: Ready first, To Do`, `${prefix}-1: Ready later, To Do`])
     await expect.poll(
       () => ready.getByText('2', { exact: true }).isVisible()
     ).toBe(true)
     await expect.poll(
-      () => refined.getByText('In progress', { exact: true }).isVisible()
+      () => refined.getByText('In Progress', { exact: true }).isVisible()
     ).toBe(true)
     await expect.poll(
-      () => ready.getByText('To do', { exact: true }).count()
+      () => ready.getByText('To Do', { exact: true }).count()
     ).toBe(2)
     await expect.poll(
       () => inbox.getByText('0', { exact: true }).isVisible()
@@ -300,9 +300,9 @@ describe('backlog sections and layout', async () => {
         links => links.map(link => link.getAttribute('aria-label'))
       )
     ).toEqual([
-      `${prefix}-2: Ready first, To do`,
-      `${prefix}-1: Ready later, To do`,
-      `${prefix}-3: Refined work, In progress`
+      `${prefix}-2: Ready first, To Do`,
+      `${prefix}-1: Ready later, To Do`,
+      `${prefix}-3: Refined work, In Progress`
     ])
 
     await readyRefinedBoundary.focus()
@@ -311,7 +311,7 @@ describe('backlog sections and layout', async () => {
       () => refined.getByRole('link').evaluateAll(
         links => links.map(link => link.getAttribute('aria-label'))
       )
-    ).toEqual([`${prefix}-3: Refined work, In progress`])
+    ).toEqual([`${prefix}-3: Refined work, In Progress`])
 
     await readyRefinedBoundary.focus()
     await pressAndSettle('ArrowDown')
@@ -320,9 +320,9 @@ describe('backlog sections and layout', async () => {
         links => links.map(link => link.getAttribute('aria-label'))
       )
     ).toEqual([
-      `${prefix}-2: Ready first, To do`,
-      `${prefix}-1: Ready later, To do`,
-      `${prefix}-3: Refined work, In progress`
+      `${prefix}-2: Ready first, To Do`,
+      `${prefix}-1: Ready later, To Do`,
+      `${prefix}-3: Refined work, In Progress`
     ])
 
     await readyRefinedBoundary.focus()
@@ -331,25 +331,25 @@ describe('backlog sections and layout', async () => {
       () => refined.getByRole('link').evaluateAll(
         links => links.map(link => link.getAttribute('aria-label'))
       )
-    ).toEqual([`${prefix}-3: Refined work, In progress`])
+    ).toEqual([`${prefix}-3: Refined work, In Progress`])
 
     await inbox.getByRole('button', { name: 'Add issue to Inbox' }).click()
     await page.getByLabel('Title').fill('Inline card')
     await page.getByLabel('Title').press('Enter')
 
     await expect.poll(
-      () => inbox.getByRole('link', { name: `${prefix}-5: Inline card, To do` }).isVisible()
+      () => inbox.getByRole('link', { name: `${prefix}-5: Inline card, To Do` }).isVisible()
     ).toBe(true)
-    const createdCardLink = inbox.getByRole('link', { name: `${prefix}-5: Inline card, To do` })
+    const createdCardLink = inbox.getByRole('link', { name: `${prefix}-5: Inline card, To Do` })
     await expect.poll(() => createdCardLink.getAttribute('href')).toBe(`/cards/${prefix}-5`)
     const createdCardRow = inbox.locator(`[data-card-row="${prefix}-5"]`).locator('xpath=ancestor::tr')
     await expect.poll(() => createdCardRow.getAttribute('style')).toContain('background-color')
     await expect.poll(() => new URL(page.url()).pathname).toBe(`/projects/${projectId}/backlog`)
 
     await createdCardRow.getByRole('button', { name: `Change the status of ${prefix}-5` }).click()
-    await page.getByRole('menuitemcheckbox', { name: 'In progress' }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'In Progress' }).click()
     await expect.poll(
-      () => inbox.getByRole('link', { name: `${prefix}-5: Inline card, In progress` }).isVisible()
+      () => inbox.getByRole('link', { name: `${prefix}-5: Inline card, In Progress` }).isVisible()
     ).toBe(true)
     const [createdCard] = await database
       .select({
@@ -372,14 +372,14 @@ describe('backlog sections and layout', async () => {
     )
     await expect.poll(
       () => ready.getByRole('link').first().getAttribute('aria-label')
-    ).toBe(`${prefix}-3: Refined work, In progress`)
+    ).toBe(`${prefix}-3: Refined work, In Progress`)
     await expect.poll(
       () => refined.getByRole('link').count()
     ).toBe(0)
 
     // Narrow enough for the slideover rather than the docked panel.
     await page.setViewportSize({ width: 1200, height: 900 })
-    await page.getByRole('link', { name: `${prefix}-5: Inline card, In progress` }).click()
+    await page.getByRole('link', { name: `${prefix}-5: Inline card, In Progress` }).click()
     await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe(`${prefix}-5`)
     const cardDetail = page.locator('[data-card-detail]')
     await expect.poll(() => cardDetail.getByText('Inline card', { exact: true }).isVisible()).toBe(true)
@@ -394,9 +394,9 @@ describe('backlog sections and layout', async () => {
     await page.getByRole('button', { name: 'Close card details' }).click()
     await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBeNull()
     await expect.poll(
-      () => inbox.getByRole('link', { name: `${prefix}-5: Updated from detail panel, In progress` }).isVisible()
+      () => inbox.getByRole('link', { name: `${prefix}-5: Updated from detail panel, In Progress` }).isVisible()
     ).toBe(true)
-    await page.getByRole('link', { name: `${prefix}-5: Updated from detail panel, In progress` }).click()
+    await page.getByRole('link', { name: `${prefix}-5: Updated from detail panel, In Progress` }).click()
     await openCardPage.click()
     await expect.poll(() => new URL(page.url()).pathname).toBe(`/cards/${prefix}-5`)
 
@@ -475,7 +475,7 @@ describe('backlog sections and layout', async () => {
     expect(title.y).toBeGreaterThanOrEqual(pill.y + pill.height)
     expect(pill.x + pill.width).toBeLessThanOrEqual(390)
     expect(title.x + title.width).toBeLessThanOrEqual(390)
-    expect(await row.locator('[data-status-label]').textContent()).toBe('In progress')
+    expect(await row.locator('[data-status-label]').textContent()).toBe('In Progress')
     expect((await boxOf('[data-status-label]')).width).toBeGreaterThan(20)
     // The label keeps the same room on both sides inside its pill, and is cut off when too long.
     const label = await boxOf('[data-status-label]')

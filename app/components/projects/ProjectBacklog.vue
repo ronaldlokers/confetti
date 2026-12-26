@@ -823,7 +823,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                                 :data-card-key="row.original.key"
                                 :data-drop-before="row.original.key"
                                 :title="row.original.title"
-                                :aria-label="`${row.original.key}: ${row.original.title}, ${$t(`cards.detail.status.${row.original.status}`)}`"
+                                :aria-label="`${row.original.key}: ${row.original.title}, ${row.original.statusName}`"
                                 class="block w-0 min-w-0 flex-1 truncate py-1 max-md:flex-[1_0_100%] text-sm text-highlighted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
                                 @click.stop.prevent="canEdit && openCardKey === row.original.key ? startTitleEditing(row.original) : openCard(row.original.key)"
                                 @dragenter.prevent="showDropTarget(section, row.original.key)"
@@ -896,7 +896,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                       >
                         <button
                           type="button"
-                          :aria-label="$t('cards.backlog.changeStatus', { key: row.original.key, status: $t(`cards.detail.status.${row.original.status}`) })"
+                          :aria-label="$t('cards.backlog.changeStatus', { key: row.original.key, status: row.original.statusName })"
                           class="box-content inline-flex h-[22px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary"
                           :class="[STATUS_PILL[row.original.status], { 'opacity-60': updatingCardKey === row.original.key }]"
                           :data-status-pill="row.original.status"
@@ -908,7 +908,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                           <span
                             class="max-w-28 truncate"
                             data-status-label
-                          >{{ $t(`cards.detail.status.${row.original.status}`) }}</span>
+                          >{{ row.original.statusName }}</span>
                         </button>
                       </UDropdownMenu>
                     </template>

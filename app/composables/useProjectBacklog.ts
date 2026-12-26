@@ -1,7 +1,6 @@
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import { storeToRefs } from 'pinia'
 
-import { CARD_STATUSES } from '#shared/constants/card'
 import type { CardResponse, CardSummaryResponse, UpdateCardInput } from '#shared/contracts/card'
 import { applyCardMove, boundaryPreview, stepCardMove } from '~/utils/backlog'
 import { useProjectStore } from '~/stores/project'
@@ -66,6 +65,7 @@ export function useProjectBacklog(projectId: string) {
   const sectionLabel = (section: string) => projectStore.sectionName(section)
 
   void projectStore.load(projectId).catch(() => undefined)
+  void projectStore.loadStatuses(projectId).catch(() => undefined)
 
   const cardsBySection = computed(() => Object.fromEntries(
     sectionOrder.value.map(section => [
@@ -138,14 +138,7 @@ export function useProjectBacklog(projectId: string) {
   }
 
   function statusItems(card: CardSummaryResponse): DropdownMenuItem[][] {
-    return [CARD_STATUSES.map(status => ({
-      label: t(`cards.detail.status.${status}`),
-      type: 'checkbox' as const,
-      checked: status === card.status,
-      color: statusColor(status),
-      disabled: status === card.status || cannotStart(card, status) || Boolean(updatingCardKey.value),
-      onSelect: () => updateCard(card, { status })
-    }))]
+    return statusMenuItems(projectStore.statusesOf(projectId), card, Boolean(updatingCardKey.value), status => updateCard(card, { status }))
   }
 
   function sectionCards(section: string) {
@@ -734,7 +727,6 @@ export function useProjectBacklog(projectId: string) {
     cancelTitleEditing,
     startTitleEditing,
     statusItems,
-    statusColor,
     startBoundaryDrag,
     startDragging,
     tableDropTarget,

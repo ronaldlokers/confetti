@@ -6,7 +6,7 @@ import { card } from '#server/database/schema/card'
 import { project } from '#server/database/schema/project'
 import { isProjectMember } from '#server/services/projects/project-access'
 import { cardKeySchema } from '#shared/contracts/card'
-import { cardCategory } from './card-status'
+import { cardCategory, cardStatusName } from './card-status'
 
 type Query = Pick<Database, 'select'>
 
@@ -21,6 +21,7 @@ function selectReferences(database: Query, links = false, projectId?: string) {
     ...(projectId && { project: sql<string | undefined>`case when ${project.id} <> ${projectId} then ${project.name} end` }),
     title: card.title,
     status: cardCategory,
+    statusName: cardStatusName,
     epic: sql<{ key: string, title: string } | null>`case when ${epic.id} is null then null
       else json_build_object('key', ${project.prefix} || '-' || ${epic.number}, 'title', ${epic.title}) end`,
     taskCount: sql<number>`(select count(*)::int from card t where t.parent_card_id = ${card.id} and t.type = 'task')`,

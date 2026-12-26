@@ -1,7 +1,7 @@
 import MarkdownIt from 'markdown-it'
 import type { Token } from 'markdown-it'
 
-import type { CardStatus, CardType } from '#shared/constants/card'
+import type { CardType } from '#shared/constants/card'
 import { MENTION_HREF } from '#shared/constants/mention'
 import type { CardReference } from '#shared/contracts/card'
 import { typeIconClass } from './card-type-icon'
@@ -56,7 +56,6 @@ export type CardLinkOptions = {
   reference: (key: string) => CardReference | null | undefined
   labels: {
     type: Record<CardType, string>
-    status: Record<CardStatus, string>
     /** Hover text of a link to a card the reader cannot open. */
     unavailable: string
     /** Screen reader suffix of that link. */
@@ -82,7 +81,7 @@ function cardLinkHtml(key: string, text: string, options: CardLinkOptions) {
       : `<span data-card-ref-gone="${key}">${escape(text)}</span>`
   }
 
-  const status = `<span class="card-ref-status ${STATUS_PILL[card.status]}">${escape(options.labels.status[card.status])}</span>`
+  const status = `<span class="card-ref-status ${STATUS_PILL[card.status]}">${escape(card.statusName)}</span>`
   if (text === key) {
     return `<a class="card-ref" href="${href}" data-card-ref="${key}">${typeIcon(card.type, options.labels.type[card.type])}<span class="card-ref-key">${key}</span><span class="card-ref-title">${escape(card.title)}</span>${status}</a>`
   }

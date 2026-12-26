@@ -312,7 +312,7 @@ defineExpose({ open, fromTrigger, listboxId, activeId, openFromToolbar, close, s
               <span
                 class="inline-flex h-5 items-center rounded-full px-2 text-xs font-medium whitespace-nowrap"
                 :class="STATUS_PILL[option.card.status]"
-              >{{ $t(`cards.detail.status.${option.card.status}`) }}</span>
+              >{{ option.card.statusName }}</span>
             </template>
             <template v-else>
               <UIcon

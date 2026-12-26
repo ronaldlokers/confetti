@@ -1,4 +1,4 @@
-import { CARD_STATUSES, CARD_TYPES, type CardStatus, type CardType } from '#shared/constants/card'
+import { CARD_TYPES, type CardType } from '#shared/constants/card'
 import type { CardReference } from '#shared/contracts/card'
 
 // Shared by every description and comment on the page, so their links resolve in one request. Client-only: the server
@@ -34,12 +34,11 @@ export function useCardReferences() {
   }
 }
 
-/** The words a card link shows: type and status names, and the hover text of a card the reader cannot open. */
+/** The words a card link shows: type names, and the hover text of a card the reader cannot open. */
 export function useCardLinkLabels() {
   const { t } = useI18n()
   return computed(() => ({
     type: Object.fromEntries(CARD_TYPES.map(type => [type, t(`cards.detail.type.${type}`)])) as Record<CardType, string>,
-    status: Object.fromEntries(CARD_STATUSES.map(status => [status, t(`cards.detail.status.${status}`)])) as Record<CardStatus, string>,
     unavailable: t('cards.links.unavailable'),
     unavailableSuffix: t('cards.links.unavailableSuffix')
   }))

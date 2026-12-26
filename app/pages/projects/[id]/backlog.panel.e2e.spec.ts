@@ -363,7 +363,7 @@ describe('backlog panel', async () => {
     const statusButton = (await row.getByRole('button', { name: `Change the status of ${prefix}-10` }).boundingBox())!
     expect([Math.round(statusButton.width), Math.round(statusButton.height)]).toEqual([24, 24])
     await row.getByRole('button', { name: `Change the status of ${prefix}-10` }).click()
-    await page.getByRole('menuitemcheckbox', { name: 'In progress' }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'In Progress' }).click()
     await expect.poll(taskIcon).toBe('in_progress')
     await row.getByRole('button', { name: `Change the status of ${prefix}-10` }).click()
     await page.getByRole('menuitemcheckbox', { name: 'Done' }).click()

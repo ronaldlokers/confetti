@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { CardReference } from '#shared/contracts/card'
 
-defineProps<{ card: Pick<CardReference, 'type' | 'title' | 'key' | 'status'> & { archived?: boolean } }>()
+defineProps<{ card: Pick<CardReference, 'type' | 'title' | 'key' | 'status' | 'statusName'> & { archived?: boolean } }>()
 const cardLink = useContextualCardLink()
 </script>
 
@@ -29,7 +29,7 @@ const cardLink = useContextualCardLink()
       class="card-ref-status capitalize"
       :class="card.archived ? 'text-muted' : STATUS_PILL[card.status]"
     >
-      {{ card.archived ? $t('cards.relationships.archived') : $t(`cards.detail.status.${card.status}`) }}
+      {{ card.archived ? $t('cards.relationships.archived') : card.statusName }}
     </span>
   </NuxtLink>
   <!-- eslint-enable better-tailwindcss/no-unknown-classes -->

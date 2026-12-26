@@ -8,7 +8,7 @@ import { assertProjectNotArchived } from '#server/services/projects/archive-proj
 import { isProjectMember, requireProjectRole } from '#server/services/projects/project-access'
 import type { ProjectMemberRole } from '#shared/constants/project'
 import type { CardLink, CreateLink } from '#shared/contracts/card'
-import { cardCategory } from './card-status'
+import { cardCategory, cardStatusName } from './card-status'
 
 /** The card's blockers; only those in projects the actor is a member of. */
 export const blockersFor = (actorId: string) => sql<{ key: string, active: boolean }[]>`coalesce((
@@ -82,7 +82,7 @@ async function linksFor(db: Query, actorId: string, current: Awaited<ReturnType<
   const rows = await db.select({
     id: cardLink.id, source: cardLink.source, kind: cardLink.kind, key: sql<string>`${project.prefix} || '-' || ${card.number}`,
     projectId: card.projectId, projectName: project.name,
-    type: card.type, title: card.title, status: cardCategory, archivedAt: card.archivedAt
+    type: card.type, title: card.title, status: cardCategory, statusName: cardStatusName, archivedAt: card.archivedAt
   }).from(cardLink).innerJoin(card, or(
     and(eq(cardLink.source, current.id), eq(cardLink.target, card.id)),
     and(eq(cardLink.target, current.id), eq(cardLink.source, card.id))

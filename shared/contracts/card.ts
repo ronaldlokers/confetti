@@ -254,7 +254,7 @@ export const cardSearchQuerySchema = z.strictObject({
 })
 
 /** A card a Markdown link points at: what its reference chip and hover preview show. */
-export const cardReferenceResponseSchema = cardResponseSchema.pick({ key: true, type: true, title: true, status: true }).extend({
+export const cardReferenceResponseSchema = cardResponseSchema.pick({ key: true, type: true, title: true, status: true, statusName: true }).extend({
   epic: epicReferenceSchema,
   issueKind: issueKindSchema.optional(),
   /** The project's name, when the link picker finds a card in another project. */
@@ -275,7 +275,7 @@ export const relationshipSchema = z.enum([...createLinkSchema.shape.kind.options
 export type CreateLink = z.infer<typeof createLinkSchema>
 
 /** A link as one of its cards sees it: the other card and how this card relates to it. */
-export const cardLinkSchema = cardReferenceResponseSchema.pick({ key: true, type: true, title: true, status: true }).extend({
+export const cardLinkSchema = cardReferenceResponseSchema.pick({ key: true, type: true, title: true, status: true, statusName: true }).extend({
   id: z.uuid(),
   relationship: relationshipSchema,
   archived: z.boolean(),
