@@ -153,7 +153,9 @@ describe('a page drawn from connector JSON', { timeout: 120_000 }, () => {
     await dialog.getByText('Pick a name.').waitFor()
     await dialog.getByRole('textbox', { name: 'Name' }).fill('Cake')
     await dialog.getByRole('textbox', { name: 'Name' }).press('Enter')
-    await page.getByText('Saved: {"name":"Cake"}').waitFor()
+    const saved = page.getByText('Saved: {')
+    await saved.waitFor()
+    expect(await saved.innerText()).toBe('Saved: {"name":"Cake"}')
     await dialog.waitFor({ state: 'hidden' })
     // What was typed on the page is still there.
     expect(await page.getByRole('textbox', { name: 'Title' }).inputValue()).toBe('Not in the dialog')
@@ -221,6 +223,7 @@ describe('a page drawn from connector JSON', { timeout: 120_000 }, () => {
     const { page } = admin
     await page.goto(url('/admin'), { waitUntil: 'hydration' })
     const menu = page.getByRole('navigation', { name: 'Administration' })
+    expect(await menu.getByRole('link').allInnerTexts()).toEqual(['Users', 'Fixture'])
     expect(await menu.getByRole('link', { name: 'Users' }).getAttribute('aria-current')).toBe('page')
     await menu.getByRole('link', { name: 'Fixture' }).click()
     await page.getByText('Item of everyone').waitFor()
