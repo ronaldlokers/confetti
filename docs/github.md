@@ -40,6 +40,16 @@ The card lists its pull requests with their state. To add one without a key, cho
 
 When you remove the app from a repository on GitHub, Confetti disconnects that repository in every project.
 
+## Move cards automatically
+
+On the same settings tab, the project owner can choose a status for **When a pull request is opened** and one for **When a pull request is merged**. Both start as **Do nothing**. Only a pull request that links a card with its title, branch or a closing word such as `Closes` can move it.
+
+- A draft moves nothing until it is marked ready.
+- Opening a pull request never moves a card that is already done.
+- With several pull requests, merging moves the card once none of them is still open or a draft. Closing the last open one does the same when another was merged.
+- Closing a pull request without merging moves nothing.
+- Epics and blocked cards stay where they are.
+
 ## Link card keys on GitHub
 
 GitHub can turn a key such as `CF-12` into a link to its card. An admin of the repository sets this up on GitHub; Confetti has no permission to do it.

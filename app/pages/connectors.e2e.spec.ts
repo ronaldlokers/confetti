@@ -233,6 +233,22 @@ describe('a page drawn from connector JSON', { timeout: 120_000 }, () => {
     expect(await connected()).toEqual([{ name: 'garlands', disconnectedAt: expect.any(Date) }])
   })
 
+  test('the owner chooses where pull requests move cards, and it stays chosen', async () => {
+    const { page } = await ownerPage()
+    const merged = page.getByRole('combobox', { name: 'When a pull request is merged' })
+    const chosen = () => merged.evaluate((select: HTMLSelectElement) => select.selectedOptions[0]!.textContent!.trim())
+    await expect.poll(chosen).toBe('Do nothing')
+    await merged.selectOption({ label: 'Done' })
+    await waitForIdle(page)
+    await reloadPage(page)
+    await expect.poll(chosen).toBe('Done')
+    expect(await page.getByRole('combobox', { name: 'When a pull request is opened' }).inputValue()).toBe('')
+    await merged.selectOption({ label: 'Do nothing' })
+    await waitForIdle(page)
+    await reloadPage(page)
+    await expect.poll(chosen).toBe('Do nothing')
+  })
+
   test('a value can be copied', async () => {
     const { page } = await ownerPage()
     await page.context().grantPermissions(['clipboard-write', 'clipboard-read'])
@@ -261,7 +277,7 @@ describe('a page drawn from connector JSON', { timeout: 120_000 }, () => {
     const { page } = viewer
     await page.goto(url(tabPath(projectId)), { waitUntil: 'hydration' })
     await page.getByText('Only the project owner can change this.').waitFor()
-    for (const control of [page.getByRole('textbox', { name: 'Title' }), page.getByRole('checkbox', { name: 'Item A' }), page.getByRole('combobox', { name: 'Size' }), page.getByRole('button', { name: 'Save', exact: true }), page.getByRole('button', { name: 'Remove', exact: true })]) {
+    for (const control of [page.getByRole('textbox', { name: 'Title' }), page.getByRole('checkbox', { name: 'Item A' }), page.getByRole('combobox', { name: 'Size' }), page.getByRole('combobox', { name: 'When a pull request is merged' }), page.getByRole('button', { name: 'Save', exact: true }), page.getByRole('button', { name: 'Remove', exact: true })]) {
       expect(await control.isDisabled()).toBe(true)
     }
   })

@@ -76,7 +76,16 @@ The connector only translates; Confetti finds the cards. It looks for the keys o
 | Elsewhere in the description | Only links the card |
 | Anywhere, in a pull request from a fork | Only links the card |
 
-Confetti saves whether a link drives the status of its card, but does not change any status yet. When a key is gone, the link is removed, unless a person made it. An update that is older than the saved one is ignored, and so are archived cards, archived projects and HTML comments in the description. A pull request links at most 50 cards per project.
+A project owner chooses a status for "opened" and one for "merged"; both start as "Do nothing". Confetti moves the cards that a pull request drives, so a connector only reports pull requests:
+
+- "Opened" applies when a pull request is opened, reopened or marked ready, and when a card is newly named by one that is open. It never moves a done card.
+- "Merged" applies once a card has a merged driving pull request and none that is open or a draft, also when the last open one is closed. Closing a card's only pull request moves nothing.
+- Epics, archived cards and cards with an unfinished blocker stay as they are, and a done card in a completed sprint stays done.
+- A link that a person adds or removes moves nothing at that moment.
+
+The moves are made by the connector's user, so they show in the timeline and notify watchers. To show the two settings, put `{ "type": "cardMoves" }` in the connector's project page; Confetti draws them there.
+
+When a key is gone, the link is removed, unless a person made it. An update that is older than the saved one is ignored, and so are archived cards, archived projects and HTML comments in the description. A pull request links at most 50 cards per project.
 
 A member can also paste a link on a card. Confetti then calls `pullRequest` of each connector for projects with the `url` as it was typed, the connected `repositories` of the project and the `secrets`:
 
@@ -102,6 +111,7 @@ Return `secrets` to save them; `null` deletes one. They belong to the connector,
 | `stack` | `children`, `boxed?` for a frame with a line between the children |
 | `row` | `children`, next to each other |
 | `heading` | `text` |
+| `cardMoves` | none; Confetti draws its own card-move settings there, on project pages only |
 | `text` | `text`, `tone?` |
 | `icon` | `name`, `tone?` |
 | `badge` | `text`, `tone?` |
