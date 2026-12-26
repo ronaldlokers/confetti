@@ -169,11 +169,11 @@ test('a webhook reaches the connector unread, which decides on the answer', asyn
 
 test('coming back finishes the setup on the page it started from', async () => {
   const fromAdmin = await callback(admin, await startSetup(admin, adminPage))
-  expect([fromAdmin.status, target(fromAdmin)]).toEqual([302, '/admin/connectors/fixture'])
+  expect([fromAdmin.status, target(fromAdmin)]).toEqual([302, '/admin/connectors/fixture?connectorReturned=1'])
   expect(await stored(`callback admin ${admin.name}`)).toBeDefined()
 
   const fromProject = await callback(owner, await startSetup(owner, projectPage))
-  expect(target(fromProject)).toBe(`/projects/${projectId}/settings?tab=connector-fixture`)
+  expect(target(fromProject)).toBe(`/projects/${projectId}/settings?tab=connector-fixture&connectorReturned=1`)
   expect(await stored(`callback ${projectId}`)).toBeDefined()
 
   const refused = await callback(owner, await startSetup(owner, projectPage), 'code=refused')

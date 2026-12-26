@@ -5,6 +5,7 @@ import { expect, inject, test } from 'vitest'
 
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
+import { connectedRepository } from '#server/database/schema/connected-repository'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { notification } from '#server/database/schema/notification'
 import { project } from '#server/database/schema/project'
@@ -34,11 +35,11 @@ registerCleanup(() => {
 
 const readTools = [
   'getCard', 'getProject', 'getProjectEstimates', 'getProjectOverview', 'listBacklogCards', 'listBoardCards', 'listCardEvents', 'listCardLinks', 'listComments', 'listCustomFields',
-  'listEpics', 'listLabels', 'listMembers', 'listNotifications', 'listPastSprints', 'listProjectEvents', 'listProjects', 'listSections', 'listStatuses', 'searchCards'
+  'listEpics', 'listLabels', 'listMembers', 'listNotifications', 'listPastSprints', 'listProjectEvents', 'listProjects', 'listRepositories', 'listSections', 'listStatuses', 'searchCards'
 ]
 const writeTools = [
   'addCardLabel', 'addReaction', 'archiveCard', 'archiveProject', 'completeSprint', 'createCard', 'createCardLink', 'createComment', 'createCustomField',
-  'createEpic', 'createLabel', 'createSection', 'createStatus', 'createTask', 'deleteCardLink', 'deleteComment', 'deleteSection', 'deleteStatus',
+  'createEpic', 'createLabel', 'createSection', 'createStatus', 'createTask', 'deleteCardLink', 'deleteComment', 'deleteSection', 'deleteStatus', 'disconnectRepository',
   'moveBacklogCards', 'moveCard', 'moveSection', 'moveTask', 'orderCustomFields', 'orderStatuses', 'readAllNotifications', 'readNotification', 'removeCardLabel', 'removeReaction', 'renameSection',
   'restoreCard', 'restoreProject', 'setBoardSection', 'setCardEpic', 'setProjectMode', 'setSectionType', 'startSprint', 'unreadNotification', 'unwatchCard', 'updateCard',
   'updateComment', 'updateCustomField', 'updateLabel', 'updateProject', 'updateStatus', 'watchCard'
@@ -154,10 +155,11 @@ test('every tool answers what REST answers, by project prefix and by id', async 
     const created = await rest(secret, path, body)
     expect(created.ok, `${path}: ${await created.text()}`).toBe(true)
   }
+  await database.insert(connectedRepository).values({ connectorId: 'fixture', projectId: allowed.id, externalId: '1', name: 'example/party', url: 'https://fixture.example/party' })
 
   const { call } = await connect(secret)
   const inProject = {
-    listSections: 'sections', listStatuses: 'statuses', listLabels: 'labels', listCustomFields: 'custom-fields', listEpics: 'epics', listMembers: 'members',
+    listSections: 'sections', listStatuses: 'statuses', listLabels: 'labels', listRepositories: 'repositories', listCustomFields: 'custom-fields', listEpics: 'epics', listMembers: 'members',
     listPastSprints: 'past-sprints', listBacklogCards: 'cards', listBoardCards: 'board/cards', searchCards: 'cards/search'
   }
   Object.assign(inProject, { getProjectOverview: 'overview', listProjectEvents: 'timeline', getProjectEstimates: 'estimates' })
@@ -178,7 +180,7 @@ test('every tool answers what REST answers, by project prefix and by id', async 
   for (const [name, path] of Object.entries(onCard)) await matchesRest(name, `cards/${card}${path}`, [{ key: card }])
   // Two empty lists would be equal too.
   for (const [name, text] of Object.entries({
-    listProjects: 'Allowed', listLabels: 'Decoration', listCustomFields: 'Venue', listEpics: 'Birthday', listBacklogCards: 'Hang the garlands', getCard: 'Hang the garlands',
+    listProjects: 'Allowed', listLabels: 'Decoration', listRepositories: 'example/party', listCustomFields: 'Venue', listEpics: 'Birthday', listBacklogCards: 'Hang the garlands', getCard: 'Hang the garlands',
     listComments: 'long* ladder', listCardEvents: 'card.created', listCardLinks: `${allowed.prefix}-2`, getProjectEstimates: 'Inbox'
   })) expect(JSON.stringify(answers[name]), name).toContain(text)
 })
@@ -248,7 +250,7 @@ test('lists the write tools only to a token that may write', async () => {
   expect(tool('updateCard').annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true })
   // Archiving can be undone, so it carries no warning; a delete does.
   for (const name of ['archiveCard', 'archiveProject']) expect(tool(name).annotations, name).toMatchObject({ destructiveHint: false })
-  for (const name of ['deleteComment', 'deleteSection', 'deleteStatus', 'removeReaction']) expect(tool(name).annotations, name).toMatchObject({ destructiveHint: true })
+  for (const name of ['deleteComment', 'deleteSection', 'deleteStatus', 'disconnectRepository', 'removeReaction']) expect(tool(name).annotations, name).toMatchObject({ destructiveHint: true })
   expect(tool('createCustomField').inputSchema.required).toEqual(['project', 'name', 'type', 'idempotencyKey'])
   expect(tool('createCard').inputSchema.required).toEqual(['project', 'title', 'idempotencyKey'])
   expect(tool('updateCard').inputSchema.required).toEqual(['key'])
@@ -485,6 +487,13 @@ test('an owner sets up a board, runs a sprint and tidies up', async () => {
   await run('updateLabel', { project, labelId: label.id, name: 'Decoration' })
   expect(await names('listLabels')).toEqual(['Decoration'])
 
+  // Repositories: only a connector connects one, after the person signed in at its service.
+  await database.insert(connectedRepository).values({ connectorId: 'fixture', projectId: allowed.id, externalId: '1', name: 'example/party', url: 'https://fixture.example/party' })
+  const [repository] = await items('listRepositories')
+  expect(repository).toMatchObject({ name: 'example/party' })
+  expect(await run('disconnectRepository', { project, repositoryId: repository!.id })).toEqual({})
+  expect(await names('listRepositories')).toEqual([])
+
   // Cards, comments and reactions
   const first = await create('createTask', { key, title: 'First' })
   const second = await create('createTask', { key, title: 'Second' })
@@ -571,6 +580,7 @@ test('refuses writes outside the scope, and invalid input, without changing anyt
     orderCustomFields: { project: allowed.prefix, ids: [id] },
     createLabel: { project: allowed.prefix, name: 'No', idempotencyKey: id },
     updateLabel: { project: allowed.prefix, labelId: id, name: 'No' },
+    disconnectRepository: { project: allowed.prefix, repositoryId: id },
     setProjectMode: { project: allowed.prefix, mode: 'sprints' },
     setBoardSection: { project: allowed.prefix, sectionKey: 'ready' },
     archiveProject: { project: allowed.prefix },

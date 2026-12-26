@@ -67,6 +67,8 @@ const files = [
   'v1/projects/[id]/custom-fields/order.put.ts',
   'v1/projects/[id]/labels/index.post.ts',
   'v1/projects/[id]/labels/[labelId].patch.ts',
+  'v1/projects/[id]/repositories/index.get.ts',
+  'v1/projects/[id]/repositories/[repositoryId].delete.ts',
   'v1/cards/[key]/tasks/position.patch.ts',
   'v1/cards/[key]/archive.post.ts',
   'v1/cards/[key]/restore.post.ts',
@@ -214,7 +216,8 @@ function createServer(event: RequestEvent) {
         // The REST API refuses OAuth tokens, so this call carries a key that works once.
         ? { ...request.init, headers: { ...request.init.headers, [mcpCallHeader]: issueCallKey(event.context.apiToken!) }, forwardHeaders: false }
         : request.init)
-      return { isError: !response.ok, content: [{ type: 'text', text: await response.text() }] }
+      // A 204 has no body; every tool answers with JSON.
+      return { isError: !response.ok, content: [{ type: 'text', text: await response.text() || '{}' }] }
     })
   }
   return server

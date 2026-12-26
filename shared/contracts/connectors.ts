@@ -6,7 +6,7 @@ export const CONNECTOR_TONES = ['neutral', 'primary', 'success', 'warning', 'err
 
 /** The icons a connector may draw, besides its own. */
 export const CONNECTOR_ICONS = [
-  'i-tabler-alert-triangle', 'i-tabler-ban', 'i-tabler-check', 'i-tabler-circle-check', 'i-tabler-clock', 'i-tabler-external-link',
+  'i-tabler-alert-triangle', 'i-tabler-ban', 'i-tabler-book-2', 'i-tabler-check', 'i-tabler-circle-check', 'i-tabler-clock', 'i-tabler-external-link',
   'i-tabler-folder', 'i-tabler-git-branch', 'i-tabler-git-commit', 'i-tabler-git-merge', 'i-tabler-git-pull-request',
   'i-tabler-info-circle', 'i-tabler-key', 'i-tabler-link', 'i-tabler-lock', 'i-tabler-plug', 'i-tabler-plus',
   'i-tabler-refresh', 'i-tabler-settings', 'i-tabler-trash', 'i-tabler-unlink', 'i-tabler-users', 'i-tabler-webhook', 'i-tabler-x'
@@ -37,6 +37,8 @@ const leaves = [
   z.strictObject({ type: z.literal('link'), text, href: z.union([httpsUrl, internalPath]) }),
   z.strictObject({ type: z.literal('notice'), text, tone }),
   z.strictObject({ type: z.literal('emptyState'), title: text, text: text.optional(), icon: icon.optional() }),
+  // A value to take to the other service, with a button that copies it.
+  z.strictObject({ type: z.literal('copyField'), label: text, value: text }),
   z.strictObject({ type: z.literal('textField'), name, label: text, value: text.optional(), placeholder: text.optional(), hint: text.optional() }),
   // With an action it runs as soon as another option is picked.
   z.strictObject({ type: z.literal('select'), name, label: text, value: text.optional(), options: z.array(z.strictObject(option)), action: connectorActionNameSchema.optional() }),
@@ -48,6 +50,8 @@ interface ConnectorRow { type: 'row', children: ConnectorNode[] }
 export interface ConnectorButton {
   type: 'button'
   text: string
+  /** What it is called for a screen reader, when the text alone does not say what it acts on. Starts with the text. */
+  label?: string
   action: string
   params?: Record<string, string>
   tone?: ConnectorTone
@@ -64,18 +68,21 @@ const nodes: z.ZodType<ConnectorNode[]> = z.lazy(() => z.array(z.discriminatedUn
   ...leaves,
   z.strictObject({ type: z.literal('stack'), boxed: z.boolean().optional(), children: nodes }),
   z.strictObject({ type: z.literal('row'), children: nodes }),
-  z.strictObject({
-    type: z.literal('button'),
-    text,
-    action: connectorActionNameSchema,
-    params: params.optional(),
-    tone,
-    icon: icon.optional(),
-    disabled: z.boolean().optional(),
-    confirm: z.strictObject({ title: text, text, button: text }).optional(),
-    dialog: z.strictObject({ title: text, text: text.optional(), children: nodes, button: text }).optional()
-  }).refine(button => !(button.confirm && button.dialog), 'A button has a confirmation or a dialog, not both')
+  buttonSchema
 ])))
+
+const buttonSchema = z.strictObject({
+  type: z.literal('button'),
+  text,
+  label: text.optional(),
+  action: connectorActionNameSchema,
+  params: params.optional(),
+  tone,
+  icon: icon.optional(),
+  disabled: z.boolean().optional(),
+  confirm: z.strictObject({ title: text, text, button: text }).optional(),
+  dialog: z.strictObject({ title: text, text: text.optional(), children: nodes, button: text }).optional()
+}).refine(button => !(button.confirm && button.dialog), 'A button has a confirmation or a dialog, not both')
 
 function childrenOf(node: ConnectorNode) {
   if (node.type === 'button') return node.dialog?.children ?? []
@@ -83,10 +90,16 @@ function childrenOf(node: ConnectorNode) {
 }
 
 /** The page a connector returns. `ownIcon` is allowed besides the fixed set. */
-export const connectorPageSchema = (ownIcon: string) => z.strictObject({ description: text.optional(), children: nodes }).superRefine((page, context) => {
+export const connectorPageSchema = (ownIcon: string) => z.strictObject({
+  description: text.optional(),
+  children: nodes,
+  /** Not drawn: its dialog opens by itself when the person comes back from the other service. */
+  openDialog: buttonSchema.refine(button => button.dialog, 'openDialog needs a dialog').optional()
+}).superRefine((page, context) => {
   const icons = new Set([...CONNECTOR_ICONS, ownIcon])
   let count = 0
-  for (let level = 1, current = page.children; current.length; level++, current = current.flatMap(childrenOf)) {
+  const top: ConnectorNode[] = page.openDialog ? [...page.children, page.openDialog] : page.children
+  for (let level = 1, current = top; current.length; level++, current = current.flatMap(childrenOf)) {
     count += current.length
     if (level > MAX_LEVELS) return context.addIssue(`More than ${MAX_LEVELS} levels`)
     if (count > MAX_NODES) return context.addIssue(`More than ${MAX_NODES} nodes`)
@@ -108,12 +121,20 @@ const redirect = z.strictObject({
   fields: z.record(z.string().max(100), z.string().max(20_000)).optional()
 })
 
-const secrets = z.record(z.string().min(1).max(100), z.string().max(20_000).nullable())
+const secrets = z.record(z.string().min(1).max(100), z.string().max(100_000).nullable())
+
+/** The repository's id at the service itself. */
+const repositoryId = z.string().min(1).max(100)
 
 /** What an action and a callback answer. */
 export const connectorResultSchema = z.strictObject({
   /** Secrets to save; null deletes one. */
   secrets: secrets.optional(),
+  /** Repositories the project starts or stops using. `all`: every one of this connector, from its admin page in every project. */
+  repositories: z.strictObject({
+    connect: z.array(z.strictObject({ id: repositoryId, name: z.string().min(1).max(300), url: httpsUrl })).max(MAX_NODES).optional(),
+    disconnect: z.union([z.literal('all'), z.array(repositoryId).max(MAX_NODES)]).optional()
+  }).optional(),
   redirect: redirect.optional(),
   /** Shown to the person. */
   error: text.min(1).optional()
@@ -124,6 +145,19 @@ export const connectorWebhookResultSchema = z.strictObject({
   secrets: secrets.optional()
 })
 
+export type ConnectorRepositoryChanges = NonNullable<z.infer<typeof connectorResultSchema>['repositories']>
+
+/** A repository the project is connected to. */
+export interface ConnectorRepository {
+  /** At the service itself. */
+  id: string
+  name: string
+  url: string
+  connectedAt: string
+  /** Null once that account is deleted. */
+  connectedBy: string | null
+}
+
 /** What the connector gets with every call for a person. */
 export interface ConnectorRequest {
   scope: 'admin' | 'project'
@@ -132,7 +166,9 @@ export interface ConnectorRequest {
   publicUrl: string
   canEdit: boolean
   project: { id: string, key: string, name: string } | null
-  user: { name: string }
+  user: { id: string, name: string }
+  /** Those of this connector in the project, by name. Empty on the admin page. */
+  repositories: ConnectorRepository[]
   secrets: Record<string, string>
 }
 
@@ -140,8 +176,8 @@ export interface ConnectorRequest {
 export const connectorActionInputSchema = z.strictObject({ params: params.default({}), values: connectorValuesSchema.default({}) })
 export type ConnectorActionInput = z.infer<typeof connectorActionInputSchema>
 
-/** Response of the action routes: never the secrets. */
-export const connectorActionResponseSchema = connectorResultSchema.omit({ secrets: true })
+/** Response of the action routes: never what Confetti saves. */
+export const connectorActionResponseSchema = connectorResultSchema.omit({ secrets: true, repositories: true })
 export type ConnectorActionResponse = z.infer<typeof connectorActionResponseSchema>
 
 export interface ConnectorSummary {

@@ -2,12 +2,13 @@ import type { z } from 'zod'
 
 import { connectors, type Connector } from '#connectors'
 import type { Database } from '#server/database'
+import { changeRepositories, connectorRepositories } from '#server/services/connectors/repositories'
 import { readSecrets, saveSecrets } from '#server/services/connectors/secrets'
 import { connectorPageSchema, connectorResultSchema, connectorWebhookResultSchema, type ConnectorActionInput, type ConnectorRequest } from '#shared/contracts/connectors'
 
 type ConnectorDatabase = Pick<Database, 'select' | 'transaction'>
-/** Who asks for what. The service adds the secrets. */
-export type ConnectorContext = Omit<ConnectorRequest, 'secrets'>
+/** Who asks for what. The service adds what Confetti keeps for the connector. */
+export type ConnectorContext = Omit<ConnectorRequest, 'secrets' | 'repositories'>
 
 const ANSWER_WITHIN = 10_000
 
@@ -41,27 +42,39 @@ async function ask<T>(connector: Connector, schema: z.ZodType<T>, call: () => Pr
   }
 }
 
+async function requestFor(database: ConnectorDatabase, id: string, context: ConnectorContext): Promise<ConnectorRequest> {
+  return {
+    ...context,
+    secrets: await readSecrets(database, id),
+    repositories: context.project ? await connectorRepositories(database, id, context.project.id) : []
+  }
+}
+
+/** Asks for a result, saves what it says to save and returns the rest. */
+async function run(database: ConnectorDatabase, id: string, context: ConnectorContext, call: (connector: Connector, request: ConnectorRequest) => Promise<unknown>) {
+  const connector = findConnector(id, context.scope)
+  const request = await requestFor(database, id, context)
+  const { secrets, repositories, ...answer } = await ask(connector, connectorResultSchema, () => call(connector, request))
+  if (secrets || repositories) {
+    await database.transaction(async (transaction) => {
+      if (secrets) await saveSecrets(transaction, id, secrets)
+      if (repositories) await changeRepositories(transaction, id, context.project?.id ?? null, context.user.id, repositories)
+    })
+  }
+  return answer
+}
+
 export async function connectorPage(database: ConnectorDatabase, id: string, context: ConnectorContext) {
   const connector = findConnector(id, context.scope)
-  const secrets = await readSecrets(database, id)
-  return ask(connector, connectorPageSchema(connector.icon), () => connector.page({ ...context, secrets }))
+  const request = await requestFor(database, id, context)
+  return ask(connector, connectorPageSchema(connector.icon), () => connector.page(request))
 }
 
-export async function runConnectorAction(database: ConnectorDatabase, id: string, context: ConnectorContext, input: ConnectorActionInput & { action: string, state: string }) {
-  const connector = findConnector(id, context.scope)
-  const secrets = await readSecrets(database, id)
-  const { secrets: changes, ...answer } = await ask(connector, connectorResultSchema, () => connector.action({ ...context, ...input, secrets }))
-  if (changes) await saveSecrets(database, id, changes)
-  return answer
-}
+export const runConnectorAction = (database: ConnectorDatabase, id: string, context: ConnectorContext, input: ConnectorActionInput & { action: string, state: string }) =>
+  run(database, id, context, (connector, request) => connector.action({ ...request, ...input }))
 
-export async function runConnectorCallback(database: ConnectorDatabase, id: string, context: ConnectorContext, query: Record<string, string>) {
-  const connector = findConnector(id, context.scope)
-  const secrets = await readSecrets(database, id)
-  const { secrets: changes, ...answer } = await ask(connector, connectorResultSchema, () => connector.callback({ ...context, query, secrets }))
-  if (changes) await saveSecrets(database, id, changes)
-  return answer
-}
+export const runConnectorCallback = (database: ConnectorDatabase, id: string, context: ConnectorContext, query: Record<string, string>) =>
+  run(database, id, context, (connector, request) => connector.callback({ ...request, query }))
 
 export async function runConnectorWebhook(database: ConnectorDatabase, id: string, headers: Record<string, string>, body: string) {
   const connector = findConnector(id)

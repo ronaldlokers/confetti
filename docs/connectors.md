@@ -23,12 +23,12 @@ Every function gets plain JSON and returns plain JSON.
 
 | Function | Called when | Returns |
 | --- | --- | --- |
-| `page` | Someone opens the page | `{ description?, children }` |
-| `action` | Someone presses a button or picks an option | `{ secrets?, redirect?, error? }` |
+| `page` | Someone opens the page | `{ description?, children, openDialog? }` |
+| `action` | Someone presses a button or picks an option | `{ secrets?, repositories?, redirect?, error? }` |
 | `callback` | Someone comes back from the other service | The same. The `fields` of a redirect are ignored here. |
 | `webhook` | The other service sends a message | `{ status, secrets? }` |
 
-`page`, `action` and `callback` get the `scope`, the `project` (`null` in Administration), the name of the `user`, `canEdit`, the `locale` to answer in, the `publicUrl` of this Confetti and the connector's `secrets`. An action also gets its `params`, the `values` of the fields and a `state`.
+`page`, `action` and `callback` get the `scope`, the `project` (`null` in Administration), the `id` and `name` of the `user`, `canEdit`, the `locale` to answer in, the `publicUrl` of this Confetti, the connected `repositories` of the project and the connector's `secrets`. An action also gets its `params`, the `values` of the fields and a `state`.
 
 - **`error`** is shown to the person after an action, and what they typed stays. After a callback, Confetti shows its own text instead.
 - **`redirect`** sends the person to an `https` address. With `fields`, Confetti sends them there with a POST form.
@@ -41,6 +41,17 @@ Confetti checks this before it calls the connector. Only administrators open the
 ### Send someone to the other service and back
 
 Put the `state` of the action in the redirect, and let the service send the person back to `<publicUrl>/api/connectors/<id>/callback` with the same `state` in the query. Confetti signs the state. It accepts it for one hour, only from the person who started, and only while they still have the role. The connector does not have to check any of that.
+
+To let the person finish something right after they come back, such as making a choice, return a button with a `dialog` as `openDialog` of the page. Confetti does not draw that button; it opens the dialog once, on return. Keep what the dialog needs in a secret.
+
+### Repositories
+
+Confetti keeps which repositories a project uses. An action or a callback changes them by returning `repositories`:
+
+- **`connect`** is a list of `{ id, name, url }`. The `id` is the one of the service, which stays the same when the repository is renamed.
+- **`disconnect`** is a list of those ids, or `all` for every repository of this connector. From the page in Administration only `all` is allowed, and it covers every project.
+
+Every request for a project page has the connected ones in `repositories`, each with `connectedAt` and the name of the person in `connectedBy`. A disconnected repository stays in the database, so what points to it is kept, and connecting it again brings it back. People can also list and disconnect repositories through the REST API, without the connector being called.
 
 ### Webhooks
 
@@ -63,10 +74,11 @@ Return `secrets` to save them; `null` deletes one. They belong to the connector,
 | `link` | `text`, `href`: an `https` address or a path in Confetti |
 | `notice` | `text`, `tone?` |
 | `emptyState` | `title`, `text?`, `icon?` |
+| `copyField` | `label`, `value`, with a button that copies the value |
 | `textField` | `name`, `label`, `value?`, `placeholder?`, `hint?` |
 | `select` | `name`, `label`, `options`, `value?`, `action?` that runs when another option is picked |
 | `checkboxList` | `name`, `label`, `options`, each with `checked?` |
-| `button` | `text`, `action`, `params?`, `tone?`, `icon?`, `disabled?`, and `confirm?` or `dialog?` |
+| `button` | `text`, `label?` for screen readers, `action`, `params?`, `tone?`, `icon?`, `disabled?`, and `confirm?` or `dialog?` |
 
 A tone is `neutral`, `primary`, `success`, `warning` or `error`. An icon is the connector's own or one of `CONNECTOR_ICONS` in `shared/contracts/connectors.ts`.
 

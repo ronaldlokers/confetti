@@ -3,20 +3,17 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { Connector } from '#server/connectors'
 import type { ConnectorNode, ConnectorPage, ConnectorRequest } from '#shared/contracts/connectors'
 
-import { appSchema, countRepositories, createApp, GitHubError, listInstallations, type App } from './api'
+import { countRepositories, createApp, GITHUB_WITHIN, GitHubError, installUrl, listInstallations, readApp, type App } from './api'
+import { projectAction, projectCallback, projectPage } from './project'
 import { isPublicAddress } from './public-address'
+import { expiredLists } from './repository-list'
 
 // ponytail: English only, like the rest of Confetti; pick texts by request.locale once there are more languages.
 
 const ICON = 'i-tabler-brand-github'
-// Confetti waits 10 seconds for an answer. Giving up earlier leaves time to show the page without GitHub.
-const GITHUB_WITHIN = 7_000
 const SHOWN_ACCOUNTS = 20
 const MAX_APP_NAME = 34
 const ORGANIZATION = /^[a-z\d](?:-?[a-z\d])*$/i
-
-/** Undefined when it was never set up, or when CONFETTI_AUTH_SECRET changed. */
-const readApp = (secrets: Record<string, string>) => secrets.app ? appSchema.parse(JSON.parse(secrets.app)) : undefined
 
 const settingsUrl = (app: App) => `https://github.com/${app.ownedByOrganization ? `organizations/${app.owner}/` : ''}settings/apps/${app.slug}`
 
@@ -105,7 +102,7 @@ async function appPage(app: App, { secrets, locale }: ConnectorRequest): Promise
           { type: 'text', text: 'Installed on' },
           ...(accounts.length ? accounts : [problem ? 'Unknown' : 'No accounts yet']).map(text => ({ type: 'text', tone: 'neutral', text } as const))
         ] },
-        { type: 'link', text: accounts.length ? 'Install on more' : 'Install', href: `https://github.com/apps/${app.slug}/installations/new` }
+        { type: 'link', text: accounts.length ? 'Install on more' : 'Install', href: installUrl(app) }
       ] },
       { type: 'row', children: [
         { type: 'stack', children: [
@@ -133,9 +130,10 @@ export const github: Connector = {
   id: 'github',
   name: 'GitHub',
   icon: ICON,
-  scopes: ['admin'],
+  scopes: ['admin', 'project'],
 
   async page(request): Promise<ConnectorPage> {
+    if (request.scope === 'project') return projectPage(request)
     const app = readApp(request.secrets)
     return {
       description: 'Connect pull requests to cards. Project owners then choose their repositories in project settings.',
@@ -143,8 +141,10 @@ export const github: Connector = {
     }
   },
 
-  async action({ action, values, secrets, publicUrl, state }) {
-    if (action === 'remove') return { secrets: { app: null, lastEventAt: null } }
+  async action(request) {
+    if (request.scope === 'project') return projectAction(request)
+    const { action, values, secrets, publicUrl, state } = request
+    if (action === 'remove') return { secrets: Object.fromEntries(Object.keys(secrets).map(name => [name, null])), repositories: { disconnect: 'all' } }
     if (action !== 'setup') throw new Error(`Unknown action ${action}`)
 
     if (readApp(secrets)) return { error: 'GitHub is already set up. Reload the page to see the app.' }
@@ -157,7 +157,9 @@ export const github: Connector = {
     } }
   },
 
-  async callback({ query, secrets, user }) {
+  async callback(request) {
+    if (request.scope === 'project') return projectCallback(request)
+    const { query, secrets, user } = request
     // The address was opened twice, or someone else was faster. The app that works stays.
     if (readApp(secrets)) return {}
     if (!query.code) return { error: 'GitHub sent no code' }
@@ -168,6 +170,6 @@ export const github: Connector = {
   async webhook({ headers, body, secrets }) {
     const app = readApp(secrets)
     if (!app || !isSigned(body, headers['x-hub-signature-256'], app.webhookSecret)) return { status: 401 }
-    return { status: 202, secrets: { lastEventAt: new Date().toISOString() } }
+    return { status: 202, secrets: { ...expiredLists(secrets), lastEventAt: new Date().toISOString() } }
   }
 }

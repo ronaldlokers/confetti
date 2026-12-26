@@ -9,7 +9,7 @@ import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers
 
 // Runs through the services, so Confetti's checks of every answer and the stored secrets take part. GitHub is a fake fetch.
 
-const context: ConnectorContext = { scope: 'admin', locale: 'en', publicUrl: 'https://confetti.example.com', canEdit: true, project: null, user: { name: 'Ada' } }
+const context: ConnectorContext = { scope: 'admin', locale: 'en', publicUrl: 'https://confetti.example.com', canEdit: true, project: null, user: { id: 'ada', name: 'Ada' } }
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
 const pem = privateKey.export({ type: 'pkcs1', format: 'pem' }).toString()
 const created = {

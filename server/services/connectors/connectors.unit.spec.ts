@@ -5,7 +5,7 @@ import { connectorPage, runConnectorAction, runConnectorCallback, runConnectorWe
 import { readSecrets, saveSecrets } from '#server/services/connectors/secrets'
 import { inRollbackTransaction } from '~~/test/helpers/database'
 
-const context: ConnectorContext = { scope: 'admin', locale: 'en', publicUrl: 'https://confetti.test', canEdit: true, project: null, user: { name: 'Ada' } }
+const context: ConnectorContext = { scope: 'admin', locale: 'en', publicUrl: 'https://confetti.test', canEdit: true, project: null, user: { id: 'ada', name: 'Ada' } }
 const input = { action: 'save', params: {}, values: {}, state: 'state' }
 
 /** Registers a connector for one test. */

@@ -33,6 +33,7 @@ import {
 } from '#shared/contracts/project'
 import { projectOverviewQuerySchema, projectOverviewResponseSchema } from '#shared/contracts/project-overview'
 import { projectTimelineEventSchema, projectTimelineQuerySchema, projectTimelineResponseSchema } from '#shared/contracts/project-timeline'
+import { repositoryListResponseSchema } from '#shared/contracts/repository'
 import {
   closeSectionInputSchema, moveSectionInputSchema, sectionCreateInputSchema, sectionDeleteResponseSchema, sectionListResponseSchema,
   sectionNameInputSchema, sectionResponseSchema, sectionTypeInputSchema, startSprintInputSchema
@@ -82,6 +83,7 @@ export const responseSchemas = {
   DeletedSection: sectionDeleteResponseSchema,
   Status: projectStatusResponseSchema,
   StatusList: projectStatusListResponseSchema,
+  RepositoryList: repositoryListResponseSchema,
   CustomField: customFieldResponseSchema,
   CustomFieldList: customFieldListResponseSchema,
   Member: memberResponseSchema,
@@ -147,7 +149,7 @@ export const requestSchemas = {
 
 export interface Operation {
   id: string
-  tag: 'Projects' | 'Cards' | 'Tasks' | 'Comments' | 'Links' | 'Labels' | 'Epics' | 'Sections' | 'Statuses' | 'Custom fields' | 'Members' | 'Invites' | 'Agents' | 'Notifications' | 'Tokens' | 'Administration' | 'API'
+  tag: 'Projects' | 'Cards' | 'Tasks' | 'Comments' | 'Links' | 'Labels' | 'Epics' | 'Sections' | 'Statuses' | 'Custom fields' | 'Repositories' | 'Members' | 'Invites' | 'Agents' | 'Notifications' | 'Tokens' | 'Administration' | 'API'
   summary: string
   description?: string
   query?: z.ZodObject
@@ -246,6 +248,9 @@ export const operations: Record<string, Operation> = {
   'v1/projects/[id]/custom-fields/index.post.ts': { id: 'createCustomField', tag: 'Custom fields', summary: 'Add a custom field', description: 'The type never changes afterwards. Returns 409 for a name that is taken.', body: 'CreateCustomField', response: 'CustomField', status: 201, retryable: true },
   'v1/projects/[id]/custom-fields/[fieldId].patch.ts': { id: 'updateCustomField', tag: 'Custom fields', summary: 'Change, archive or restore a custom field', description: '`options` replaces the whole list: an option left out is deleted. Returns 409 for a name that is taken.', body: 'UpdateCustomField', response: 'CustomField' },
   'v1/projects/[id]/custom-fields/order.put.ts': { id: 'orderCustomFields', tag: 'Custom fields', summary: 'Reorder the custom fields', description: '`ids` lists every active field of the project once.', body: 'OrderCustomFields', response: 'CustomFieldList', errors: [422] },
+
+  'v1/projects/[id]/repositories/index.get.ts': { id: 'listRepositories', tag: 'Repositories', summary: 'List the connected repositories of a project', description: 'Connecting one happens in the project settings, because the service it lives at has to sign the person in.', response: 'RepositoryList' },
+  'v1/projects/[id]/repositories/[repositoryId].delete.ts': { id: 'disconnectRepository', tag: 'Repositories', summary: 'Disconnect a repository', description: 'For Owners. Links from cards to the repository stay, marked disconnected.' },
 
   'v1/projects/[id]/members/index.get.ts': { id: 'listMembers', tag: 'Members', summary: 'List the members of a project', description: 'Email addresses are null unless you are an Owner.', response: 'MemberList' },
   'v1/projects/[id]/members/index.post.ts': { id: 'addMember', tag: 'Members', summary: 'Add someone who has an account', description: 'Returns 409 for someone who is a member already.', body: 'AddMember', response: 'MemberRole', status: 201, session: true },

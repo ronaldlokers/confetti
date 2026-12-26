@@ -29,6 +29,7 @@ const GROW = 'min-w-0 flex-[1_1_220px]'
     <h2
       v-if="node.type === 'heading'"
       class="text-xs font-semibold tracking-wider text-muted uppercase"
+      :class="inside === 'row' && GROW"
     >
       {{ node.text }}
     </h2>
@@ -59,6 +60,7 @@ const GROW = 'min-w-0 flex-[1_1_220px]'
       :trailing-icon="node.href.startsWith('/') ? undefined : 'i-tabler-external-link'"
       color="neutral"
       variant="outline"
+      :class="inside !== 'row' && 'self-start'"
     >
       {{ node.text }}
       <span
@@ -99,6 +101,12 @@ const GROW = 'min-w-0 flex-[1_1_220px]'
         {{ node.text }}
       </p>
     </div>
+    <ConnectorsConnectorCopyField
+      v-else-if="node.type === 'copyField'"
+      :label="node.label"
+      :value="node.value"
+      :class="inside === 'row' && GROW"
+    />
     <div
       v-else-if="node.type === 'textField'"
       class="flex flex-col gap-1.5"
@@ -201,6 +209,7 @@ const GROW = 'min-w-0 flex-[1_1_220px]'
       :class="[node.tone === 'error' && 'text-error', !inside && 'self-start']"
       :disabled="form.disabled || node.disabled"
       :loading="form.running === node"
+      :aria-label="node.label"
       @click="form.press(node)"
     >
       {{ node.text }}
