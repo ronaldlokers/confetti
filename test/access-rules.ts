@@ -16,6 +16,9 @@ export interface AccessFixture {
   invite: () => Promise<string>
   agent: () => Promise<string>
   link: () => Promise<{ key: string, id: string }>
+  pullRequest: () => Promise<{ key: string, id: string }>
+  /** Of a pull request that can be linked to the project's cards. */
+  pullRequestUrl: () => Promise<string>
   /** The id of an account that is a member of the project with the Viewer role. */
   member: () => Promise<string>
   /** The id of an account that is not in the project. */
@@ -111,6 +114,7 @@ export const accessRules: Record<string, AccessRule> = {
   'v1/cards/[key].get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}` })),
   'v1/cards/[key]/comments/index.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/comments` })),
   'v1/cards/[key]/events.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/events` })),
+  'v1/cards/[key]/pull-requests/index.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/pull-requests` })),
   'v1/cards/[key]/links/index.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/links` })),
 
   'v1/cards/[key]/watch.put.ts': viewer(async f => ({ method: 'PUT', path: `v1/cards/${await f.card()}/watch` })),
@@ -155,6 +159,11 @@ export const accessRules: Record<string, AccessRule> = {
   }),
   'v1/cards/[key]/labels/[labelId].put.ts': member(async f => ({ method: 'PUT', path: `v1/cards/${await f.card()}/labels/${await f.label()}` })),
   'v1/cards/[key]/labels/[labelId].delete.ts': member(async f => ({ method: 'DELETE', path: `v1/cards/${await f.card()}/labels/${await f.label()}` })),
+  'v1/cards/[key]/pull-requests/index.post.ts': member(async f => ({ method: 'POST', path: `v1/cards/${await f.card()}/pull-requests`, body: { url: await f.pullRequestUrl() } })),
+  'v1/cards/[key]/pull-requests/[pullRequestId].delete.ts': member(async (f) => {
+    const { key, id } = await f.pullRequest()
+    return { method: 'DELETE', path: `v1/cards/${key}/pull-requests/${id}` }
+  }),
   'v1/cards/[key]/links/index.post.ts': member(async f => ({ method: 'POST', path: `v1/cards/${await f.card()}/links`, body: { target: await f.card(), kind: 'relates_to' } })),
   'v1/cards/[key]/links/[linkId].delete.ts': member(async (f) => {
     const link = await f.link()

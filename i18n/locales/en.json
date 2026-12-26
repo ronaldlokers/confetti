@@ -876,6 +876,26 @@
         "date": "Enter a date, like 23 Dec 2026."
       }
     },
+    "pullRequests": {
+      "heading": "Pull requests",
+      "add": "Link pull request",
+      "link": "Link",
+      "cancel": "Cancel",
+      "address": "Pull request link",
+      "remove": "Unlink {name}",
+      "empty": "No pull requests yet. Name {key} in a branch or pull request title, or link one here.",
+      "none": "No pull requests yet.",
+      "emptyShort": "No pull requests yet. Name {key} in a branch or title, or link one.",
+      "loadError": "Pull requests could not be loaded.",
+      "failed": "That didn’t work. Try again.",
+      "states": {
+        "open": "Open",
+        "merged": "Merged",
+        "draft": "Draft",
+        "closed": "Closed without merging",
+        "disconnected": "Disconnected · no longer updated"
+      }
+    },
     "relationships": {
       "heading": "Links",
       "type": "Link type",

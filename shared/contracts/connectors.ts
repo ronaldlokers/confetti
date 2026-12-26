@@ -161,6 +161,14 @@ const pullRequest = z.strictObject({
 })
 export type ConnectorPullRequest = z.infer<typeof pullRequest>
 
+/** What a connector makes of a pasted address. Empty when it is not a pull request of this service. */
+export const connectorLinkResultSchema = z.strictObject({
+  pullRequest: pullRequest.optional(),
+  /** `not_connected`: its repository is not among those of the project. `not_found`: the service does not know the pull request. */
+  problem: z.enum(['not_connected', 'not_found']).optional()
+})
+export type ConnectorLinkResult = z.infer<typeof connectorLinkResultSchema>
+
 export const connectorWebhookResultSchema = z.strictObject({
   status: z.number().int().min(200).max(599),
   secrets: secrets.optional(),

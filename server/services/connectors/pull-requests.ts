@@ -16,6 +16,8 @@ import type { ConnectorPullRequest, PullRequestState } from '#shared/contracts/c
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
 
+type CardEvent = Omit<typeof domainEvent.$inferInsert, 'actorId'>
+
 const KEEP_DELIVERIES = 7 * 24 * 60 * 60_000
 const MAX_CARDS = 50
 
@@ -79,16 +81,36 @@ export async function savePullRequest(transaction: Transaction, connector: Pick<
   const projectIds = (await repositories()).map(({ projectId }) => projectId).sort()
   for (const id of projectIds) await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${id}))`)
 
-  const events: Omit<typeof domainEvent.$inferInsert, 'actorId'>[] = []
+  const events: CardEvent[] = []
   for (const repository of await repositories()) {
     if (projectIds.includes(repository.projectId)) events.push(...await saveInProject(transaction, repository, given))
   }
+  await saveEventsOfBot(transaction, connector, events)
+}
+
+export async function saveEventsOfBot(transaction: Transaction, connector: Pick<Connector, 'id' | 'name'>, events: CardEvent[]) {
   if (!events.length) return
   const actorId = await botOf(transaction, connector)
   await transaction.insert(domainEvent).values(events.map(event => ({ ...event, actorId })))
 }
 
-async function saveInProject(transaction: Transaction, repository: { id: string, name: string, projectId: string, prefix: string }, given: ConnectorPullRequest) {
+export interface ProjectRepository { id: string, name: string, projectId: string, prefix: string }
+
+/** The timeline line of a card about one of its pull requests. */
+export const pullRequestEvent = (
+  repository: Omit<ProjectRepository, 'id'>, card: { id: string, number: number }, action: PullRequestAction,
+  { number, title, url }: Pick<ConnectorPullRequest, 'number' | 'title' | 'url'>
+): CardEvent => ({
+  projectId: repository.projectId,
+  aggregateType: 'card',
+  aggregateId: card.id,
+  type: 'card.pull_request.changed',
+  version: 1,
+  payload: { key: `${repository.prefix}-${card.number}`, action, repository: repository.name, number, title, url }
+})
+
+/** Expects the project's lock. Returns the events to save. */
+export async function saveInProject(transaction: Transaction, repository: ProjectRepository, given: ConnectorPullRequest) {
   const { id: externalId, number, url, title, branch, state } = given
   const updatedAt = new Date(given.updatedAt)
   const [before] = await transaction.select({ state: pullRequest.state, updatedAt: pullRequest.updatedAt }).from(pullRequest)
@@ -107,14 +129,17 @@ async function saveInProject(transaction: Transaction, repository: { id: string,
         .where(and(eq(card.projectId, repository.projectId), inArray(card.number, [...named.keys()]), isNull(card.archivedAt)))
     : []
   // Links of archived cards stay as they are.
-  const linked = await transaction.select({ id: card.id, number: card.number, drives: cardPullRequest.drives }).from(cardPullRequest)
+  const linked = await transaction.select({ id: card.id, number: card.number, drives: cardPullRequest.drives, origin: cardPullRequest.origin }).from(cardPullRequest)
     .innerJoin(card, eq(card.id, cardPullRequest.cardId))
     .where(and(eq(cardPullRequest.pullRequestId, pullRequestId), isNull(card.archivedAt)))
 
   const lines: { card: { id: string, number: number }, action: PullRequestAction }[] = []
-  for (const current of wanted) {
-    const drives = named.get(current.number)!
+  // What a person added stays without a key, and what they removed stays away with one.
+  const byHand = linked.filter(({ id, origin }) => origin === 'hand' && !wanted.some(card => card.id === id))
+  for (const current of [...wanted, ...byHand]) {
     const link = linked.find(({ id }) => id === current.id)
+    if (link?.origin === 'removed') continue
+    const drives = link?.origin === 'hand' ? link.drives : named.get(current.number)!
     if (link?.drives !== drives) {
       await transaction.insert(cardPullRequest).values({ cardId: current.id, pullRequestId, drives })
         .onConflictDoUpdate({ target: [cardPullRequest.cardId, cardPullRequest.pullRequestId], set: { drives } })
@@ -122,19 +147,12 @@ async function saveInProject(transaction: Transaction, repository: { id: string,
     const action = link ? changeOf(before?.state, state) : 'linked'
     if (action) lines.push({ card: current, action })
   }
-  const gone = linked.filter(link => !wanted.some(({ id }) => id === link.id))
+  const gone = linked.filter(link => link.origin === 'key' && !wanted.some(({ id }) => id === link.id))
   if (gone.length) {
     await transaction.delete(cardPullRequest)
       .where(and(eq(cardPullRequest.pullRequestId, pullRequestId), inArray(cardPullRequest.cardId, gone.map(({ id }) => id))))
     lines.push(...gone.map(card => ({ card, action: 'unlinked' as const })))
   }
 
-  return lines.map(({ card, action }) => ({
-    projectId: repository.projectId,
-    aggregateType: 'card',
-    aggregateId: card.id,
-    type: 'card.pull_request.changed',
-    version: 1,
-    payload: { key: `${repository.prefix}-${card.number}`, action, repository: repository.name, number, title, url }
-  }))
+  return lines.map(({ card, action }) => pullRequestEvent(repository, card, action, given))
 }

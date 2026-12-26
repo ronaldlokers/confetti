@@ -36,6 +36,8 @@ Name a card in a pull request of a connected repository, and Confetti links the 
 
 The timeline of the card shows when a pull request was linked, opened, merged or closed. Remove the key from the pull request to remove the link. Pull requests that were there before you connected the repository are linked the next time something about them changes.
 
+The card lists its pull requests with their state. To add one without a key, choose **Link pull request** on the card and paste its address, such as `https://github.com/owner/repo/pull/12`. The repository has to be connected to the project. The cross next to a pull request removes the link. It then stays away, even when the pull request still names the card, until someone pastes the address again. Viewers can see the pull requests but not change them.
+
 When you remove the app from a repository on GitHub, Confetti disconnects that repository in every project.
 
 ## Link card keys on GitHub

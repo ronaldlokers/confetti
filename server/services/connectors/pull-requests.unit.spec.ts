@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { and, asc, eq, isNotNull } from 'drizzle-orm'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { connectors } from '#connectors'
+import { connectors, type Connector } from '#connectors'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { connectedRepository } from '#server/database/schema/connected-repository'
@@ -17,19 +17,25 @@ import { listUsers, setAdmin } from '#server/services/admin/administrators'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { listCardEvents } from '#server/services/cards/list-card-events'
 import { runConnectorWebhook } from '#server/services/connectors/connectors'
+import { linkPullRequest, listCardPullRequests, unlinkPullRequest } from '#server/services/connectors/card-pull-requests'
 import { namedCards } from '#server/services/connectors/pull-requests'
 import type { ConnectorPullRequest, ConnectorWebhookResult } from '#shared/contracts/connectors'
 import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 
+/** What the connectors answer about an address that a person pastes. */
+const pasted = vi.fn<Connector['pullRequest']>()
+
 beforeEach(() => {
+  pasted.mockReset()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   connectors.length = 0
   for (const id of ['acme', 'other']) {
     const nothing = async () => ({})
     connectors.push({
-      id, name: id === 'acme' ? 'Acme' : 'Other', icon: 'i-tabler-plug', scopes: ['admin'], page: nothing, action: nothing, callback: nothing,
-      webhook: async ({ body }) => JSON.parse(body)
+      id, name: id === 'acme' ? 'Acme' : 'Other', icon: 'i-tabler-plug', scopes: ['admin', 'project'], pullRequestExample: 'https://acme.test/repo/12', page: nothing, action: nothing, callback: nothing,
+      webhook: async ({ body }) => JSON.parse(body),
+      pullRequest: async request => pasted(request)
     })
   }
 })
@@ -230,4 +236,107 @@ test('the bot of the connector is the actor, and is not a person', () => inRollb
   expect((await listUsers(database)).map(({ name }) => name)).not.toContain('Acme')
   await expect(setAdmin(database, null, 'connector-acme', true)).rejects.toMatchObject({ reason: 'not_found' })
   await expect(addMember(database, ada, one.id, 'connector-acme', 'member')).rejects.toBeInstanceOf(PersonNotFoundError)
+}))
+
+/** Pastes the address of the pull request that the connector then finds, on card `number` of the project. */
+const paste = (database: DatabaseTransaction, actorId: string, prefix: string, number = 1, changes: Partial<ConnectorPullRequest> = {}) => {
+  pasted.mockResolvedValueOnce({ pullRequest: { ...base, ...changes } })
+  return linkPullRequest(database, actorId, `${prefix}-${number}`, 'https://acme.test/repo/7')
+}
+
+test('a pasted pull request is linked without a key, and stays when a message does not name the card', () => inRollbackTransaction(async (database) => {
+  const { ada, one } = await seed(database)
+  await paste(database, ada, one.prefix)
+  await paste(database, ada, one.prefix, 2)
+  expect(pasted.mock.calls[0]![0]).toMatchObject({ url: 'https://acme.test/repo/7', repositories: [{ id: 'repo', name: 'example/repo' }], secrets: {} })
+  await report(database, { state: 'merged', updatedAt: at(2) })
+
+  expect(await links(database, one.id)).toEqual([{ number: 1, drives: true }, { number: 2, drives: true }])
+  expect(await lines(database, one.id)).toEqual(['1 linked', '1 merged', '2 linked', '2 merged'])
+  // The person linked it, the connector merged it.
+  expect((await listCardEvents(database, `${one.prefix}-1`, ada))!.map(({ actor }) => actor!.name).sort()).toEqual(['Acme', 'Ada'])
+  expect(await listCardPullRequests(database, ada, `${one.prefix}-1`)).toEqual({
+    items: [{ id: expect.any(String), repository: 'example/repo', number: 7, title: 'A change', url: 'https://acme.test/repo/7', state: 'merged', disconnected: false }],
+    linkExample: 'https://acme.test/repo/12'
+  })
+}))
+
+test('a pasted pull request keeps driving when the description only mentions the card, and never drives from a fork', () => inRollbackTransaction(async (database) => {
+  const { ada, one } = await seed(database)
+  await paste(database, ada, one.prefix, 1)
+  await paste(database, ada, one.prefix, 3, { id: 'pr-2', number: 8, fork: true })
+  await report(database, { description: `See ${one.prefix}-1`, updatedAt: at(2) })
+  expect(await links(database, one.id)).toEqual([{ number: 1, drives: true }, { number: 3, drives: false }])
+}))
+
+test('pasting tells the other cards of the pull request what changed since the last message', () => inRollbackTransaction(async (database) => {
+  const { ada, one } = await seed(database)
+  await report(database, { title: `${one.prefix}-3` })
+  await paste(database, ada, one.prefix, 1, { title: `${one.prefix}-3`, state: 'merged', updatedAt: at(2) })
+  expect(await lines(database, one.id)).toEqual(['1 linked', '3 linked', '3 merged'])
+}))
+
+test('a removed link stays away when its key is still there, until someone pastes it again', () => inRollbackTransaction(async (database) => {
+  const { ada, one } = await seed(database)
+  const key = `${one.prefix}-1`
+  const shown = async () => (await listCardPullRequests(database, ada, key)).items
+  await report(database, { title: key })
+  const { id } = (await shown())[0]!
+  await expect(paste(database, ada, one.prefix)).rejects.toMatchObject({ status: 409 })
+
+  expect(await unlinkPullRequest(database, ada, key, id)).toEqual({ id })
+  await expect(unlinkPullRequest(database, ada, key, id)).rejects.toMatchObject({ status: 404 })
+  await report(database, { title: key, state: 'merged', updatedAt: at(2) })
+  // Not even when the key went away in between.
+  await report(database, { updatedAt: at(3) })
+  await report(database, { title: key, updatedAt: at(4) })
+  expect(await shown()).toEqual([])
+  expect(await lines(database, one.id)).toEqual(['1 linked', '1 unlinked'])
+
+  await paste(database, ada, one.prefix, 1, { updatedAt: at(5) })
+  await report(database, { updatedAt: at(6) })
+  expect(await shown()).toHaveLength(1)
+  expect(await lines(database, one.id)).toEqual(['1 linked', '1 linked', '1 unlinked'])
+}))
+
+test('a disconnected repository keeps its links, marked, and they can be removed', () => inRollbackTransaction(async (database) => {
+  const { ada, one } = await seed(database)
+  const key = `${one.prefix}-1`
+  const { id } = await paste(database, ada, one.prefix)
+  await send(database, { disconnect: ['repo'] })
+  expect(await listCardPullRequests(database, ada, key)).toMatchObject({ items: [{ id, disconnected: true }], linkExample: null })
+  await unlinkPullRequest(database, ada, key, id)
+  expect(await listCardPullRequests(database, ada, key)).toEqual({ items: [], linkExample: null })
+}))
+
+test('says why an address cannot be linked', () => inRollbackTransaction(async (database) => {
+  const { ada, one } = await seed(database)
+  const refusal = async (answer: unknown) => {
+    pasted.mockResolvedValueOnce(answer)
+    return linkPullRequest(database, ada, `${one.prefix}-1`, 'https://acme.test/x').then(() => 'linked', (error: Error) => error.message)
+  }
+  expect(await refusal({ problem: 'not_connected' })).toBe('That repository isn’t connected to this project.')
+  expect(await refusal({ problem: 'not_found' })).toBe('That pull request doesn’t exist.')
+  // Neither connector knows it.
+  pasted.mockResolvedValue({})
+  expect(await refusal({})).toBe('That is not a link to a pull request.')
+  expect(await refusal({ pullRequest: { ...base, url: 'http://acme.test' } })).toBe('Acme didn’t answer. Try again later.')
+  // The connector does not get to decide which repositories are the project's.
+  expect(await refusal({ pullRequest: { ...base, repositoryId: 'elsewhere' } })).toBe('That repository isn’t connected to this project.')
+  expect(await database.select().from(pullRequest)).toEqual([])
+}))
+
+test('an archived card and an archived project keep their pull requests as they are', () => inRollbackTransaction(async (database) => {
+  const { ada, one } = await seed(database)
+  const { id } = await paste(database, ada, one.prefix)
+  const refused = async () => {
+    await expect(linkPullRequest(database, ada, `${one.prefix}-1`, 'https://acme.test/repo/8')).rejects.toThrow(/archived/i)
+    await expect(unlinkPullRequest(database, ada, `${one.prefix}-1`, id)).rejects.toThrow(/archived/i)
+  }
+  await database.update(card).set({ archivedAt: new Date() }).where(and(eq(card.projectId, one.id), eq(card.number, 1)))
+  await refused()
+  await database.update(card).set({ archivedAt: null })
+  await database.update(project).set({ archivedAt: new Date() }).where(eq(project.id, one.id))
+  await refused()
+  expect(pasted).toHaveBeenCalledTimes(1)
 }))

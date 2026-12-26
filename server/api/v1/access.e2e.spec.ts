@@ -82,9 +82,19 @@ const fixture = (): AccessFixture => {
     const key = await card()
     return { key, id: (await asOwner('POST', `v1/cards/${key}/comments`, { body: 'Fixture' })).id }
   }
+  const pullRequestUrl = async () => {
+    const externalId = unique()
+    await database.insert(connectedRepository).values({ connectorId: 'fixture', projectId, externalId, name: 'example/repository', url: 'https://fixture.example/repository' })
+    return `https://fixture.example/${externalId}/pull/1`
+  }
   return {
     projectId,
     card,
+    pullRequestUrl,
+    pullRequest: async () => {
+      const key = await card()
+      return { key, id: (await asOwner('POST', `v1/cards/${key}/pull-requests`, { url: await pullRequestUrl() })).id }
+    },
     epic: async () => (await asOwner('POST', `v1/projects/${projectId}/epics`, { title: 'Fixture' })).key,
     task: async () => (await asOwner('POST', `v1/cards/${await card()}/tasks`, { title: 'Fixture' })).key,
     comment,
