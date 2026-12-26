@@ -194,6 +194,8 @@ export const accessRules: Record<string, AccessRule> = {
   'v1/projects/[id]/members/[userId].patch.ts': owner(async f => ({ method: 'PATCH', path: project(f, `/members/${await f.member()}`), body: { role: 'member' } }), true),
   'v1/projects/[id]/members/[userId].delete.ts': owner(async f => ({ method: 'DELETE', path: project(f, `/members/${await f.member()}`) }), true),
   'v1/projects/[id]/people.get.ts': owner(f => ({ method: 'GET', path: project(f, '/people?q=nobody@example.com') }), true),
+  'v1/projects/[id]/pull-request-rules.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/pull-request-rules') })),
+  'v1/projects/[id]/pull-request-rules.patch.ts': owner(f => ({ method: 'PATCH', path: project(f, '/pull-request-rules'), body: { merged: null } })),
   'v1/projects/[id]/repositories/index.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/repositories') })),
   'v1/projects/[id]/repositories/[repositoryId].delete.ts': owner(async f => ({ method: 'DELETE', path: project(f, `/repositories/${await f.repository()}`) })),
 
