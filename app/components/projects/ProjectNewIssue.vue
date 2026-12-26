@@ -19,7 +19,7 @@ const shortcuts = useCharacterShortcut('c', () => {
     data-new-issue
     @click="open = true"
   >
-    {{ $t('projects.detail.newIssue') }}
+    <span class="max-lg:sr-only">{{ $t('projects.detail.newIssue') }}</span>
     <UKbd
       v-if="shortcuts"
       value="C"

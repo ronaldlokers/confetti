@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PastSprintsResponse } from '~~/shared/contracts/past-sprints'
-import type { ButtonProps, CommandPaletteGroup, CommandPaletteItem, DropdownMenuItem, NavigationMenuItem } from '@nuxt/ui'
+import type { CommandPaletteGroup, CommandPaletteItem, DropdownMenuItem } from '@nuxt/ui'
 import { authClient } from '~~/lib/auth-client'
 import type { NotificationListResponse } from '~~/shared/contracts/notification'
 import type { ProjectSummaryResponse } from '~~/shared/contracts/project'
@@ -17,7 +17,7 @@ const { data: projects, refresh } = await useFetch<ProjectSummaryResponse[]>('/a
   key: 'sidebar-projects',
   default: () => []
 })
-// Archived projects stay out of the lists; the sidebar shows the one that is open.
+// Archived projects stay out of the lists; the switcher shows the one that is open.
 const { data: archivedProjects, refresh: refreshArchived } = await useFetch<ProjectSummaryResponse[]>('/api/v1/projects', {
   key: 'archived-projects',
   query: { archived: true },
@@ -25,16 +25,8 @@ const { data: archivedProjects, refresh: refreshArchived } = await useFetch<Proj
 })
 
 await useFetch<NotificationListResponse>('/api/v1/notifications', { key: NOTIFICATIONS_KEY, query: { limit: LATEST_NOTIFICATIONS } })
-const { unread } = useNotifications()
 
-const closeToggle = { 'aria-label': t('navigation.close') } as ButtonProps
 const searchOpen = ref(false)
-// The sidebar's own auto-close watches the layout's route, which does not follow client-side navigation, so close on the router instead.
-const drawerOpen = ref(false)
-// The hook outlives the layout unless removed: the layout remounts after logging out and in again.
-onBeforeUnmount(useRouter().afterEach(() => {
-  drawerOpen.value = false
-}))
 const shortcuts = useCharacterShortcut('j', () => {
   searchOpen.value = !searchOpen.value
 })
@@ -95,14 +87,6 @@ const pages = computed(() => {
 
 // Project items carry their key prefix for the leading tile; Nuxt UI's slot types don't know the extra field.
 const prefixOf = (item: unknown) => (item as { prefix?: string }).prefix ?? ''
-
-const navigation = computed<NavigationMenuItem[]>(() => [
-  { label: t('projects.list.title'), type: 'label' },
-  ...[...projects.value, ...(openArchived.value ? [openArchived.value] : [])].map(project => project.id === projectId.value
-    ? { label: project.name, prefix: project.prefix, slot: 'project' as const, defaultOpen: true, children: pages.value, ...(project.archivedAt ? { trailingIcon: 'i-tabler-archive' } : {}) }
-    : { label: project.name, prefix: project.prefix, slot: 'project' as const, to: `/projects/${project.id}` }),
-  { label: t('navigation.newProject'), icon: 'i-tabler-plus', to: '/projects/new' }
-])
 
 const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
   {
@@ -195,95 +179,10 @@ provide(SHELL_KEY, reactive({
 </script>
 
 <template>
-  <UDashboardGroup unit="rem">
-    <!-- Below lg only: from lg up every page draws the top bar and rail itself (AppPage). -->
-    <UDashboardSidebar
-      v-model:open="drawerOpen"
-      role="complementary"
-      :aria-label="$t('navigation.sidebar')"
-      :ui="{ root: 'bg-muted lg:hidden', content: 'w-76 max-w-[calc(100%-3rem)]', header: 'px-3', body: 'px-2', footer: 'px-2' }"
-      :toggle="closeToggle"
-      :menu="{ title: $t('navigation.drawer'), description: $t('navigation.drawerDescription') }"
-    >
-      <template #header>
-        <NuxtLink
-          to="/"
-          class="flex min-w-0 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-primary"
-        >
-          <img
-            src="/brand/confetti-icon-128.png"
-            alt=""
-            width="28"
-            height="28"
-          >
-          <span class="truncate text-lg font-semibold">{{ $t('app.name') }}</span>
-        </NuxtLink>
-      </template>
-
-      <template #default>
-        <UDashboardSearchButton
-          :label="$t('navigation.search')"
-          :kbds="shortcuts ? ['J'] : ['meta', 'K']"
-        />
-        <NuxtLink
-          to="/inbox"
-          class="flex h-11 flex-none items-center gap-2.5 rounded-md px-2.5 text-sm font-medium text-muted hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary aria-[current=page]:bg-tint aria-[current=page]:text-primary"
-          data-inbox-link
-        >
-          <UIcon
-            name="i-tabler-inbox"
-            class="size-5"
-          />
-          <span class="flex-1">{{ $t('notifications.inbox') }}</span>
-          <NotificationsCount :count="unread" />
-        </NuxtLink>
-        <UNavigationMenu
-          :key="projectId"
-          :items="navigation"
-          :aria-label="$t('navigation.main')"
-          orientation="vertical"
-          tooltip
-          popover
-        >
-          <template #project-leading="{ item }">
-            <ProjectTile
-              :prefix="prefixOf(item)"
-              :current="prefixOf(item) === currentProject?.prefix"
-            />
-          </template>
-        </UNavigationMenu>
-      </template>
-
-      <template #footer>
-        <div class="w-full border-t border-default pt-3">
-          <UDropdownMenu
-            :items="userMenu"
-            :content="{ align: 'start' }"
-          >
-            <UButton
-              color="neutral"
-              variant="ghost"
-              block
-              class="justify-start gap-2.5"
-            >
-              <span
-                aria-hidden="true"
-                class="grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold text-on-solid [background:var(--avatar-2)]"
-              >{{ initials }}</span>
-              <span class="min-w-0 flex-1 text-left">
-                <span class="block truncate text-sm font-semibold text-highlighted">{{ userName }}</span>
-                <span class="block text-xs font-normal text-muted">{{ t('account.title') }}</span>
-              </span>
-              <UIcon
-                name="i-tabler-chevron-down"
-                class="size-4 shrink-0 text-muted"
-              />
-            </UButton>
-          </UDropdownMenu>
-        </div>
-      </template>
-    </UDashboardSidebar>
-
+  <UDashboardGroup
+    unit="rem"
+    class="ps-[env(safe-area-inset-left)] pe-[env(safe-area-inset-right)]"
+  >
     <UDashboardSearch
       v-model:open="searchOpen"
       :groups="groups"

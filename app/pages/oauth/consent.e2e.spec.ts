@@ -110,6 +110,7 @@ describe('the consent page', { timeout: 90000 }, async () => {
     expect(answers).toBe(1)
     expect(await seeded.stored()).toEqual([{ read: true, write: false }])
     expect((await seeded.app.redeem(calledBack[0]!.href)).status).toBe(200)
+    await page.waitForURL('https://app.example/**')
 
     await page.goto(seeded.app.authorizeUrl(), { waitUntil: 'hydration' })
     expect(await box(page, 'Read').isChecked()).toBe(true)
@@ -191,6 +192,8 @@ describe('the consent page', { timeout: 90000 }, async () => {
     await expect.poll(() => calledBack.length).toBe(1)
     expect(calledBack[0]!.searchParams.has('code')).toBe(true)
     expect(await stored()).toEqual([{ canCreateProjects: true }])
+    // The redirect to the app is still loading; navigating away during it destroys the page's context.
+    await page.waitForURL('https://app.example/**')
 
     // Connecting again shows the choice, and allowing without it takes it away.
     const projectId = randomUUID()

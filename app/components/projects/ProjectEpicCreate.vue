@@ -86,7 +86,7 @@ function onDescriptionKeydown(event: KeyboardEvent) {
       :aria-keyshortcuts="shortcuts ? 'C' : undefined"
       data-epic-new
     >
-      {{ $t('projects.epics.new') }}
+      <span class="max-lg:sr-only">{{ $t('projects.epics.new') }}</span>
       <UKbd
         v-if="shortcuts"
         value="C"
