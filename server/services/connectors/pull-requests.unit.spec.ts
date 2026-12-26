@@ -1,0 +1,233 @@
+import { randomUUID } from 'node:crypto'
+
+import { and, asc, eq, isNotNull } from 'drizzle-orm'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import { connectors } from '#connectors'
+import { user } from '#server/database/schema/auth'
+import { card } from '#server/database/schema/card'
+import { connectedRepository } from '#server/database/schema/connected-repository'
+import { connectorDelivery } from '#server/database/schema/connector-delivery'
+import { domainEvent } from '#server/database/schema/domain-event'
+import { project } from '#server/database/schema/project'
+import { projectMember } from '#server/database/schema/project-member'
+import { cardPullRequest, pullRequest } from '#server/database/schema/pull-request'
+import { addMember, PersonNotFoundError } from '#server/services/projects/members'
+import { listUsers, setAdmin } from '#server/services/admin/administrators'
+import { createDefaultSections } from '#server/services/projects/sections'
+import { listCardEvents } from '#server/services/cards/list-card-events'
+import { runConnectorWebhook } from '#server/services/connectors/connectors'
+import { namedCards } from '#server/services/connectors/pull-requests'
+import type { ConnectorPullRequest, ConnectorWebhookResult } from '#shared/contracts/connectors'
+import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
+import { uniquePrefix } from '~~/test/helpers/prefix'
+
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  connectors.length = 0
+  for (const id of ['acme', 'other']) {
+    const nothing = async () => ({})
+    connectors.push({
+      id, name: id === 'acme' ? 'Acme' : 'Other', icon: 'i-tabler-plug', scopes: ['admin'], page: nothing, action: nothing, callback: nothing,
+      webhook: async ({ body }) => JSON.parse(body)
+    })
+  }
+})
+afterEach(() => {
+  connectors.length = 0
+  vi.restoreAllMocks()
+})
+
+const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 10, minute)).toISOString()
+
+/** Two projects of Ada with cards 1 to 3, and the repository `repo` connected to the first. */
+async function seed(database: DatabaseTransaction) {
+  const ada = randomUUID()
+  await database.insert(user).values({ id: ada, name: 'Ada', email: `${ada}@example.com` })
+  const projects = await database.insert(project).values(['One', 'Two'].map(name => ({ name, ownerId: ada, prefix: uniquePrefix() }))).returning()
+  const [one, two] = projects.map(({ id, prefix }) => ({ id, prefix }))
+  for (const { id } of [one!, two!]) {
+    await database.insert(projectMember).values({ projectId: id, userId: ada, role: 'owner' })
+    await createDefaultSections(database, id)
+    await database.insert(card).values([
+      { projectId: id, number: 1, rank: 1, title: 'Issue' },
+      { projectId: id, number: 2, rank: 2, title: 'Epic', type: 'epic' },
+      { projectId: id, number: 3, rank: 3, title: 'Other issue' }
+    ])
+  }
+  await connect(database, one!.id)
+  return { ada, one: one!, two: two! }
+}
+
+const connect = (database: DatabaseTransaction, projectId: string, externalId = 'repo', connectorId = 'acme') =>
+  database.insert(connectedRepository).values({ connectorId, projectId, externalId, name: `example/${externalId}`, url: `https://acme.test/${externalId}` })
+
+const base: ConnectorPullRequest = {
+  repositoryId: 'repo', id: 'pr-1', number: 7, url: 'https://acme.test/repo/7', title: 'A change', description: '', branch: 'work',
+  state: 'open', fork: false, updatedAt: at(1)
+}
+const send = (database: DatabaseTransaction, answer: Partial<ConnectorWebhookResult>, connector = 'acme') =>
+  runConnectorWebhook(database, connector, {}, JSON.stringify({ status: 202, ...answer }))
+const report = (database: DatabaseTransaction, changes: Partial<ConnectorPullRequest>) => send(database, { pullRequest: { ...base, ...changes } })
+
+const links = (database: DatabaseTransaction, projectId: string) => database.select({ number: card.number, drives: cardPullRequest.drives }).from(cardPullRequest)
+  .innerJoin(card, eq(card.id, cardPullRequest.cardId)).where(eq(card.projectId, projectId)).orderBy(asc(card.number))
+/** The pull request lines of a card, oldest first. Events of one transaction share their time, so the actions of one card come from the payload. */
+const lines = async (database: DatabaseTransaction, projectId: string) => (await database.select({ payload: domainEvent.payload }).from(domainEvent)
+  .where(and(eq(domainEvent.projectId, projectId), eq(domainEvent.type, 'card.pull_request.changed'))))
+  .map(({ payload }) => `${String(payload.key).split('-')[1]} ${payload.action}`).sort()
+
+test.each<[string, Partial<ConnectorPullRequest>, [number, boolean][]]>([
+  ['a key in the title or the branch', { title: 'CF-1: tidy up (CF-2)', branch: 'feat/cf-3_tidy' }, [[1, true], [2, true], [3, true]]],
+  ['a closing word in the description', { description: 'Closes CF-1, fixed: cf-2\nResolves  CF-3 and CF-4' }, [[1, true], [2, true], [3, true], [4, false]]],
+  ['a key that is named twice', { description: 'See CF-1. Fixes CF-1. CF-1!' }, [[1, true]]],
+  ['a longer word, another prefix, or no card number', { title: 'XCF-1 CF-12a CF-0 CF-01 CFX-3 CF- 4 unfixes DF-5' }, []],
+  ['a word that only ends like a closing one', { description: 'It unfixes CF-1' }, [[1, false]]],
+  ['a hidden comment', { description: '<!-- Closes CF-1 --> Closes CF-2 <!-- Closes CF-3' }, [[2, true]]],
+  ['a fork', { fork: true, title: 'CF-1', description: 'Closes CF-2' }, [[1, false], [2, false]]]
+])('finds the cards of %s', (_, changes, expected) => {
+  expect([...namedCards('CF', { ...base, ...changes })].sort(([a], [b]) => a - b)).toEqual(expected)
+})
+
+test('links at most 50 cards, first those the pull request drives', () => {
+  const description = Array.from({ length: 80 }, (_, index) => `CF-${index + 1}`).join(' ')
+  const found = namedCards('CF', { ...base, title: 'CF-99', description })
+  expect(found.size).toBe(50)
+  expect(found.get(99)).toBe(true)
+})
+
+test('links the cards that exist in the projects that use the repository', () => inRollbackTransaction(async (database) => {
+  const { one, two } = await seed(database)
+  await report(database, { title: `${one.prefix}-1 ${two.prefix}-1 ${one.prefix}-99`, description: `See ${one.prefix}-2` })
+  expect(await links(database, one.id)).toEqual([{ number: 1, drives: true }, { number: 2, drives: false }])
+  // The other project is not connected to this repository.
+  expect(await links(database, two.id)).toEqual([])
+  expect(await database.select().from(pullRequest)).toEqual([expect.objectContaining({ externalId: 'pr-1', number: 7, state: 'open', branch: 'work', updatedAt: new Date(at(1)) })])
+
+  await connect(database, two.id)
+  await report(database, { title: `${one.prefix}-1 ${two.prefix}-1`, description: `See ${one.prefix}-2` })
+  expect(await links(database, two.id)).toEqual([{ number: 1, drives: true }])
+  expect(await lines(database, one.id)).toEqual(['1 linked', '2 linked'])
+  expect(await lines(database, two.id)).toEqual(['1 linked'])
+}))
+
+test('another connector, a disconnected repository and an archived project change nothing', () => inRollbackTransaction(async (database) => {
+  const { one } = await seed(database)
+  const title = `${one.prefix}-1`
+  await send(database, { pullRequest: { ...base, title } }, 'other')
+  await database.update(project).set({ archivedAt: new Date() }).where(eq(project.id, one.id))
+  await report(database, { title })
+  await database.update(project).set({ archivedAt: null }).where(eq(project.id, one.id))
+  await database.update(connectedRepository).set({ disconnectedAt: new Date() })
+  await report(database, { title })
+  expect(await database.select().from(pullRequest)).toEqual([])
+
+  await database.update(connectedRepository).set({ disconnectedAt: null })
+  await report(database, { title })
+  expect(await links(database, one.id)).toEqual([{ number: 1, drives: true }])
+}))
+
+test('unlinks a card once its key is gone, and only changes whether it drives when the key moved', () => inRollbackTransaction(async (database) => {
+  const { one } = await seed(database)
+  await report(database, { title: `${one.prefix}-1 ${one.prefix}-3` })
+  await report(database, { description: `See ${one.prefix}-3`, updatedAt: at(2) })
+  expect(await links(database, one.id)).toEqual([{ number: 3, drives: false }])
+  expect(await lines(database, one.id)).toEqual(['1 linked', '1 unlinked', '3 linked'])
+}))
+
+test('an archived card is not linked, and keeps the link it has', () => inRollbackTransaction(async (database) => {
+  const { one } = await seed(database)
+  const archive = (number: number) => database.update(card).set({ archivedAt: new Date() }).where(and(eq(card.projectId, one.id), eq(card.number, number)))
+  await archive(3)
+  await report(database, { title: `${one.prefix}-1 ${one.prefix}-3` })
+  expect(await links(database, one.id)).toEqual([{ number: 1, drives: true }])
+
+  await archive(1)
+  await report(database, { state: 'merged', updatedAt: at(2) })
+  expect(await links(database, one.id)).toEqual([{ number: 1, drives: true }])
+  expect(await lines(database, one.id)).toEqual(['1 linked'])
+}))
+
+test.each<[ConnectorPullRequest['state'], ConnectorPullRequest['state'], string[]]>([
+  ['draft', 'open', ['opened']],
+  ['closed', 'open', ['opened']],
+  ['closed', 'draft', ['opened']],
+  ['open', 'draft', []],
+  ['open', 'open', []],
+  ['open', 'merged', ['merged']],
+  ['draft', 'closed', ['closed']]
+])('from %s to %s the timeline adds %j', (before, now, added) => inRollbackTransaction(async (database) => {
+  const { one } = await seed(database)
+  const title = `${one.prefix}-1`
+  await report(database, { title, state: before })
+  // A new link is one line, whatever the state.
+  expect(await lines(database, one.id)).toEqual(['1 linked'])
+  await report(database, { title, state: now, updatedAt: at(2) })
+  expect(await lines(database, one.id)).toEqual(['linked', ...added].map(action => `1 ${action}`).sort())
+  expect((await database.select({ state: pullRequest.state }).from(pullRequest))[0]).toEqual({ state: now })
+}))
+
+test('ignores an update that is older than the stored one, also when no card was linked', () => inRollbackTransaction(async (database) => {
+  const { one } = await seed(database)
+  await report(database, { state: 'closed', updatedAt: at(5) })
+  await report(database, { title: `${one.prefix}-1`, updatedAt: at(4) })
+  expect(await links(database, one.id)).toEqual([])
+  expect((await database.select({ state: pullRequest.state }).from(pullRequest))[0]).toEqual({ state: 'closed' })
+  // Two changes in one second have the same time.
+  await report(database, { title: `${one.prefix}-1`, updatedAt: at(5) })
+  expect(await links(database, one.id)).toHaveLength(1)
+}))
+
+test('handles a delivery once per connector, and again when it failed', () => inRollbackTransaction(async (database) => {
+  const { one } = await seed(database)
+  const first = { delivery: 'd-1', pullRequest: { ...base, title: `${one.prefix}-1` } }
+  await send(database, { ...first, pullRequest: base }, 'other')
+
+  const insert = vi.spyOn(await import('#server/services/connectors/repositories'), 'disconnectEverywhere').mockRejectedValueOnce(new Error('Down'))
+  await expect(send(database, { ...first, disconnect: ['x'] })).rejects.toThrow('Down')
+  insert.mockRestore()
+
+  await send(database, first)
+  expect(await links(database, one.id)).toHaveLength(1)
+  // The same message with other content shows that it is not looked at.
+  expect(await send(database, { ...first, pullRequest: base })).toEqual({ status: 202 })
+  expect(await links(database, one.id)).toHaveLength(1)
+}))
+
+test('forgets deliveries after a week', () => inRollbackTransaction(async (database) => {
+  const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60_000)
+  await database.insert(connectorDelivery).values([{ connectorId: 'acme', id: 'old', receivedAt: daysAgo(8) }, { connectorId: 'acme', id: 'recent', receivedAt: daysAgo(6) }])
+  await send(database, { delivery: 'new', pullRequest: base })
+  expect((await database.select({ id: connectorDelivery.id }).from(connectorDelivery).orderBy(asc(connectorDelivery.id))).map(({ id }) => id)).toEqual(['new', 'recent'])
+}))
+
+test('disconnects the repositories the connector lost, in every project, and keeps the links', () => inRollbackTransaction(async (database) => {
+  const { one, two } = await seed(database)
+  await connect(database, two.id)
+  await connect(database, one.id, 'kept')
+  await connect(database, one.id, 'repo', 'other')
+  await report(database, { title: `${one.prefix}-1` })
+  await send(database, { disconnect: ['repo', 'unknown'] })
+  const gone = await database.select({ projectId: connectedRepository.projectId, connector: connectedRepository.connectorId, id: connectedRepository.externalId })
+    .from(connectedRepository).where(isNotNull(connectedRepository.disconnectedAt))
+  expect(gone).toHaveLength(2)
+  expect(gone).toEqual(expect.arrayContaining([one, two].map(({ id }) => ({ projectId: id, connector: 'acme', id: 'repo' }))))
+  expect(await links(database, one.id)).toHaveLength(1)
+}))
+
+test('the bot of the connector is the actor, and is not a person', () => inRollbackTransaction(async (database) => {
+  const { ada, one } = await seed(database)
+  await report(database, { title: `${one.prefix}-1` })
+  await report(database, { title: `${one.prefix}-1`, state: 'merged', updatedAt: at(2) })
+
+  const events = (await listCardEvents(database, `${one.prefix}-1`, ada))!
+  expect(events).toHaveLength(2)
+  for (const event of events) expect(event.actor).toEqual({ id: 'connector-acme', name: 'Acme', agent: false, app: true })
+  expect(events.map(({ payload }) => payload)).toContainEqual({
+    key: `${one.prefix}-1`, action: 'linked', repository: 'example/repo', number: 7, title: `${one.prefix}-1`, url: 'https://acme.test/repo/7'
+  })
+
+  expect((await listUsers(database)).map(({ name }) => name)).not.toContain('Acme')
+  await expect(setAdmin(database, null, 'connector-acme', true)).rejects.toMatchObject({ reason: 'not_found' })
+  await expect(addMember(database, ada, one.id, 'connector-acme', 'member')).rejects.toBeInstanceOf(PersonNotFoundError)
+}))

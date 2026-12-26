@@ -140,10 +140,37 @@ export const connectorResultSchema = z.strictObject({
   error: text.min(1).optional()
 })
 
+export const PULL_REQUEST_STATES = ['draft', 'open', 'merged', 'closed'] as const
+export type PullRequestState = typeof PULL_REQUEST_STATES[number]
+
+/** A pull request as it is now. Confetti finds the card keys in it. */
+const pullRequest = z.strictObject({
+  repositoryId,
+  /** The pull request's id at the service itself. */
+  id: z.string().min(1).max(100),
+  number: z.number().int().min(1).max(2_147_483_647),
+  url: httpsUrl,
+  title: text,
+  description: z.string().max(1_000_000),
+  branch: text,
+  state: z.enum(PULL_REQUEST_STATES),
+  /** Whether it comes from a copy of the repository, where anyone can work. It then never moves a card. */
+  fork: z.boolean(),
+  /** When it last changed at the service. Confetti ignores one that is older than what it has. */
+  updatedAt: z.iso.datetime({ offset: true })
+})
+export type ConnectorPullRequest = z.infer<typeof pullRequest>
+
 export const connectorWebhookResultSchema = z.strictObject({
   status: z.number().int().min(200).max(599),
-  secrets: secrets.optional()
+  secrets: secrets.optional(),
+  /** The service's id of this message. One that Confetti handled before changes nothing. */
+  delivery: z.string().min(1).max(200).optional(),
+  /** Repositories the connector lost access to, in every project. */
+  disconnect: z.array(repositoryId).max(50_000).optional(),
+  pullRequest: pullRequest.optional()
 })
+export type ConnectorWebhookResult = z.infer<typeof connectorWebhookResultSchema>
 
 export type ConnectorRepositoryChanges = NonNullable<z.infer<typeof connectorResultSchema>['repositories']>
 

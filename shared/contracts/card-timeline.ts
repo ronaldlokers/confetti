@@ -9,7 +9,7 @@ const eventFields = {
   id: z.uuid(),
   version: z.literal(1),
   occurredAt: z.iso.datetime(),
-  actor: z.object({ id: z.string().min(1), name: z.string(), agent: z.boolean().optional() })
+  actor: z.object({ id: z.string().min(1), name: z.string(), agent: z.boolean().optional(), app: z.boolean().optional() })
 }
 
 const changesSchema = cardResponseSchema.pick({ estimate: true, dueDate: true, priority: true, issueKind: true, title: true, description: true, status: true, statusName: true })
@@ -25,6 +25,9 @@ const subtaskChangesSchema = changesSchema.omit({ estimate: true, issueKind: tru
 
 export const assigneeAddedEventSchema = z.object({ ...eventFields, type: z.literal('card.assignee.added'), payload: assigneePayloadSchema })
 export const assigneeRemovedEventSchema = z.object({ ...eventFields, type: z.literal('card.assignee.removed'), payload: assigneePayloadSchema })
+
+const PULL_REQUEST_ACTIONS = ['linked', 'unlinked', 'opened', 'merged', 'closed'] as const
+export type PullRequestAction = typeof PULL_REQUEST_ACTIONS[number]
 
 export const cardTimelineEventSchema = z.discriminatedUnion('type', [
   z.object({
@@ -102,7 +105,19 @@ export const cardTimelineEventSchema = z.discriminatedUnion('type', [
     })
   }),
   assigneeAddedEventSchema,
-  assigneeRemovedEventSchema
+  assigneeRemovedEventSchema,
+  z.object({
+    ...eventFields,
+    type: z.literal('card.pull_request.changed'),
+    // The repository, title and address as they were at that moment.
+    payload: cardResponseSchema.pick({ key: true }).extend({
+      action: z.enum(PULL_REQUEST_ACTIONS),
+      repository: z.string(),
+      number: z.int().positive(),
+      title: z.string(),
+      url: z.url({ protocol: /^https$/ })
+    })
+  })
 ])
 
 export const cardTimelineResponseSchema = z.array(cardTimelineEventSchema)

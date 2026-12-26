@@ -1,0 +1,140 @@
+import { randomUUID } from 'node:crypto'
+
+import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
+
+import type { Connector } from '#connectors'
+import type { Database } from '#server/database'
+import { user } from '#server/database/schema/auth'
+import { card } from '#server/database/schema/card'
+import { connectedRepository } from '#server/database/schema/connected-repository'
+import { connectorDelivery } from '#server/database/schema/connector-delivery'
+import { domainEvent } from '#server/database/schema/domain-event'
+import { project } from '#server/database/schema/project'
+import { cardPullRequest, pullRequest } from '#server/database/schema/pull-request'
+import type { PullRequestAction } from '#shared/contracts/card-timeline'
+import type { ConnectorPullRequest, PullRequestState } from '#shared/contracts/connectors'
+
+type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
+
+const KEEP_DELIVERIES = 7 * 24 * 60 * 60_000
+const MAX_CARDS = 50
+
+/** False when this message was handled before. */
+export async function rememberDelivery(transaction: Transaction, connectorId: string, id: string) {
+  await transaction.delete(connectorDelivery).where(lt(connectorDelivery.receivedAt, new Date(Date.now() - KEEP_DELIVERIES)))
+  const added = await transaction.insert(connectorDelivery).values({ connectorId, id }).onConflictDoNothing().returning({ id: connectorDelivery.id })
+  return added.length > 0
+}
+
+/**
+ * The numbers of the cards that a pull request names, and whether it drives them: by a key in the title or the branch,
+ * or after a closing word in the description. Any other key in the description only links.
+ */
+export function namedCards(prefix: string, { title, branch, description, fork }: Pick<ConnectorPullRequest, 'title' | 'branch' | 'description' | 'fork'>) {
+  const found = new Map<number, boolean>()
+  const search = (text: string, always: boolean) => {
+    const keys = new RegExp(`(?<![a-z0-9])((?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+)?${prefix}-([1-9]\\d{0,8})(?![a-z0-9])`, 'gi')
+    for (const [, closing, number] of text.matchAll(keys)) {
+      const drives = !fork && (always || closing !== undefined)
+      found.set(Number(number), drives || (found.get(Number(number)) ?? false))
+    }
+  }
+  search(title, true)
+  search(branch, true)
+  // Templates explain themselves in comments, which nobody sees. One that is never closed runs to the end.
+  search(description.replace(/<!--[\s\S]*?(?:-->|$)/g, ' '), false)
+  return new Map([...found].sort((a, b) => Number(b[1]) - Number(a[1])).slice(0, MAX_CARDS))
+}
+
+/** The timeline line for a new state on a card that was linked already. None when nothing worth telling changed. */
+function changeOf(before: PullRequestState | undefined, now: PullRequestState): PullRequestAction | undefined {
+  if (before === now) return undefined
+  if (now === 'merged' || now === 'closed') return now
+  // Back to draft is not worth a line, unless it was closed.
+  return now === 'open' || before === 'closed' ? 'opened' : undefined
+}
+
+/** The user that a connector's changes are made by. It has no account, so it cannot sign in. */
+async function botOf(transaction: Transaction, { id, name }: Pick<Connector, 'id' | 'name'>) {
+  await transaction.insert(user)
+    .values({ id: `connector-${id}`, name, email: `connector-${randomUUID()}@connectors.invalid`, connectorId: id })
+    .onConflictDoNothing()
+  const [bot] = await transaction.select({ id: user.id }).from(user).where(eq(user.connectorId, id))
+  return bot!.id
+}
+
+/** Saves the pull request in every project that uses its repository, and links it to the cards it names there. */
+export async function savePullRequest(transaction: Transaction, connector: Pick<Connector, 'id' | 'name'>, given: ConnectorPullRequest) {
+  const repositories = () => transaction
+    .select({ id: connectedRepository.id, name: connectedRepository.name, projectId: project.id, prefix: project.prefix })
+    .from(connectedRepository)
+    .innerJoin(project, eq(project.id, connectedRepository.projectId))
+    .where(and(
+      eq(connectedRepository.connectorId, connector.id),
+      eq(connectedRepository.externalId, given.repositoryId),
+      isNull(connectedRepository.disconnectedAt),
+      isNull(project.archivedAt)
+    ))
+  // Every project lock in id order, as card links take them, and only then read what the locks protect.
+  const projectIds = (await repositories()).map(({ projectId }) => projectId).sort()
+  for (const id of projectIds) await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${id}))`)
+
+  const events: Omit<typeof domainEvent.$inferInsert, 'actorId'>[] = []
+  for (const repository of await repositories()) {
+    if (projectIds.includes(repository.projectId)) events.push(...await saveInProject(transaction, repository, given))
+  }
+  if (!events.length) return
+  const actorId = await botOf(transaction, connector)
+  await transaction.insert(domainEvent).values(events.map(event => ({ ...event, actorId })))
+}
+
+async function saveInProject(transaction: Transaction, repository: { id: string, name: string, projectId: string, prefix: string }, given: ConnectorPullRequest) {
+  const { id: externalId, number, url, title, branch, state } = given
+  const updatedAt = new Date(given.updatedAt)
+  const [before] = await transaction.select({ state: pullRequest.state, updatedAt: pullRequest.updatedAt }).from(pullRequest)
+    .where(and(eq(pullRequest.repositoryId, repository.id), eq(pullRequest.externalId, externalId)))
+  // The same time is not older: two changes can fall in one second.
+  if (before && before.updatedAt > updatedAt) return []
+
+  const values = { number, url, title, branch, state, updatedAt }
+  const [saved] = await transaction.insert(pullRequest).values({ repositoryId: repository.id, externalId, ...values })
+    .onConflictDoUpdate({ target: [pullRequest.repositoryId, pullRequest.externalId], set: values }).returning({ id: pullRequest.id })
+  const pullRequestId = saved!.id
+
+  const named = namedCards(repository.prefix, given)
+  const wanted = named.size
+    ? await transaction.select({ id: card.id, number: card.number }).from(card)
+        .where(and(eq(card.projectId, repository.projectId), inArray(card.number, [...named.keys()]), isNull(card.archivedAt)))
+    : []
+  // Links of archived cards stay as they are.
+  const linked = await transaction.select({ id: card.id, number: card.number, drives: cardPullRequest.drives }).from(cardPullRequest)
+    .innerJoin(card, eq(card.id, cardPullRequest.cardId))
+    .where(and(eq(cardPullRequest.pullRequestId, pullRequestId), isNull(card.archivedAt)))
+
+  const lines: { card: { id: string, number: number }, action: PullRequestAction }[] = []
+  for (const current of wanted) {
+    const drives = named.get(current.number)!
+    const link = linked.find(({ id }) => id === current.id)
+    if (link?.drives !== drives) {
+      await transaction.insert(cardPullRequest).values({ cardId: current.id, pullRequestId, drives })
+        .onConflictDoUpdate({ target: [cardPullRequest.cardId, cardPullRequest.pullRequestId], set: { drives } })
+    }
+    const action = link ? changeOf(before?.state, state) : 'linked'
+    if (action) lines.push({ card: current, action })
+  }
+  const gone = linked.filter(link => !wanted.some(({ id }) => id === link.id))
+  if (gone.length) {
+    await transaction.delete(cardPullRequest)
+      .where(and(eq(cardPullRequest.pullRequestId, pullRequestId), inArray(cardPullRequest.cardId, gone.map(({ id }) => id))))
+    lines.push(...gone.map(card => ({ card, action: 'unlinked' as const })))
+  }
+
+  return lines.map(({ card, action }) => ({
+    projectId: repository.projectId,
+    aggregateType: 'card',
+    aggregateId: card.id,
+    type: 'card.pull_request.changed',
+    version: 1,
+    payload: { key: `${repository.prefix}-${card.number}`, action, repository: repository.name, number, title, url }
+  }))
+}

@@ -74,7 +74,7 @@ export async function listCardEvents(database: Pick<Database, 'select'>, key: st
         payload: domainEvent.payload,
         occurredAt: domainEvent.occurredAt
       },
-      actor: { id: user.id, name: user.name, agent: sql<boolean>`${projectAgent.userId} is not null` }
+      actor: { id: user.id, name: user.name, agent: sql<boolean>`${projectAgent.userId} is not null`, app: sql<boolean>`${user.connectorId} is not null` }
     })
     .from(card)
     .innerJoin(project, eq(card.projectId, project.id))

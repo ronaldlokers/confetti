@@ -9,7 +9,7 @@ export interface Connector extends ConnectorSummary {
   action: (request: ConnectorRequest & { action: string, params: Record<string, string>, values: ConnectorValues, state: string }) => Promise<unknown>
   /** Returns a ConnectorResult. Confetti has checked the state and the person's role. */
   callback: (request: ConnectorRequest & { query: Record<string, string> }) => Promise<unknown>
-  /** Returns `{ status, secrets? }`. Anyone can call it, so the connector checks the signature. */
+  /** Returns a ConnectorWebhookResult. Anyone can call it, so the connector checks the signature. */
   webhook: (request: { headers: Record<string, string>, body: string, secrets: Record<string, string> }) => Promise<unknown>
 }
 
