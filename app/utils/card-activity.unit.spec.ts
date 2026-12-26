@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { buildActivity, type ActivityInput } from './card-activity'
 
-const actor: { id: string, name: string, agent?: boolean } = { id: 'u1', name: 'Ada' }
+const actor: { id: string, name: string, agent?: boolean, app?: boolean } = { id: 'u1', name: 'Ada' }
 let n = 0
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 1, 10, minute)).toISOString()
 // Newest first, like the API: callers list events in chronological order and `feed` reverses them.
@@ -32,6 +32,14 @@ describe('buildActivity', () => {
     )
     expect(agent!.agent).toBe(true)
     expect(person!.agent).toBeUndefined()
+  })
+
+  test('describes a pull request by its short name, with its address', () => {
+    const url = 'https://acme.test/example/confetti/7'
+    const change = (action: string) => event('card.pull_request.changed', { key: 'CF-1', action, repository: 'example/confetti', number: 7, title: 'T', url }, 1, { ...actor, app: true })
+    const entries = feed(...['linked', 'opened', 'merged', 'closed', 'unlinked'].map(change))
+    expect(entries.map(entry => entry.key)).toEqual(['pullRequestLinked', 'pullRequestOpened', 'pullRequestMerged', 'pullRequestClosed', 'pullRequestUnlinked'])
+    expect(entries[0]).toMatchObject({ app: true, params: { pullRequest: 'confetti#7', url } })
   })
 
   test('describes card creation, with and without an epic type', () => {

@@ -90,7 +90,8 @@ const fixture: Connector = {
 
   async webhook(request) {
     if (request.headers['x-fixture-signature'] !== 'valid') return { status: 400 }
-    return { status: 202, secrets: { webhook: request.body } }
+    // A test can put the rest of the answer in the message.
+    return { status: 202, secrets: { webhook: request.body }, ...JSON.parse(request.body).answer }
   }
 }
 

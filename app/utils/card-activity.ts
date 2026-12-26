@@ -1,5 +1,5 @@
 import type { CardStatus } from '#shared/constants/card'
-import { cardTimelineEventSchema } from '#shared/contracts/card-timeline'
+import { cardTimelineEventSchema, type PullRequestAction } from '#shared/contracts/card-timeline'
 
 export type ActivitySubject = 'issue' | 'epic' | 'task'
 
@@ -9,6 +9,8 @@ export type ActivityEntry = {
   actor: string
   /** The actor is an AI agent. */
   agent?: boolean
+  /** The actor is a connected service. */
+  app?: boolean
   occurredAt: string
   icon: string
   /** Badge tint: a move into progress, a move to done (or a completed task), or neither. */
@@ -29,13 +31,21 @@ export type ActivityInput = {
   type: string
   version?: number
   occurredAt: string
-  actor: { id: string, name: string, agent?: boolean }
+  actor: { id: string, name: string, agent?: boolean, app?: boolean }
   payload?: unknown
 }
 
 export type Draft = Omit<ActivityEntry, 'id' | 'actor' | 'occurredAt' | 'tone'> & { group?: string, tone?: ActivityEntry['tone'] }
 
 const generic: Draft = { key: 'generic', icon: 'i-tabler-point', params: {} }
+
+const pullRequestLines = {
+  linked: { key: 'pullRequestLinked', icon: 'i-tabler-git-pull-request' },
+  unlinked: { key: 'pullRequestUnlinked', icon: 'i-tabler-unlink' },
+  opened: { key: 'pullRequestOpened', icon: 'i-tabler-git-pull-request' },
+  merged: { key: 'pullRequestMerged', icon: 'i-tabler-git-merge' },
+  closed: { key: 'pullRequestClosed', icon: 'i-tabler-git-pull-request-closed' }
+} satisfies Record<PullRequestAction, Pick<Draft, 'key' | 'icon'>>
 
 type StatusEnd = { status?: CardStatus, statusName?: string }
 
@@ -83,6 +93,10 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
   if (entry.type === 'card.link.changed') {
     const { otherKey, title, relationship, removed } = entry.payload
     return [{ key: removed ? 'unlinked' : 'linked', icon: removed ? 'i-tabler-unlink' : 'i-tabler-link', params: { otherKey, title, relationship } }]
+  }
+  if (entry.type === 'card.pull_request.changed') {
+    const { action, repository, number, url } = entry.payload
+    return [{ ...pullRequestLines[action], params: { pullRequest: `${repository.split('/').at(-1)}#${number}`, url } }]
   }
   if (entry.type === 'card.custom_field.changed') {
     const { field, previous, value, options } = entry.payload
@@ -181,6 +195,7 @@ export function buildActivity(events: readonly ActivityInput[], subject: Activit
         id: index ? `${event.id}:${index}` : event.id,
         actor: event.actor.name,
         agent: event.actor.agent,
+        app: event.actor.app,
         actorId: event.actor.id,
         occurredAt: event.occurredAt,
         group

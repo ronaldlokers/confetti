@@ -283,6 +283,7 @@ const deleteOpen = computed({
               v-if="item.kind === 'activity'"
               :actor="item.entry.actor"
               :agent="item.entry.agent"
+              :app="item.entry.app"
               :icon="item.entry.icon"
               :tone="item.entry.tone"
               :keypath="`cards.activity.${item.entry.key}`"
