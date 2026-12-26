@@ -666,6 +666,11 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           :card="currentCard"
           :read-only="archived"
         />
+        <CardPullRequests
+          :key="`pull-requests ${currentCard.key}`"
+          :card-key="currentCard.key"
+          :read-only="archived"
+        />
         <CardTasks
           v-if="currentCard.type === 'issue'"
           :project-id="currentCard.project.id"
