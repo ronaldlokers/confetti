@@ -22,7 +22,7 @@ afterAll(async () => {
   await database.delete(user).where(inArray(user.id, userIds))
 })
 
-test('a session is created for a person, but never for an agent', async () => {
+test('a session is created for a person, but never for an agent or a connector', async () => {
   const ownerId = randomUUID()
   await database.insert(user).values({ id: ownerId, name: 'Owner', email: `auth-${ownerId}@example.com` })
   userIds.push(ownerId)
@@ -32,8 +32,13 @@ test('a session is created for a person, but never for an agent', async () => {
   const { agent } = (await addAgent(database, ownerId, created!.id, { name: 'Claude', role: 'member' }))!
   userIds.push(agent.userId)
 
+  const botId = randomUUID()
+  await database.insert(user).values({ id: botId, name: 'Acme', email: `auth-${botId}@example.com`, connectorId: 'auth-spec' })
+  userIds.push(botId)
+
   const { internalAdapter } = await auth.$context
   expect(await internalAdapter.createSession(ownerId)).toMatchObject({ userId: ownerId })
   await expect(internalAdapter.createSession(agent.userId)).rejects.toMatchObject({ message: 'Agents cannot sign in' })
-  expect(await database.select().from(session).where(eq(session.userId, agent.userId))).toEqual([])
+  await expect(internalAdapter.createSession(botId)).rejects.toMatchObject({ message: 'Connectors cannot sign in' })
+  expect(await database.select().from(session).where(inArray(session.userId, [agent.userId, botId]))).toEqual([])
 })

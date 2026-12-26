@@ -32,7 +32,7 @@ export async function requireAdmin(database: Connection, userId: string) {
   if (!admin) throw new AdminError('forbidden')
 }
 
-/** Everyone with an account, so not agents. `lastActiveAt` comes from the newest session, accurate to about a day. */
+/** Everyone with an account, so no agents and no connectors. `lastActiveAt` comes from the newest session, accurate to about a day. */
 export async function listUsers(database: Connection) {
   return database.select({
     id: user.id,
@@ -44,7 +44,7 @@ export async function listUsers(database: Connection) {
   }).from(user)
     .leftJoin(session, eq(session.userId, user.id))
     .leftJoin(projectAgent, eq(projectAgent.userId, user.id))
-    .where(isNull(projectAgent.userId))
+    .where(and(isNull(projectAgent.userId), isNull(user.connectorId)))
     .groupBy(user.id)
     .orderBy(asc(user.name), asc(user.id))
 }
@@ -65,7 +65,7 @@ export async function setAdmin(database: Connection, actorId: string | null, use
 
     const [target] = await transaction.select({ isAdmin: user.isAdmin }).from(user)
       .leftJoin(projectAgent, eq(projectAgent.userId, user.id))
-      .where(and(eq(user.id, userId), isNull(projectAgent.userId)))
+      .where(and(eq(user.id, userId), isNull(projectAgent.userId), isNull(user.connectorId)))
     if (!target) throw new AdminError('not_found')
     if (target.isAdmin === granted) return
     if (!granted && admins.length === 1) throw new AdminError('last_admin')

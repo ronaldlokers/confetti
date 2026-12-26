@@ -351,6 +351,13 @@
       "when": 1798318323840,
       "tag": "0049_naive_princess_powerful",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798321369292,
+      "tag": "0050_chief_wind_dancer",
+      "breakpoints": true
     }
   ]
 }

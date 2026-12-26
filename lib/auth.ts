@@ -39,12 +39,15 @@ export const auth = betterAuth({
     }
   },
   databaseHooks: {
-    // Agents work through their API token only. They have no account, and this refuses a session for them anyway.
+    // Agents work through their API token only, and the bot of a connector does nothing itself. They have no account, and
+    // this refuses a session for them anyway.
     session: {
       create: {
         before: async (session) => {
-          const [agent] = await useDatabase().select({ userId: projectAgent.userId }).from(projectAgent).where(eq(projectAgent.userId, session.userId))
-          if (agent) throw new APIError('FORBIDDEN', { message: 'Agents cannot sign in' })
+          const [found] = await useDatabase().select({ agent: projectAgent.userId, connector: authSchema.user.connectorId }).from(authSchema.user)
+            .leftJoin(projectAgent, eq(projectAgent.userId, authSchema.user.id)).where(eq(authSchema.user.id, session.userId))
+          if (found?.agent) throw new APIError('FORBIDDEN', { message: 'Agents cannot sign in' })
+          if (found?.connector) throw new APIError('FORBIDDEN', { message: 'Connectors cannot sign in' })
         }
       }
     },
