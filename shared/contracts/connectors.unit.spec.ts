@@ -26,13 +26,15 @@ describe('connector page', () => {
         ] },
         { type: 'notice', text: 'Notice', tone: 'error' },
         { type: 'emptyState', title: 'Nothing here', text: 'Add something', icon: 'i-tabler-plug' },
+        { type: 'copyField', label: 'Address', value: 'https://example.test/<num>' },
         { type: 'textField', name: 'title', label: 'Title', value: 'a', placeholder: 'b', hint: 'c' },
         { type: 'select', name: 'size', label: 'Size', value: 's', options: [{ value: 's', label: 'Small' }], action: 'save' },
         { type: 'checkboxList', name: 'items', label: 'Items', options: [{ value: 'a', label: 'A', checked: true }] },
         { type: 'button', text: 'Save', action: 'save', params: { id: '1' }, tone: 'primary', icon: 'i-tabler-check', disabled: true },
-        { type: 'button', text: 'Remove', action: 'remove', confirm: { title: 'Remove?', text: 'Gone.', button: 'Remove' } },
+        { type: 'button', text: 'Remove', label: 'Remove this', action: 'remove', confirm: { title: 'Remove?', text: 'Gone.', button: 'Remove' } },
         { type: 'button', text: 'Add', action: 'add', dialog: { title: 'Add', text: 'Pick one', children: [text], button: 'Add' } }
-      ]
+      ],
+      openDialog: { type: 'button', text: 'Choose', action: 'choose', dialog: { title: 'Choose', children: [text], button: 'Choose' } }
     }
     expect(schema.parse(page)).toEqual(page)
   })
@@ -67,6 +69,15 @@ describe('connector page', () => {
     expect(accepts(inDialog(8))).toBe(false)
     expect(accepts(...Array(500).fill(text))).toBe(true)
     expect(accepts(...Array(501).fill(text))).toBe(false)
+  })
+
+  test('checks a dialog that opens by itself like the rest of the page', () => {
+    const opens = (dialog: object | undefined) => schema.safeParse({ children: [], openDialog: { type: 'button', text: 'a', action: 'a', dialog } }).success
+    const withChildren = (...children: unknown[]) => opens({ title: 'a', button: 'a', children })
+    expect(withChildren(nested(7))).toBe(true)
+    expect(withChildren(nested(8))).toBe(false)
+    expect(withChildren({ type: 'icon', name: 'i-tabler-ghost' })).toBe(false)
+    expect(opens(undefined)).toBe(false)
   })
 
   test('every icon exists', () => {

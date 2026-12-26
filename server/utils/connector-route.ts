@@ -23,7 +23,7 @@ const base = (event: RequestEvent, user: Person) => ({
   // ponytail: the only language Confetti has; the person's own once there are more.
   locale: 'en',
   publicUrl: publicUrl(event),
-  user: { name: user.name }
+  user: { id: user.id, name: user.name }
 })
 
 const adminContext = (event: RequestEvent, user: Person): ConnectorContext => ({ ...base(event, user), scope: 'admin', canEdit: true, project: null })
