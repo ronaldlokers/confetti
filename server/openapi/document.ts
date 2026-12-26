@@ -51,7 +51,8 @@ const pathParameters: Record<string, Pick<Parameter, 'schema' | 'description'>> 
   'invites/{inviteId}': { schema: uuid },
   'invites/{secret}': { schema: jsonSchema(inviteSecretSchema, 'input'), description: 'The last part of the invite link.' },
   'notifications/{id}': { schema: uuid },
-  'tokens/{id}': { schema: uuid }
+  'tokens/{id}': { schema: uuid },
+  'users/{id}': userId
 }
 
 const idempotencyKey = {

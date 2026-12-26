@@ -4,6 +4,7 @@ import {
   agentCreatedResponseSchema, agentCreateInputSchema, agentListResponseSchema, agentResponseSchema, agentRoleResponseSchema,
   agentTokenInputSchema, agentTokenResponseSchema, agentUpdateInputSchema
 } from '#shared/contracts/agent'
+import { administratorListResponseSchema, adminUserListResponseSchema } from '#shared/contracts/admin'
 import { apiErrorSchema } from '#shared/contracts/api-error'
 import {
   assignableListResponseSchema, boardCardsQuerySchema, cardDetailResponseSchema, cardLinkChangeResponseSchema, cardLinkListResponseSchema, cardLinkSchema,
@@ -44,6 +45,8 @@ import { issueTokenSchema, tokenCreatedResponseSchema, tokenListResponseSchema }
 
 /** The contracts under components/schemas, by name. A response and a request never share a name. */
 export const responseSchemas = {
+  AdminUserList: adminUserListResponseSchema,
+  AdministratorList: administratorListResponseSchema,
   Card: cardResponseSchema,
   CreatedCard: createdCardResponseSchema,
   CardDetail: cardDetailResponseSchema,
@@ -144,7 +147,7 @@ export const requestSchemas = {
 
 export interface Operation {
   id: string
-  tag: 'Projects' | 'Cards' | 'Tasks' | 'Comments' | 'Links' | 'Labels' | 'Epics' | 'Sections' | 'Statuses' | 'Custom fields' | 'Members' | 'Invites' | 'Agents' | 'Notifications' | 'Tokens' | 'API'
+  tag: 'Projects' | 'Cards' | 'Tasks' | 'Comments' | 'Links' | 'Labels' | 'Epics' | 'Sections' | 'Statuses' | 'Custom fields' | 'Members' | 'Invites' | 'Agents' | 'Notifications' | 'Tokens' | 'Administration' | 'API'
   summary: string
   description?: string
   query?: z.ZodObject
@@ -266,6 +269,11 @@ export const operations: Record<string, Operation> = {
   'v1/notifications/read.post.ts': { id: 'readAllNotifications', tag: 'Notifications', summary: 'Mark all notifications as read', description: 'A token marks those of the projects it may write, and needs at least one.', errors: [403], access: 'account' },
   'v1/notifications/[id]/read.put.ts': { id: 'readNotification', tag: 'Notifications', summary: 'Mark a notification as read', errors: [403, 404], access: 'account' },
   'v1/notifications/[id]/read.delete.ts': { id: 'unreadNotification', tag: 'Notifications', summary: 'Mark a notification as unread', errors: [403, 404], access: 'account' },
+
+  'v1/admin/administrators.get.ts': { id: 'listAdministrators', tag: 'Administration', summary: 'List the names of the administrators', response: 'AdministratorList', access: 'account', session: true },
+  'v1/admin/users/index.get.ts': { id: 'listUsers', tag: 'Administration', summary: 'List everyone with an account', description: 'Administrators only. Agents are not listed.', response: 'AdminUserList', errors: [403], access: 'account', session: true },
+  'v1/admin/users/[id]/admin.put.ts': { id: 'makeAdministrator', tag: 'Administration', summary: 'Make someone an administrator', description: 'Administrators only.', errors: [403, 404], access: 'account', session: true },
+  'v1/admin/users/[id]/admin.delete.ts': { id: 'removeAdministrator', tag: 'Administration', summary: 'Remove someone as administrator', description: 'Administrators only. The last administrator cannot lose the role.', errors: [403, 404, 409], access: 'account', session: true },
 
   'v1/tokens/index.get.ts': { id: 'listTokens', tag: 'Tokens', summary: 'List your personal access tokens', description: 'Expired and revoked ones included, without their secrets.', response: 'TokenList', access: 'account', session: true },
   'v1/tokens/index.post.ts': { id: 'createToken', tag: 'Tokens', summary: 'Create a personal access token', description: 'The secret is not shown again. Returns 404 when you are not a member of one of the projects.', body: 'CreateToken', response: 'CreatedToken', status: 201, errors: [404], access: 'account', session: true },

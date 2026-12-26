@@ -76,6 +76,11 @@ export const accessRules: Record<string, AccessRule> = {
   'v1/notifications/read.post.ts': { access: 'account', token: true, request: () => ({ method: 'POST', path: 'v1/notifications/read' }) },
   'v1/notifications/[id]/read.put.ts': { access: 'account', token: true, accept: [404], request: () => ({ method: 'PUT', path: 'v1/notifications/00000000-0000-4000-8000-000000000000/read' }) },
   'v1/notifications/[id]/read.delete.ts': { access: 'account', token: true, accept: [404], request: () => ({ method: 'DELETE', path: 'v1/notifications/00000000-0000-4000-8000-000000000000/read' }) },
+  // Administrators only besides; admin.e2e.spec.ts holds that line, here the rows just have to refuse API tokens.
+  'v1/admin/administrators.get.ts': { access: 'account', token: false, request: () => ({ method: 'GET', path: 'v1/admin/administrators' }) },
+  'v1/admin/users/index.get.ts': { access: 'account', token: false, accept: [403], request: () => ({ method: 'GET', path: 'v1/admin/users' }) },
+  'v1/admin/users/[id]/admin.put.ts': { access: 'account', token: false, accept: [403], request: f => ({ method: 'PUT', path: `v1/admin/users/${f.stranger}/admin` }) },
+  'v1/admin/users/[id]/admin.delete.ts': { access: 'account', token: false, accept: [403], request: f => ({ method: 'DELETE', path: `v1/admin/users/${f.stranger}/admin` }) },
   'v1/tokens/index.get.ts': { access: 'account', token: false, request: () => ({ method: 'GET', path: 'v1/tokens' }) },
   'v1/tokens/index.post.ts': { access: 'account', token: false, request: () => ({ method: 'POST', path: 'v1/tokens', body: {} }) },
   'v1/tokens/[id].delete.ts': { access: 'account', token: false, request: () => ({ method: 'DELETE', path: 'v1/tokens/00000000-0000-4000-8000-000000000000' }) },
