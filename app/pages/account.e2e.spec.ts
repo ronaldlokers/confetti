@@ -71,9 +71,11 @@ test('updates the display name in the menus and activity and navigates account l
   // As tall as the fields in project settings.
   expect((await field.boundingBox())?.height).toBe(38)
   expect((await email.boundingBox())?.height).toBe(38)
+  expect(await field.getAttribute('aria-invalid')).not.toBe('true')
   await field.fill('   ')
   await field.press('Enter')
   await page.getByText('Enter a name between 1 and 100 characters.').waitFor()
+  expect(await field.getAttribute('aria-invalid')).toBe('true')
   await field.fill('  New Name  ')
   await page.getByRole('button', { name: 'Save changes' }).click()
   const menu = page.getByRole('button', { name: 'New Name' })
@@ -86,6 +88,29 @@ test('updates the display name in the menus and activity and navigates account l
   await page.getByRole('menuitem', { name: 'Account' }).click()
   await field.waitFor()
   expect(await field.inputValue()).toBe('New Name')
+})
+
+test('gives every page its own browser title', { timeout: 60000 }, async () => {
+  const signedOut = await openPage('/login')
+  await expect.poll(() => signedOut.title()).toBe('Log in | Confetti')
+  await signedOut.goto(new URL('/register', signedOut.url()).href, { waitUntil: 'hydration' })
+  await expect.poll(() => signedOut.title()).toBe('Create your account | Confetti')
+  const { page } = await open('/')
+  await expect.poll(() => page.title()).toBe('Projects | Confetti')
+  const project = `/projects/${rows.projectId}`
+  for (const [path, title] of [
+    ['/projects/new', 'New project'],
+    ['/account', 'Profile'],
+    ['/account/tokens', 'API tokens'],
+    ['/account/apps', 'Connected apps'],
+    [project, 'Field Guide'],
+    [`${project}/backlog`, 'Backlog · Field Guide'],
+    [`${project}/board`, 'Board · Field Guide'],
+    [`${project}/epics`, 'Epics · Field Guide']
+  ] as const) {
+    await page.goto(new URL(path, page.url()).href, { waitUntil: 'hydration' })
+    await expect.poll(() => page.title(), { message: path }).toBe(`${title} | Confetti`)
+  }
 })
 
 test('creates a scoped token, shows the secret once and confirms revocation', { timeout: 30000 }, async () => {

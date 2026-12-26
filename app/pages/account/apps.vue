@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { t, locale } = useI18n()
+useSeoMeta({ title: () => t('account.apps.title') })
 const zone = useTimeZone()
 const now = useNow()
 // Only in the browser: how long ago an app was used differs between the server's clock and this one.

@@ -6,6 +6,7 @@ import { PROJECT_PREFIX_MAX_LENGTH, PROJECT_PREFIX_REGEX } from '~~/shared/const
 import type { ProjectResponse } from '~~/shared/contracts/project'
 
 const { t } = useI18n()
+useSeoMeta({ title: () => t('navigation.newProject') })
 
 const schema = z.object({
   name: z

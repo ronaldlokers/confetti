@@ -1484,6 +1484,7 @@
     }
   },
   "join": {
+    "tab": "Join a project",
     "lead": "You're invited to join",
     "leadSignedIn": "{name}, you're invited to join",
     "role": "Role",

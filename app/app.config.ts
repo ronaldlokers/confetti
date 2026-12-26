@@ -28,6 +28,7 @@ export default defineAppConfig({
         class: 'ring-0 bg-accented text-muted'
       }]
     },
+    switch: { slots: { base: 'data-[state=unchecked]:bg-(--cf-switch-off)' } },
     dashboardNavbar: { slots: { root: 'bg-muted' } },
     // A menu item that cannot be used now reads as unavailable at a glance, not just slightly dimmer.
     dropdownMenu: { slots: { item: 'data-disabled:opacity-40' } },

@@ -3,6 +3,7 @@ import { authClient } from '~~/lib/auth-client'
 import { displayNameSchema } from '#shared/contracts/profile'
 
 const { t } = useI18n()
+useSeoMeta({ title: () => t('account.profile') })
 const { data: session } = await authClient.useSession(useFetch)
 const name = ref(session.value?.user.name ?? '')
 const pending = ref(false)
@@ -44,7 +45,7 @@ async function save() {
       <UFormField
         :label="t('account.name')"
         :description="t('account.nameHint')"
-        :error="error"
+        :error="error || undefined"
       >
         <UInput
           v-model="name"

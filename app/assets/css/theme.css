@@ -16,6 +16,7 @@
   --ui-border: #e1e1e6; /* Border */
   --ui-border-muted: #e5e5ea; /* Card edge */
   --ui-border-accented: #cbcbd3; /* Control */
+  --cf-switch-off: #85868f; /* Track of a switch that is off: 3:1 on every surface */
   --cf-keycap: var(--cf-tint); /* Shortcut on a solid button */
   --cf-keycap-label: var(--ui-primary);
   --ui-warning: #924100; /* Low capacity and stalled work */
@@ -43,6 +44,7 @@
   --ui-border: #303137; /* Border */
   --ui-border-muted: #35363e; /* Card edge */
   --ui-border-accented: #4b4c58; /* Control */
+  --cf-switch-off: var(--ui-bg-accented);
   /* Dark green is a solid fill. Lighten it for standalone menu text. */
   --ui-success: color-mix(in srgb, var(--cf-done), var(--ui-text) 40%);
   --cf-keycap: var(--ui-primary);

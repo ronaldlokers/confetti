@@ -102,6 +102,9 @@ describe('archiving and restoring epics', async () => {
     expect(await list.locator(`[data-epic="${prefix}-1"]`).count()).toBe(1)
     expect(await list.locator(`[data-epic="${prefix}-2"]`).count()).toBe(0)
 
+    // Off, the track is the theme's switch colour, not the white of a card.
+    const track = page.getByRole('switch', { name: 'Show archived' })
+    await expect.poll(() => track.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(133, 134, 143)')
     await page.getByRole('switch', { name: 'Show archived' }).click()
     const row = list.locator(`[data-epic="${prefix}-2"]`)
     await row.waitFor()

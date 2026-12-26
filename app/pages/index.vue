@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { ProjectSummaryResponse } from '~~/shared/contracts/project'
 
-const { locale } = useI18n()
+const { t, locale } = useI18n()
+useSeoMeta({ title: () => t('projects.list.title') })
 const { data: projects, error } = await useFetch<ProjectSummaryResponse[]>('/api/v1/projects', {
   default: () => []
 })

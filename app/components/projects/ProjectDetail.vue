@@ -90,7 +90,7 @@ const backlog = useTemplateRef('backlog')
 const sprintBacklog = computed(() => selectedTab.value === 'backlog' && store.mode === 'sprints')
 const sprintBoard = computed(() => fillHeight.value && store.mode === 'sprints')
 
-useSeoMeta({ title: props.project.name })
+useSeoMeta({ title: () => `${pageLabel.value} · ${props.project.name}` })
 </script>
 
 <template>
