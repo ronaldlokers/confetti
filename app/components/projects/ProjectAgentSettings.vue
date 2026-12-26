@@ -290,6 +290,7 @@ async function remove() {
               autocomplete="off"
               autofocus
               class="w-full"
+              :ui="{ base: 'h-[38px]' }"
               data-agent-name
             />
             <template #help>
@@ -308,6 +309,7 @@ async function remove() {
               v-model="days"
               :items="expiryItems"
               class="w-full"
+              :ui="{ base: 'h-[38px]' }"
               data-agent-expiry
             />
           </UFormField>
@@ -404,6 +406,7 @@ async function remove() {
               v-model="days"
               :items="expiryItems"
               class="w-full"
+              :ui="{ base: 'h-[38px]' }"
               data-agent-regenerate-expiry
             />
           </UFormField>

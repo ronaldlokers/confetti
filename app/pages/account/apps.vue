@@ -171,7 +171,7 @@ async function revoke() {
           readonly
           :value="data.address"
           :aria-label="t('account.apps.address')"
-          class="h-11 min-w-0 flex-1 rounded-[10px] border border-default bg-default px-3 font-mono text-[13px] max-lg:flex-none lg:h-9.5"
+          class="h-[38px] min-w-0 flex-1 rounded-[10px] border border-default bg-default px-3 font-mono text-[13px] max-lg:flex-none"
         >
         <UButton
           color="neutral"

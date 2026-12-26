@@ -68,6 +68,9 @@ test('updates the display name in the menus and activity and navigates account l
   expect(await email.inputValue()).toBe(account.email)
   expect(await email.isEditable()).toBe(false)
   const field = page.getByLabel('Display name')
+  // As tall as the fields in project settings.
+  expect((await field.boundingBox())?.height).toBe(38)
+  expect((await email.boundingBox())?.height).toBe(38)
   await field.fill('   ')
   await field.press('Enter')
   await page.getByText('Enter a name between 1 and 100 characters.').waitFor()
