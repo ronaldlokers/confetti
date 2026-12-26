@@ -153,6 +153,9 @@ const rail = computed<ShellLink[]>(() => {
 
 const userMenu = computed<DropdownMenuItem[][]>(() => [[
   { label: t('account.title'), icon: 'i-tabler-user', to: '/account' },
+  ...((session.data.value?.user as { isAdmin?: boolean } | undefined)?.isAdmin
+    ? [{ label: t('admin.title'), icon: 'i-tabler-shield', to: '/admin' }]
+    : []),
   { label: t('auth.logout.submit'), icon: 'i-tabler-logout', onSelect: logout }
 ], [
   { type: 'label', label: t('app.version', { version }) }
