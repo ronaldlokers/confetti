@@ -82,6 +82,8 @@ describe('archiving and restoring epics', async () => {
     await page.keyboard.press('Enter')
     await expect.poll(async () => (await rowOf(projectId, 1)).archivedAt).toBeNull()
     expect((await rowOf(projectId, 2)).epicId).toBe(epic!.id)
+    // A success toast says so with an icon, not with colour alone.
+    await expect.poll(() => page.locator('li .i-tabler\\:circle-check').count()).toBe(1)
   })
 
   test('the epics page hides archived epics until Show archived, and an archived epic is not offered to issues', { timeout: 60_000 }, async () => {

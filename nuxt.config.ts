@@ -9,6 +9,9 @@ export default defineNuxtConfig({
     '@nuxtjs/i18n'
   ],
 
+  // The app's useToast wraps Nuxt UI's: without a priority the module's own wins.
+  imports: { imports: [{ name: 'useToast', from: '~/composables/useToast', priority: 10 }] },
+
   devtools: {
     enabled: true
   },
