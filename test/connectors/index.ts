@@ -96,6 +96,10 @@ const fixture: Connector = {
     return { status: 202, secrets: { webhook: request.body }, ...JSON.parse(request.body).answer }
   },
 
+  async refresh() {
+    return {}
+  },
+
   // The address names the repository by its id. Number 404 does not exist.
   async pullRequest({ url, repositories }) {
     const [, repositoryId, number] = url.match(/^https:\/\/fixture\.example\/([\w-]+)\/pull\/(\d+)$/) ?? []
@@ -103,7 +107,7 @@ const fixture: Connector = {
     if (!repositories.some(({ id }) => id === repositoryId)) return { problem: 'not_connected' }
     if (number === '404') return { problem: 'not_found' }
     return { pullRequest: {
-      repositoryId, id: `${repositoryId}-${number}`, number: Number(number), url, title: `Fetched ${number}`, description: '', branch: 'work', state: 'open', fork: false, updatedAt: '2026-01-01T10:00:00Z'
+      repositoryId, id: `${repositoryId}-${number}`, number: Number(number), url, title: `Fetched ${number}`, description: '', branch: 'work', state: 'open', head: 'one', fork: false, updatedAt: '2026-01-01T10:00:00Z'
     } }
   }
 }

@@ -78,3 +78,11 @@ export async function disconnectRepository(database: Pick<Database, 'transaction
     return changed.length > 0
   })
 }
+
+/** Whether any project still uses this repository of the connector. */
+export async function isConnected(database: Pick<Database, 'select'>, connectorId: string, externalId: string) {
+  const [found] = await database.select({ id: connectedRepository.id }).from(connectedRepository).where(and(
+    eq(connectedRepository.connectorId, connectorId), eq(connectedRepository.externalId, externalId), isNull(connectedRepository.disconnectedAt)
+  )).limit(1)
+  return !!found
+}

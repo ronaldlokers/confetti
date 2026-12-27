@@ -50,7 +50,7 @@ export async function listCardPullRequests(database: Query, actorId: string, key
   const { id, projectId } = await findCard(database, actorId, key, 'viewer')
   const rows = await database.select({
     id: pullRequest.id, repository: connectedRepository.name, number: pullRequest.number, title: pullRequest.title, url: pullRequest.url,
-    state: pullRequest.state, disconnectedAt: connectedRepository.disconnectedAt
+    state: pullRequest.state, checks: pullRequest.checks, review: pullRequest.review, disconnectedAt: connectedRepository.disconnectedAt
   }).from(cardPullRequest)
     .innerJoin(pullRequest, eq(pullRequest.id, cardPullRequest.pullRequestId))
     .innerJoin(connectedRepository, eq(connectedRepository.id, pullRequest.repositoryId))

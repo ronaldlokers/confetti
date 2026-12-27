@@ -3,7 +3,8 @@ import type { z } from 'zod'
 import { connectors, type Connector } from '#connectors'
 import type { Database } from '#server/database'
 import { rememberDelivery, savePullRequest } from '#server/services/connectors/pull-requests'
-import { changeRepositories, connectorRepositories, disconnectEverywhere } from '#server/services/connectors/repositories'
+import { queueRefresh } from '#server/services/connectors/refresh'
+import { changeRepositories, connectorRepositories, disconnectEverywhere, isConnected } from '#server/services/connectors/repositories'
 import { readSecrets, saveSecrets } from '#server/services/connectors/secrets'
 import { connectorPageSchema, connectorResultSchema, connectorWebhookResultSchema, type ConnectorActionInput, type ConnectorRequest } from '#shared/contracts/connectors'
 
@@ -80,7 +81,7 @@ export const runConnectorCallback = (database: ConnectorDatabase, id: string, co
 export async function runConnectorWebhook(database: ConnectorDatabase, id: string, headers: Record<string, string>, body: string) {
   const connector = findConnector(id)
   const secrets = await readSecrets(database, id)
-  const { secrets: changes, status, delivery, disconnect, pullRequest } = await ask(connector, connectorWebhookResultSchema, () => connector.webhook({ headers, body, secrets }))
+  const { secrets: changes, status, delivery, disconnect, pullRequest, refresh } = await ask(connector, connectorWebhookResultSchema, () => connector.webhook({ headers, body, secrets }))
   // On its own: every message saves the same secrets, so inside the transaction below they would wait for each other.
   if (changes) await saveSecrets(database, id, changes)
   if (disconnect?.length || pullRequest) {
@@ -91,5 +92,7 @@ export async function runConnectorWebhook(database: ConnectorDatabase, id: strin
       if (pullRequest) await savePullRequest(transaction, connector, pullRequest)
     })
   }
+  // Not awaited: the service waits for the answer.
+  if (refresh && await isConnected(database, id, refresh.repositoryId)) queueRefresh(database, connector, refresh.targets)
   return { status }
 }

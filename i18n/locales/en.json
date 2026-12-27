@@ -894,6 +894,13 @@
         "draft": "Draft",
         "closed": "Closed without merging",
         "disconnected": "Disconnected · no longer updated"
+      },
+      "results": {
+        "running": "Checks running",
+        "passing": "Checks passed",
+        "failing": "Checks failed",
+        "approved": "Approved",
+        "changes_requested": "Changes requested"
       }
     },
     "relationships": {

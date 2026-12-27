@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { Connector } from '#server/connectors'
 import type { ConnectorLinkResult, ConnectorNode, ConnectorPage, ConnectorRequest } from '#shared/contracts/connectors'
 
-import { countRepositories, createApp, GITHUB_WITHIN, GitHubError, installUrl, listInstallations, readApp, readPullRequest, type App } from './api'
+import { countRepositories, createApp, GITHUB_WITHIN, GitHubError, installUrl, listInstallations, readApp, readCommit, readPullRequest, type App } from './api'
 import { projectAction, projectCallback, projectPage } from './project'
 import { isPublicAddress } from './public-address'
 import { expiredLists } from './repository-list'
@@ -180,6 +180,16 @@ export const github: Connector = {
       delivery: headers['x-github-delivery'],
       ...readEvent(headers['x-github-event'], body)
     }
+  },
+
+  async refresh({ target, secrets }) {
+    const app = readApp(secrets)
+    const [, repository, kind, value] = target.match(/^([\w.-]+\/[\w.-]+)([#@])(\w+)$/) ?? []
+    if (!app || !repository) return {}
+    const signal = AbortSignal.timeout(GITHUB_WITHIN)
+    if (kind === '@') return { pullRequests: await readCommit(app, repository, value!, signal) }
+    const pullRequest = await readPullRequest(app, repository, Number(value), signal)
+    return { pullRequests: pullRequest ? [pullRequest] : [] }
   },
 
   async pullRequest({ url, repositories, secrets }): Promise<ConnectorLinkResult> {

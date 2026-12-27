@@ -24,6 +24,7 @@ import { createDefaultSections } from '#server/services/projects/sections'
 import { listCardEvents } from '#server/services/cards/list-card-events'
 import { runConnectorWebhook } from '#server/services/connectors/connectors'
 import { linkPullRequest, listCardPullRequests, unlinkPullRequest } from '#server/services/connectors/card-pull-requests'
+import { refreshed } from '#server/services/connectors/refresh'
 import { namedCards } from '#server/services/connectors/pull-requests'
 import type { ConnectorPullRequest, ConnectorWebhookResult } from '#shared/contracts/connectors'
 import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
@@ -32,7 +33,10 @@ import { uniquePrefix } from '~~/test/helpers/prefix'
 /** What the connectors answer about an address that a person pastes. */
 const pasted = vi.fn<Connector['pullRequest']>()
 
+const refresh = vi.fn<(target: string) => unknown>()
+
 beforeEach(() => {
+  refresh.mockReset()
   pasted.mockReset()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   connectors.length = 0
@@ -41,7 +45,8 @@ beforeEach(() => {
     connectors.push({
       id, name: id === 'acme' ? 'Acme' : 'Other', icon: 'i-tabler-plug', scopes: ['admin', 'project'], pullRequestExample: 'https://acme.test/repo/12', page: nothing, action: nothing, callback: nothing,
       webhook: async ({ body }) => JSON.parse(body),
-      pullRequest: async request => pasted(request)
+      pullRequest: async request => pasted(request),
+      refresh: async ({ target }) => refresh(target)
     })
   }
 })
@@ -76,7 +81,7 @@ const connect = (database: DatabaseTransaction, projectId: string, externalId = 
 
 const base: ConnectorPullRequest = {
   repositoryId: 'repo', id: 'pr-1', number: 7, url: 'https://acme.test/repo/7', title: 'A change', description: '', branch: 'work',
-  state: 'open', fork: false, updatedAt: at(1)
+  state: 'open', head: 'one', fork: false, updatedAt: at(1)
 }
 const send = (database: DatabaseTransaction, answer: Partial<ConnectorWebhookResult>, connector = 'acme') =>
   runConnectorWebhook(database, connector, {}, JSON.stringify({ status: 202, ...answer }))
@@ -262,7 +267,7 @@ test('a pasted pull request is linked without a key, and stays when a message do
   // The person linked it, the connector merged it.
   expect((await listCardEvents(database, `${one.prefix}-1`, ada))!.map(({ actor }) => actor!.name).sort()).toEqual(['Acme', 'Ada'])
   expect(await listCardPullRequests(database, ada, `${one.prefix}-1`)).toEqual({
-    items: [{ id: expect.any(String), repository: 'example/repo', number: 7, title: 'A change', url: 'https://acme.test/repo/7', state: 'merged', disconnected: false }],
+    items: [{ id: expect.any(String), repository: 'example/repo', number: 7, title: 'A change', url: 'https://acme.test/repo/7', state: 'merged', checks: 'none', review: 'none', disconnected: false }],
     linkExample: 'https://acme.test/repo/12'
   })
 }))
@@ -476,4 +481,43 @@ test('waits for a draft too', () => inRollbackTransaction(async (database) => {
   await report(database, { id: 'pr-2', number: 8, title: key, state: 'draft' })
   await report(database, { title: key, state: 'merged' })
   expect(await statusOf(database, one.id)).toBe(ids.todo)
+}))
+
+const results = async (database: DatabaseTransaction) => {
+  const [saved] = await database.select({ checks: pullRequest.checks, review: pullRequest.review }).from(pullRequest)
+  return `${saved!.checks} ${saved!.review}`
+}
+
+test('keeps checks and review until told otherwise, and forgets the checks of an earlier commit', () => inRollbackTransaction(async (database) => {
+  const { ada, one } = await seed(database)
+  await report(database, { title: `${one.prefix}-1`, checks: 'passing', review: 'approved' })
+  expect((await listCardPullRequests(database, ada, `${one.prefix}-1`)).items).toMatchObject([{ checks: 'passing', review: 'approved' }])
+
+  await report(database, { title: `${one.prefix}-1`, updatedAt: at(2) })
+  expect(await results(database)).toBe('passing approved')
+
+  await report(database, { title: `${one.prefix}-1`, head: 'two', updatedAt: at(3) })
+  expect(await results(database)).toBe('none approved')
+}))
+
+test('reads what a message names after answering it, once each, also after one that fails', () => inRollbackTransaction(async (database) => {
+  await seed(database)
+  refresh.mockImplementation((target) => {
+    if (target === 'broken') throw new Error('Down')
+    return { pullRequests: [{ ...base, checks: 'failing', review: 'changes_requested' }] }
+  })
+
+  const name = (targets: string[], repositoryId = 'repo') => send(database, { refresh: { repositoryId, targets } })
+  expect(await name(['broken', 'commit'])).toEqual({ status: 202 })
+  await name(['commit'])
+  await name(['elsewhere'], 'not-connected')
+  expect(refresh).not.toHaveBeenCalled()
+
+  await refreshed('acme')
+  expect(refresh.mock.calls).toEqual([['broken'], ['commit']])
+  expect(await results(database)).toBe('failing changes_requested')
+
+  await name(['commit'])
+  await refreshed('acme')
+  expect(refresh).toHaveBeenCalledTimes(3)
 }))

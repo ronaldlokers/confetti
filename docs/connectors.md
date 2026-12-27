@@ -27,7 +27,7 @@ Every function gets plain JSON and returns plain JSON.
 | `page` | Someone opens the page | `{ description?, children, openDialog? }` |
 | `action` | Someone presses a button or picks an option | `{ secrets?, repositories?, redirect?, error? }` |
 | `callback` | Someone comes back from the other service | The same. The `fields` of a redirect are ignored here. |
-| `webhook` | The other service sends a message | `{ status, secrets?, delivery?, disconnect?, pullRequest? }` |
+| `webhook` | The other service sends a message | `{ status, secrets?, delivery?, disconnect?, pullRequest?, refresh? }` |
 | `pullRequest` | Someone pastes a link on a card | `{ pullRequest?, problem? }` |
 
 `page`, `action` and `callback` get the `scope`, the `project` (`null` in Administration), the `id` and `name` of the `user`, `canEdit`, the `locale` to answer in, the `publicUrl` of this Confetti, the connected `repositories` of the project and the connector's `secrets`. An action also gets its `params`, the `values` of the fields and a `state`.
@@ -63,7 +63,9 @@ Besides the `status` to answer with, the connector says what the message means:
 
 - **`delivery`** is the ID of the message. Confetti ignores the changes of a message it handled in the past week. When handling fails, the ID is forgotten, so the service can send the message again.
 - **`disconnect`** is a list of IDs of repositories the connector can no longer read. They are disconnected in every project.
-- **`pullRequest`** is a pull request as it is now: `{ repositoryId, id, number, url, title, description, branch, state, fork, updatedAt }`. The `state` is `draft`, `open`, `merged` or `closed`. `fork` is true when the branch is in another repository.
+- **`pullRequest`** is a pull request as it is now: `{ repositoryId, id, number, url, title, description, branch, state, head, checks?, review?, fork, updatedAt }`. The `state` is `draft`, `open`, `merged` or `closed`. `fork` is true when the branch is in another repository.
+
+- **`refresh`** is `{ repositoryId, targets }`: up to 20 strings of the connector's own that name what to read again in that repository. When a project has connected it, Confetti answers the message first, then passes each target to `refresh({ target, secrets })`, one at a time, which returns `{ pullRequests? }`. `head` is the id of the latest commit. `checks` (`none`, `passing`, `failing`, `running`) and `review` (`none`, `approved`, `changes_requested`) stay as they are when left out, except that a new `head` resets `checks`.
 
 ### Pull requests
 

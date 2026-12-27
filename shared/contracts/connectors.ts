@@ -144,6 +144,10 @@ export const connectorResultSchema = z.strictObject({
 
 export const PULL_REQUEST_STATES = ['draft', 'open', 'merged', 'closed'] as const
 export type PullRequestState = typeof PULL_REQUEST_STATES[number]
+export const PULL_REQUEST_CHECKS = ['none', 'passing', 'failing', 'running'] as const
+export type PullRequestChecks = typeof PULL_REQUEST_CHECKS[number]
+export const PULL_REQUEST_REVIEWS = ['none', 'approved', 'changes_requested'] as const
+export type PullRequestReview = typeof PULL_REQUEST_REVIEWS[number]
 
 /** A pull request as it is now. Confetti finds the card keys in it. */
 const pullRequest = z.strictObject({
@@ -156,6 +160,12 @@ const pullRequest = z.strictObject({
   description: z.string().max(1_000_000),
   branch: text,
   state: z.enum(PULL_REQUEST_STATES),
+  /** The id of its latest commit. When it changes, the checks of the one before are forgotten. */
+  head: z.string().max(100),
+  /** Of the latest commit. Left out: unchanged. */
+  checks: z.enum(PULL_REQUEST_CHECKS).optional(),
+  /** Left out: unchanged. */
+  review: z.enum(PULL_REQUEST_REVIEWS).optional(),
   /** Whether it comes from a copy of the repository, where anyone can work. It then never moves a card. */
   fork: z.boolean(),
   /** When it last changed at the service. Confetti ignores one that is older than what it has. */
@@ -178,9 +188,19 @@ export const connectorWebhookResultSchema = z.strictObject({
   delivery: z.string().min(1).max(200).optional(),
   /** Repositories the connector lost access to, in every project. */
   disconnect: z.array(repositoryId).max(50_000).optional(),
-  pullRequest: pullRequest.optional()
+  pullRequest: pullRequest.optional(),
+  /**
+   * What to read again once the message is answered. Confetti passes each target to `refresh`, but only when a project
+   * has connected the repository: anyone who installs the connector can make the service send messages.
+   */
+  refresh: z.strictObject({ repositoryId, targets: z.array(z.string().min(1).max(500)).max(20) }).optional()
 })
 export type ConnectorWebhookResult = z.infer<typeof connectorWebhookResultSchema>
+
+/** What a connector read for one of its `refresh` targets. */
+export const connectorRefreshResultSchema = z.strictObject({
+  pullRequests: z.array(pullRequest).max(50).optional()
+})
 
 export type ConnectorRepositoryChanges = NonNullable<z.infer<typeof connectorResultSchema>['repositories']>
 
