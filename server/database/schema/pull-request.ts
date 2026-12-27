@@ -38,7 +38,9 @@ export const cardPullRequest = pgTable('card_pull_request', {
   /** Whether the pull request may move the card. One that only mentions the card, or comes from a fork, may not. */
   drives: boolean('drives').notNull(),
   /** `key`: comes and goes with the card key in the pull request. `hand`: a person added it, so it stays. `removed`: a person removed it, so a key does not bring it back. */
-  origin: text('origin').notNull().default('key').$type<'key' | 'hand' | 'removed'>()
+  origin: text('origin').notNull().default('key').$type<'key' | 'hand' | 'removed'>(),
+  /** Pasted by hand, which moves nothing: the next report that names the card moves it, as a change does. */
+  awaitsReport: boolean('awaits_report').notNull().default(false)
 }, table => [
   primaryKey({ columns: [table.cardId, table.pullRequestId] }),
   index('card_pull_request_pull_request_idx').on(table.pullRequestId),

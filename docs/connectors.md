@@ -96,7 +96,7 @@ A member can also paste a link on a card. Confetti then calls `pullRequest` of e
 - For one that does not exist, it returns `problem: 'not_found'`.
 - Otherwise it fetches the pull request once and returns it as `pullRequest`, in the same form as in a webhook.
 
-A pasted link drives the status like a key in the title does, except from a fork. A link that a person removes stays away, whatever later webhooks say, until someone pastes it again.
+A pasted link drives the status like a key in the title does, except from a fork. Pasting moves the other cards the pull request names, not the card pasted on; that one moves with the next report that names it or changes the state. A link that a person removes stays away, whatever later webhooks say, until someone pastes it again.
 
 Confetti draws the pull requests on a card itself, from what it saved, and does not call the connector for it. The connector only gives the example in the empty field, as its `pullRequestExample`.
 
