@@ -189,8 +189,11 @@ export const connectorWebhookResultSchema = z.strictObject({
   /** Repositories the connector lost access to, in every project. */
   disconnect: z.array(repositoryId).max(50_000).optional(),
   pullRequest: pullRequest.optional(),
-  /** What to read again once the message is answered. Confetti passes each to `refresh`. */
-  refresh: z.array(z.string().min(1).max(500)).max(20).optional()
+  /**
+   * What to read again once the message is answered. Confetti passes each target to `refresh`, but only when a project
+   * has connected the repository: anyone who installs the connector can make the service send messages.
+   */
+  refresh: z.strictObject({ repositoryId, targets: z.array(z.string().min(1).max(500)).max(20) }).optional()
 })
 export type ConnectorWebhookResult = z.infer<typeof connectorWebhookResultSchema>
 

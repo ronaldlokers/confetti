@@ -65,7 +65,7 @@ Besides the `status` to answer with, the connector says what the message means:
 - **`disconnect`** is a list of IDs of repositories the connector can no longer read. They are disconnected in every project.
 - **`pullRequest`** is a pull request as it is now: `{ repositoryId, id, number, url, title, description, branch, state, head, checks?, review?, fork, updatedAt }`. The `state` is `draft`, `open`, `merged` or `closed`. `fork` is true when the branch is in another repository.
 
-- **`refresh`** names, as up to 20 strings of the connector's own, what to read again. Confetti answers the message first, then passes each to `refresh({ target, secrets })`, one at a time, which returns `{ pullRequests? }`. `head` is the id of the latest commit. `checks` (`none`, `passing`, `failing`, `running`) and `review` (`none`, `approved`, `changes_requested`) stay as they are when left out, except that a new `head` resets `checks`.
+- **`refresh`** is `{ repositoryId, targets }`: up to 20 strings of the connector's own that name what to read again in that repository. When a project has connected it, Confetti answers the message first, then passes each target to `refresh({ target, secrets })`, one at a time, which returns `{ pullRequests? }`. `head` is the id of the latest commit. `checks` (`none`, `passing`, `failing`, `running`) and `review` (`none`, `approved`, `changes_requested`) stay as they are when left out, except that a new `head` resets `checks`.
 
 ### Pull requests
 

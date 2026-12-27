@@ -17,7 +17,7 @@ export const pullSchema = z.object({
   draft: z.boolean().default(false),
   merged_at: z.string().nullable(),
   updated_at: z.string(),
-  base: z.object({ repo: z.object({ id }) }),
+  base: z.object({ repo: z.object({ id, full_name: z.string() }) }),
   // The repository is null once the fork is deleted.
   head: z.object({ ref: z.string(), sha: z.string(), repo: z.object({ id }).nullable() })
 })
@@ -38,23 +38,23 @@ export const pullRequestOf = (pull: z.infer<typeof pullSchema>): ConnectorPullRe
   updatedAt: pull.updated_at
 })
 
-const repository = z.object({ full_name: z.string() })
+const repository = z.object({ id, full_name: z.string() })
 const commit = z.object({ repository, sha: z.string() })
 
 /** What an event of GitHub means for Confetti. The signature has been checked. */
 export function readEvent(event: string | undefined, body: string): Changes {
   // Results are never taken from an event: it names what to read again, as `owner/name#number` or `owner/name@commit`.
   if (event === 'pull_request' || event === 'pull_request_review') {
-    const { repository: { full_name: name }, pull_request: pull } = z.object({ repository, pull_request: pullSchema }).parse(JSON.parse(body))
-    return { pullRequest: pullRequestOf(pull), refresh: [`${name}#${pull.number}`] }
+    const { repository: { id: repositoryId, full_name: name }, pull_request: pull } = z.object({ repository, pull_request: pullSchema }).parse(JSON.parse(body))
+    return { pullRequest: pullRequestOf(pull), refresh: { repositoryId, targets: [`${name}#${pull.number}`] } }
   }
   if (event === 'check_run') {
-    const { repository: { full_name: name }, check_run: run } = z.object({ repository, check_run: z.object({ head_sha: z.string() }) }).parse(JSON.parse(body))
-    return { refresh: [`${name}@${run.head_sha}`] }
+    const { repository: { id: repositoryId, full_name: name }, check_run: run } = z.object({ repository, check_run: z.object({ head_sha: z.string() }) }).parse(JSON.parse(body))
+    return { refresh: { repositoryId, targets: [`${name}@${run.head_sha}`] } }
   }
   if (event === 'status') {
-    const { repository: { full_name: name }, sha } = commit.parse(JSON.parse(body))
-    return { refresh: [`${name}@${sha}`] }
+    const { repository: { id: repositoryId, full_name: name }, sha } = commit.parse(JSON.parse(body))
+    return { refresh: { repositoryId, targets: [`${name}@${sha}`] } }
   }
   // The app was removed from an account, or an account took repositories away from it.
   if (event === 'installation') {

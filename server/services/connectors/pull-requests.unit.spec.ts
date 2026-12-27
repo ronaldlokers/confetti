@@ -507,15 +507,17 @@ test('reads what a message names after answering it, once each, also after one t
     return { pullRequests: [{ ...base, checks: 'failing', review: 'changes_requested' }] }
   })
 
-  expect(await send(database, { refresh: ['broken', 'commit'] })).toEqual({ status: 202 })
-  await send(database, { refresh: ['commit'] })
+  const name = (targets: string[], repositoryId = 'repo') => send(database, { refresh: { repositoryId, targets } })
+  expect(await name(['broken', 'commit'])).toEqual({ status: 202 })
+  await name(['commit'])
+  await name(['elsewhere'], 'not-connected')
   expect(refresh).not.toHaveBeenCalled()
 
   await refreshed('acme')
   expect(refresh.mock.calls).toEqual([['broken'], ['commit']])
   expect(await results(database)).toBe('failing changes_requested')
 
-  await send(database, { refresh: ['commit'] })
+  await name(['commit'])
   await refreshed('acme')
   expect(refresh).toHaveBeenCalledTimes(3)
 }))

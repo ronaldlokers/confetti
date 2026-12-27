@@ -7,6 +7,8 @@ import { readSecrets } from '#server/services/connectors/secrets'
 
 // A service sends several messages about one change; waiting a little reads them once.
 const SETTLE = 1_000
+// More than this waiting means something is wrong; a later message names a dropped one again.
+const MAX_WAITING = 500
 
 type RefreshDatabase = Pick<Database, 'select' | 'transaction'>
 
@@ -37,7 +39,9 @@ async function drain(database: RefreshDatabase, connector: Connector, targets: S
 export function queueRefresh(database: RefreshDatabase, connector: Connector, targets: string[]) {
   const set = waiting.get(connector.id) ?? new Set()
   waiting.set(connector.id, set)
-  for (const target of targets) set.add(target)
+  for (const target of targets) {
+    if (set.size < MAX_WAITING) set.add(target)
+  }
   if (!running.has(connector.id)) running.set(connector.id, drain(database, connector, set))
 }
 

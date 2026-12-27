@@ -4,7 +4,7 @@ import { connectors, type Connector } from '#connectors'
 import type { Database } from '#server/database'
 import { rememberDelivery, savePullRequest } from '#server/services/connectors/pull-requests'
 import { queueRefresh } from '#server/services/connectors/refresh'
-import { changeRepositories, connectorRepositories, disconnectEverywhere } from '#server/services/connectors/repositories'
+import { changeRepositories, connectorRepositories, disconnectEverywhere, isConnected } from '#server/services/connectors/repositories'
 import { readSecrets, saveSecrets } from '#server/services/connectors/secrets'
 import { connectorPageSchema, connectorResultSchema, connectorWebhookResultSchema, type ConnectorActionInput, type ConnectorRequest } from '#shared/contracts/connectors'
 
@@ -93,6 +93,6 @@ export async function runConnectorWebhook(database: ConnectorDatabase, id: strin
     })
   }
   // Not awaited: the service waits for the answer.
-  if (refresh?.length) queueRefresh(database, connector, refresh)
+  if (refresh && await isConnected(database, id, refresh.repositoryId)) queueRefresh(database, connector, refresh.targets)
   return { status }
 }

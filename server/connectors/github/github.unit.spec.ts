@@ -193,10 +193,10 @@ describe('webhooks', () => {
 describe('what an event means', () => {
   const pull = {
     id: 99, number: 7, html_url: 'https://github.com/example-org/confetti/pull/7', title: 'CF-1', body: null as string | null,
-    state: 'open', draft: false, merged_at: null as string | null, updated_at: '2026-01-01T10:00:00Z', base: { repo: { id: 5 } }, head: { ref: 'feat/x', sha: 'abc', repo: { id: 5 } as { id: number } | null }
+    state: 'open', draft: false, merged_at: null as string | null, updated_at: '2026-01-01T10:00:00Z', base: { repo: { id: 5, full_name: 'example-org/confetti' } }, head: { ref: 'feat/x', sha: 'abc', repo: { id: 5 } as { id: number } | null }
   }
   const read = (event: string, payload: object) => readEvent(event, JSON.stringify(payload))
-  const readPull = (changes: Partial<typeof pull>) => read('pull_request', { action: 'edited', repository: { full_name: 'example-org/confetti' }, pull_request: { ...pull, ...changes } }).pullRequest
+  const readPull = (changes: Partial<typeof pull>) => read('pull_request', { action: 'edited', repository: { id: 5, full_name: 'example-org/confetti' }, pull_request: { ...pull, ...changes } }).pullRequest
 
   test('reads a pull request', () => {
     expect(readPull({ body: 'Closes CF-2' })).toEqual({
@@ -222,8 +222,8 @@ describe('what an event means', () => {
     expect(read('installation', { action: 'deleted', repositories })).toEqual({ disconnect: ['5', '6'] })
     for (const action of ['created', 'suspend', 'new_permissions_accepted']) expect(read('installation', { action, repositories })).toEqual({})
     expect(read('installation_repositories', { action: 'removed', repositories_removed: [{ id: 5 }], repositories_added: [] })).toEqual({ disconnect: ['5'] })
-    expect(read('check_run', { repository: { full_name: 'o/r' }, check_run: { head_sha: 'abc' } })).toEqual({ refresh: ['o/r@abc'] })
-    expect(read('status', { repository: { full_name: 'o/r' }, sha: 'abc' })).toEqual({ refresh: ['o/r@abc'] })
+    expect(read('check_run', { repository: { id: 5, full_name: 'o/r' }, check_run: { head_sha: 'abc' } })).toEqual({ refresh: { repositoryId: '5', targets: ['o/r@abc'] } })
+    expect(read('status', { repository: { id: 5, full_name: 'o/r' }, sha: 'abc' })).toEqual({ refresh: { repositoryId: '5', targets: ['o/r@abc'] } })
   })
 
   test('reaches Confetti through a signed message, once per delivery', () => inRollbackTransaction(async (database) => {
@@ -248,7 +248,7 @@ describe('what an event means', () => {
 describe('a pasted link', () => {
   const pull = {
     id: 99, number: 7, html_url: 'https://github.com/example-org/confetti/pull/7', title: 'Tidy up', body: null, state: 'open', draft: false, merged_at: null,
-    updated_at: '2026-01-01T10:00:00Z', base: { repo: { id: 5 } }, head: { ref: 'feat/x', sha: 'abc', repo: { id: 6 } }
+    updated_at: '2026-01-01T10:00:00Z', base: { repo: { id: 5, full_name: 'example-org/confetti' } }, head: { ref: 'feat/x', sha: 'abc', repo: { id: 6 } }
   }
   const repositories = [{ id: '5', name: 'example-org/confetti', url: 'https://github.com/example-org/confetti', connectedAt: '2026-01-01T10:00:00Z', connectedBy: null }]
   const secrets = { app: JSON.stringify({
@@ -275,15 +275,20 @@ describe('a pasted link', () => {
 
   const reading = () => connector.refresh({ target: 'example-org/confetti@abc', secrets })
   test.each([
-    [[['completed', 'failure'], ['in_progress', null]], [], 'failing', [['APPROVED', 1], ['COMMENTED', 1]], 'approved'],
-    [[['completed', 'skipped'], ['queued', null]], [], 'running', [['CHANGES_REQUESTED', 1], ['APPROVED', 2]], 'changes_requested'],
-    [[['completed', 'neutral']], ['success'], 'passing', [['CHANGES_REQUESTED', 1], ['DISMISSED', 1]], 'none'],
+    [[['completed', 'failure'], ['in_progress', null]], [], 'failing', [['APPROVED', 'ada'], ['COMMENTED', 'ada'], ['CHANGES_REQUESTED', 'reader'], ['CHANGES_REQUESTED', 'stranger']], 'approved'],
+    [[['completed', 'skipped'], ['queued', null]], [], 'running', [['CHANGES_REQUESTED', 'ada'], ['APPROVED', 'grace']], 'changes_requested'],
+    [[['completed', 'neutral']], ['success'], 'passing', [['CHANGES_REQUESTED', 'ada'], ['DISMISSED', 'ada'], ['APPROVED', 'reader']], 'none'],
     [[], [], 'none', [], 'none']
   ] as const)('runs %j and statuses %j are %s', async (runs, statuses, checks, reviews, review) => {
-    answers['GET /repos/example-org/confetti/commits/abc/pulls'] = { body: [pull, { ...pull, id: 100, head: { ...pull.head, sha: 'newer' } }] }
+    answers['GET /repos/example-org/confetti/commits/abc/pulls'] = { body: [pull, { ...pull, id: 100, head: { ...pull.head, sha: 'newer' } },
+      { ...pull, id: 101, base: { repo: { id: 8, full_name: 'upstream/confetti' } } }] }
+    for (const [login, permission] of [['ada', 'admin'], ['grace', 'write'], ['reader', 'read']]) {
+      answers[`GET /repos/example-org/confetti/collaborators/${login}/permission`] = { body: { permission } }
+    }
+    answers['GET /repos/example-org/confetti/collaborators/stranger/permission'] = { status: 404 }
     answers['GET /repos/example-org/confetti/commits/abc/check-runs'] = { body: { check_runs: runs.map(([status, conclusion]) => ({ status, conclusion })) } }
     answers['GET /repos/example-org/confetti/commits/abc/status'] = { body: { state: statuses[0] ?? 'pending', total_count: statuses.length } }
-    answers['GET /repos/example-org/confetti/pulls/7/reviews'] = { body: reviews.map(([state, id]) => ({ state, user: { id } })) }
+    answers['GET /repos/example-org/confetti/pulls/7/reviews'] = { body: reviews.map(([state, login]) => ({ state, user: { login } })) }
     expect(await reading()).toMatchObject({ pullRequests: [{ id: '99', checks, review }] })
     expect((await reading() as { pullRequests: unknown[] }).pullRequests).toHaveLength(1)
   })

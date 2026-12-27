@@ -128,20 +128,33 @@ async function readChecks(repository: string, sha: string, options: Options) {
   return (['failing', 'running', 'passing'] as const).find(result => results.includes(result)) ?? 'none'
 }
 
-const reviewsSchema = z.array(z.object({ state: z.string(), user: z.object({ id: z.number() }).nullable() }))
+const reviewsSchema = z.array(z.object({ state: z.string(), user: z.object({ login: z.string() }).nullable() }))
+
+/** On a public repository anyone can approve. Only who can push counts, as for GitHub's own rules. */
+async function canPush(repository: string, login: string, options: Options) {
+  try {
+    const { permission } = await request(z.object({ permission: z.string() }), `/repos/${repository}/collaborators/${encodeURIComponent(login)}/permission`, options)
+    return ['admin', 'write'].includes(permission)
+  } catch (error) {
+    if (error instanceof GitHubError && error.status === 404) return false
+    throw error
+  }
+}
 
 /** What the reviewers say now: the latest verdict of each. A comment replaces none, a dismissed review counts for nothing. */
 async function readReview(repository: string, number: number, options: Options) {
-  const verdicts = new Map<number, string>()
+  const verdicts = new Map<string, string>()
   // Oldest first, so every page is needed.
   for (let page = 1; page <= MAX_PAGES; page++) {
     const reviews = await request(reviewsSchema, `/repos/${repository}/pulls/${number}/reviews?per_page=100&page=${page}`, options)
     for (const { state, user } of reviews) {
-      if (user && ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(state)) verdicts.set(user.id, state)
+      if (user && ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(state)) verdicts.set(user.login, state)
     }
     if (reviews.length < 100) break
   }
-  const all = [...verdicts.values()]
+  const counted = await Promise.all([...verdicts].filter(([, state]) => state !== 'DISMISSED')
+    .map(async ([login, state]) => await canPush(repository, login, options) ? state : undefined))
+  const all = counted
   return all.includes('CHANGES_REQUESTED') ? 'changes_requested' : all.includes('APPROVED') ? 'approved' : 'none'
 }
 
@@ -173,7 +186,9 @@ export async function readPullRequest(app: App, repository: string, number: numb
 export async function readCommit(app: App, repository: string, sha: string, signal: AbortSignal) {
   const options = { signal, token: await repositoryToken(app, repository, signal) }
   const pulls = await request(z.array(pullSchema), `/repos/${repository}/commits/${sha}/pulls?per_page=50`, options)
-  return Promise.all(pulls.filter(pull => pull.head.sha === sha).map(pull => withResults(repository, pull, options)))
+  // A fork answers with pull requests of the repository it was copied from, and its checks say nothing about those.
+  const own = pulls.filter(pull => pull.head.sha === sha && pull.base.repo.full_name.toLowerCase() === repository.toLowerCase())
+  return Promise.all(own.map(pull => withResults(repository, pull, options)))
 }
 
 /** How many repositories an installation covers, undefined when GitHub does not say, as for a suspended one. */
