@@ -100,6 +100,9 @@ const fixture: Connector = {
     return {}
   },
 
+  async sync() {
+    return {}
+  },
   // The address names the repository by its id. Number 404 does not exist.
   async pullRequest({ url, repositories }) {
     const [, repositoryId, number] = url.match(/^https:\/\/fixture\.example\/([\w-]+)\/pull\/(\d+)$/) ?? []

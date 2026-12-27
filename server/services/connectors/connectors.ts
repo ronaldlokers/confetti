@@ -4,11 +4,12 @@ import { connectors, type Connector } from '#connectors'
 import type { Database } from '#server/database'
 import { rememberDelivery, savePullRequest } from '#server/services/connectors/pull-requests'
 import { queueRefresh } from '#server/services/connectors/refresh'
+import { queueSync } from '#server/services/connectors/sync'
 import { changeRepositories, connectorRepositories, disconnectEverywhere, isConnected } from '#server/services/connectors/repositories'
 import { readSecrets, saveSecrets } from '#server/services/connectors/secrets'
 import { connectorPageSchema, connectorResultSchema, connectorWebhookResultSchema, type ConnectorActionInput, type ConnectorRequest } from '#shared/contracts/connectors'
 
-type ConnectorDatabase = Pick<Database, 'select' | 'transaction'>
+type ConnectorDatabase = Pick<Database, 'select' | 'update' | 'transaction'>
 /** Who asks for what. The service adds what Confetti keeps for the connector. */
 export type ConnectorContext = Omit<ConnectorRequest, 'secrets' | 'repositories'>
 
@@ -63,6 +64,8 @@ async function run(database: ConnectorDatabase, id: string, context: ConnectorCo
       if (repositories) await changeRepositories(transaction, id, context.project?.id ?? null, context.user.id, repositories)
     })
   }
+  // Not awaited: reading the history of a repository takes a while.
+  if (repositories?.connect?.length) void queueSync(database, { onlyNew: true })
   return answer
 }
 

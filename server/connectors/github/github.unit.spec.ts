@@ -11,6 +11,7 @@ import { connectedRepository } from '#server/database/schema/connected-repositor
 import { project } from '#server/database/schema/project'
 import { connectorPage, runConnectorAction, runConnectorCallback, runConnectorWebhook, type ConnectorContext } from '#server/services/connectors/connectors'
 import { readSecrets } from '#server/services/connectors/secrets'
+import { synced } from '#server/services/connectors/sync'
 import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 
@@ -54,11 +55,56 @@ afterEach(() => {
 })
 
 const act = (database: DatabaseTransaction, action: string, values = {}, changes: Partial<ConnectorContext> = {}) =>
-  runConnectorAction(database, 'github', { ...context, ...changes }, { action, params: {}, values, state: 'signed.state' })
+  runConnectorAction(database, 'github', { ...context, ...changes }, { action, params: {}, values, state: 'signed.state' }).finally(synced)
 const setUp = (database: DatabaseTransaction) => runConnectorCallback(database, 'github', context, { code: 'the-code' })
 const draw = async (database: DatabaseTransaction, changes: Partial<ConnectorContext> = {}) =>
   JSON.stringify(await connectorPage(database, 'github', { ...context, ...changes }))
 const sign = (body: string, secret = 'hook-secret') => `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`
+
+describe('reading the pull requests of a repository', () => {
+  const secrets = { app: JSON.stringify({
+    id: 7, slug: 'confetti-example', owner: 'example-org', ownedByOrganization: true, privateKey: pem, webhookSecret: 'hook-secret', clientId: 'Iv1.abc', clientSecret: 'client-secret',
+    setUpAt: '2026-01-01T10:00:00Z', setUpBy: 'Ada'
+  }) }
+  const closed = (number: number, updatedAt: string) => ({
+    id: number, number, html_url: `https://github.com/example-org/confetti/pull/${number}`, title: 'Tidy up', body: null, state: 'closed', draft: false, merged_at: updatedAt,
+    updated_at: updatedAt, base: { ref: 'main', repo: { id: 5, full_name: 'example-org/confetti', default_branch: 'main' } }, head: { ref: 'feat/x', sha: 'abc', repo: { id: 5 } }
+  })
+  const read = (changes: { open: boolean, cursor?: string }) => connector.sync({ repository: { id: '5', name: 'example-org/confetti' }, since: '2026-06-01T00:00:00Z', secrets, ...changes }) as
+    Promise<{ pullRequests: { id: string, mergedAt?: string }[], next?: string }>
+  const asked = () => github.mock.calls.map(([url]) => new URL(String(url))).filter(url => url.pathname.endsWith('/pulls')).map(url => url.search)
+
+  beforeEach(() => {
+    answers['GET /repos/example-org/confetti/installation'] = { body: { id: 1 } }
+  })
+
+  test('reads the open ones first, then what was closed since', async () => {
+    answers['GET /repos/example-org/confetti/pulls'] = { body: [] }
+    expect(await read({ open: true })).toEqual({ pullRequests: [], next: 'rest:1' })
+    expect(await read({ open: true, cursor: 'rest:1' })).toEqual({ pullRequests: [] })
+    expect(asked()).toEqual(['?state=open&per_page=10&page=1', '?state=closed&sort=updated&direction=desc&per_page=20&page=1'])
+  })
+
+  test('asks for the next page until one changed before the given time', async () => {
+    const full = Array.from({ length: 20 }, (_, index) => closed(index + 1, '2026-07-01T00:00:00Z'))
+    answers['GET /repos/example-org/confetti/pulls'] = { body: full }
+    const page = await read({ open: false })
+    expect(page.next).toBe('rest:2')
+    expect(page.pullRequests[0]).toMatchObject({ id: '1', mergedAt: '2026-07-01T00:00:00Z' })
+    answers['GET /repos/example-org/confetti/pulls'] = { body: [...full.slice(1), closed(30, '2026-05-01T00:00:00Z')] }
+    const last = await read({ open: false, cursor: 'rest:2' })
+    expect(last.next).toBeUndefined()
+    expect(last.pullRequests).toHaveLength(19)
+    expect(asked()).toEqual(['?state=all&sort=updated&direction=desc&per_page=20&page=1', '?state=all&sort=updated&direction=desc&per_page=20&page=2'])
+  })
+
+  test('fails when GitHub takes no more requests for now', async () => {
+    answers['GET /repos/example-org/confetti/pulls'] = { body: [{ ...closed(1, '2026-07-01T00:00:00Z'), state: 'open', merged_at: null }] }
+    for (const path of ['check-runs', 'status']) answers[`GET /repos/example-org/confetti/commits/abc/${path}`] = { status: 429 }
+    answers['GET /repos/example-org/confetti/pulls/1/reviews'] = { status: 429 }
+    await expect(read({ open: true })).rejects.toMatchObject({ status: 429 })
+  })
+})
 
 describe('setting up the app', () => {
   test('sends the administrator to GitHub with a manifest that only reads', () => inRollbackTransaction(async (database) => {
@@ -250,7 +296,7 @@ describe('a pasted link', () => {
     id: 99, number: 7, html_url: 'https://github.com/example-org/confetti/pull/7', title: 'Tidy up', body: null, state: 'open', draft: false, merged_at: null,
     updated_at: '2026-01-01T10:00:00Z', base: { ref: 'main', repo: { id: 5, full_name: 'example-org/confetti', default_branch: 'main' } }, head: { ref: 'feat/x', sha: 'abc', repo: { id: 6 } }
   }
-  const repositories = [{ id: '5', name: 'example-org/confetti', url: 'https://github.com/example-org/confetti', connectedAt: '2026-01-01T10:00:00Z', connectedBy: null }]
+  const repositories = [{ id: '5', name: 'example-org/confetti', url: 'https://github.com/example-org/confetti', connectedAt: '2026-01-01T10:00:00Z', connectedBy: null, syncedAt: null, syncFailed: false }]
   const secrets = { app: JSON.stringify({
     id: 7, slug: 'confetti-example', owner: 'example-org', ownedByOrganization: true, privateKey: pem, webhookSecret: 'hook-secret', clientId: 'Iv1.abc', clientSecret: 'client-secret',
     setUpAt: '2026-01-01T10:00:00Z', setUpBy: 'Ada'

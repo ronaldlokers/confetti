@@ -21,6 +21,11 @@ type CardEvent = Omit<typeof domainEvent.$inferInsert, 'actorId'>
 
 const KEEP_DELIVERIES = 7 * 24 * 60 * 60_000
 const MAX_CARDS = 50
+/** A change older than this is history: it updates the link and the state, and moves nothing. */
+const STILL_NEWS = 24 * 60 * 60_000
+
+/** `never`: the backfill. `recent`: a catch-up, which may find a change long after it happened. */
+export type Moves = 'never' | 'recent'
 
 /** False when this message was handled before. */
 export async function rememberDelivery(transaction: Transaction, connectorId: string, id: string) {
@@ -66,8 +71,11 @@ async function botOf(transaction: Transaction, { id, name }: Pick<Connector, 'id
   return bot!.id
 }
 
-/** Saves the pull request in every project that uses its repository, and links it to the cards it names there. */
-export async function savePullRequest(transaction: Transaction, connector: Pick<Connector, 'id' | 'name'>, given: ConnectorPullRequest) {
+/**
+ * Saves the pull request in every project that uses its repository, and links it to the cards it names there.
+ * With `only`, in that one connected repository: a project reads its history for itself.
+ */
+export async function savePullRequest(transaction: Transaction, connector: Pick<Connector, 'id' | 'name'>, given: ConnectorPullRequest, { only, moves: moving }: { only?: string, moves?: Moves } = {}) {
   const repositories = () => transaction
     .select({ id: connectedRepository.id, name: connectedRepository.name, projectId: project.id, prefix: project.prefix })
     .from(connectedRepository)
@@ -76,7 +84,8 @@ export async function savePullRequest(transaction: Transaction, connector: Pick<
       eq(connectedRepository.connectorId, connector.id),
       eq(connectedRepository.externalId, given.repositoryId),
       isNull(connectedRepository.disconnectedAt),
-      isNull(project.archivedAt)
+      isNull(project.archivedAt),
+      only ? eq(connectedRepository.id, only) : undefined
     ))
   // Every project lock in id order, as card links take them, and only then read what the locks protect.
   const projectIds = (await repositories()).map(({ projectId }) => projectId).sort()
@@ -86,7 +95,7 @@ export async function savePullRequest(transaction: Transaction, connector: Pick<
   const moves: CardMove[] = []
   for (const repository of await repositories()) {
     if (!projectIds.includes(repository.projectId)) continue
-    const saved = await saveInProject(transaction, repository, given)
+    const saved = await saveInProject(transaction, repository, given, moving)
     events.push(...saved.events)
     moves.push(...saved.moves)
   }
@@ -120,7 +129,7 @@ export const pullRequestEvent = (
 })
 
 /** Expects the project's lock. Returns the events to save, and the cards whose status may follow. */
-export async function saveInProject(transaction: Transaction, repository: ProjectRepository, given: ConnectorPullRequest) {
+export async function saveInProject(transaction: Transaction, repository: ProjectRepository, given: ConnectorPullRequest, moving?: Moves) {
   const { id: externalId, number, url, title, branch, base, defaultBranch, state, head, checks, review } = given
   const updatedAt = new Date(given.updatedAt)
   const [before] = await transaction.select({ state: pullRequest.state, head: pullRequest.head, updatedAt: pullRequest.updatedAt }).from(pullRequest)
@@ -147,6 +156,9 @@ export async function saveInProject(transaction: Transaction, repository: Projec
   const lines: { card: { id: string, number: number }, action: PullRequestAction }[] = []
   const moves: CardMove[] = []
   const change = changeOf(before?.state, state)
+  // An edit of a pull request merged long ago, which Confetti never saw, must not look like a merge.
+  const happened = state === 'merged' && given.mergedAt ? new Date(given.mergedAt) : moving ? updatedAt : undefined
+  const news = moving !== 'never' && !(happened && happened.getTime() < Date.now() - STILL_NEWS)
   // What a person added stays without a key, and what they removed stays away with one.
   const byHand = linked.filter(({ id, origin }) => origin === 'hand' && !wanted.some(card => card.id === id))
   for (const current of [...wanted, ...byHand]) {
@@ -155,13 +167,13 @@ export async function saveInProject(transaction: Transaction, repository: Projec
     const drives = link?.origin === 'hand' ? link.drives : named.get(current.number)!
     // The event that was still to come when someone pasted the link.
     const late = !!link?.awaitsReport && named.get(current.number) === true
-    const caughtUp = !!link?.awaitsReport && (late || !!change)
+    const caughtUp = news && !!link?.awaitsReport && (late || !!change)
     if (link?.drives !== drives || caughtUp) {
       await transaction.insert(cardPullRequest).values({ cardId: current.id, pullRequestId, drives })
         .onConflictDoUpdate({ target: [cardPullRequest.cardId, cardPullRequest.pullRequestId], set: { drives, ...(caughtUp && { awaitsReport: false }) } })
     }
     // Drafts move nothing, and closing only matters to a card that was waiting for this one.
-    if (drives && (change || late || (!link?.drives && state !== 'closed'))) {
+    if (news && drives && (change || late || (!link?.drives && state !== 'closed'))) {
       moves.push({ projectId: repository.projectId, cardId: current.id, state })
     }
     const action = link ? change : 'linked'

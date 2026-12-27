@@ -172,6 +172,8 @@ const pullRequest = z.strictObject({
   review: z.enum(PULL_REQUEST_REVIEWS).optional(),
   /** Whether it comes from a copy of the repository, where anyone can work. It then never moves a card. */
   fork: z.boolean(),
+  /** When it was merged. A merge of more than a day ago moves no card. */
+  mergedAt: z.iso.datetime({ offset: true }).optional(),
   /** When it last changed at the service. Confetti ignores one that is older than what it has. */
   updatedAt: z.iso.datetime({ offset: true })
 })
@@ -206,6 +208,13 @@ export const connectorRefreshResultSchema = z.strictObject({
   pullRequests: z.array(pullRequest).max(50).optional()
 })
 
+/** One page of what a connector's `sync` reads. */
+export const connectorSyncResultSchema = z.strictObject({
+  pullRequests: z.array(pullRequest).max(50).optional(),
+  /** Given back as `cursor` to read the next page. Left out on the last one. */
+  next: z.string().min(1).max(500).optional()
+})
+
 export type ConnectorRepositoryChanges = NonNullable<z.infer<typeof connectorResultSchema>['repositories']>
 
 /** A repository the project is connected to. */
@@ -217,6 +226,9 @@ export interface ConnectorRepository {
   connectedAt: string
   /** Null once that account is deleted. */
   connectedBy: string | null
+  /** When its pull requests were last read. Null until the first read is done. */
+  syncedAt: string | null
+  syncFailed: boolean
 }
 
 /** What the connector gets with every call for a person. */

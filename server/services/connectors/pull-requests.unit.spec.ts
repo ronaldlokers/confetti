@@ -25,6 +25,7 @@ import { listCardEvents } from '#server/services/cards/list-card-events'
 import { runConnectorWebhook } from '#server/services/connectors/connectors'
 import { linkPullRequest, listCardPullRequests, unlinkPullRequest } from '#server/services/connectors/card-pull-requests'
 import { refreshed } from '#server/services/connectors/refresh'
+import { queueSync } from '#server/services/connectors/sync'
 import { namedCards } from '#server/services/connectors/pull-requests'
 import type { ConnectorPullRequest, ConnectorWebhookResult } from '#shared/contracts/connectors'
 import type { PullRequestRulesInput } from '#shared/contracts/pull-request-rules'
@@ -36,9 +37,13 @@ const pasted = vi.fn<Connector['pullRequest']>()
 
 const refresh = vi.fn<(target: string) => unknown>()
 
+/** What the connectors answer about the pull requests of a repository. */
+const sync = vi.fn<Connector['sync']>()
+
 beforeEach(() => {
   refresh.mockReset()
   pasted.mockReset()
+  sync.mockReset().mockResolvedValue({})
   vi.spyOn(console, 'error').mockImplementation(() => {})
   connectors.length = 0
   for (const id of ['acme', 'other']) {
@@ -47,7 +52,8 @@ beforeEach(() => {
       id, name: id === 'acme' ? 'Acme' : 'Other', icon: 'i-tabler-plug', scopes: ['admin', 'project'], pullRequestExample: 'https://acme.test/repo/12', page: nothing, action: nothing, callback: nothing,
       webhook: async ({ body }) => JSON.parse(body),
       pullRequest: async request => pasted(request),
-      refresh: async ({ target }) => refresh(target)
+      refresh: async ({ target }) => refresh(target),
+      sync: async request => sync(request)
     })
   }
 })
@@ -622,4 +628,96 @@ test('reads what a message names after answering it, once each, also after one t
   await name(['commit'])
   await refreshed('acme')
   expect(refresh).toHaveBeenCalledTimes(3)
+}))
+
+const ago = (hours: number) => new Date(Date.now() - hours * 60 * 60_000).toISOString()
+const repositoryOf = async (database: DatabaseTransaction, projectId: string) => (await database.select().from(connectedRepository)
+  .where(eq(connectedRepository.projectId, projectId)))[0]!
+
+test.each<[string, Partial<ConnectorPullRequest>, boolean]>([
+  ['merged days ago', { mergedAt: ago(48) }, false],
+  ['merged an hour ago', { mergedAt: ago(1) }, true]
+])('an event about a pull request %s that was never seen moves the card: %s', (_, changes, moves) => inRollbackTransaction(async (database) => {
+  const { one, ids, key } = await seedRules(database)
+  await report(database, { title: key, state: 'merged', updatedAt: ago(0), ...changes })
+  expect(await statusOf(database, one.id)).toBe(moves ? ids.done : ids.todo)
+  expect(await lines(database, one.id)).toEqual(['1 linked'])
+}))
+
+test('reads the history of a new repository page by page, links it and moves or tells nothing', () => inRollbackTransaction(async (database) => {
+  const { ada, one, two, ids, key } = await seedRules(database)
+  const [{ id: cardId }] = await database.select({ id: card.id }).from(card).where(and(eq(card.projectId, one.id), eq(card.number, 1))) as [{ id: string }]
+  await database.insert(cardWatch).values({ projectId: one.id, cardId, userId: ada, watching: true })
+  // The other project reads the same repository for itself, and is up to date.
+  await connect(database, two.id)
+  await database.update(connectedRepository).set({ syncedAt: new Date() }).where(eq(connectedRepository.projectId, two.id))
+  const merged = { ...base, title: `${key} ${two.prefix}-1`, state: 'merged' as const, mergedAt: ago(1), updatedAt: ago(1) }
+  sync.mockImplementation(async ({ cursor }) => cursor
+    ? { pullRequests: [{ ...base, id: 'pr-2', number: 8, title: `${one.prefix}-3`, updatedAt: ago(1) }] }
+    : { pullRequests: [merged], next: 'page-2' })
+
+  const started = Date.now()
+  await queueSync(database, { onlyNew: true })
+
+  expect(sync.mock.calls.map(([{ repository, open, cursor }]) => [repository.id, open, cursor])).toEqual([['repo', true, undefined], ['repo', true, 'page-2']])
+  const days = (started - Date.parse(sync.mock.calls[0]![0].since)) / (24 * 60 * 60_000)
+  expect(days).toBeCloseTo(90, 2)
+  expect(await lines(database, one.id)).toEqual(['1 linked', '3 linked'])
+  expect(await statusOf(database, one.id)).toBe(ids.todo)
+  expect(await statusOf(database, one.id, 3)).not.toBe(ids.progress)
+  expect(await database.select().from(notification).where(eq(notification.userId, ada))).toEqual([])
+  expect(await links(database, two.id)).toEqual([])
+  const { syncedAt, syncFailed } = await repositoryOf(database, one.id)
+  expect(syncedAt!.getTime()).toBeGreaterThanOrEqual(started)
+  expect(syncFailed).toBe(false)
+}))
+
+test('a backfill leaves a link pasted by hand waiting for the next event', () => inRollbackTransaction(async (database) => {
+  const { ada, one, ids, key } = await seedRules(database)
+  pasted.mockResolvedValue({ pullRequest: { ...base, title: key, updatedAt: at(1) } })
+  await linkPullRequest(database, ada, key, 'https://acme.test/repo/7')
+  await setStatus(database, one.id, ids.todo)
+  sync.mockResolvedValue({ pullRequests: [{ ...base, title: key, state: 'merged', updatedAt: ago(1) }] })
+  await queueSync(database)
+  expect(await database.select({ awaitsReport: cardPullRequest.awaitsReport }).from(cardPullRequest)).toContainEqual({ awaitsReport: true })
+  expect(await statusOf(database, one.id)).toBe(ids.todo)
+}))
+
+test.each<[string, number, boolean]>([['an hour ago', 1, true], ['two days ago', 48, false]])('catching up on a merge of %s moves the card: %s', (_, hours, moves) => inRollbackTransaction(async (database) => {
+  const { one, ids, key } = await seedRules(database)
+  await report(database, { title: key, updatedAt: ago(72) })
+  const lastRead = new Date(Date.now() - 60 * 60_000)
+  await database.update(connectedRepository).set({ syncedAt: lastRead }).where(eq(connectedRepository.projectId, one.id))
+  sync.mockResolvedValue({ pullRequests: [{ ...base, title: key, state: 'merged', mergedAt: ago(hours), updatedAt: ago(hours) }] })
+
+  await queueSync(database)
+
+  expect(sync.mock.calls[0]![0]).toMatchObject({ open: false, since: new Date(lastRead.getTime() - 5 * 60_000).toISOString() })
+  expect(await statusOf(database, one.id)).toBe(moves ? ids.done : ids.progress)
+  expect(await lines(database, one.id)).toEqual(['1 linked', '1 merged'])
+}))
+
+test('catching up on a pull request that opened two days ago only links it', () => inRollbackTransaction(async (database) => {
+  const { one, ids, key } = await seedRules(database)
+  await database.update(connectedRepository).set({ syncedAt: new Date(Date.now() - 72 * 60 * 60_000) }).where(eq(connectedRepository.projectId, one.id))
+  sync.mockResolvedValue({ pullRequests: [{ ...base, title: key, updatedAt: ago(48) }] })
+  await queueSync(database)
+  expect(await lines(database, one.id)).toEqual(['1 linked'])
+  expect(await statusOf(database, one.id)).toBe(ids.todo)
+}))
+
+test('a failed read is tried again from the same place', () => inRollbackTransaction(async (database) => {
+  const { one } = await seed(database)
+  sync.mockRejectedValueOnce(new Error('Down'))
+  await queueSync(database)
+  expect(await repositoryOf(database, one.id)).toMatchObject({ syncedAt: null, syncFailed: true })
+  await queueSync(database, { onlyNew: true })
+  expect(await repositoryOf(database, one.id)).toMatchObject({ syncedAt: expect.any(Date), syncFailed: false })
+  expect(sync.mock.calls.map(([{ open }]) => open)).toEqual([true, true])
+
+  // Connecting another one reads only what was never read.
+  await queueSync(database, { onlyNew: true })
+  expect(sync).toHaveBeenCalledTimes(2)
+  await queueSync(database)
+  expect(sync).toHaveBeenCalledTimes(3)
 }))
