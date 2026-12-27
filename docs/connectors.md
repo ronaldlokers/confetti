@@ -78,7 +78,7 @@ The connector only translates; Confetti finds the cards. It looks for the keys o
 | Elsewhere in the description | Only links the card |
 | Anywhere, in a pull request from a fork | Only links the card |
 
-A project owner chooses a status for "opened" and one for "merged"; both start as "Do nothing". Confetti moves the cards that a pull request drives, so a connector only reports pull requests:
+A project owner chooses a status for "opened" and one for "merged"; both start as "Do nothing". The owner can limit each to cards in chosen "from" statuses. Confetti moves the cards that a pull request drives, so a connector only reports pull requests:
 
 - "Opened" applies when a pull request is opened, reopened or marked ready, and when a card is newly named by one that is open. It never moves a done card.
 - "Merged" applies once a card has a merged driving pull request and none that is open or a draft, also when the last open one is closed. Closing a card's only pull request moves nothing.
