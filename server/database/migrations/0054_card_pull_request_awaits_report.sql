@@ -1,0 +1,1 @@
+ALTER TABLE "card_pull_request" ADD COLUMN "awaits_report" boolean DEFAULT false NOT NULL;

@@ -8,7 +8,7 @@ import { domainEvent } from '#server/database/schema/domain-event'
 import { cardPullRequest, pullRequest } from '#server/database/schema/pull-request'
 import { LinkError } from '#server/services/cards/card-links'
 import { ask, ConnectorError } from '#server/services/connectors/connectors'
-import { pullRequestEvent, saveEventsOfBot, saveInProject } from '#server/services/connectors/pull-requests'
+import { applyBotRules, pullRequestEvent, saveEventsOfBot, saveInProject } from '#server/services/connectors/pull-requests'
 import { connectorRepositories } from '#server/services/connectors/repositories'
 import { readSecrets } from '#server/services/connectors/secrets'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
@@ -100,9 +100,9 @@ export async function linkPullRequest(database: Pick<Database, 'select' | 'execu
       repositoryId: repository.id, externalId: given.id, number: given.number, url: given.url, title: given.title,
       branch: given.branch, state: given.state, updatedAt: new Date(given.updatedAt)
     }).onConflictDoNothing()
-    const [saved] = await transaction.select({ id: pullRequest.id }).from(pullRequest)
+    const [known] = await transaction.select({ id: pullRequest.id }).from(pullRequest)
       .where(and(eq(pullRequest.repositoryId, repository.id), eq(pullRequest.externalId, given.id)))
-    const pullRequestId = saved!.id
+    const pullRequestId = known!.id
 
     const values = { origin: 'hand', drives: !given.fork } as const
     const [linked] = await transaction.insert(cardPullRequest).values({ cardId, pullRequestId, ...values }).onConflictDoUpdate({
@@ -112,9 +112,12 @@ export async function linkPullRequest(database: Pick<Database, 'select' | 'execu
 
     const project = { ...repository, projectId, prefix }
     await transaction.insert(domainEvent).values({ ...pullRequestEvent(project, { id: cardId, number }, 'linked', given), actorId })
-    // This card only knows the pull request as it is now.
-    const events = (await saveInProject(transaction, project, given)).events.filter(({ aggregateId }) => aggregateId !== cardId)
-    await saveEventsOfBot(transaction, connector, events)
+    // This card only knows the pull request as it is now, and a link made by hand does not move it.
+    const saved = await saveInProject(transaction, project, given)
+    await saveEventsOfBot(transaction, connector, saved.events.filter(({ aggregateId }) => aggregateId !== cardId))
+    await applyBotRules(transaction, connector, saved.moves.filter(move => move.cardId !== cardId))
+    await transaction.update(cardPullRequest).set({ awaitsReport: true })
+      .where(and(eq(cardPullRequest.cardId, cardId), eq(cardPullRequest.pullRequestId, pullRequestId)))
     return { id: pullRequestId }
   })
 }

@@ -432,6 +432,36 @@ test('a key added later moves the card, but not a mention or a link made or remo
   expect(await statusOf(database, one.id, 3)).toBe(ids.todo)
 }))
 
+test('pasting before the merge event moves the other named cards at once, and the pasted one when the event arrives', () => inRollbackTransaction(async (database) => {
+  const { ada, one, ids, key } = await seedRules(database)
+  const merged = { title: `${key} ${one.prefix}-3`, state: 'merged' as const }
+  await paste(database, ada, one.prefix, 1, merged)
+  expect(await statusOf(database, one.id, 3)).toBe(ids.done)
+  expect(await statusOf(database, one.id)).toBe(ids.todo)
+
+  await report(database, merged)
+  expect(await statusOf(database, one.id)).toBe(ids.done)
+
+  // Only once: what a person does afterwards stays.
+  await setStatus(database, one.id, ids.todo)
+  await report(database, { ...merged, updatedAt: at(2) })
+  expect(await statusOf(database, one.id)).toBe(ids.todo)
+}))
+
+test('a later event leaves a pasted card that the pull request does not name, and a change moves it only once', () => inRollbackTransaction(async (database) => {
+  const { ada, one, ids, key } = await seedRules(database)
+  const title = `${one.prefix}-3`
+  await paste(database, ada, one.prefix, 1, { title })
+  await report(database, { title })
+  expect(await statusOf(database, one.id)).toBe(ids.todo)
+
+  await report(database, { title, state: 'merged', updatedAt: at(2) })
+  expect(await statusOf(database, one.id)).toBe(ids.done)
+  await setStatus(database, one.id, ids.todo)
+  await report(database, { title: `${key} ${title}`, state: 'merged', updatedAt: at(3) })
+  expect(await statusOf(database, one.id)).toBe(ids.todo)
+}))
+
 test('moves tasks, but no epics and no blocked cards', () => inRollbackTransaction(async (database) => {
   const { ada, one, ids, key } = await seedRules(database)
   await database.insert(card).values({ projectId: one.id, number: 4, rank: 4, title: 'Blocker' })

@@ -91,6 +91,10 @@ export async function savePullRequest(transaction: Transaction, connector: Pick<
     moves.push(...saved.moves)
   }
   await saveEventsOfBot(transaction, connector, events)
+  await applyBotRules(transaction, connector, moves)
+}
+
+export async function applyBotRules(transaction: Transaction, connector: Pick<Connector, 'id' | 'name'>, moves: CardMove[]) {
   if (moves.length) await applyRules(transaction, await botOf(transaction, connector), moves)
 }
 
@@ -115,10 +119,7 @@ export const pullRequestEvent = (
   payload: { key: `${repository.prefix}-${card.number}`, action, repository: repository.name, number, title, url }
 })
 
-/**
- * Expects the project's lock. Returns the events to save, and the cards whose status may follow. Only what a connector
- * reports moves cards, so a link made by hand ignores `moves`.
- */
+/** Expects the project's lock. Returns the events to save, and the cards whose status may follow. */
 export async function saveInProject(transaction: Transaction, repository: ProjectRepository, given: ConnectorPullRequest) {
   const { id: externalId, number, url, title, branch, state, head, checks, review } = given
   const updatedAt = new Date(given.updatedAt)
@@ -139,7 +140,7 @@ export async function saveInProject(transaction: Transaction, repository: Projec
         .where(and(eq(card.projectId, repository.projectId), inArray(card.number, [...named.keys()]), isNull(card.archivedAt)))
     : []
   // Links of archived cards stay as they are.
-  const linked = await transaction.select({ id: card.id, number: card.number, drives: cardPullRequest.drives, origin: cardPullRequest.origin }).from(cardPullRequest)
+  const linked = await transaction.select({ id: card.id, number: card.number, drives: cardPullRequest.drives, origin: cardPullRequest.origin, awaitsReport: cardPullRequest.awaitsReport }).from(cardPullRequest)
     .innerJoin(card, eq(card.id, cardPullRequest.cardId))
     .where(and(eq(cardPullRequest.pullRequestId, pullRequestId), isNull(card.archivedAt)))
 
@@ -152,12 +153,15 @@ export async function saveInProject(transaction: Transaction, repository: Projec
     const link = linked.find(({ id }) => id === current.id)
     if (link?.origin === 'removed') continue
     const drives = link?.origin === 'hand' ? link.drives : named.get(current.number)!
-    if (link?.drives !== drives) {
+    // The event that was still to come when someone pasted the link.
+    const late = !!link?.awaitsReport && named.get(current.number) === true
+    const caughtUp = !!link?.awaitsReport && (late || !!change)
+    if (link?.drives !== drives || caughtUp) {
       await transaction.insert(cardPullRequest).values({ cardId: current.id, pullRequestId, drives })
-        .onConflictDoUpdate({ target: [cardPullRequest.cardId, cardPullRequest.pullRequestId], set: { drives } })
+        .onConflictDoUpdate({ target: [cardPullRequest.cardId, cardPullRequest.pullRequestId], set: { drives, ...(caughtUp && { awaitsReport: false }) } })
     }
     // Drafts move nothing, and closing only matters to a card that was waiting for this one.
-    if (drives && (change || (!link?.drives && state !== 'closed'))) {
+    if (drives && (change || late || (!link?.drives && state !== 'closed'))) {
       moves.push({ projectId: repository.projectId, cardId: current.id, state })
     }
     const action = link ? change : 'linked'
