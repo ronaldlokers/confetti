@@ -1719,6 +1719,10 @@
   "admin": {
     "title": "Administration",
     "users": "Users",
+    "appearance": "Appearance",
+    "appearanceIntro": "The themes of the sign-in pages and of everyone who has not picked their own. A person’s own choice always wins.",
+    "lightDefault": "Default light theme",
+    "darkDefault": "Default dark theme",
     "intro": "Everyone with an account on this installation.",
     "note": "Administrators manage users for the whole installation. Being an administrator doesn’t open anyone’s projects.",
     "search": "Search by name or email",

@@ -6,6 +6,7 @@ import { THEMES } from '~~/shared/constants/themes'
 import { card } from '~~/server/database/schema/card'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { setupE2e } from '~~/test/e2e'
+import { withDefaultThemes } from '~~/test/helpers/administration'
 import { violations } from '~~/test/helpers/axe'
 import { seedCardPage } from '~~/test/helpers/card-page'
 import { statusIdOf } from '~~/test/helpers/status'
@@ -146,22 +147,24 @@ describe('accessibility', async () => {
     }
   })
 
-  test.each(colorSchemes)('every %s theme meets WCAG AA contrast', { timeout: 60_000 }, async (colorScheme) => {
-    const page = await openPage('/login', { colorScheme })
-    const checked = colorScheme === 'light'
-      ? [...TOKEN_PAIRS, ...SURFACES.slice(0, 4).map((surface): [string, string, number] => ['--cf-switch-off', surface, 3])]
-      : TOKEN_PAIRS
-    const canvas = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ui-bg'))
-    const found: Record<string, string[]> = {}
-    const canvases: string[] = []
-    for (const { id } of THEMES[colorScheme]) {
-      await page.evaluate(([name, value]) => document.documentElement.setAttribute(name!, value!), [`data-${colorScheme}-theme`, id])
-      canvases.push(await canvas())
-      found[id] = await lowContrastPairs(page, checked)
-    }
-    expect(found).toEqual(Object.fromEntries(THEMES[colorScheme].map(({ id }) => [id, []])))
-    // Every other theme really repaints: a missing CSS block would pass on the default's colours.
-    expect(canvases.slice(1)).not.toContain(canvases[0])
+  test.each(colorSchemes)('every %s theme meets WCAG AA contrast', { timeout: 90_000 }, async (colorScheme) => {
+    await withDefaultThemes(async () => {
+      const page = await openPage('/login', { colorScheme })
+      const checked = colorScheme === 'light'
+        ? [...TOKEN_PAIRS, ...SURFACES.slice(0, 4).map((surface): [string, string, number] => ['--cf-switch-off', surface, 3])]
+        : TOKEN_PAIRS
+      const canvas = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ui-bg'))
+      const found: Record<string, string[]> = {}
+      const canvases: string[] = []
+      for (const { id } of THEMES[colorScheme]) {
+        await page.evaluate(([name, value]) => document.documentElement.setAttribute(name!, value!), [`data-${colorScheme}-theme`, id])
+        canvases.push(await canvas())
+        found[id] = await lowContrastPairs(page, checked)
+      }
+      expect(found).toEqual(Object.fromEntries(THEMES[colorScheme].map(({ id }) => [id, []])))
+      // Every other theme really repaints: a missing CSS block would pass on the default's colours.
+      expect(canvases.slice(1)).not.toContain(canvases[0])
+    })
   })
 
   test.each(colorSchemes)('every signed-in V1 page has no axe violations in %s mode', { timeout: 120_000 }, async (colorScheme) => {

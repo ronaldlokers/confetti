@@ -1,13 +1,18 @@
 <script setup>
 import { authClient } from '~~/lib/auth-client'
+import { THEMES } from '#shared/constants/themes'
 
 const { t } = useI18n()
+
+const themeAttribute = (mode, theme) => theme === THEMES[mode][0].id ? undefined : theme
 
 const themeColor = ref()
 // On the server too, so the page never flashes the default colours first.
 const { data: session } = await authClient.useSession(useFetch)
-const lightTheme = computed(() => session.value?.user.lightTheme ?? undefined)
-const darkTheme = computed(() => session.value?.user.darkTheme ?? undefined)
+const { data: defaults } = await useDefaultThemes()
+// Confetti's own themes are the base colours, so they need no attribute.
+const lightTheme = computed(() => themeAttribute('light', session.value?.user.lightTheme ?? defaults.value?.lightTheme))
+const darkTheme = computed(() => themeAttribute('dark', session.value?.user.darkTheme ?? defaults.value?.darkTheme))
 // The API reference brings its own colours, so it stays on Confetti light and dark.
 const route = useRoute()
 useHead({

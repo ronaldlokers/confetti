@@ -4,7 +4,7 @@ import {
   agentCreatedResponseSchema, agentCreateInputSchema, agentListResponseSchema, agentResponseSchema, agentRoleResponseSchema,
   agentTokenInputSchema, agentTokenResponseSchema, agentUpdateInputSchema
 } from '#shared/contracts/agent'
-import { administratorListResponseSchema, adminUserListResponseSchema } from '#shared/contracts/admin'
+import { administratorListResponseSchema, adminUserListResponseSchema, defaultThemesInputSchema, defaultThemesSchema } from '#shared/contracts/admin'
 import { apiErrorSchema } from '#shared/contracts/api-error'
 import {
   assignableListResponseSchema, boardCardsQuerySchema, cardDetailResponseSchema, cardLinkChangeResponseSchema, cardLinkListResponseSchema, cardLinkSchema,
@@ -50,6 +50,7 @@ import { issueTokenSchema, tokenCreatedResponseSchema, tokenListResponseSchema }
 export const responseSchemas = {
   AdminUserList: adminUserListResponseSchema,
   AdministratorList: administratorListResponseSchema,
+  DefaultThemes: defaultThemesSchema,
   Card: cardResponseSchema,
   CreatedCard: createdCardResponseSchema,
   CardDetail: cardDetailResponseSchema,
@@ -115,6 +116,7 @@ export const responseSchemas = {
 }
 
 export const requestSchemas = {
+  SetDefaultThemes: defaultThemesInputSchema,
   CreateCard: createCardSchema,
   UpdateCard: updateCardSchema,
   MoveCard: moveCardSchema,
@@ -288,6 +290,7 @@ export const operations: Record<string, Operation> = {
   'v1/notifications/[id]/read.delete.ts': { id: 'unreadNotification', tag: 'Notifications', summary: 'Mark a notification as unread', errors: [403, 404], access: 'account' },
 
   'v1/admin/administrators.get.ts': { id: 'listAdministrators', tag: 'Administration', summary: 'List the names of the administrators', response: 'AdministratorList', access: 'account', session: true },
+  'v1/admin/default-themes.patch.ts': { id: 'setDefaultThemes', tag: 'Administration', summary: 'Set the default themes', description: 'Administrators only. For everyone who has not picked a theme, and the sign-in pages.', body: 'SetDefaultThemes', response: 'DefaultThemes', errors: [403], access: 'account', session: true },
   'v1/admin/users/index.get.ts': { id: 'listUsers', tag: 'Administration', summary: 'List everyone with an account', description: 'Administrators only. Agents are not listed.', response: 'AdminUserList', errors: [403], access: 'account', session: true },
   'v1/admin/users/[id]/admin.put.ts': { id: 'makeAdministrator', tag: 'Administration', summary: 'Make someone an administrator', description: 'Administrators only.', errors: [403, 404], access: 'account', session: true },
   'v1/admin/users/[id]/admin.delete.ts': { id: 'removeAdministrator', tag: 'Administration', summary: 'Remove someone as administrator', description: 'Administrators only. The last administrator cannot lose the role.', errors: [403, 404, 409], access: 'account', session: true },

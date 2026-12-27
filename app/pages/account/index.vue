@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { authClient } from '~~/lib/auth-client'
 import { displayNameSchema } from '#shared/contracts/profile'
-import { THEME_FIELDS, THEMES, type ThemeMode } from '#shared/constants/themes'
+import { THEME_FIELDS, type ThemeMode } from '#shared/constants/themes'
 
 const { t } = useI18n()
 useSeoMeta({ title: () => t('account.profile') })
@@ -13,6 +13,7 @@ const toast = useToast()
 const mode = useColorMode()
 const shortcuts = useCharacterShortcutsEnabled()
 
+const { data: defaults } = await useDefaultThemes()
 const themeModes = ['light', 'dark'] as const
 const chosen = (slot: ThemeMode) => session.value?.user[THEME_FIELDS[slot]] ?? null
 
@@ -145,34 +146,12 @@ async function save() {
             class="text-[13px] text-muted"
           >{{ t('account.default') }}</span>
         </div>
-        <div
-          role="group"
-          :aria-labelledby="slot + '-theme'"
-          class="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2"
-        >
-          <button
-            v-for="theme in THEMES[slot]"
-            :key="theme.id"
-            type="button"
-            class="flex cursor-pointer flex-col gap-1.5 rounded-[10px] border border-default bg-accented p-2 text-start text-xs font-semibold aria-pressed:border-primary aria-pressed:ring-1 aria-pressed:ring-primary"
-            :aria-pressed="(chosen(slot) ?? THEMES[slot][0].id) === theme.id"
-            @click="pickTheme(slot, theme.id)"
-          >
-            <span
-              :data-theme-preview="theme.id"
-              class="flex h-[22px] overflow-hidden rounded-md border border-default"
-              aria-hidden="true"
-            >
-              <i class="flex-[3] bg-(--ui-bg)" />
-              <i class="flex-1 bg-(--ui-bg-accented)" />
-              <i class="flex-1 bg-(--cf-button)" />
-              <i class="flex-1 bg-(--ui-primary)" />
-              <i class="flex-1 bg-(--cf-tint)" />
-              <i class="flex-1 bg-(--cf-type-epic)" />
-            </span>
-            {{ theme.name }}
-          </button>
-        </div>
+        <ThemeGrid
+          :mode="slot"
+          :selected="chosen(slot) ?? defaults?.[THEME_FIELDS[slot]]"
+          :labelledby="slot + '-theme'"
+          @pick="pickTheme(slot, $event)"
+        />
       </div>
       <USwitch
         v-model="shortcuts"

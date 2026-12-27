@@ -13,18 +13,17 @@ const { data: administrators } = await useAsyncData('administrator-names', async
 const connectors = await useConnectors('admin')
 const tabs = computed(() => [
   { to: '/admin', label: t('admin.users') },
+  { to: '/admin/appearance', label: t('admin.appearance') },
   ...connectors.value.map(connector => ({ to: `/admin/connectors/${connector.id}`, label: connector.name }))
 ])
 const current = computed(() => tabs.value.find(tab => tab.to === route.path.replace(/\/$/, '')))
-// One entry is no menu.
-const menu = computed(() => !forbidden.value && tabs.value.length > 1)
 </script>
 
 <template>
   <AppPage :breadcrumb="[{ label: t('admin.title'), to: '/admin' }, ...forbidden || !current ? [] : [{ label: current.label }]]">
     <div
       class="mx-auto w-full px-4 py-6 sm:px-6 lg:py-9"
-      :class="menu ? 'grid max-w-[1080px] gap-6 lg:grid-cols-[180px_minmax(0,1fr)] lg:gap-8' : 'max-w-[860px]'"
+      :class="!forbidden ? 'grid max-w-[1080px] gap-6 lg:grid-cols-[180px_minmax(0,1fr)] lg:gap-8' : 'max-w-[860px]'"
     >
       <div
         v-if="forbidden"
@@ -58,7 +57,6 @@ const menu = computed(() => !forbidden.value && tabs.value.length > 1)
       </div>
       <template v-else>
         <SectionNav
-          v-if="menu"
           :label="t('admin.title')"
           :items="tabs.map(tab => ({ ...tab, current: tab === current }))"
         />
