@@ -34,6 +34,10 @@ A redesigned interface: a top bar with a slim rail, a bottom bar on phones and a
 
 An [administrator](../README.md#administrators) role manages settings of the whole installation. The [GitHub connector](github.md) links pull requests to cards, shows their checks and reviews, and moves cards when a pull request opens or merges. [Connectors](connectors.md) describes the contract it is built on.
 
+## Available in v1.10.0
+
+Colour themes. Everyone can pick a light and a dark theme on their account, among them red-green and blue-yellow colour-blind friendly ones, and an administrator chooses the default for people who have not picked one and for the sign-in pages. Toasts and the low ready count carry an icon, so they do not rest on colour alone.
+
 ## After V1 — Organize expansion
 
 ### Custom fields MVP (CF-564)
