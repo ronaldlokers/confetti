@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { pullRequestOf, pullSchema } from './webhook'
 
 const API = 'https://api.github.com'
+const MAX_PAGES = 10
 // Confetti waits 10 seconds for an answer. Giving up earlier leaves time to show the page without GitHub.
 export const GITHUB_WITHIN = 7_000
 
@@ -103,16 +104,76 @@ async function installationToken(app: App, installationId: number, signal: Abort
   return token
 }
 
-/** Undefined when the repository, given as `owner/name`, has no pull request with this number. */
-export async function readPullRequest(app: App, repository: string, number: number, signal: AbortSignal) {
+/** A token that reads one repository, given as `owner/name`. */
+async function repositoryToken(app: App, repository: string, signal: AbortSignal) {
   const { id } = await request(z.object({ id: z.number() }), `/repos/${repository}/installation`, { signal, token: appToken(app) })
-  const token = await installationToken(app, id, signal)
+  return installationToken(app, id, signal)
+}
+
+const checkRunsSchema = z.object({ check_runs: z.array(z.object({ status: z.string(), conclusion: z.string().nullable() })) })
+const statusSchema = z.object({ state: z.string(), total_count: z.number() })
+
+/** Check runs and commit statuses together. One failure says enough, even while others still run. */
+async function readChecks(repository: string, sha: string, options: Options) {
+  const [{ check_runs: runs }, status] = await Promise.all([
+    // ponytail: the first 100 runs; follow the pages once a commit has more.
+    request(checkRunsSchema, `/repos/${repository}/commits/${sha}/check-runs?per_page=100`, options),
+    request(statusSchema, `/repos/${repository}/commits/${sha}/status`, options)
+  ])
+  const results = [
+    ...runs.map(run => run.status !== 'completed' ? 'running' : ['success', 'neutral', 'skipped'].includes(run.conclusion ?? '') ? 'passing' : 'failing'),
+    // GitHub calls a commit without statuses pending.
+    ...status.total_count ? [status.state === 'success' ? 'passing' : status.state === 'pending' ? 'running' : 'failing'] : []
+  ]
+  return (['failing', 'running', 'passing'] as const).find(result => results.includes(result)) ?? 'none'
+}
+
+const reviewsSchema = z.array(z.object({ state: z.string(), user: z.object({ id: z.number() }).nullable() }))
+
+/** What the reviewers say now: the latest verdict of each. A comment replaces none, a dismissed review counts for nothing. */
+async function readReview(repository: string, number: number, options: Options) {
+  const verdicts = new Map<number, string>()
+  // Oldest first, so every page is needed.
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const reviews = await request(reviewsSchema, `/repos/${repository}/pulls/${number}/reviews?per_page=100&page=${page}`, options)
+    for (const { state, user } of reviews) {
+      if (user && ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(state)) verdicts.set(user.id, state)
+    }
+    if (reviews.length < 100) break
+  }
+  const all = [...verdicts.values()]
+  return all.includes('CHANGES_REQUESTED') ? 'changes_requested' : all.includes('APPROVED') ? 'approved' : 'none'
+}
+
+async function withResults(repository: string, pull: z.infer<typeof pullSchema>, options: Options) {
+  const [checks, review] = await Promise.all([readChecks(repository, pull.head.sha, options), readReview(repository, pull.number, options)])
+  return { ...pullRequestOf(pull), checks, review }
+}
+
+/**
+ * Undefined when the repository has no pull request with this number. When only its checks or reviews cannot be read,
+ * it comes without them.
+ */
+export async function readPullRequest(app: App, repository: string, number: number, signal: AbortSignal) {
+  const options = { signal, token: await repositoryToken(app, repository, signal) }
+  let pull
   try {
-    return pullRequestOf(await request(pullSchema, `/repos/${repository}/pulls/${number}`, { signal, token }))
+    pull = await request(pullSchema, `/repos/${repository}/pulls/${number}`, options)
   } catch (error) {
     if (error instanceof GitHubError && error.status === 404) return undefined
     throw error
   }
+  return withResults(repository, pull, options).catch((error) => {
+    console.warn('GitHub did not give the checks and reviews:', error)
+    return pullRequestOf(pull)
+  })
+}
+
+/** The pull requests of which this is the latest commit, with their checks and reviews. */
+export async function readCommit(app: App, repository: string, sha: string, signal: AbortSignal) {
+  const options = { signal, token: await repositoryToken(app, repository, signal) }
+  const pulls = await request(z.array(pullSchema), `/repos/${repository}/commits/${sha}/pulls?per_page=50`, options)
+  return Promise.all(pulls.filter(pull => pull.head.sha === sha).map(pull => withResults(repository, pull, options)))
 }
 
 /** How many repositories an installation covers, undefined when GitHub does not say, as for a suspended one. */
@@ -126,7 +187,6 @@ export async function countRepositories(app: App, installationId: number, signal
   }
 }
 
-const MAX_PAGES = 10
 /** The most repositories one person gets to choose from. */
 export const MAX_REPOSITORIES = 500
 
