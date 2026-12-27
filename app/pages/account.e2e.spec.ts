@@ -99,6 +99,7 @@ test('saves a light and a dark theme on the account and paints the page with the
   const lightThemes = page.getByRole('group', { name: 'Light theme' })
   const darkThemes = page.getByRole('group', { name: 'Dark theme' })
 
+  await darkThemes.getByText('Colour-blind friendly').waitFor()
   await darkThemes.getByRole('button', { name: 'Dracula' }).click()
   await expect.poll(() => html.getAttribute('data-dark-theme')).toBe('dracula')
   await expect.poll(canvas).toBe('#282a36')

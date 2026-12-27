@@ -1,4 +1,7 @@
 {
+  "themes": {
+    "colorBlind": "Colour-blind friendly"
+  },
   "sprint": {
     "history": "Past sprints",
     "historyIntro": "What was finished in each completed sprint.",

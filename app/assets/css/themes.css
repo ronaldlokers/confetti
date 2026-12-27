@@ -1069,3 +1069,98 @@
     box-shadow: 0 0 14px color-mix(in srgb, var(--ui-primary), transparent 65%);
   }
 }
+
+/* Colour-blind friendly: Confetti's own surfaces (theme.css), with state, card type and label colours that stay apart
+   for red-green or blue-yellow colour blindness. */
+
+/* Red-green Light */
+:root[data-light-theme="redgreen-light"]:not(.dark),
+[data-theme-preview="redgreen-light"] {
+  --cf-done: #03277d;
+  --cf-progress: #8044cb;
+  --cf-progress-soft: #f4e4f8;
+  --ui-warning: #a45a1e;
+  --ui-error: #880018;
+  --cf-type-epic: #642a53;
+  --cf-type-issue: #0e67d1;
+  --cf-type-task: #9b5a00;
+  --swatch-blue: #00044f;
+  --swatch-orange: #472600;
+  --swatch-lime: #5f6b0e;
+  --swatch-purple: #4d12ab;
+  --swatch-pink: #d24bbc;
+  --swatch-teal: #286f72;
+  --swatch-amber: #8f8250;
+  --swatch-slate: #2c364c;
+  --swatch-red: #2f0408;
+  --swatch-green: #2b5536;
+}
+
+/* Blue-yellow Light */
+:root[data-light-theme="blueyellow-light"]:not(.dark),
+[data-theme-preview="blueyellow-light"] {
+  --cf-done: #045248;
+  --cf-progress: #9043c7;
+  --cf-progress-soft: #f4e4f8;
+  --ui-warning: #742400;
+  --ui-error: #d8151e;
+  --cf-type-epic: #6b106c;
+  --cf-type-issue: #1c757d;
+  --cf-type-task: #d02a37;
+  --swatch-blue: #227afc;
+  --swatch-orange: #442000;
+  --swatch-lime: #828745;
+  --swatch-purple: #620aa5;
+  --swatch-pink: #e74088;
+  --swatch-teal: #2a6c5f;
+  --swatch-amber: #815b1f;
+  --swatch-slate: #10161f;
+  --swatch-red: #7b0004;
+  --swatch-green: #053e14;
+}
+
+/* Red-green Dark */
+:root.dark[data-dark-theme="redgreen-dark"],
+[data-theme-preview="redgreen-dark"] {
+  --cf-done: #466dbb;
+  --cf-progress: #ceaafd;
+  --cf-progress-soft: #3a2744;
+  --ui-warning: #ffe1a8;
+  --ui-error: #f37950;
+  --cf-type-epic: #ba80fb;
+  --cf-type-issue: #9be2fe;
+  --cf-type-task: #c1960b;
+  --swatch-blue: #93cffe;
+  --swatch-orange: #d6810c;
+  --swatch-lime: #f1fc11;
+  --swatch-purple: #bb89fe;
+  --swatch-pink: #cd46b7;
+  --swatch-teal: #b7fefc;
+  --swatch-amber: #e2b931;
+  --swatch-slate: #9ca8b2;
+  --swatch-red: #ba6566;
+  --swatch-green: #98d9ae;
+}
+
+/* Blue-yellow Dark */
+:root.dark[data-dark-theme="blueyellow-dark"],
+[data-theme-preview="blueyellow-dark"] {
+  --cf-done: #187d6e;
+  --cf-progress: #ab90c4;
+  --cf-progress-soft: #3a2744;
+  --ui-warning: #ffd2a2;
+  --ui-error: #fe6c61;
+  --cf-type-epic: #fbcefe;
+  --cf-type-issue: #43ac9b;
+  --cf-type-task: #fe6c61;
+  --swatch-blue: #60a9e1;
+  --swatch-orange: #ac742e;
+  --swatch-lime: #f0fb49;
+  --swatch-purple: #b684f9;
+  --swatch-pink: #f269d9;
+  --swatch-teal: #2afec9;
+  --swatch-amber: #f1c03f;
+  --swatch-slate: #b4cae1;
+  --swatch-red: #e94024;
+  --swatch-green: #4d8b3b;
+}

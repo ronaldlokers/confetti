@@ -275,6 +275,7 @@ describe('project overview', { timeout: 90000 }, async () => {
       expect(await text(health.locator('[data-health="refined"]'))).toBe('7 Refined')
       expect(await text(health.locator('[data-health="ready"]'))).toContain('2 Ready')
       expect(await text(health.locator('[data-health="ready"]'))).toContain('running low')
+      expect(await health.locator('[data-health-low-icon]').count()).toBe(1)
       expect(await text(health.locator('[data-health-low]'))).toBe('Ready: 2 — refine more work')
       expect(await health.getByRole('link', { name: 'refine more work' }).getAttribute('href')).toBe(`/projects/${projectId}/backlog`)
       expect(await health.locator('[data-health="inbox"]').getAttribute('href')).toBe(`/projects/${projectId}/backlog`)

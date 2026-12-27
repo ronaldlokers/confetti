@@ -351,9 +351,15 @@ async function addCreatedCard(card: CardResponse) {
               :data-health="section"
             >
               <span
-                class="text-xl leading-7 font-semibold tabular-nums"
+                class="flex items-center gap-1.5 text-xl leading-7 font-semibold tabular-nums"
                 :class="section === store.pinnedSectionKey && count < LOW_READY ? 'text-warning' : ''"
-              >{{ count }}</span>
+              >{{ count }}<UIcon
+                v-if="section === store.pinnedSectionKey && count < LOW_READY"
+                name="i-tabler-alert-triangle"
+                class="size-4"
+                aria-hidden="true"
+                data-health-low-icon
+              /></span>
               <span class="text-xs text-muted">
                 {{ name }}<span
                   v-if="section === store.pinnedSectionKey && count < LOW_READY"
