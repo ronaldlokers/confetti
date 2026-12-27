@@ -39,7 +39,7 @@ describe('pull requests on a card', async () => {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-fixture-signature': 'valid' },
       body: JSON.stringify({ answer: { pullRequest: {
-        repositoryId, id: `pr-${prefix}`, number: 7, url, title: `Work on ${prefix}-1`, description: '', branch: 'work', state: 'open', fork: false, updatedAt: '2026-01-01T10:00:00Z'
+        repositoryId, id: `pr-${prefix}`, number: 7, url, title: `Work on ${prefix}-1`, description: '', branch: 'work', state: 'open', head: 'one', fork: false, updatedAt: '2026-01-01T10:00:00Z'
       } } })
     })
     expect(response.ok).toBe(true)
@@ -65,7 +65,7 @@ describe('pull requests on a card', async () => {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-fixture-signature': 'valid' },
       body: JSON.stringify({ answer: { pullRequest: {
-        repositoryId: repository, id: `${repository}-7`, number: 7, url: `https://fixture.example/${repository}/pull/7`, title: 'Hang garlands', description: '', branch: 'work', state: 'open', fork: false,
+        repositoryId: repository, id: `${repository}-7`, number: 7, url: `https://fixture.example/${repository}/pull/7`, title: 'Hang garlands', description: '', branch: 'work', state: 'open', head: 'one', fork: false,
         updatedAt: '2026-01-02T10:00:00Z', ...changes
       } } })
     })
@@ -104,6 +104,25 @@ describe('pull requests on a card', async () => {
     await reloadPage(page)
     await expect.poll(() => section.innerText()).toContain('No pull requests yet.')
     expect(await section.getByRole('listitem').count()).toBe(0)
+  })
+
+  test('shows checks and review as they change, and none once closed', async () => {
+    const { page, prefix, section, report } = await openCard()
+    const row = section.getByRole('listitem')
+    expect((await report({ title: `${prefix}-1` })).ok).toBe(true)
+    await expect.poll(() => row.count()).toBe(1)
+    await waitForIdle(page)
+    expect(await row.innerText()).not.toMatch(/Checks|Approved|Changes requested/)
+
+    // Nothing for the timeline changes here, so only the results themselves can tell the page.
+    expect((await report({ title: `${prefix}-1`, checks: 'running', review: 'changes_requested' })).ok).toBe(true)
+    await expect.poll(() => row.innerText()).toMatch(/Open\s+Checks running\s+Changes requested/)
+    expect((await report({ title: `${prefix}-1`, checks: 'passing', review: 'approved' })).ok).toBe(true)
+    await expect.poll(() => row.innerText()).toMatch(/Open\s+Checks passed\s+Approved/)
+
+    expect((await report({ title: `${prefix}-1`, state: 'closed' })).ok).toBe(true)
+    await expect.poll(() => row.innerText()).toContain('Closed without merging')
+    expect(await row.innerText()).not.toMatch(/Checks|Approved/)
   })
 
   test('Escape closes the field and gives the focus back', async () => {

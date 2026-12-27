@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PullRequestState } from '#shared/contracts/connectors'
+import type { PullRequestChecks, PullRequestReview, PullRequestState } from '#shared/contracts/connectors'
 import type { CardPullRequestList } from '#shared/contracts/pull-request'
 import { useProjectStore } from '~/stores/project'
 
@@ -25,11 +25,22 @@ const looks: Record<PullRequestState, { icon: string, color: string }> = {
   draft: { icon: 'i-tabler-git-pull-request-draft', color: 'text-muted' },
   closed: { icon: 'i-tabler-git-pull-request-closed', color: 'text-error' }
 }
+const results: Record<Exclude<PullRequestChecks | PullRequestReview, 'none'>, { icon: string, color: string }> = {
+  running: { icon: 'i-tabler-clock', color: 'text-warning' },
+  passing: { icon: 'i-tabler-circle-check', color: 'text-success' },
+  failing: { icon: 'i-tabler-circle-x', color: 'text-error' },
+  approved: { icon: 'i-tabler-user-check', color: 'text-success' },
+  changes_requested: { icon: 'i-tabler-message-report', color: 'text-error' }
+}
 const items = computed(() => (data.value?.items ?? []).map(item => ({
   ...item,
   name: `${item.repository}#${item.number}`,
   look: item.disconnected ? { icon: looks.open.icon, color: 'text-muted' } : looks[item.state],
-  label: t(`cards.pullRequests.states.${item.disconnected ? 'disconnected' : item.state}`)
+  label: t(`cards.pullRequests.states.${item.disconnected ? 'disconnected' : item.state}`),
+  // A closed or disconnected one is no longer followed, so its results would mislead.
+  results: item.disconnected || item.state === 'closed'
+    ? []
+    : [item.checks, item.review].filter(result => result !== 'none').map(result => ({ ...results[result], label: t(`cards.pullRequests.results.${result}`) }))
 })))
 // Without a connected repository there is nothing to link, and mostly nothing to show.
 const canLink = computed(() => !props.readOnly && !!data.value?.linkExample)
@@ -123,9 +134,21 @@ async function remove(id: string) {
               rel="noopener noreferrer"
               class="text-sm font-semibold wrap-anywhere text-highlighted hover:underline"
             >{{ item.title }}</a>
-            <span class="flex flex-wrap gap-x-2 text-xs text-muted">
+            <span class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
               <span class="min-w-0 wrap-anywhere">{{ item.name }}</span>
               <span :class="item.look.color">{{ item.label }}</span>
+              <span
+                v-for="result in item.results"
+                :key="result.label"
+                class="inline-flex items-center gap-1 whitespace-nowrap"
+                :class="result.color"
+              >
+                <UIcon
+                  :name="result.icon"
+                  class="size-3.5 shrink-0"
+                />
+                {{ result.label }}
+              </span>
             </span>
           </div>
           <UButton
