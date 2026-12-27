@@ -23,6 +23,7 @@ Confetti is an open source project-management application for small teams and so
 - **Archiving.** Archive an issue with its tasks, an epic without moving its issues, or a project with no active sprint. Choose **Undo** within six seconds or restore it later from the backlog’s **Archived** filter or **Show archived** on the epics or projects page.
 - **Labels, filters and sorting.** Colour-coded project labels on the card page and the board. Filter the backlog and the board by label, assignee and issue kind, and the backlog by epic and status; sort the backlog by key, status or most recently updated. Filters and sort live in the URL, so a view can be bookmarked or shared.
 - **Keyboard first.** Shortcuts for the common actions, visible focus everywhere, and light and dark themes that meet WCAG 2.2 AA contrast.
+- **GitHub.** Connect repositories to a project and pull requests that name a card are linked to it, with their state, checks and review. The project can move cards when a pull request opens or merges. See [GitHub](docs/github.md).
 - **Shared projects.** Add people to a project as Owner, Member or Viewer, or share an invite link that expires and can be revoked. Projects you share with someone are grouped on the projects page.
 - **Assignees and watchers.** Assign a card to one or more people and filter the backlog and the board by assignee. Watch a card to follow it; its author, assignees and commenters do so automatically.
 - **Mentions and notifications.** Type `@` in a description or comment to mention someone. A bell and an inbox show mentions, assignments and changes on the cards you watch.
@@ -31,6 +32,7 @@ Confetti is an open source project-management application for small teams and so
 - **A REST API.** Personal access tokens scoped to read or write per project, never above the role of the person or agent they belong to, with stable JSON errors.
 - **An MCP server for AI tools.** Claude Code, Codex, Cursor and other MCP clients read and change your projects and cards. Sign in from the app and choose what it may access per project, or use the same tokens as the API. See [MCP server](docs/mcp.md).
 - **Your own sign-in.** Email and password, or your identity provider through OpenID Connect. Registration can be closed once your team has joined; an invite link still lets its person register.
+- **Administrators.** See who has an account, hand out the administrator role and set up integrations for the whole installation. See [Administrators](#administrators).
 - **Easy to run.** One image for amd64 and arm64, migrations on start, a health endpoint, and backups with the standard PostgreSQL tools.
 
 Confetti is young: it covers a team's projects, with fixed roles and notifications inside the app only. See [Known limitations](#known-limitations) for what it does not do yet, and [the roadmap](docs/roadmap.md) and [the project decisions](docs/project-decisions.md) for what is planned.
@@ -38,7 +40,7 @@ Confetti is young: it covers a team's projects, with fixed roles and notificatio
 <table>
   <tr>
     <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/board-dark.png"><img alt="The board with To Do, In Progress and Done columns, with labels, estimates and assignees on the cards" src="docs/screenshots/board-light.png"></picture></td>
-    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/card-dark.png"><img alt="A card with its description, assignees, labels, tasks and a comment that mentions someone" src="docs/screenshots/card-light.png"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/card-dark.png"><img alt="A card with its description, a linked pull request, tasks, assignees and labels" src="docs/screenshots/card-light.png"></picture></td>
   </tr>
 </table>
 
@@ -48,6 +50,7 @@ The screenshots follow your GitHub theme: switch between light and dark to see b
 
 See the [roadmap](docs/roadmap.md) for planned improvements.
 
+- **GitHub only.** There are no connectors for other services yet. GitHub needs a public `https://` address to reach Confetti, and only pull requests are linked, not commits or issues.
 - **Fixed project roles.** Owner, Member and Viewer are the only roles. There are no groups or per-project permission settings.
 - **Notifications stay in Confetti.** Mentions, assignments and changes on watched cards show up under the bell and in the inbox. Confetti sends no email, so people find out they were added to a project when they open Confetti.
 - **No password reset or change.** Confetti sends no email. Someone who forgets their password cannot reset it, and a signed-in person cannot change it; sign in with OpenID Connect if your team needs recovery through its identity provider.
@@ -142,6 +145,8 @@ docker compose run --rm app node .output/server/index.mjs --make-admin you@examp
 ```
 
 ### Upgrade
+
+For v1.9.0, set `CONFETTI_VERSION=1.9.0`. The upgrade from v1.8.0 adds [administrators](#administrators) and the [GitHub connector](docs/github.md). It requires no new configuration, and its migrations only add tables and columns. Nobody becomes administrator by itself: [make an account administrator](#administrators) to set up GitHub. GitHub has to reach Confetti on a public `https://` address, and Confetti needs outgoing HTTPS access to GitHub. Existing tokens and connected apps get the new [MCP tools](docs/mcp.md#tools) for pull requests and repositories, within the role of their person or agent.
 
 For v1.8.0, set `CONFETTI_VERSION=1.8.0`. The upgrade from v1.7.2 redesigns the interface: a top bar with a slim rail replaces the sidebar, phones get a bottom bar, and the colour theme is new. It requires no new configuration and no migration, and the API and MCP tools are unchanged.
 
