@@ -38,6 +38,8 @@ The timeline of the card shows when a pull request was linked, opened, merged or
 
 The card lists its pull requests with their state. To add one without a key, choose **Link pull request** on the card and paste its address, such as `https://github.com/owner/repo/pull/12`. The repository has to be connected to the project. The cross next to a pull request removes the link. It then stays away, even when the pull request still names the card, until someone pastes the address again. Viewers can see the pull requests but not change them.
 
+Each open, draft or merged pull request also shows whether the checks of its latest commit are running, passed or failed, and whether it is approved or has changes requested. Check runs and commit statuses count together, and one failure shows as failed. The results appear shortly after GitHub reports a change. A pull request linked before this appears without them until something about it changes.
+
 When you remove the app from a repository on GitHub, Confetti disconnects that repository in every project.
 
 ## Move cards automatically
