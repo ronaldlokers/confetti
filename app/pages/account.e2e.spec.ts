@@ -132,7 +132,7 @@ test('saves a light and a dark theme on the account and paints the page with the
 
   await page.getByRole('button', { name: `Account menu, ${account.name}` }).click()
   await page.getByRole('menuitem', { name: 'Log out' }).click()
-  await expect.poll(() => html.getAttribute('data-dark-theme')).toBeNull()
+  await expect.poll(() => html.getAttribute('data-dark-theme')).not.toBe('dracula')
 
   // The API reference brings its own colours, so no theme applies there.
   await loginTestAccount(page, account)

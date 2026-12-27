@@ -22,3 +22,18 @@ export function reserveAdministration() {
 export async function setAdministrator(userId: string, isAdmin: boolean) {
   await database.update(user).set({ isAdmin }).where(eq(user.id, userId))
 }
+
+/**
+ * The default themes are the whole install's. A test that changes them, or that paints themes on a signed-out page
+ * itself, runs inside this so they take turns.
+ */
+export async function withDefaultThemes<T>(work: () => Promise<T>) {
+  const client = await database.$client.connect()
+  try {
+    await client.query(`select pg_advisory_lock(hashtext('confetti:default-themes'))`)
+    return await work()
+  } finally {
+    // Closing the connection gives up the lock.
+    client.release(true)
+  }
+}

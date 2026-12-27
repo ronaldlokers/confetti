@@ -136,7 +136,7 @@ By default anyone who can open Confetti can create an account. Once your own acc
 
 ### Administrators
 
-An administrator manages settings that apply to the whole installation. Under **Administration** in the account menu they see everyone with an account and give or remove the role; the last administrator cannot lose it. The role opens nobody's projects, and API tokens and connected apps can never use it.
+An administrator manages settings that apply to the whole installation. Under **Administration** in the account menu they see everyone with an account and give or remove the role; the last administrator cannot lose it. Under **Appearance** they choose the default light and dark theme, used on the sign-in pages and by everyone who has not picked their own. The role opens nobody's projects, and API tokens and connected apps can never use it.
 
 The first account of a new installation becomes administrator. On an existing installation nobody is promoted by itself. Make an account administrator with:
 

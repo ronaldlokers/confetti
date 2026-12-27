@@ -316,7 +316,7 @@ describe('a page drawn from connector JSON', { timeout: 120_000 }, () => {
     const { page } = admin
     await page.goto(url('/admin'), { waitUntil: 'hydration' })
     const menu = page.getByRole('navigation', { name: 'Administration' })
-    expect(await menu.getByRole('link').allInnerTexts()).toEqual(['Users', 'Fixture'])
+    expect(await menu.getByRole('link').allInnerTexts()).toEqual(['Users', 'Appearance', 'Fixture'])
     expect(await menu.getByRole('link', { name: 'Users' }).getAttribute('aria-current')).toBe('page')
     await menu.getByRole('link', { name: 'Fixture' }).click()
     await page.getByText('Item of everyone').waitFor()
