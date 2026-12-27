@@ -407,6 +407,13 @@
       "when": 1798379649457,
       "tag": "0057_furry_barracuda",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798385285587,
+      "tag": "0058_striped_may_parker",
+      "breakpoints": true
     }
   ]
 }

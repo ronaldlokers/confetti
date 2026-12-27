@@ -33,7 +33,8 @@ function violations(file: string, source: string, ids: string[]) {
 describe('the boundary between Confetti and its connectors', () => {
   test('no core file imports from a connector or names one', () => {
     const files = globSync('{app,server,shared,lib}/**/*.{ts,vue}')
-      .filter(file => !file.startsWith('server/connectors/') && !file.endsWith('.spec.ts'))
+      // The colour themes are named after the editors and sites they come from, one of which is also a connector.
+      .filter(file => !file.startsWith('server/connectors/') && !file.endsWith('.spec.ts') && file !== 'shared/constants/themes.ts')
     expect(files.length).toBeGreaterThan(100)
     expect(files.flatMap(file => violations(file, readFileSync(file, 'utf8'), connectors.map(({ id }) => id)))).toEqual([])
   })

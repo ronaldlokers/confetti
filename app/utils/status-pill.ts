@@ -6,7 +6,7 @@ import type { CardStatus } from '#shared/constants/card'
 export const STATUS_PILL: Record<CardStatus, string> = {
   todo: 'border border-default text-muted',
   in_progress: 'bg-progress-soft text-progress',
-  done: 'bg-done text-on-solid'
+  done: 'bg-done text-on-done'
 }
 
 /** Nuxt UI colour per card status (menus, badges). */

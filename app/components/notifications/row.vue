@@ -21,7 +21,7 @@ const to = computed(() => ({
 }))
 
 const badges = {
-  mentioned: { icon: 'i-tabler-at', class: 'bg-button text-on-solid' },
+  mentioned: { icon: 'i-tabler-at', class: 'bg-button text-on-button' },
   assigned: { icon: 'i-tabler-user-plus', class: 'bg-accented text-highlighted' },
   unassigned: { icon: 'i-tabler-user-minus', class: 'bg-accented text-highlighted' },
   commented: { icon: 'i-tabler-message', class: 'bg-accented text-highlighted' },

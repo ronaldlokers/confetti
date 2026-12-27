@@ -74,7 +74,7 @@ const peopleParts = computed(() => {
 
 const badgeTone = {
   progress: 'bg-progress-soft text-progress',
-  done: 'bg-done text-on-solid',
+  done: 'bg-done text-on-done',
   neutral: 'bg-accented text-highlighted'
 }
 </script>

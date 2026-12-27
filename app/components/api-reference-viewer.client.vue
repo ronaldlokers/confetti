@@ -74,7 +74,7 @@ onBeforeUnmount(() => observer.disconnect())
   --scalar-color-purple: var(--ui-primary);
   --scalar-button-1: var(--cf-button);
   --scalar-button-1-hover: var(--cf-button-hover);
-  --scalar-button-1-color: var(--cf-on-solid);
+  --scalar-button-1-color: var(--cf-on-button);
   --scalar-sidebar-background-1: var(--ui-bg-muted);
   --scalar-sidebar-search-color: var(--ui-text-dimmed);
 }

@@ -4,7 +4,7 @@ export default defineAppConfig({
       compoundVariants: [{
         color: 'primary',
         variant: 'solid',
-        class: 'bg-button text-on-solid hover:bg-button-hover active:bg-button-active disabled:bg-button aria-disabled:bg-button'
+        class: 'bg-button text-on-button hover:bg-button-hover active:bg-button-active disabled:bg-button aria-disabled:bg-button'
       }, {
         color: 'neutral',
         variant: 'outline',
