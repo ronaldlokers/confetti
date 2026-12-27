@@ -48,6 +48,7 @@ On the same settings tab, the project owner can choose a status for **When a pul
 
 - A draft moves nothing until it is marked ready.
 - Opening a pull request never moves a card that is already done.
+- A merge counts when it goes into the repository's default branch. Under **Merged into**, the owner can pick **Any branch**, or **These branches** and name them, separated by commas, where `*` matches any characters (`release/*`). This applies to every repository of the project. A merge into another branch moves nothing and holds nothing back.
 - With several pull requests, merging moves the card once none of them is still open or a draft. Closing the last open one does the same when another was merged.
 - Closing a pull request without merging moves nothing.
 - Epics and blocked cards stay where they are.

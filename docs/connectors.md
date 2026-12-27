@@ -63,7 +63,7 @@ Besides the `status` to answer with, the connector says what the message means:
 
 - **`delivery`** is the ID of the message. Confetti ignores the changes of a message it handled in the past week. When handling fails, the ID is forgotten, so the service can send the message again.
 - **`disconnect`** is a list of IDs of repositories the connector can no longer read. They are disconnected in every project.
-- **`pullRequest`** is a pull request as it is now: `{ repositoryId, id, number, url, title, description, branch, state, head, checks?, review?, fork, updatedAt }`. The `state` is `draft`, `open`, `merged` or `closed`. `fork` is true when the branch is in another repository.
+- **`pullRequest`** is a pull request as it is now: `{ repositoryId, id, number, url, title, description, branch, base, defaultBranch, state, head, checks?, review?, fork, updatedAt }`. The `state` is `draft`, `open`, `merged` or `closed`. `base` is the branch it merges into and `defaultBranch` that of its repository. `fork` is true when the branch is in another repository.
 
 - **`refresh`** is `{ repositoryId, targets }`: up to 20 strings of the connector's own that name what to read again in that repository. When a project has connected it, Confetti answers the message first, then passes each target to `refresh({ target, secrets })`, one at a time, which returns `{ pullRequests? }`. `head` is the id of the latest commit. `checks` (`none`, `passing`, `failing`, `running`) and `review` (`none`, `approved`, `changes_requested`) stay as they are when left out, except that a new `head` resets `checks`.
 
@@ -81,6 +81,7 @@ The connector only translates; Confetti finds the cards. It looks for the keys o
 A project owner chooses a status for "opened" and one for "merged"; both start as "Do nothing". The owner can limit each to cards in chosen "from" statuses. Confetti moves the cards that a pull request drives, so a connector only reports pull requests:
 
 - "Opened" applies when a pull request is opened, reopened or marked ready, and when a card is newly named by one that is open. It never moves a done card.
+- A merge counts when it goes into the repository's default branch, unless the owner picked any branch or named the branches.
 - "Merged" applies once a card has a merged driving pull request and none that is open or a draft, also when the last open one is closed. Closing a card's only pull request moves nothing.
 - Epics, archived cards and cards with an unfinished blocker stay as they are, and a done card in a completed sprint stays done.
 - A link that a person adds or removes moves nothing at that moment.
