@@ -9,6 +9,9 @@ export const user = pgTable('user', {
   image: text('image'),
   // Administrator of the whole installation; only server/services/admin changes it.
   isAdmin: boolean('is_admin').default(false).notNull(),
+  // The colour theme of each mode; null is the default.
+  lightTheme: varchar('light_theme', { length: 30 }),
+  darkTheme: varchar('dark_theme', { length: 30 }),
   // Set on the bot that a connector's changes are made by. It has no account, and is not a person anyone can pick.
   connectorId: varchar('connector_id', { length: 50 }).unique(),
   createdAt: timestamp('created_at').defaultNow().notNull(),

@@ -90,6 +90,56 @@ test('updates the display name in the menus and activity and navigates account l
   expect(await field.inputValue()).toBe('New Name')
 })
 
+test('saves a light and a dark theme on the account and paints the page with them', { timeout: 30000 }, async () => {
+  const { page, account } = await open('/account')
+  const html = page.locator('html')
+  const saved = async () => (await database.select().from(user).where(eq(user.email, account.email)))[0]!
+  const canvas = () => html.evaluate(el => getComputedStyle(el).getPropertyValue('--ui-bg').trim())
+  const themeColor = () => page.locator('meta[name=theme-color]').getAttribute('content')
+  const lightThemes = page.getByRole('group', { name: 'Light theme' })
+  const darkThemes = page.getByRole('group', { name: 'Dark theme' })
+
+  await darkThemes.getByRole('button', { name: 'Dracula' }).click()
+  await expect.poll(() => html.getAttribute('data-dark-theme')).toBe('dracula')
+  await expect.poll(canvas).toBe('#282a36')
+  await expect.poll(themeColor).toBe('#282a36')
+  expect(await page.getByRole('button', { name: 'Dark', exact: true }).getAttribute('aria-pressed')).toBe('true')
+  await lightThemes.getByRole('button', { name: 'Nord Light' }).click()
+  await expect.poll(canvas).toBe('#eceff4')
+  expect(await saved()).toMatchObject({ lightTheme: 'nord-light', darkTheme: 'dracula' })
+
+  // System swaps between the two as the device does.
+  await page.getByRole('button', { name: 'System' }).click()
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect.poll(canvas).toBe('#282a36')
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect.poll(canvas).toBe('#eceff4')
+
+  // The server puts them on the page, so nothing flashes.
+  const served = await (await page.request.get(page.url())).text()
+  expect(served.match(/<html[^>]*>/)![0]).toContain('data-dark-theme="dracula"')
+
+  expect(await page.getByRole('button', { name: 'Use the default' }).count()).toBe(2)
+  await page.getByRole('button', { name: 'Use the default' }).first().click()
+  await expect.poll(() => html.getAttribute('data-light-theme')).toBeNull()
+  await expect.poll(canvas).toBe('#fffdf8')
+  expect(await saved()).toMatchObject({ lightTheme: null, darkTheme: 'dracula' })
+
+  const refused = await page.request.post(new URL('/api/auth/update-user', page.url()).href, {
+    headers: { origin: new URL(page.url()).origin }, data: { lightTheme: 'dracula' }
+  })
+  expect(refused.status()).toBe(400)
+
+  await page.getByRole('button', { name: `Account menu, ${account.name}` }).click()
+  await page.getByRole('menuitem', { name: 'Log out' }).click()
+  await expect.poll(() => html.getAttribute('data-dark-theme')).toBeNull()
+
+  // The API reference brings its own colours, so no theme applies there.
+  await loginTestAccount(page, account)
+  const docs = await (await page.request.get(new URL('/docs/api', page.url()).href)).text()
+  expect(docs.match(/<html[^>]*>/)![0]).not.toContain('data-dark-theme')
+})
+
 test('gives every page its own browser title', { timeout: 60000 }, async () => {
   const signedOut = await openPage('/login')
   await expect.poll(() => signedOut.title()).toBe('Log in | Confetti')

@@ -9,6 +9,7 @@ import { oauthConfig, oidcConfig } from '../server/config.ts'
 import { registrationOpen } from '../server/registration.ts'
 import { promoteFirstUser } from '../server/services/admin/administrators.ts'
 import { INVITE_COOKIE } from '../server/services/projects/join-invite.ts'
+import { THEME_FIELDS, THEMES } from '../shared/constants/themes.ts'
 import { displayNameSchema } from '../shared/contracts/profile.ts'
 import { useDatabase } from '../server/database/index.ts'
 import * as authSchema from '../server/database/schema/auth.ts'
@@ -35,7 +36,9 @@ export const auth = betterAuth({
   // Part of the session, so the web UI knows whether to offer Administration. `input: false`: nobody sets it on themselves.
   user: {
     additionalFields: {
-      isAdmin: { type: 'boolean', input: false, defaultValue: false }
+      isAdmin: { type: 'boolean', input: false, defaultValue: false },
+      lightTheme: { type: 'string', required: false },
+      darkTheme: { type: 'string', required: false }
     }
   },
   databaseHooks: {
@@ -67,6 +70,10 @@ export const auth = betterAuth({
       },
       update: {
         before: async (data) => {
+          for (const mode of ['light', 'dark'] as const) {
+            const theme = data[THEME_FIELDS[mode]]
+            if (theme != null && !THEMES[mode].some(({ id }) => id === theme)) throw new APIError('BAD_REQUEST', { message: 'Unknown theme' })
+          }
           if (data.name === undefined) return
           const name = displayNameSchema.safeParse(data.name)
           if (!name.success) throw new APIError('BAD_REQUEST', { message: 'Invalid display name' })
