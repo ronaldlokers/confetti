@@ -1,6 +1,8 @@
 /* Paper · light */
 :root,
-[data-theme-preview="confetti-light"] {
+[data-theme-preview="confetti-light"],
+[data-theme-preview="redgreen-light"],
+[data-theme-preview="blueyellow-light"] {
   --ui-bg: #fffdf8; /* Canvas */
   --ui-bg-muted: #f8f5ee; /* Sidebar */
   --ui-bg-elevated: #faf8f2; /* Lane */
@@ -32,7 +34,9 @@
 
 /* Charcoal · dark */
 :root.dark,
-[data-theme-preview="confetti-dark"] {
+[data-theme-preview="confetti-dark"],
+[data-theme-preview="redgreen-dark"],
+[data-theme-preview="blueyellow-dark"] {
   --ui-bg: #171717; /* Canvas */
   --ui-bg-muted: #101010; /* Sidebar */
   --ui-bg-elevated: #1e1e1e; /* Lane */

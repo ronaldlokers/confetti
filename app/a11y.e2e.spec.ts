@@ -153,17 +153,19 @@ describe('accessibility', async () => {
       const checked = colorScheme === 'light'
         ? [...TOKEN_PAIRS, ...SURFACES.slice(0, 4).map((surface): [string, string, number] => ['--cf-switch-off', surface, 3])]
         : TOKEN_PAIRS
-      const canvas = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ui-bg'))
+      // Canvas and Done together: the colour-blind themes keep Confetti's canvas.
+      const paint = () => page.evaluate(() => ['--ui-bg', '--cf-done']
+        .map(token => getComputedStyle(document.documentElement).getPropertyValue(token)).join())
       const found: Record<string, string[]> = {}
-      const canvases: string[] = []
+      const paints: string[] = []
       for (const { id } of THEMES[colorScheme]) {
         await page.evaluate(([name, value]) => document.documentElement.setAttribute(name!, value!), [`data-${colorScheme}-theme`, id])
-        canvases.push(await canvas())
+        paints.push(await paint())
         found[id] = await lowContrastPairs(page, checked)
       }
       expect(found).toEqual(Object.fromEntries(THEMES[colorScheme].map(({ id }) => [id, []])))
       // Every other theme really repaints: a missing CSS block would pass on the default's colours.
-      expect(canvases.slice(1)).not.toContain(canvases[0])
+      expect(paints.slice(1)).not.toContain(paints[0])
     })
   })
 
