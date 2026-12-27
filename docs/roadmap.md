@@ -26,6 +26,14 @@ People work on cards together. A card can have several assignees and watchers, d
 
 AI tools work with Confetti directly. An [MCP server](mcp.md) lets Claude Code, Codex, Cursor and other clients read and change projects and cards. People sign in from the app, choose what it may access per project, and can revoke it from their account; API tokens work too. An OpenAPI document and a built-in API reference describe the whole REST API, and create requests are safe to retry. v1.7.1 adds the MCP tools for sprints, board and project setup, watching, reactions and archiving. v1.7.2 adds the tools to create and rename projects, read estimate totals and handle notifications.
 
+## Available in v1.8.0
+
+A redesigned interface: a top bar with a slim rail, a bottom bar on phones and a new colour theme.
+
+## Available in v1.9.0
+
+An [administrator](../README.md#administrators) role manages settings of the whole installation. The [GitHub connector](github.md) links pull requests to cards, shows their checks and reviews, and moves cards when a pull request opens or merges. [Connectors](connectors.md) describes the contract it is built on.
+
 ## After V1 — Organize expansion
 
 ### Custom fields MVP (CF-564)
