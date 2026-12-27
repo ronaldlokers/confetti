@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { PULL_REQUEST_STATES } from './connectors'
+import { PULL_REQUEST_CHECKS, PULL_REQUEST_REVIEWS, PULL_REQUEST_STATES } from './connectors'
 
 export const cardPullRequestSchema = z.object({
   id: z.uuid(),
@@ -9,6 +9,8 @@ export const cardPullRequestSchema = z.object({
   title: z.string(),
   url: z.url({ protocol: /^https$/ }),
   state: z.enum(PULL_REQUEST_STATES).describe('As the service last reported it.'),
+  checks: z.enum(PULL_REQUEST_CHECKS).describe('Of the latest commit.'),
+  review: z.enum(PULL_REQUEST_REVIEWS),
   disconnected: z.boolean().describe('Whether its repository is no longer connected to the project, so nothing here is updated any more.')
 })
 export type CardPullRequest = z.infer<typeof cardPullRequestSchema>

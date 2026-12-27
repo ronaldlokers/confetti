@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, index, integer, pgTable, primaryKey, text, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core'
 
-import type { PullRequestState } from '../../../shared/contracts/connectors'
+import type { PullRequestChecks, PullRequestReview, PullRequestState } from '../../../shared/contracts/connectors'
 import { card } from './card'
 import { connectedRepository } from './connected-repository'
 
@@ -19,11 +19,17 @@ export const pullRequest = pgTable('pull_request', {
   title: text('title').notNull(),
   branch: text('branch').notNull(),
   state: text('state').notNull().$type<PullRequestState>(),
+  /** The latest commit. Empty for one saved before Confetti kept it. */
+  head: text('head').notNull().default(''),
+  checks: text('checks').notNull().default('none').$type<PullRequestChecks>(),
+  review: text('review').notNull().default('none').$type<PullRequestReview>(),
   /** When the service last changed it. */
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull()
 }, table => [
   unique('pull_request_unique').on(table.repositoryId, table.externalId),
-  check('pull_request_state', sql`${table.state} in ('draft','open','merged','closed')`)
+  check('pull_request_state', sql`${table.state} in ('draft','open','merged','closed')`),
+  check('pull_request_checks', sql`${table.checks} in ('none','passing','failing','running')`),
+  check('pull_request_review', sql`${table.review} in ('none','approved','changes_requested')`)
 ])
 
 export const cardPullRequest = pgTable('card_pull_request', {

@@ -11,7 +11,7 @@ const input = { action: 'save', params: {}, values: {}, state: 'state' }
 /** Registers a connector for one test. */
 function register(overrides: Partial<Connector>) {
   const nothing = async () => ({})
-  connectors.push({ id: 'acme', name: 'Acme', icon: 'i-tabler-puzzle', scopes: ['admin'], pullRequestExample: 'https://acme.test/1', page: nothing, action: nothing, callback: nothing, webhook: nothing, pullRequest: nothing, ...overrides })
+  connectors.push({ id: 'acme', name: 'Acme', icon: 'i-tabler-puzzle', scopes: ['admin'], pullRequestExample: 'https://acme.test/1', page: nothing, action: nothing, callback: nothing, webhook: nothing, pullRequest: nothing, refresh: nothing, ...overrides })
 }
 
 beforeEach(() => {

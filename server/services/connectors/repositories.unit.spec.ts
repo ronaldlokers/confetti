@@ -32,7 +32,8 @@ beforeEach(() => {
       },
       callback: async () => ({}),
       webhook: async () => ({ status: 200 }),
-      pullRequest: async () => ({})
+      pullRequest: async () => ({}),
+      refresh: async () => ({})
     })
   }
 })

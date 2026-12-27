@@ -13,6 +13,8 @@ export interface Connector extends ConnectorSummary {
   callback: (request: ConnectorRequest & { query: Record<string, string> }) => Promise<unknown>
   /** Returns a ConnectorWebhookResult. Anyone can call it, so the connector checks the signature. */
   webhook: (request: { headers: Record<string, string>, body: string, secrets: Record<string, string> }) => Promise<unknown>
+  /** Returns a ConnectorRefreshResult: the pull requests that a target of its webhook names, with their checks and review. */
+  refresh: (request: { target: string, secrets: Record<string, string> }) => Promise<unknown>
   /** Returns a ConnectorLinkResult for an address that a person pasted. `repositories` are those of this connector in the project. */
   pullRequest: (request: { url: string, repositories: ConnectorRepository[], secrets: Record<string, string> }) => Promise<unknown>
 }
