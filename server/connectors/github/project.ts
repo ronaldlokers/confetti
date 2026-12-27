@@ -2,6 +2,7 @@ import type { Connector } from '#server/connectors'
 import type { ConnectorButton, ConnectorNode, ConnectorPage, ConnectorRepository, ConnectorRequest } from '#shared/contracts/connectors'
 
 import { GITHUB_WITHIN, installUrl, listPushable, MAX_REPOSITORIES, readApp, type App } from './api'
+import { timeAgo } from './time-ago'
 import { expiredLists, forgottenList, readList, storedList } from './repository-list'
 
 // More would not fit on the page Confetti draws.
@@ -14,20 +15,34 @@ function connectedOn(date: string, locale: string) {
   return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: thisYear ? undefined : 'numeric' }).format(new Date(date))
 }
 
-const repositoryRow = ({ id, name, connectedAt, connectedBy }: ConnectorRepository, { locale, canEdit }: ConnectorRequest): ConnectorNode => ({ type: 'row', children: [
-  { type: 'icon', name: 'i-tabler-book-2' },
-  { type: 'stack', children: [
-    { type: 'text', text: name },
-    { type: 'text', tone: 'neutral', text: `Connected ${connectedOn(connectedAt, locale)}${connectedBy ? ` by ${connectedBy}` : ''}` }
-  ] },
-  ...canEdit
-    ? [{ type: 'button', text: 'Disconnect', label: `Disconnect ${name}`, action: 'disconnect', params: { id }, tone: 'error', confirm: {
-        title: `Disconnect ${name}?`,
-        text: 'New pull requests are no longer linked. Existing links stay on their cards, marked disconnected.',
-        button: 'Disconnect'
-      } } as const]
-    : []
-] })
+function readLine({ syncedAt, syncFailed }: ConnectorRepository, locale: string): ConnectorNode {
+  if (syncFailed) {
+    const text = syncedAt
+      ? `Pull requests were last read ${timeAgo(syncedAt, locale)}. Reading them again failed.`
+      : 'Older pull requests could not be read. New ones are still linked.'
+    return { type: 'text', tone: 'error', text }
+  }
+  return { type: 'text', tone: 'neutral', text: syncedAt ? `Pull requests read ${timeAgo(syncedAt, locale)}` : 'Reading pull requests…' }
+}
+
+const repositoryRow = (repository: ConnectorRepository, { locale, canEdit }: ConnectorRequest): ConnectorNode => {
+  const { id, name, connectedAt, connectedBy } = repository
+  return { type: 'row', children: [
+    { type: 'icon', name: 'i-tabler-book-2' },
+    { type: 'stack', children: [
+      { type: 'text', text: name },
+      { type: 'text', tone: 'neutral', text: `Connected ${connectedOn(connectedAt, locale)}${connectedBy ? ` by ${connectedBy}` : ''}` },
+      readLine(repository, locale)
+    ] },
+    ...canEdit
+      ? [{ type: 'button', text: 'Disconnect', label: `Disconnect ${name}`, action: 'disconnect', params: { id }, tone: 'error', confirm: {
+          title: `Disconnect ${name}?`,
+          text: 'New pull requests are no longer linked. Existing links stay on their cards, marked disconnected.',
+          button: 'Disconnect'
+        } } as const]
+      : []
+  ] }
+}
 
 /** GitHub turns card keys into links itself, once an admin of the repository tells it how. */
 function autolinks({ project, publicUrl, repositories }: ConnectorRequest): ConnectorNode[] {
@@ -92,6 +107,7 @@ export function projectPage(request: ConnectorRequest): ConnectorPage {
         { type: 'stack', boxed: true, children: rows.length
           ? rows
           : [{ type: 'emptyState', icon: 'i-tabler-git-pull-request', title: 'No repositories yet', text: `Connect one, then put a card key such as ${request.project!.key}-12 in a branch name or pull request title.` }] },
+        ...rows.length ? [{ type: 'text', tone: 'neutral', text: 'Pull requests from before you connected a repository are linked too. That never moves cards.' } as const] : [],
         { type: 'cardMoves' }
       ]
     : [
