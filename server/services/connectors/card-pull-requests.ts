@@ -98,7 +98,7 @@ export async function linkPullRequest(database: Pick<Database, 'select' | 'execu
     // One that is there already is updated below, which also tells the other cards what changed.
     await transaction.insert(pullRequest).values({
       repositoryId: repository.id, externalId: given.id, number: given.number, url: given.url, title: given.title,
-      branch: given.branch, state: given.state, updatedAt: new Date(given.updatedAt)
+      branch: given.branch, base: given.base, defaultBranch: given.defaultBranch, state: given.state, updatedAt: new Date(given.updatedAt)
     }).onConflictDoNothing()
     const [known] = await transaction.select({ id: pullRequest.id }).from(pullRequest)
       .where(and(eq(pullRequest.repositoryId, repository.id), eq(pullRequest.externalId, given.id)))

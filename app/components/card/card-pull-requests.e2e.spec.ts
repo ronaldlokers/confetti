@@ -39,7 +39,7 @@ describe('pull requests on a card', async () => {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-fixture-signature': 'valid' },
       body: JSON.stringify({ answer: { pullRequest: {
-        repositoryId, id: `pr-${prefix}`, number: 7, url, title: `Work on ${prefix}-1`, description: '', branch: 'work', state: 'open', head: 'one', fork: false, updatedAt: '2026-01-01T10:00:00Z'
+        repositoryId, id: `pr-${prefix}`, number: 7, url, title: `Work on ${prefix}-1`, description: '', branch: 'work', base: 'main', defaultBranch: 'main', state: 'open', head: 'one', fork: false, updatedAt: '2026-01-01T10:00:00Z'
       } } })
     })
     expect(response.ok).toBe(true)
@@ -65,7 +65,7 @@ describe('pull requests on a card', async () => {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-fixture-signature': 'valid' },
       body: JSON.stringify({ answer: { pullRequest: {
-        repositoryId: repository, id: `${repository}-7`, number: 7, url: `https://fixture.example/${repository}/pull/7`, title: 'Hang garlands', description: '', branch: 'work', state: 'open', head: 'one', fork: false,
+        repositoryId: repository, id: `${repository}-7`, number: 7, url: `https://fixture.example/${repository}/pull/7`, title: 'Hang garlands', description: '', branch: 'work', base: 'main', defaultBranch: 'main', state: 'open', head: 'one', fork: false,
         updatedAt: '2026-01-02T10:00:00Z', ...changes
       } } })
     })

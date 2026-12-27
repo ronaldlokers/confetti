@@ -193,14 +193,14 @@ describe('webhooks', () => {
 describe('what an event means', () => {
   const pull = {
     id: 99, number: 7, html_url: 'https://github.com/example-org/confetti/pull/7', title: 'CF-1', body: null as string | null,
-    state: 'open', draft: false, merged_at: null as string | null, updated_at: '2026-01-01T10:00:00Z', base: { repo: { id: 5, full_name: 'example-org/confetti' } }, head: { ref: 'feat/x', sha: 'abc', repo: { id: 5 } as { id: number } | null }
+    state: 'open', draft: false, merged_at: null as string | null, updated_at: '2026-01-01T10:00:00Z', base: { ref: 'develop', repo: { id: 5, full_name: 'example-org/confetti', default_branch: 'main' } }, head: { ref: 'feat/x', sha: 'abc', repo: { id: 5 } as { id: number } | null }
   }
   const read = (event: string, payload: object) => readEvent(event, JSON.stringify(payload))
   const readPull = (changes: Partial<typeof pull>) => read('pull_request', { action: 'edited', repository: { id: 5, full_name: 'example-org/confetti' }, pull_request: { ...pull, ...changes } }).pullRequest
 
   test('reads a pull request', () => {
     expect(readPull({ body: 'Closes CF-2' })).toEqual({
-      repositoryId: '5', id: '99', number: 7, url: pull.html_url, title: 'CF-1', description: 'Closes CF-2', branch: 'feat/x', head: 'abc', state: 'open', fork: false, updatedAt: pull.updated_at
+      repositoryId: '5', id: '99', number: 7, url: pull.html_url, title: 'CF-1', description: 'Closes CF-2', branch: 'feat/x', base: 'develop', defaultBranch: 'main', head: 'abc', state: 'open', fork: false, updatedAt: pull.updated_at
     })
     expect(readPull({})!.description).toBe('')
   })
@@ -248,7 +248,7 @@ describe('what an event means', () => {
 describe('a pasted link', () => {
   const pull = {
     id: 99, number: 7, html_url: 'https://github.com/example-org/confetti/pull/7', title: 'Tidy up', body: null, state: 'open', draft: false, merged_at: null,
-    updated_at: '2026-01-01T10:00:00Z', base: { repo: { id: 5, full_name: 'example-org/confetti' } }, head: { ref: 'feat/x', sha: 'abc', repo: { id: 6 } }
+    updated_at: '2026-01-01T10:00:00Z', base: { ref: 'main', repo: { id: 5, full_name: 'example-org/confetti', default_branch: 'main' } }, head: { ref: 'feat/x', sha: 'abc', repo: { id: 6 } }
   }
   const repositories = [{ id: '5', name: 'example-org/confetti', url: 'https://github.com/example-org/confetti', connectedAt: '2026-01-01T10:00:00Z', connectedBy: null }]
   const secrets = { app: JSON.stringify({
@@ -268,7 +268,7 @@ describe('a pasted link', () => {
     'github.com/example-org/confetti/pull/7#issuecomment-1'
   ])('%s is fetched as the app of that repository', async (url) => {
     expect(await paste(url)).toEqual({ pullRequest: {
-      repositoryId: '5', id: '99', number: 7, url: pull.html_url, title: 'Tidy up', description: '', branch: 'feat/x', head: 'abc', state: 'open', fork: true, updatedAt: pull.updated_at
+      repositoryId: '5', id: '99', number: 7, url: pull.html_url, title: 'Tidy up', description: '', branch: 'feat/x', base: 'main', defaultBranch: 'main', head: 'abc', state: 'open', fork: true, updatedAt: pull.updated_at
     } })
     expect(new Headers(github.mock.calls.at(-1)![1]!.headers).get('authorization')).toBe('Bearer token-1')
   })
@@ -281,7 +281,7 @@ describe('a pasted link', () => {
     [[], [], 'none', [], 'none']
   ] as const)('runs %j and statuses %j are %s', async (runs, statuses, checks, reviews, review) => {
     answers['GET /repos/example-org/confetti/commits/abc/pulls'] = { body: [pull, { ...pull, id: 100, head: { ...pull.head, sha: 'newer' } },
-      { ...pull, id: 101, base: { repo: { id: 8, full_name: 'upstream/confetti' } } }] }
+      { ...pull, id: 101, base: { ref: 'main', repo: { id: 8, full_name: 'upstream/confetti', default_branch: 'main' } } }] }
     for (const [login, permission] of [['ada', 'admin'], ['grace', 'write'], ['reader', 'read']]) {
       answers[`GET /repos/example-org/confetti/collaborators/${login}/permission`] = { body: { permission } }
     }

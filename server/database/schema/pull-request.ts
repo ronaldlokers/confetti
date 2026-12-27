@@ -18,6 +18,9 @@ export const pullRequest = pgTable('pull_request', {
   url: text('url').notNull(),
   title: text('title').notNull(),
   branch: text('branch').notNull(),
+  /** The branch it merges into, and the default one of its repository. Empty for one saved before Confetti kept them. */
+  base: text('base').notNull().default(''),
+  defaultBranch: text('default_branch').notNull().default(''),
   state: text('state').notNull().$type<PullRequestState>(),
   /** The latest commit. Empty for one saved before Confetti kept it. */
   head: text('head').notNull().default(''),

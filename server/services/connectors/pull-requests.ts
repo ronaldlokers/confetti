@@ -121,7 +121,7 @@ export const pullRequestEvent = (
 
 /** Expects the project's lock. Returns the events to save, and the cards whose status may follow. */
 export async function saveInProject(transaction: Transaction, repository: ProjectRepository, given: ConnectorPullRequest) {
-  const { id: externalId, number, url, title, branch, state, head, checks, review } = given
+  const { id: externalId, number, url, title, branch, base, defaultBranch, state, head, checks, review } = given
   const updatedAt = new Date(given.updatedAt)
   const [before] = await transaction.select({ state: pullRequest.state, head: pullRequest.head, updatedAt: pullRequest.updatedAt }).from(pullRequest)
     .where(and(eq(pullRequest.repositoryId, repository.id), eq(pullRequest.externalId, externalId)))
@@ -129,7 +129,7 @@ export async function saveInProject(transaction: Transaction, repository: Projec
   if (before && before.updatedAt > updatedAt) return { events: [], moves: [] }
 
   // What is left out stays, except that the checks of an earlier commit say nothing about a new one.
-  const values = { number, url, title, branch, state, head, review, updatedAt, checks: checks ?? (before && before.head !== head ? 'none' as const : undefined) }
+  const values = { number, url, title, branch, base, defaultBranch, state, head, review, updatedAt, checks: checks ?? (before && before.head !== head ? 'none' as const : undefined) }
   const [saved] = await transaction.insert(pullRequest).values({ repositoryId: repository.id, externalId, ...values })
     .onConflictDoUpdate({ target: [pullRequest.repositoryId, pullRequest.externalId], set: values }).returning({ id: pullRequest.id })
   const pullRequestId = saved!.id
