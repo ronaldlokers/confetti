@@ -22,7 +22,7 @@ Confetti is an open source project-management application for small teams and so
 - **Editor shortcuts.** Type `#` in a description or comment to link an issue or epic. Type `:` followed by a name to find an emoji.
 - **Archiving.** Archive an issue with its tasks, an epic without moving its issues, or a project with no active sprint. Choose **Undo** within six seconds or restore it later from the backlog’s **Archived** filter or **Show archived** on the epics or projects page.
 - **Labels, filters and sorting.** Colour-coded project labels on the card page and the board. Filter the backlog and the board by label, assignee and issue kind, and the backlog by epic and status; sort the backlog by key, status or most recently updated. Filters and sort live in the URL, so a view can be bookmarked or shared.
-- **Keyboard first.** Shortcuts for the common actions, visible focus everywhere, and light and dark themes that meet WCAG 2.2 AA contrast, with red-green and blue-yellow colour-blind friendly ones.
+- **Keyboard first.** Shortcuts for the common actions, visible focus everywhere, and a choice of light and dark themes that meet WCAG 2.2 AA contrast, with red-green and blue-yellow colour-blind friendly ones.
 - **GitHub.** Connect repositories to a project and pull requests that name a card are linked to it, with their state, checks and review. The project can move cards when a pull request opens or merges. See [GitHub](docs/github.md).
 - **Shared projects.** Add people to a project as Owner, Member or Viewer, or share an invite link that expires and can be revoked. Projects you share with someone are grouped on the projects page.
 - **Assignees and watchers.** Assign a card to one or more people and filter the backlog and the board by assignee. Watch a card to follow it; its author, assignees and commenters do so automatically.
@@ -145,6 +145,8 @@ docker compose run --rm app node .output/server/index.mjs --make-admin you@examp
 ```
 
 ### Upgrade
+
+For v1.10.0, set `CONFETTI_VERSION=1.10.0`. The upgrade from v1.9.0 adds colour themes: everyone can pick a light and a dark theme on their account, and an [administrator](#administrators) chooses the default ones. It requires no new configuration, and its migrations only add a table and columns. Confetti Light and Confetti Dark stay the default.
 
 For v1.9.0, set `CONFETTI_VERSION=1.9.0`. The upgrade from v1.8.0 adds [administrators](#administrators) and the [GitHub connector](docs/github.md). It requires no new configuration, and its migrations only add tables and columns. Nobody becomes administrator by itself: [make an account administrator](#administrators) to set up GitHub. GitHub has to reach Confetti on a public `https://` address, and Confetti needs outgoing HTTPS access to GitHub. Existing tokens and connected apps get the new [MCP tools](docs/mcp.md#tools) for pull requests and repositories, within the role of their person or agent.
 
