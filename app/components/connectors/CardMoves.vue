@@ -9,20 +9,36 @@ const id = useId()
 const form = inject(CONNECTOR_FORM_KEY)!
 const base = `/api/v1/projects/${String(useRoute().params.id)}`
 const { data: statuses } = useFetch<{ items: ProjectStatusResponse[] }>(`${base}/statuses`, { server: false })
-const { data: rules } = useFetch<PullRequestRules>(`${base}/pull-request-rules`, { server: false })
-const saving = ref(false)
+const { data: rules, refresh } = useFetch<PullRequestRules>(`${base}/pull-request-rules`, { server: false })
 
-async function save(event: 'opened' | 'merged', select: HTMLSelectElement) {
-  saving.value = true
-  try {
-    rules.value = await $fetch<PullRequestRules>(`${base}/pull-request-rules`, { method: 'PATCH', body: { [event]: select.value || null } })
-  } catch {
-    // Show what is saved.
-    select.value = rules.value?.[event] ?? ''
-    toast.add({ title: t('connectors.cardMoves.error'), color: 'error' })
-  } finally {
-    saving.value = false
-  }
+// Shown at once and saved one after the other, so quick ticks do not undo each other.
+let queue = Promise.resolve()
+let pending = 0
+function save(patch: Partial<PullRequestRules>) {
+  rules.value = { ...rules.value!, ...patch }
+  pending++
+  queue = queue.then(async () => {
+    try {
+      const saved = await $fetch<PullRequestRules>(`${base}/pull-request-rules`, { method: 'PATCH', body: patch })
+      if (pending === 1) rules.value = saved
+    } catch {
+      // Show what is saved.
+      await refresh()
+      toast.add({ title: t('connectors.cardMoves.error'), color: 'error' })
+    } finally {
+      pending--
+    }
+  })
+}
+
+function toggle(event: 'opened' | 'merged', statusId: string, checked: boolean) {
+  const from = rules.value![`${event}From`].filter(id => id !== statusId)
+  save({ [`${event}From`]: checked ? [...from, statusId] : from })
+}
+
+function fromLabel(event: 'opened' | 'merged') {
+  const names = statuses.value?.items.filter(status => rules.value?.[`${event}From`].includes(status.id)).map(status => status.name)
+  return names?.length ? names.join(', ') : t('connectors.cardMoves.anyStatus')
 }
 </script>
 
@@ -49,26 +65,69 @@ async function save(event: 'opened' | 'merged', select: HTMLSelectElement) {
           class="text-[13px] text-muted"
         >{{ $t(`connectors.cardMoves.${event}Hint`) }}</span>
       </span>
-      <!-- No skeleton: it is a live region, and an open dialog would hide the label beside it from screen readers. -->
-      <select
-        :id="`${id}-${event}`"
-        :value="rules?.[event] ?? ''"
-        :disabled="form.disabled || saving || !statuses || !rules"
-        :aria-describedby="`${id}-${event}-hint`"
-        class="h-[38px] w-55 max-w-full rounded-lg border border-default bg-default px-2.5 text-sm text-highlighted disabled:opacity-60"
-        @change="save(event, $event.target as HTMLSelectElement)"
-      >
-        <option value="">
-          {{ rules ? $t('connectors.cardMoves.nothing') : '' }}
-        </option>
-        <option
-          v-for="status in statuses?.items"
-          :key="status.id"
-          :value="status.id"
+      <div class="flex flex-wrap items-center justify-end gap-2 text-[13px] text-muted max-sm:justify-start">
+        <template v-if="rules?.[event] && statuses">
+          <span>{{ $t('connectors.cardMoves.from') }}</span>
+          <UPopover :content="{ align: 'start' }">
+            <UButton
+              color="neutral"
+              variant="outline"
+              trailing-icon="i-tabler-chevron-down"
+              class="w-43 justify-between font-normal"
+              :disabled="form.disabled"
+              :aria-label="$t('connectors.cardMoves.fromLabel', { rule: $t(`connectors.cardMoves.${event}`), statuses: fromLabel(event) })"
+            >
+              <span class="truncate">{{ fromLabel(event) }}</span>
+            </UButton>
+            <template #content>
+              <fieldset class="flex w-52 flex-col gap-0.5 p-1.5">
+                <legend class="sr-only">
+                  {{ $t('connectors.cardMoves.fromLegend') }}
+                </legend>
+                <!-- Done cards stay done when a pull request opens, so there is nothing to tick there. -->
+                <label
+                  v-for="status in statuses.items"
+                  :key="status.id"
+                  class="flex min-h-8.5 items-center gap-2.5 rounded-lg px-2 text-[13px] has-checked:bg-primary/10 has-disabled:text-dimmed"
+                >
+                  <input
+                    type="checkbox"
+                    class="size-4 accent-(--ui-primary)"
+                    :checked="rules[`${event}From`].includes(status.id)"
+                    :disabled="event === 'opened' && status.category === 'done' && !rules[`${event}From`].includes(status.id)"
+                    @change="toggle(event, status.id, ($event.target as HTMLInputElement).checked)"
+                  >
+                  {{ status.name }}
+                </label>
+                <p class="mt-1 border-t border-default px-2 pt-1.5 text-xs text-muted">
+                  {{ $t(`connectors.cardMoves.${event}FromHint`) }}
+                </p>
+              </fieldset>
+            </template>
+          </UPopover>
+          <span>{{ $t('connectors.cardMoves.to') }}</span>
+        </template>
+        <!-- No skeleton: it is a live region, and an open dialog would hide the label beside it from screen readers. -->
+        <select
+          :id="`${id}-${event}`"
+          :value="rules?.[event] ?? ''"
+          :disabled="form.disabled || !statuses || !rules"
+          :aria-describedby="`${id}-${event}-hint`"
+          class="h-[38px] w-43 max-w-full rounded-lg border border-default bg-default px-2.5 text-sm text-highlighted disabled:opacity-60"
+          @change="save({ [event]: ($event.target as HTMLSelectElement).value || null })"
         >
-          {{ status.name }}
-        </option>
-      </select>
+          <option value="">
+            {{ rules ? $t('connectors.cardMoves.nothing') : '' }}
+          </option>
+          <option
+            v-for="status in statuses?.items"
+            :key="status.id"
+            :value="status.id"
+          >
+            {{ status.name }}
+          </option>
+        </select>
+      </div>
     </div>
   </div>
 </template>

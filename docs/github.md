@@ -44,7 +44,7 @@ When you remove the app from a repository on GitHub, Confetti disconnects that r
 
 ## Move cards automatically
 
-On the same settings tab, the project owner can choose a status for **When a pull request is opened** and one for **When a pull request is merged**. Both start as **Do nothing**. Only a pull request that links a card with its title, branch or a closing word such as `Closes` can move it.
+On the same settings tab, the project owner can choose a status for **When a pull request is opened** and one for **When a pull request is merged**. Both start as **Do nothing**. Once a rule has a status, **From** limits it to cards in the statuses you check; with nothing checked it moves cards from any status. When you delete a checked status, the status that takes its cards takes its place; if there is none and no other status is checked, the rule goes back to **Do nothing**. Only a pull request that links a card with its title, branch or a closing word such as `Closes` can move it.
 
 - A draft moves nothing until it is marked ready.
 - Opening a pull request never moves a card that is already done.

@@ -14,3 +14,14 @@ export const pullRequestRule = pgTable('pull_request_rule', {
   foreignKey({ columns: [table.projectId, table.statusId], foreignColumns: [projectStatus.projectId, projectStatus.id] }).onDelete('cascade'),
   check('pull_request_rule_event_valid', sql`${table.event} in ('opened', 'merged')`)
 ])
+
+/** The statuses a rule may move a card out of. No rows: any status. */
+export const pullRequestRuleFrom = pgTable('pull_request_rule_from', {
+  projectId: uuid('project_id').notNull(),
+  event: varchar('event', { length: 6 }).$type<'opened' | 'merged'>().notNull(),
+  statusId: uuid('status_id').notNull()
+}, table => [
+  primaryKey({ columns: [table.projectId, table.event, table.statusId] }),
+  foreignKey({ name: 'pull_request_rule_from_rule_fk', columns: [table.projectId, table.event], foreignColumns: [pullRequestRule.projectId, pullRequestRule.event] }).onDelete('cascade'),
+  foreignKey({ name: 'pull_request_rule_from_status_fk', columns: [table.projectId, table.statusId], foreignColumns: [projectStatus.projectId, projectStatus.id] }).onDelete('cascade')
+])

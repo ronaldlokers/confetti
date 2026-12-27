@@ -249,6 +249,19 @@ describe('a page drawn from connector JSON', { timeout: 120_000 }, () => {
     await expect.poll(chosen).toBe('Do nothing')
   })
 
+  test('the owner limits a rule to chosen statuses', async () => {
+    const { page } = await ownerPage()
+    const from = (statuses: string) => page.getByRole('button', { name: `When a pull request is opened, from ${statuses}` })
+    await page.getByRole('combobox', { name: 'When a pull request is opened' }).selectOption({ label: 'In Progress' })
+    await from('Any status').click()
+    expect(await page.getByRole('checkbox', { name: 'Done' }).isDisabled()).toBe(true)
+    await page.getByRole('checkbox', { name: 'To Do' }).check()
+    await page.getByRole('checkbox', { name: 'In Progress' }).check()
+    await waitForIdle(page)
+    await reloadPage(page)
+    await expect.poll(() => page.getByRole('button', { name: /opened, from/ }).getAttribute('aria-label')).toBe('When a pull request is opened, from To Do, In Progress')
+  })
+
   test('a value can be copied', async () => {
     const { page } = await ownerPage()
     await page.context().grantPermissions(['clipboard-write', 'clipboard-read'])

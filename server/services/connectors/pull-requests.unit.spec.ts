@@ -485,10 +485,52 @@ test('only owners choose the statuses of their own project, and deleting one res
   await database.insert(user).values({ id: bob, name: 'Bob', email: `${bob}@example.com` })
   await database.insert(projectMember).values({ projectId: one.id, userId: bob, role: 'member' })
   await expect(updatePullRequestRules(database, bob, one.id, { merged: null })).rejects.toThrow('Your role does not allow this')
-  expect(await getPullRequestRules(database, bob, one.id)).toEqual({ opened: ids.progress, merged: ids.done })
+  expect(await getPullRequestRules(database, bob, one.id)).toEqual({ opened: ids.progress, merged: ids.done, openedFrom: [], mergedFrom: [] })
 
   await deleteStatus(database, ada, one.id, ids.progress)
-  expect(await getPullRequestRules(database, ada, one.id)).toEqual({ opened: null, merged: ids.done })
+  expect(await getPullRequestRules(database, ada, one.id)).toEqual({ opened: null, merged: ids.done, openedFrom: [], mergedFrom: [] })
+}))
+
+test('a rule moves a card only out of its chosen statuses', () => inRollbackTransaction(async (database) => {
+  const { ada, one, ids, key } = await seedRules(database)
+  await updatePullRequestRules(database, ada, one.id, { openedFrom: [ids.progress], mergedFrom: [ids.todo] })
+  await report(database, { title: key })
+  expect(await statusOf(database, one.id)).toBe(ids.todo)
+
+  await setStatus(database, one.id, ids.progress)
+  await report(database, { title: key, state: 'merged', updatedAt: at(2) })
+  expect(await statusOf(database, one.id)).toBe(ids.progress)
+
+  await setStatus(database, one.id, ids.todo)
+  await report(database, { id: 'pr-2', number: 8, title: key, state: 'merged' })
+  expect(await statusOf(database, one.id)).toBe(ids.done)
+}))
+
+test('choosing statuses to move from needs a target, keeps them when it changes, and drops them with it', () => inRollbackTransaction(async (database) => {
+  const { ada, one, two, ids } = await seedRules(database)
+  const [foreign] = await database.select({ id: projectStatus.id }).from(projectStatus).where(eq(projectStatus.projectId, two.id))
+  await expect(updatePullRequestRules(database, ada, one.id, { openedFrom: [foreign!.id] })).rejects.toThrow('Choose a status of this project.')
+
+  expect(await updatePullRequestRules(database, ada, one.id, { openedFrom: [ids.progress, ids.todo] }))
+    .toMatchObject({ openedFrom: [ids.todo, ids.progress] })
+  expect(await updatePullRequestRules(database, ada, one.id, { opened: ids.done })).toMatchObject({ openedFrom: [ids.todo, ids.progress] })
+  expect(await updatePullRequestRules(database, ada, one.id, { opened: null })).toMatchObject({ openedFrom: [] })
+  await expect(updatePullRequestRules(database, ada, one.id, { openedFrom: [ids.todo] })).rejects.toThrow('Choose where the card moves to first.')
+}))
+
+test('a deleted status is replaced in the "from" lists, and never leaves a rule open to any status', () => inRollbackTransaction(async (database) => {
+  const { ada, one, ids } = await seedRules(database)
+  const extra = await database.insert(projectStatus).values(['Ready', 'Waiting'].map((name, index) => (
+    { projectId: one.id, name, category: 'todo' as const, position: 10 + index }
+  ))).returning({ id: projectStatus.id })
+  const [ready, waiting] = extra.map(row => row.id)
+  await updatePullRequestRules(database, ada, one.id, { openedFrom: [ready!], mergedFrom: [ready!, ids.progress] })
+
+  await deleteStatus(database, ada, one.id, ready!, waiting)
+  expect(await getPullRequestRules(database, ada, one.id)).toMatchObject({ openedFrom: [waiting], mergedFrom: [ids.progress, waiting] })
+
+  await deleteStatus(database, ada, one.id, waiting!)
+  expect(await getPullRequestRules(database, ada, one.id)).toEqual({ opened: null, merged: ids.done, openedFrom: [], mergedFrom: [ids.progress] })
 }))
 
 test.each(['unlinked by hand', 'in a disconnected repository'])('does not wait for an open pull request %s', how => inRollbackTransaction(async (database) => {

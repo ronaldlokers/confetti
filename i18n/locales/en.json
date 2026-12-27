@@ -1687,6 +1687,13 @@
       "merged": "When a pull request is merged",
       "mergedHint": "Waits until no other pull request on the card is open.",
       "nothing": "Do nothing",
+      "from": "From",
+      "to": "to",
+      "anyStatus": "Any status",
+      "fromLabel": "{rule}, from {statuses}",
+      "fromLegend": "Move cards from",
+      "openedFromHint": "Nothing checked means any status. Done cards stay done.",
+      "mergedFromHint": "Nothing checked means any status.",
       "error": "The setting wasn’t saved"
     },
     "error": {

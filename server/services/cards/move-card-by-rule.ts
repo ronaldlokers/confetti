@@ -18,10 +18,11 @@ type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
  * The status change that a project's rules make, not a person: `actorId` is no member, so nothing here asks for a role.
  * Expects the project's lock. A card that may not move stays as it is.
  */
-export async function moveCardByRule(transaction: Transaction, actorId: string, cardId: string, statusId: string, onlyUnfinished: boolean) {
+export async function moveCardByRule(transaction: Transaction, actorId: string, cardId: string, statusId: string, { from, onlyUnfinished }: { from: string[], onlyUnfinished: boolean }) {
   const [existing] = await transaction.select(cardColumns).from(card).where(eq(card.id, cardId)).for('update')
   if (!existing || existing.archivedAt || existing.type === 'epic' || existing.statusId === statusId) return
   if (onlyUnfinished && existing.status === 'done') return
+  if (from.length && !from.includes(existing.statusId)) return
 
   const updated = await withStatus(transaction, { ...existing, statusId })
   try {
