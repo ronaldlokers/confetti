@@ -414,6 +414,13 @@
       "when": 1798385285587,
       "tag": "0058_striped_may_parker",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798387640564,
+      "tag": "0059_same_susan_delgado",
+      "breakpoints": true
     }
   ]
 }
