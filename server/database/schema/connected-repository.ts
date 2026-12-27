@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core'
+import { boolean, pgTable, text, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core'
 
 import { user } from './auth'
 import { project } from './project'
@@ -17,7 +17,10 @@ export const connectedRepository = pgTable('connected_repository', {
   url: text('url').notNull(),
   connectedById: text('connected_by_id').references(() => user.id, { onDelete: 'set null' }),
   connectedAt: timestamp('connected_at', { withTimezone: true }).defaultNow().notNull(),
-  disconnectedAt: timestamp('disconnected_at', { withTimezone: true })
+  disconnectedAt: timestamp('disconnected_at', { withTimezone: true }),
+  /** When the last read of its pull requests that succeeded began. Null until the backfill is done. */
+  syncedAt: timestamp('synced_at', { withTimezone: true }),
+  syncFailed: boolean('sync_failed').notNull().default(false)
 }, table => [
   unique('connected_repository_unique').on(table.projectId, table.connectorId, table.externalId)
 ])

@@ -11,6 +11,7 @@ import { projectMember } from '#server/database/schema/project-member'
 import { connectorPage, runConnectorAction, type ConnectorContext } from '#server/services/connectors/connectors'
 import { disconnectRepository, listRepositories } from '#server/services/connectors/repositories'
 import { readSecrets } from '#server/services/connectors/secrets'
+import { synced } from '#server/services/connectors/sync'
 import { ArchivedProjectError } from '#server/services/projects/archive-project'
 import { ProjectForbiddenError } from '#server/services/projects/project-access'
 import type { ConnectorRepository, ConnectorRepositoryChanges } from '#shared/contracts/connectors'
@@ -33,7 +34,8 @@ beforeEach(() => {
       callback: async () => ({}),
       webhook: async () => ({ status: 200 }),
       pullRequest: async () => ({}),
-      refresh: async () => ({})
+      refresh: async () => ({}),
+      sync: async () => ({})
     })
   }
 })
@@ -57,7 +59,8 @@ const context = (person: Person, inProject: ConnectorContext['project']): Connec
 })
 const change = (database: DatabaseTransaction, person: Person, inProject: ConnectorContext['project'], repositories: ConnectorRepositoryChanges, connector = 'acme') => {
   action.mockResolvedValueOnce({ secrets: { note: 'saved' }, repositories })
-  return runConnectorAction(database, connector, context(person, inProject), { action: 'change', params: {}, values: {}, state: '' })
+  // Connecting starts a backfill, which must end before the test's transaction does.
+  return runConnectorAction(database, connector, context(person, inProject), { action: 'change', params: {}, values: {}, state: '' }).finally(synced)
 }
 const repository = (id: string, name = `example/${id}`) => ({ id, name, url: `https://acme.test/${id}` })
 const names = async (database: DatabaseTransaction, person: Person, projectId: string) => (await listRepositories(database, person.id, projectId))!.map(({ name }) => name)
@@ -69,7 +72,7 @@ test('connects repositories to a project, by name, for the connector and the mem
   await change(database, ada, one, { connect: [repository('c')] }, 'other')
 
   await connectorPage(database, 'acme', context(ada, one))
-  expect(seen).toEqual(['a', 'b'].map(id => ({ ...repository(id), connectedAt: expect.any(String), connectedBy: 'Ada' })))
+  expect(seen).toEqual(['a', 'b'].map(id => ({ ...repository(id), connectedAt: expect.any(String), connectedBy: 'Ada', syncedAt: expect.any(String), syncFailed: false })))
   await connectorPage(database, 'acme', context(ada, null))
   expect(seen).toEqual([])
 
@@ -92,6 +95,7 @@ test('disconnecting keeps the row, and connecting again brings the same one back
   await change(database, bo, one, { connect: [repository('a', 'example/renamed'), repository('b')] })
   const [again, same] = await rows()
   expect(again).toMatchObject({ id: before!.id, name: 'example/renamed', connectedById: bo.id, disconnectedAt: null })
+  expect(again!.syncedAt!.getTime()).toBeGreaterThan(before!.syncedAt!.getTime())
   // One that was connected all along keeps who connected it.
   expect(same).toEqual(untouched)
 }))

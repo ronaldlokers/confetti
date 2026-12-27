@@ -3,6 +3,7 @@ import process, { argv, env, exit } from 'node:process'
 import { ConfigError, loadConfig } from '#server/config'
 import { useDatabase } from '#server/database'
 import { runMigrations } from '#server/database/migrate'
+import { queueSync } from '#server/services/connectors/sync'
 import { useLiveUpdates } from '#server/services/live-updates'
 import { AdminError, makeAdminByEmail } from '#server/services/admin/administrators'
 
@@ -56,11 +57,17 @@ export default defineNitroPlugin((nitroApp) => {
     return
   }
 
+  let migrated = Promise.resolve()
   if (config.migrateOnStart) {
     // No request is handled before the migrations have finished.
-    const migrated = migrate(config.databaseUrl)
+    migrated = migrate(config.databaseUrl)
     nitroApp.hooks.hook('request', () => migrated)
   }
+
+  // Recovers the events of a code host that never arrived.
+  const sync = () => void queueSync(useDatabase())
+  void migrated.then(sync)
+  const hourly = setInterval(sync, 60 * 60_000).unref()
 
   // Nitro waits for open connections before it stops, and live updates never finish by themselves. Only next to Nitro's
   // own handler: a signal with a handler no longer stops the process.
@@ -72,6 +79,7 @@ export default defineNitroPlugin((nitroApp) => {
 
   // Runs after Nitro's SIGTERM handling has let running requests finish.
   nitroApp.hooks.hook('close', async () => {
+    clearInterval(hourly)
     await useDatabase().$client.end()
   })
 })

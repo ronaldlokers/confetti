@@ -37,6 +37,7 @@ export const pullRequestOf = (pull: z.infer<typeof pullSchema>): ConnectorPullRe
   head: pull.head.sha,
   state: pull.merged_at ? 'merged' : pull.state === 'closed' ? 'closed' : pull.draft ? 'draft' : 'open',
   fork: pull.head.repo?.id !== pull.base.repo.id,
+  ...pull.merged_at && { mergedAt: pull.merged_at },
   updatedAt: pull.updated_at
 })
 

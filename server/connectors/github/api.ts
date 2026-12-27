@@ -191,6 +191,36 @@ export async function readCommit(app: App, repository: string, sha: string, sign
   return Promise.all(own.map(pull => withResults(repository, pull, options)))
 }
 
+const OPEN_PAGE = 10
+const HISTORY_PAGE = 20
+
+/**
+ * One page of the pull requests of a repository: with `open`, first every open one and then those closed since
+ * `since`; without it, all that changed since then. Open ones come with their checks and reviews, which take several
+ * requests each, so closed ones come without.
+ */
+export async function syncPullRequests(app: App, repository: string, { since, open, cursor = open ? 'open:1' : 'rest:1' }: { since: string, open: boolean, cursor?: string }, signal: AbortSignal) {
+  const [phase, page] = cursor.split(':') as ['open' | 'rest', string]
+  const options = { signal, token: await repositoryToken(app, repository, signal) }
+  const query = phase === 'open'
+    ? `state=open&per_page=${OPEN_PAGE}`
+    : `state=${open ? 'closed' : 'all'}&sort=updated&direction=desc&per_page=${HISTORY_PAGE}`
+  const pulls = await request(z.array(pullSchema), `/repos/${repository}/pulls?${query}&page=${Number(page)}`, options)
+  // Newest first, so the first older one ends it. The open ones are all wanted, however old.
+  const wanted = phase === 'open' ? pulls : pulls.filter(pull => Date.parse(pull.updated_at) >= Date.parse(since))
+  const pullRequests = await Promise.all(wanted.map(pull => pull.state === 'open'
+    ? withResults(repository, pull, options).catch((error) => {
+        // Out of requests fails the whole read, which is tried again later.
+        if (error instanceof GitHubError && [403, 429].includes(error.status)) throw error
+        console.warn('GitHub did not give the checks and reviews:', error)
+        return pullRequestOf(pull)
+      })
+    : pullRequestOf(pull)))
+  const full = phase === 'open' ? pulls.length === OPEN_PAGE : wanted.length === HISTORY_PAGE
+  const next = full ? `${phase}:${Number(page) + 1}` : phase === 'open' ? 'rest:1' : undefined
+  return { pullRequests, ...next && { next } }
+}
+
 /** How many repositories an installation covers, undefined when GitHub does not say, as for a suspended one. */
 export async function countRepositories(app: App, installationId: number, signal: AbortSignal) {
   try {

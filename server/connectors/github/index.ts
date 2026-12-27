@@ -3,10 +3,11 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { Connector } from '#server/connectors'
 import type { ConnectorLinkResult, ConnectorNode, ConnectorPage, ConnectorRequest } from '#shared/contracts/connectors'
 
-import { countRepositories, createApp, GITHUB_WITHIN, GitHubError, installUrl, listInstallations, readApp, readCommit, readPullRequest, type App } from './api'
+import { countRepositories, createApp, GITHUB_WITHIN, GitHubError, installUrl, listInstallations, readApp, readCommit, readPullRequest, syncPullRequests, type App } from './api'
 import { projectAction, projectCallback, projectPage } from './project'
 import { isPublicAddress } from './public-address'
 import { expiredLists } from './repository-list'
+import { timeAgo } from './time-ago'
 import { readEvent } from './webhook'
 
 // ponytail: English only, like the rest of Confetti; pick texts by request.locale once there are more languages.
@@ -53,15 +54,6 @@ function setupPage(publicUrl: string): ConnectorNode[] {
       { type: 'row', children: [{ type: 'button', text: 'Set up GitHub', action: 'setup', tone: 'primary', icon: ICON, disabled: !reachable }] }
     ] }
   ]
-}
-
-function timeAgo(date: string, locale: string) {
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
-  const minutes = Math.round((Date.parse(date) - Date.now()) / 60_000)
-  if (minutes > -1) return format.format(0, 'second')
-  if (minutes > -60) return format.format(minutes, 'minute')
-  if (minutes > -24 * 60) return format.format(Math.round(minutes / 60), 'hour')
-  return format.format(Math.round(minutes / 60 / 24), 'day')
 }
 
 /** The accounts as GitHub knows them now, or why there are none to show. */
@@ -190,6 +182,12 @@ export const github: Connector = {
     if (kind === '@') return { pullRequests: await readCommit(app, repository, value!, signal) }
     const pullRequest = await readPullRequest(app, repository, Number(value), signal)
     return { pullRequests: pullRequest ? [pullRequest] : [] }
+  },
+
+  async sync({ repository, secrets, ...page }) {
+    const app = readApp(secrets)
+    if (!app) throw new Error('GitHub is not set up')
+    return syncPullRequests(app, repository.name, page, AbortSignal.timeout(GITHUB_WITHIN))
   },
 
   async pullRequest({ url, repositories, secrets }): Promise<ConnectorLinkResult> {

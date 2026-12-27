@@ -34,13 +34,21 @@ Name a card in a pull request of a connected repository, and Confetti links the 
 - A key in the title or the branch, such as `CF-12` or `feat/cf-12-garlands`, links the card.
 - So does a key in the description. Write `Closes CF-12`, `Fixes CF-12` or `Resolves CF-12` when the pull request finishes the card, and only the key to mention it. Repeat the word for every card.
 
-The timeline of the card shows when a pull request was linked, opened, merged or closed. Remove the key from the pull request to remove the link. Pull requests that were there before you connected the repository are linked the next time something about them changes.
+The timeline of the card shows when a pull request was linked, opened, merged or closed. Remove the key from the pull request to remove the link.
 
 The card lists its pull requests with their state. To add one without a key, choose **Link pull request** on the card and paste its address, such as `https://github.com/owner/repo/pull/12`. The repository has to be connected to the project. Pasting moves the other cards the pull request names, by the project's rules, but not the card you paste on; that one follows with the next message from GitHub if the pull request names it, or with the next change of the pull request. The cross next to a pull request removes the link. It then stays away, even when the pull request still names the card, until someone pastes the address again. Viewers can see the pull requests but not change them.
 
-Each open, draft or merged pull request also shows whether the checks of its latest commit are running, passed or failed, and whether it is approved or has changes requested. Check runs and commit statuses count together, and one failure shows as failed. Only reviews of people who can push to the repository count. The results appear shortly after GitHub reports a change. A pull request linked before this appears without them until something about it changes.
+Each open, draft or merged pull request also shows whether the checks of its latest commit are running, passed or failed, and whether it is approved or has changes requested. Check runs and commit statuses count together, and one failure shows as failed. Only reviews of people who can push to the repository count. The results appear shortly after GitHub reports a change.
 
 When you remove the app from a repository on GitHub, Confetti disconnects that repository in every project.
+
+## Older and missed pull requests
+
+When you connect a repository, Confetti reads its pull requests: every open and draft one, and those merged or closed in the last 90 days. They are linked to the cards they name and show on the timeline, but no card moves and nobody is notified. Repositories connected before this feature are read the same way after the upgrade.
+
+Every hour, and when Confetti starts, it reads what changed since the last time, to recover events that never arrived. A card moves by the rules below only when the merge or the change is less than 24 hours old; older ones update the link and its state. The same holds for an event about a pull request that was merged more than a day ago, so editing an old one moves nothing.
+
+Each repository on the settings tab says when its pull requests were last read, or that reading them failed, which is tried again the next hour.
 
 ## Move cards automatically
 

@@ -15,6 +15,11 @@ export interface Connector extends ConnectorSummary {
   webhook: (request: { headers: Record<string, string>, body: string, secrets: Record<string, string> }) => Promise<unknown>
   /** Returns a ConnectorRefreshResult: the pull requests that a target of its webhook names, with their checks and review. */
   refresh: (request: { target: string, secrets: Record<string, string> }) => Promise<unknown>
+  /**
+   * Returns a ConnectorSyncResult: the pull requests of a repository that changed since `since`, and with `open` every
+   * open and draft one too. Confetti calls it again with `next` as `cursor` until there is none.
+   */
+  sync: (request: { repository: { id: string, name: string }, since: string, open: boolean, cursor?: string, secrets: Record<string, string> }) => Promise<unknown>
   /** Returns a ConnectorLinkResult for an address that a person pasted. `repositories` are those of this connector in the project. */
   pullRequest: (request: { url: string, repositories: ConnectorRepository[], secrets: Record<string, string> }) => Promise<unknown>
 }

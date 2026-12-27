@@ -21,10 +21,18 @@ const selectRepositories = (database: Pick<Database, 'select'>) => database.sele
 
 /** What a connector gets to know: its own repositories in the project, by the service's ids. */
 export async function connectorRepositories(database: Pick<Database, 'select'>, connectorId: string, projectId: string): Promise<ConnectorRepository[]> {
-  const rows = await selectRepositories(database)
+  const rows = await database.select({
+    id: connectedRepository.externalId,
+    name: connectedRepository.name,
+    url: connectedRepository.url,
+    connectedAt: connectedRepository.connectedAt,
+    connectedBy: user.name,
+    syncedAt: connectedRepository.syncedAt,
+    syncFailed: connectedRepository.syncFailed
+  }).from(connectedRepository).leftJoin(user, eq(user.id, connectedRepository.connectedById))
     .where(and(connected(projectId), eq(connectedRepository.connectorId, connectorId)))
     .orderBy(asc(connectedRepository.name), asc(connectedRepository.id))
-  return rows.map(({ externalId, name, url, connectedAt, connectedBy }) => ({ id: externalId, name, url, connectedAt: connectedAt.toISOString(), connectedBy }))
+  return rows.map(({ connectedAt, syncedAt, ...row }) => ({ ...row, connectedAt: connectedAt.toISOString(), syncedAt: syncedAt?.toISOString() ?? null }))
 }
 
 /** Saves what a connector answered. Without a project, from the admin page, `disconnect: 'all'` covers every project. */
@@ -41,7 +49,7 @@ export async function changeRepositories(
     ))
   }
   for (const { id, name, url } of connect) {
-    const values = { name, url, connectedById: userId, connectedAt: new Date(), disconnectedAt: null }
+    const values = { name, url, connectedById: userId, connectedAt: new Date(), disconnectedAt: null, syncedAt: null, syncFailed: false }
     // One that is connected already keeps who connected it, and when.
     await transaction.insert(connectedRepository).values({ connectorId, projectId: projectId!, externalId: id, ...values }).onConflictDoUpdate({
       target: [connectedRepository.projectId, connectedRepository.connectorId, connectedRepository.externalId],

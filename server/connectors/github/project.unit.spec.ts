@@ -4,9 +4,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { user } from '#server/database/schema/auth'
 import { connectorSecret } from '#server/database/schema/connector-secret'
+import { connectedRepository } from '#server/database/schema/connected-repository'
 import { project } from '#server/database/schema/project'
 import { connectorPage, runConnectorAction, runConnectorCallback, type ConnectorContext } from '#server/services/connectors/connectors'
 import { readSecrets, saveSecrets } from '#server/services/connectors/secrets'
+import { synced } from '#server/services/connectors/sync'
 import type { ConnectorValues } from '#shared/contracts/connectors'
 import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
 import { uniquePrefix } from '~~/test/helpers/prefix'
@@ -62,7 +64,7 @@ async function seed(database: DatabaseTransaction) {
     bo, context, page,
     draw: async (changes: Partial<ConnectorContext> = {}) => JSON.stringify(await page(changes)),
     act: (action: string, values: ConnectorValues = {}, params: Record<string, string> = {}, changes: Partial<ConnectorContext> = {}) =>
-      runConnectorAction(database, 'github', { ...context, ...changes }, { action, params, values, state: 'signed.state' }),
+      runConnectorAction(database, 'github', { ...context, ...changes }, { action, params, values, state: 'signed.state' }).finally(synced),
     comeBack: (query: Record<string, string> = { code: 'the-code' }, changes: Partial<ConnectorContext> = {}) =>
       runConnectorCallback(database, 'github', { ...context, ...changes }, query)
   }
@@ -198,6 +200,22 @@ describe('the project page', () => {
     const drawn = await draw({ canEdit: false })
     expect(drawn).toContain('org/web')
     for (const text of ['"button"', 'copyField', 'key_links']) expect(drawn).not.toContain(text)
+  }))
+
+  test('says when the pull requests of a repository were last read', () => inRollbackTransaction(async (database) => {
+    const { act, comeBack, draw } = await seed(database)
+    expect(await draw()).not.toContain('never moves cards')
+    await comeBack()
+    await act('connect', { repositories: ['11'] })
+    const after = async (values: { syncedAt: Date | null, syncFailed: boolean }) => {
+      await database.update(connectedRepository).set(values)
+      return draw()
+    }
+    expect(await after({ syncedAt: null, syncFailed: false })).toContain('Reading pull requests…')
+    expect(await after({ syncedAt: null, syncFailed: true })).toContain('Older pull requests could not be read.')
+    expect(await after({ syncedAt: new Date(Date.now() - 5 * 60_000), syncFailed: false })).toContain('Pull requests read 5 minutes ago')
+    expect(await after({ syncedAt: new Date(Date.now() - 5 * 60_000), syncFailed: true })).toContain('Pull requests were last read 5 minutes ago. Reading them again failed.')
+    expect(await draw()).toContain('never moves cards')
   }))
 
   test('disconnects one repository', () => inRollbackTransaction(async (database) => {
