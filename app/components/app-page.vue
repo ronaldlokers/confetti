@@ -17,6 +17,7 @@ const { pending, setArchived } = useProjectArchive()
     <!-- One bar for both widths, so the page's actions exist once. -->
     <header class="flex-none">
       <UDashboardNavbar
+        data-top-bar
         :toggle="false"
         :ui="{
           root: 'lg:gap-3 lg:ps-3 lg:pe-4 max-lg:h-auto max-lg:flex-wrap max-lg:gap-y-0 max-lg:px-2 max-lg:sm:px-2 max-lg:pb-1.5',

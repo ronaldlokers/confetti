@@ -1,5 +1,6 @@
 /* Paper · light */
-:root {
+:root,
+[data-theme-preview="confetti-light"] {
   --ui-bg: #fffdf8; /* Canvas */
   --ui-bg-muted: #f8f5ee; /* Sidebar */
   --ui-bg-elevated: #faf8f2; /* Lane */
@@ -18,6 +19,8 @@
   --ui-border-muted: #ebe6db; /* Card edge */
   --ui-border-accented: #d3cdbf; /* Control */
   --cf-switch-off: #8a857b; /* Track of a switch that is off: 3:1 on every surface */
+  --cf-on-button: #fff; /* Label on a solid button */
+  --cf-on-done: #fff; /* Label on a Done fill */
   --cf-keycap: var(--cf-tint); /* Shortcut on a solid button */
   --cf-keycap-label: var(--ui-primary);
   --ui-warning: #924100; /* Low capacity and stalled work */
@@ -28,7 +31,8 @@
 }
 
 /* Charcoal · dark */
-:root.dark {
+:root.dark,
+[data-theme-preview="confetti-dark"] {
   --ui-bg: #171717; /* Canvas */
   --ui-bg-muted: #101010; /* Sidebar */
   --ui-bg-elevated: #1e1e1e; /* Lane */
@@ -49,6 +53,8 @@
   --cf-switch-off: var(--ui-bg-accented);
   /* Dark green is a solid fill. Lighten it for standalone menu text. */
   --ui-success: color-mix(in srgb, var(--cf-done), var(--ui-text) 40%);
+  --cf-on-button: #fff;
+  --cf-on-done: #fff;
   --cf-keycap: var(--ui-primary);
   --cf-keycap-label: #12263d;
   --ui-warning: #ffb35c; /* Low capacity and stalled work */
@@ -84,7 +90,7 @@
   --ui-success: var(--cf-done);
   --cf-ring: var(--ui-primary); /* Keyboard focus */
   --cf-wash: color-mix(in srgb, var(--cf-tint), transparent 50%); /* Row hover */
-  --cf-on-solid: #fff; /* Labels on buttons, completed pills and avatars */
+  --cf-on-solid: #fff; /* Initials on avatars */
   --cf-button-hover: color-mix(in srgb, var(--cf-button), black 12%);
   --cf-button-active: color-mix(in srgb, var(--cf-button), black 20%);
 
@@ -124,6 +130,8 @@
   --color-button-hover: var(--cf-button-hover);
   --color-button-active: var(--cf-button-active);
   --color-on-solid: var(--cf-on-solid);
+  --color-on-button: var(--cf-on-button);
+  --color-on-done: var(--cf-on-done);
   --color-tint: var(--cf-tint);
   --color-wash: var(--cf-wash);
   --color-progress: var(--cf-progress);

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 @import "./theme.css";
+@import "./themes.css";
 
 @theme static {
   --font-sans: 'Sora', ui-sans-serif, system-ui, sans-serif;

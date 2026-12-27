@@ -2,6 +2,7 @@ import { url } from '@nuxt/test-utils/e2e'
 import { describe, expect, test } from 'vitest'
 
 import { LABEL_COLORS } from '~~/shared/constants/project'
+import { THEMES } from '~~/shared/constants/themes'
 import { card } from '~~/server/database/schema/card'
 import { type CreatedRows, database, registerCleanup } from '~~/test/e2e-cleanup'
 import { setupE2e } from '~~/test/e2e'
@@ -32,8 +33,9 @@ const TOKEN_PAIRS: [string, string, number][] = [
     .flatMap(text => SURFACES.map((surface): [string, string, number] => [text, surface, 4.5])),
   ...SURFACES.slice(0, 4).map((surface): [string, string, number] => ['--ui-text-dimmed', surface, 4.5]),
   // Labels on solid fills: buttons in every state, the done pill, the in-progress pill, the keycap on a button.
-  ...['--cf-button', '--cf-button-hover', '--cf-button-active', '--cf-done']
-    .map((fill): [string, string, number] => ['--cf-on-solid', fill, 4.5]),
+  ...['--cf-button', '--cf-button-hover', '--cf-button-active']
+    .map((fill): [string, string, number] => ['--cf-on-button', fill, 4.5]),
+  ['--cf-on-done', '--cf-done', 4.5],
   ['--cf-progress', '--cf-progress-soft', 4.5],
   ['--cf-keycap-label', '--cf-keycap', 4.5],
   // A progress bar's fill against its track.
@@ -142,6 +144,24 @@ describe('accessibility', async () => {
     if (colorScheme === 'light') {
       expect(await lowContrastPairs(page, SURFACES.slice(0, 4).map(surface => ['--cf-switch-off', surface, 3]))).toEqual([])
     }
+  })
+
+  test.each(colorSchemes)('every %s theme meets WCAG AA contrast', { timeout: 60_000 }, async (colorScheme) => {
+    const page = await openPage('/login', { colorScheme })
+    const checked = colorScheme === 'light'
+      ? [...TOKEN_PAIRS, ...SURFACES.slice(0, 4).map((surface): [string, string, number] => ['--cf-switch-off', surface, 3])]
+      : TOKEN_PAIRS
+    const canvas = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ui-bg'))
+    const found: Record<string, string[]> = {}
+    const canvases: string[] = []
+    for (const { id } of THEMES[colorScheme]) {
+      await page.evaluate(([name, value]) => document.documentElement.setAttribute(name!, value!), [`data-${colorScheme}-theme`, id])
+      canvases.push(await canvas())
+      found[id] = await lowContrastPairs(page, checked)
+    }
+    expect(found).toEqual(Object.fromEntries(THEMES[colorScheme].map(({ id }) => [id, []])))
+    // Every other theme really repaints: a missing CSS block would pass on the default's colours.
+    expect(canvases.slice(1)).not.toContain(canvases[0])
   })
 
   test.each(colorSchemes)('every signed-in V1 page has no axe violations in %s mode', { timeout: 120_000 }, async (colorScheme) => {

@@ -730,7 +730,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                         >
                           <span
                             data-boundary-count
-                            class="absolute start-0.5 top-0 z-20 inline-flex h-5 -translate-y-1/2 items-center rounded-full bg-button px-2 text-[11px] font-semibold whitespace-nowrap text-on-solid"
+                            class="absolute start-0.5 top-0 z-20 inline-flex h-5 -translate-y-1/2 items-center rounded-full bg-button px-2 text-[11px] font-semibold whitespace-nowrap text-on-button"
                           >
                             {{ boundaryLabel }}
                           </span>
@@ -926,7 +926,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                   <span
                     v-if="isBoundaryPreviewEnd(section)"
                     data-boundary-count
-                    class="pointer-events-none relative z-20 ml-1.5 inline-flex h-5 items-center rounded-full bg-button px-2 text-[11px] font-semibold whitespace-nowrap text-on-solid"
+                    class="pointer-events-none relative z-20 ml-1.5 inline-flex h-5 items-center rounded-full bg-button px-2 text-[11px] font-semibold whitespace-nowrap text-on-button"
                   >
                     {{ boundaryLabel }}
                   </span>
@@ -959,7 +959,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
             class="relative h-0.5 rounded bg-primary"
             data-section-drop-line
           >
-            <span class="absolute end-1.5 top-0 inline-flex h-5 -translate-y-1/2 items-center rounded-full bg-button px-2 text-[11px] font-semibold whitespace-nowrap text-on-solid">
+            <span class="absolute end-1.5 top-0 inline-flex h-5 -translate-y-1/2 items-center rounded-full bg-button px-2 text-[11px] font-semibold whitespace-nowrap text-on-button">
               {{ $t('cards.backlog.sections.dropUnder', { section: sectionLabel(draggedSectionKey), target: sectionLabel(section) }) }}
             </span>
           </div>
