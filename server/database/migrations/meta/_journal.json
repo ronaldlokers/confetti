@@ -386,6 +386,13 @@
       "when": 1798369676159,
       "tag": "0054_card_pull_request_awaits_report",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1798376897461,
+      "tag": "0055_pull_request_rule_from",
+      "breakpoints": true
     }
   ]
 }

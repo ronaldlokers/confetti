@@ -1,10 +1,10 @@
-import { and, eq, isNull, ne } from 'drizzle-orm'
+import { and, asc, eq, isNull, ne } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { connectedRepository } from '#server/database/schema/connected-repository'
 import { projectStatus } from '#server/database/schema/project-status'
 import { cardPullRequest, pullRequest } from '#server/database/schema/pull-request'
-import { pullRequestRule } from '#server/database/schema/pull-request-rule'
+import { pullRequestRule, pullRequestRuleFrom } from '#server/database/schema/pull-request-rule'
 import { moveCardByRule } from '#server/services/cards/move-card-by-rule'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { requireProjectRole } from '#server/services/projects/project-access'
@@ -20,7 +20,11 @@ export interface CardMove { projectId: string, cardId: string, state: PullReques
 async function rulesOf(database: Pick<Database, 'select'>, projectId: string): Promise<PullRequestRules> {
   const rows = await database.select().from(pullRequestRule).where(eq(pullRequestRule.projectId, projectId))
   const of = (event: 'opened' | 'merged') => rows.find(row => row.event === event)?.statusId ?? null
-  return { opened: of('opened'), merged: of('merged') }
+  const from = await database.select({ event: pullRequestRuleFrom.event, statusId: pullRequestRuleFrom.statusId }).from(pullRequestRuleFrom)
+    .innerJoin(projectStatus, eq(projectStatus.id, pullRequestRuleFrom.statusId))
+    .where(eq(pullRequestRuleFrom.projectId, projectId)).orderBy(asc(projectStatus.position))
+  const fromOf = (event: 'opened' | 'merged') => from.filter(row => row.event === event).map(row => row.statusId)
+  return { opened: of('opened'), merged: of('merged'), openedFrom: fromOf('opened'), mergedFrom: fromOf('merged') }
 }
 
 /** For every member. Undefined for someone outside the project. */
@@ -35,19 +39,30 @@ export async function updatePullRequestRules(database: Pick<Database, 'transacti
   return database.transaction(async (transaction) => {
     if (!await requireProjectRole(transaction, actorId, { id: projectId }, 'owner', true)) return undefined
     await assertProjectNotArchived(transaction, projectId)
-    for (const event of ['opened', 'merged'] as const) {
-      const statusId = values[event]
-      if (statusId === undefined) continue
-      if (statusId === null) {
-        await transaction.delete(pullRequestRule).where(and(eq(pullRequestRule.projectId, projectId), eq(pullRequestRule.event, event)))
-        continue
-      }
-      // The lock keeps the status from being deleted before the rule points at it.
+    // The lock keeps a status from being deleted before a rule points at it.
+    const assertOwnStatus = async (statusId: string) => {
       const [status] = await transaction.select({ id: projectStatus.id }).from(projectStatus)
         .where(and(eq(projectStatus.projectId, projectId), eq(projectStatus.id, statusId))).for('key share')
       if (!status) throw new StatusRuleError('Choose a status of this project.')
-      await transaction.insert(pullRequestRule).values({ projectId, event, statusId })
-        .onConflictDoUpdate({ target: [pullRequestRule.projectId, pullRequestRule.event], set: { statusId } })
+    }
+    for (const event of ['opened', 'merged'] as const) {
+      const statusId = values[event]
+      if (statusId === null) {
+        await transaction.delete(pullRequestRule).where(and(eq(pullRequestRule.projectId, projectId), eq(pullRequestRule.event, event)))
+      } else if (statusId !== undefined) {
+        await assertOwnStatus(statusId)
+        await transaction.insert(pullRequestRule).values({ projectId, event, statusId })
+          .onConflictDoUpdate({ target: [pullRequestRule.projectId, pullRequestRule.event], set: { statusId } })
+      }
+
+      const from = values[`${event}From`]
+      if (from === undefined) continue
+      if (from.length && !(await rulesOf(transaction, projectId))[event]) throw new StatusRuleError('Choose where the card moves to first.')
+      await transaction.delete(pullRequestRuleFrom).where(and(eq(pullRequestRuleFrom.projectId, projectId), eq(pullRequestRuleFrom.event, event)))
+      for (const fromId of new Set(from)) {
+        await assertOwnStatus(fromId)
+        await transaction.insert(pullRequestRuleFrom).values({ projectId, event, statusId: fromId })
+      }
     }
     return rulesOf(transaction, projectId)
   })
@@ -72,7 +87,25 @@ async function allMerged(transaction: Transaction, cardId: string) {
 export async function applyRules(transaction: Transaction, actorId: string, moves: CardMove[]) {
   for (const { projectId, cardId, state } of moves) {
     const event = state === 'open' ? 'opened' : await allMerged(transaction, cardId) ? 'merged' : undefined
-    const statusId = event && (await rulesOf(transaction, projectId))[event]
-    if (statusId) await moveCardByRule(transaction, actorId, cardId, statusId, event === 'opened')
+    if (!event) continue
+    const rules = await rulesOf(transaction, projectId)
+    const statusId = rules[event]
+    if (statusId) await moveCardByRule(transaction, actorId, cardId, statusId, { from: rules[`${event}From`], onlyUnfinished: event === 'opened' })
+  }
+}
+
+/**
+ * Before a status is deleted: the status that takes its cards also takes its place in the "from" lists.
+ * Without one, a rule that would be left with an empty list, meaning any status, goes to "Do nothing" instead.
+ */
+export async function replaceFromStatus(transaction: Transaction, projectId: string, statusId: string, replacementId?: string) {
+  const listed = await transaction.select({ event: pullRequestRuleFrom.event }).from(pullRequestRuleFrom)
+    .where(and(eq(pullRequestRuleFrom.projectId, projectId), eq(pullRequestRuleFrom.statusId, statusId)))
+  for (const { event } of listed) {
+    if (replacementId) {
+      await transaction.insert(pullRequestRuleFrom).values({ projectId, event, statusId: replacementId }).onConflictDoNothing()
+    } else if ((await rulesOf(transaction, projectId))[`${event}From`].length === 1) {
+      await transaction.delete(pullRequestRule).where(and(eq(pullRequestRule.projectId, projectId), eq(pullRequestRule.event, event)))
+    }
   }
 }

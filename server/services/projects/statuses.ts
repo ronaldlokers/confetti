@@ -6,6 +6,7 @@ import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
+import { replaceFromStatus } from '#server/services/connectors/card-moves'
 import { requireProjectRole } from '#server/services/projects/project-access'
 import { projectStatus } from '#server/database/schema/project-status'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
@@ -155,6 +156,7 @@ export async function deleteStatus(database: Pick<Database, 'transaction'>, acto
       await transaction.update(card).set({ statusId: target.id, updatedAt: new Date() }).where(eq(card.statusId, status.id))
       await transaction.insert(domainEvent).values(events)
     }
+    await replaceFromStatus(transaction, projectId, status.id, target?.id)
     await transaction.delete(projectStatus).where(eq(projectStatus.id, status.id))
     // Close the gap, so positions stay 1..n.
     const rest = await transaction.select({ id: projectStatus.id }).from(projectStatus)
