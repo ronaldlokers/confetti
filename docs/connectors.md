@@ -29,6 +29,7 @@ Every function gets plain JSON and returns plain JSON.
 | `callback` | Someone comes back from the other service | The same. The `fields` of a redirect are ignored here. |
 | `webhook` | The other service sends a message | `{ status, secrets?, delivery?, disconnect?, pullRequest?, refresh? }` |
 | `pullRequest` | Someone pastes a link on a card | `{ pullRequest?, problem? }` |
+| `sync` | A repository is connected, the app starts, and every hour | `{ pullRequests?, next? }` |
 
 `page`, `action` and `callback` get the `scope`, the `project` (`null` in Administration), the `id` and `name` of the `user`, `canEdit`, the `locale` to answer in, the `publicUrl` of this Confetti, the connected `repositories` of the project and the connector's `secrets`. An action also gets its `params`, the `values` of the fields and a `state`.
 
@@ -63,7 +64,7 @@ Besides the `status` to answer with, the connector says what the message means:
 
 - **`delivery`** is the ID of the message. Confetti ignores the changes of a message it handled in the past week. When handling fails, the ID is forgotten, so the service can send the message again.
 - **`disconnect`** is a list of IDs of repositories the connector can no longer read. They are disconnected in every project.
-- **`pullRequest`** is a pull request as it is now: `{ repositoryId, id, number, url, title, description, branch, base, defaultBranch, state, head, checks?, review?, fork, updatedAt }`. The `state` is `draft`, `open`, `merged` or `closed`. `base` is the branch it merges into and `defaultBranch` that of its repository. `fork` is true when the branch is in another repository.
+- **`pullRequest`** is a pull request as it is now: `{ repositoryId, id, number, url, title, description, branch, base, defaultBranch, state, head, checks?, review?, fork, mergedAt?, updatedAt }`. The `state` is `draft`, `open`, `merged` or `closed`. `base` is the branch it merges into and `defaultBranch` that of its repository. `fork` is true when the branch is in another repository. Give `mergedAt` for a merged one: a merge of more than 24 hours ago moves no card.
 
 - **`refresh`** is `{ repositoryId, targets }`: up to 20 strings of the connector's own that name what to read again in that repository. When a project has connected it, Confetti answers the message first, then passes each target to `refresh({ target, secrets })`, one at a time, which returns `{ pullRequests? }`. `head` is the id of the latest commit. `checks` (`none`, `passing`, `failing`, `running`) and `review` (`none`, `approved`, `changes_requested`) stay as they are when left out, except that a new `head` resets `checks`.
 
@@ -98,6 +99,12 @@ A member can also paste a link on a card. Confetti then calls `pullRequest` of e
 - Otherwise it fetches the pull request once and returns it as `pullRequest`, in the same form as in a webhook.
 
 A pasted link drives the status like a key in the title does, except from a fork. Pasting moves the other cards the pull request names, not the card pasted on; that one moves with the next report that names it or changes the state. A link that a person removes stays away, whatever later webhooks say, until someone pastes it again.
+
+### Catching up
+
+`sync({ repository, since, open, cursor?, secrets })` reads the pull requests of one connected repository, `{ id, name }`, that changed since `since`. With `open`, it returns every open and draft one too, however old. It returns up to 50 as `pullRequests`; when there are more, give `next`, which comes back as `cursor`.
+
+Confetti first calls it with `open` and a `since` of 90 days ago. Those pull requests are linked but move no card. After that it asks every hour, and at startup, for what changed since the last read that succeeded; a card then moves only when the change is less than 24 hours old. A read that fails is repeated from its start. Each repository that a connector gets in its `page` request has `syncedAt`, null until the first read is done, and `syncFailed`.
 
 Confetti draws the pull requests on a card itself, from what it saved, and does not call the connector for it. The connector only gives the example in the empty field, as its `pullRequestExample`.
 
