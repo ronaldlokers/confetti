@@ -27,6 +27,7 @@ import { linkPullRequest, listCardPullRequests, unlinkPullRequest } from '#serve
 import { refreshed } from '#server/services/connectors/refresh'
 import { namedCards } from '#server/services/connectors/pull-requests'
 import type { ConnectorPullRequest, ConnectorWebhookResult } from '#shared/contracts/connectors'
+import type { PullRequestRulesInput } from '#shared/contracts/pull-request-rules'
 import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 
@@ -81,7 +82,7 @@ const connect = (database: DatabaseTransaction, projectId: string, externalId = 
 
 const base: ConnectorPullRequest = {
   repositoryId: 'repo', id: 'pr-1', number: 7, url: 'https://acme.test/repo/7', title: 'A change', description: '', branch: 'work',
-  state: 'open', head: 'one', fork: false, updatedAt: at(1)
+  base: 'main', defaultBranch: 'main', state: 'open', head: 'one', fork: false, updatedAt: at(1)
 }
 const send = (database: DatabaseTransaction, answer: Partial<ConnectorWebhookResult>, connector = 'acme') =>
   runConnectorWebhook(database, connector, {}, JSON.stringify({ status: 202, ...answer }))
@@ -485,10 +486,10 @@ test('only owners choose the statuses of their own project, and deleting one res
   await database.insert(user).values({ id: bob, name: 'Bob', email: `${bob}@example.com` })
   await database.insert(projectMember).values({ projectId: one.id, userId: bob, role: 'member' })
   await expect(updatePullRequestRules(database, bob, one.id, { merged: null })).rejects.toThrow('Your role does not allow this')
-  expect(await getPullRequestRules(database, bob, one.id)).toEqual({ opened: ids.progress, merged: ids.done, openedFrom: [], mergedFrom: [] })
+  expect(await getPullRequestRules(database, bob, one.id)).toEqual({ opened: ids.progress, merged: ids.done, openedFrom: [], mergedFrom: [], mergedInto: 'default', mergedBranches: [] })
 
   await deleteStatus(database, ada, one.id, ids.progress)
-  expect(await getPullRequestRules(database, ada, one.id)).toEqual({ opened: null, merged: ids.done, openedFrom: [], mergedFrom: [] })
+  expect(await getPullRequestRules(database, ada, one.id)).toEqual({ opened: null, merged: ids.done, openedFrom: [], mergedFrom: [], mergedInto: 'default', mergedBranches: [] })
 }))
 
 test('a rule moves a card only out of its chosen statuses', () => inRollbackTransaction(async (database) => {
@@ -530,7 +531,7 @@ test('a deleted status is replaced in the "from" lists, and never leaves a rule 
   expect(await getPullRequestRules(database, ada, one.id)).toMatchObject({ openedFrom: [waiting], mergedFrom: [ids.progress, waiting] })
 
   await deleteStatus(database, ada, one.id, waiting!)
-  expect(await getPullRequestRules(database, ada, one.id)).toEqual({ opened: null, merged: ids.done, openedFrom: [], mergedFrom: [ids.progress] })
+  expect(await getPullRequestRules(database, ada, one.id)).toEqual({ opened: null, merged: ids.done, openedFrom: [], mergedFrom: [ids.progress], mergedInto: 'default', mergedBranches: [] })
 }))
 
 test.each(['unlinked by hand', 'in a disconnected repository'])('does not wait for an open pull request %s', how => inRollbackTransaction(async (database) => {
@@ -546,6 +547,35 @@ test.each(['unlinked by hand', 'in a disconnected repository'])('does not wait f
   }
   await report(database, { title: key, state: 'merged', updatedAt: at(2) })
   expect(await statusOf(database, one.id)).toBe(ids.done)
+}))
+
+test.each<[PullRequestRulesInput, string, boolean]>([
+  [{}, 'main', true],
+  [{}, 'feature', false],
+  [{ mergedInto: 'any' }, 'feature', true],
+  [{ mergedInto: 'named', mergedBranches: ['develop', 'release/*'] }, 'develop', true],
+  [{ mergedInto: 'named', mergedBranches: ['develop', 'release/*'] }, 'release/1/2', true],
+  [{ mergedInto: 'named', mergedBranches: ['develop', 'release/*'] }, 'main', false],
+  [{ mergedInto: 'named', mergedBranches: ['*-*-x'] }, 'a-x', false],
+  [{ mergedInto: 'named' }, 'main', false],
+  // Saved before Confetti kept the base.
+  [{}, '', true]
+])('with %j a merge into "%s" counts: %s', (input, into, counts) => inRollbackTransaction(async (database) => {
+  const { ada, one, ids, key } = await seedRules(database)
+  if (Object.keys(input).length) await updatePullRequestRules(database, ada, one.id, input)
+  await report(database, { title: key, state: 'merged', base: into })
+  expect(await statusOf(database, one.id)).toBe(counts ? ids.done : ids.todo)
+}))
+
+test('one merge into a branch that counts is enough, and branches need a target', () => inRollbackTransaction(async (database) => {
+  const { ada, one, ids, key } = await seedRules(database)
+  await report(database, { title: key })
+  await report(database, { id: 'pr-2', number: 8, title: key, state: 'merged', base: 'feature' })
+  await report(database, { title: key, state: 'merged', updatedAt: at(2) })
+  expect(await statusOf(database, one.id)).toBe(ids.done)
+
+  await updatePullRequestRules(database, ada, one.id, { merged: null })
+  await expect(updatePullRequestRules(database, ada, one.id, { mergedInto: 'any' })).rejects.toThrow('Choose where the card moves to first.')
 }))
 
 test('waits for a draft too', () => inRollbackTransaction(async (database) => {

@@ -262,6 +262,21 @@ describe('a page drawn from connector JSON', { timeout: 120_000 }, () => {
     await expect.poll(() => page.getByRole('button', { name: /opened, from/ }).getAttribute('aria-label')).toBe('When a pull request is opened, from To Do, In Progress')
   })
 
+  test('the owner names the branches that a merge counts in', async () => {
+    const { page } = await ownerPage()
+    const into = page.getByRole('combobox', { name: 'Merged into' })
+    const names = page.getByRole('textbox', { name: 'Branch names, separated by commas' })
+    await page.getByRole('combobox', { name: 'When a pull request is merged' }).selectOption({ label: 'Done' })
+    expect(await into.inputValue()).toBe('default')
+    await into.selectOption({ label: 'These branches' })
+    await names.fill(' main, release/* ,')
+    await names.blur()
+    await waitForIdle(page)
+    await reloadPage(page)
+    await expect.poll(() => names.inputValue()).toBe('main, release/*')
+    expect(await into.inputValue()).toBe('named')
+  })
+
   test('a value can be copied', async () => {
     const { page } = await ownerPage()
     await page.context().grantPermissions(['clipboard-write', 'clipboard-read'])

@@ -107,7 +107,7 @@ const fixture: Connector = {
     if (!repositories.some(({ id }) => id === repositoryId)) return { problem: 'not_connected' }
     if (number === '404') return { problem: 'not_found' }
     return { pullRequest: {
-      repositoryId, id: `${repositoryId}-${number}`, number: Number(number), url, title: `Fetched ${number}`, description: '', branch: 'work', state: 'open', head: 'one', fork: false, updatedAt: '2026-01-01T10:00:00Z'
+      repositoryId, id: `${repositoryId}-${number}`, number: Number(number), url, title: `Fetched ${number}`, description: '', branch: 'work', base: 'main', defaultBranch: 'main', state: 'open', head: 'one', fork: false, updatedAt: '2026-01-01T10:00:00Z'
     } }
   }
 }

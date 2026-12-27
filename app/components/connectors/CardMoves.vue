@@ -36,6 +36,10 @@ function toggle(event: 'opened' | 'merged', statusId: string, checked: boolean) 
   save({ [`${event}From`]: checked ? [...from, statusId] : from })
 }
 
+function saveBranches(text: string) {
+  save({ mergedBranches: text.split(',').map(name => name.trim()).filter(Boolean) })
+}
+
 function fromLabel(event: 'opened' | 'merged') {
   const names = statuses.value?.items.filter(status => rules.value?.[`${event}From`].includes(status.id)).map(status => status.name)
   return names?.length ? names.join(', ') : t('connectors.cardMoves.anyStatus')
@@ -127,6 +131,57 @@ function fromLabel(event: 'opened' | 'merged') {
             {{ status.name }}
           </option>
         </select>
+      </div>
+      <div
+        v-if="event === 'merged' && rules?.merged"
+        class="flex w-full flex-wrap items-center gap-3"
+      >
+        <span class="flex min-w-0 flex-[1_1_180px] flex-col">
+          <label
+            :for="`${id}-into`"
+            class="text-sm font-medium"
+          >{{ $t('connectors.cardMoves.into') }}</label>
+          <span
+            :id="`${id}-into-hint`"
+            class="text-[13px] text-muted"
+          >{{ $t('connectors.cardMoves.intoHint') }}</span>
+        </span>
+        <div class="flex flex-[0_1_22rem] flex-wrap items-center justify-end gap-2 max-sm:justify-start">
+          <select
+            :id="`${id}-into`"
+            :value="rules.mergedInto"
+            :disabled="form.disabled"
+            :aria-describedby="`${id}-into-hint`"
+            class="h-[38px] w-43 max-w-full rounded-lg border border-default bg-default px-2.5 text-sm text-highlighted disabled:opacity-60"
+            @change="save({ mergedInto: ($event.target as HTMLSelectElement).value as PullRequestRules['mergedInto'] })"
+          >
+            <option
+              v-for="into in (['default', 'any', 'named'] as const)"
+              :key="into"
+              :value="into"
+            >
+              {{ $t(`connectors.cardMoves.intoOptions.${into}`) }}
+            </option>
+          </select>
+          <template v-if="rules.mergedInto === 'named'">
+            <input
+              type="text"
+              :value="rules.mergedBranches.join(', ')"
+              :disabled="form.disabled"
+              :aria-label="$t('connectors.cardMoves.branches')"
+              :aria-describedby="`${id}-branches-hint`"
+              placeholder="main, release/*"
+              class="h-[38px] w-43 max-w-full rounded-lg border border-default bg-default px-2.5 text-sm text-highlighted disabled:opacity-60"
+              @change="saveBranches(($event.target as HTMLInputElement).value)"
+            >
+            <p
+              :id="`${id}-branches-hint`"
+              class="w-full text-right text-xs text-muted max-sm:text-left"
+            >
+              {{ $t('connectors.cardMoves.branchesHint') }}
+            </p>
+          </template>
+        </div>
       </div>
     </div>
   </div>

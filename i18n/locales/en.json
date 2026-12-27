@@ -1694,6 +1694,15 @@
       "fromLegend": "Move cards from",
       "openedFromHint": "Nothing checked means any status. Done cards stay done.",
       "mergedFromHint": "Nothing checked means any status.",
+      "into": "Merged into",
+      "intoHint": "Which branches count, in every repository here.",
+      "intoOptions": {
+        "default": "Default branch",
+        "any": "Any branch",
+        "named": "These branches"
+      },
+      "branches": "Branch names, separated by commas",
+      "branchesHint": "Separate names with commas. * matches any characters. With no names, nothing counts.",
       "error": "The setting wasn’t saved"
     },
     "error": {

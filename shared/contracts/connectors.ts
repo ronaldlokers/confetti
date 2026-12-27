@@ -159,6 +159,10 @@ const pullRequest = z.strictObject({
   title: text,
   description: z.string().max(1_000_000),
   branch: text,
+  /** The branch it merges into. */
+  base: text,
+  /** The default branch of its repository. */
+  defaultBranch: text,
   state: z.enum(PULL_REQUEST_STATES),
   /** The id of its latest commit. When it changes, the checks of the one before are forgotten. */
   head: z.string().max(100),

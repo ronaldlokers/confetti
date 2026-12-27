@@ -24,7 +24,11 @@ async function rulesOf(database: Pick<Database, 'select'>, projectId: string): P
     .innerJoin(projectStatus, eq(projectStatus.id, pullRequestRuleFrom.statusId))
     .where(eq(pullRequestRuleFrom.projectId, projectId)).orderBy(asc(projectStatus.position))
   const fromOf = (event: 'opened' | 'merged') => from.filter(row => row.event === event).map(row => row.statusId)
-  return { opened: of('opened'), merged: of('merged'), openedFrom: fromOf('opened'), mergedFrom: fromOf('merged') }
+  const merged = rows.find(row => row.event === 'merged')
+  return {
+    opened: of('opened'), merged: of('merged'), openedFrom: fromOf('opened'), mergedFrom: fromOf('merged'),
+    mergedInto: merged?.mergedInto ?? 'default', mergedBranches: merged?.mergedBranches ?? []
+  }
 }
 
 /** For every member. Undefined for someone outside the project. */
@@ -55,6 +59,15 @@ export async function updatePullRequestRules(database: Pick<Database, 'transacti
           .onConflictDoUpdate({ target: [pullRequestRule.projectId, pullRequestRule.event], set: { statusId } })
       }
 
+      if (event === 'merged') {
+        const { mergedInto, mergedBranches } = values
+        if (mergedInto !== undefined || mergedBranches !== undefined) {
+          const changed = await transaction.update(pullRequestRule).set({ mergedInto, mergedBranches })
+            .where(and(eq(pullRequestRule.projectId, projectId), eq(pullRequestRule.event, event))).returning({ event: pullRequestRule.event })
+          if (!changed.length) throw new StatusRuleError('Choose where the card moves to first.')
+        }
+      }
+
       const from = values[`${event}From`]
       if (from === undefined) continue
       if (from.length && !(await rulesOf(transaction, projectId))[event]) throw new StatusRuleError('Choose where the card moves to first.')
@@ -68,9 +81,28 @@ export async function updatePullRequestRules(database: Pick<Database, 'transacti
   })
 }
 
-/** Merged counts once nothing that drives the card is open any more, drafts included, and something is merged. */
-async function allMerged(transaction: Transaction, cardId: string) {
-  const states = await transaction.select({ state: pullRequest.state }).from(cardPullRequest)
+/** Whether a branch name fits a pattern in which `*` stands for any characters. No regular expression: many stars would make one crawl. */
+function matches(pattern: string, branch: string) {
+  const [first = '', ...rest] = pattern.split('*')
+  if (!rest.length) return branch === first
+  const last = rest.pop()!
+  if (!branch.startsWith(first)) return false
+  let at = first.length
+  for (const part of rest) {
+    const found = branch.indexOf(part, at)
+    if (found < 0) return false
+    at = found + part.length
+  }
+  return branch.length - last.length >= at && branch.endsWith(last)
+}
+
+/** One saved before Confetti kept the base counts, as it did then. */
+const countsAsMerged = ({ mergedInto, mergedBranches }: PullRequestRules, { base, defaultBranch }: { base: string, defaultBranch: string }) =>
+  !base || mergedInto === 'any' || (mergedInto === 'default' ? base === defaultBranch : mergedBranches.some(pattern => matches(pattern, base)))
+
+/** Merged counts once nothing that drives the card is open any more, drafts included, and something is merged into a branch that counts. */
+async function allMerged(transaction: Transaction, cardId: string, rules: PullRequestRules) {
+  const rows = await transaction.select({ state: pullRequest.state, base: pullRequest.base, defaultBranch: pullRequest.defaultBranch }).from(cardPullRequest)
     .innerJoin(pullRequest, eq(pullRequest.id, cardPullRequest.pullRequestId))
     .innerJoin(connectedRepository, eq(connectedRepository.id, pullRequest.repositoryId))
     .where(and(
@@ -80,15 +112,15 @@ async function allMerged(transaction: Transaction, cardId: string) {
       // Nothing more is heard about a disconnected one, so it cannot hold a card back.
       isNull(connectedRepository.disconnectedAt)
     ))
-  return states.some(({ state }) => state === 'merged') && !states.some(({ state }) => state === 'open' || state === 'draft')
+  return rows.some(row => row.state === 'merged' && countsAsMerged(rules, row)) && !rows.some(({ state }) => state === 'open' || state === 'draft')
 }
 
 /** Expects the projects' locks, and every pull request of the delivery saved. */
 export async function applyRules(transaction: Transaction, actorId: string, moves: CardMove[]) {
   for (const { projectId, cardId, state } of moves) {
-    const event = state === 'open' ? 'opened' : await allMerged(transaction, cardId) ? 'merged' : undefined
-    if (!event) continue
     const rules = await rulesOf(transaction, projectId)
+    const event = state === 'open' ? 'opened' : await allMerged(transaction, cardId, rules) ? 'merged' : undefined
+    if (!event) continue
     const statusId = rules[event]
     if (statusId) await moveCardByRule(transaction, actorId, cardId, statusId, { from: rules[`${event}From`], onlyUnfinished: event === 'opened' })
   }

@@ -17,7 +17,7 @@ export const pullSchema = z.object({
   draft: z.boolean().default(false),
   merged_at: z.string().nullable(),
   updated_at: z.string(),
-  base: z.object({ repo: z.object({ id, full_name: z.string() }) }),
+  base: z.object({ ref: z.string(), repo: z.object({ id, full_name: z.string(), default_branch: z.string() }) }),
   // The repository is null once the fork is deleted.
   head: z.object({ ref: z.string(), sha: z.string(), repo: z.object({ id }).nullable() })
 })
@@ -32,6 +32,8 @@ export const pullRequestOf = (pull: z.infer<typeof pullSchema>): ConnectorPullRe
   title: pull.title,
   description: pull.body ?? '',
   branch: pull.head.ref,
+  base: pull.base.ref,
+  defaultBranch: pull.base.repo.default_branch,
   head: pull.head.sha,
   state: pull.merged_at ? 'merged' : pull.state === 'closed' ? 'closed' : pull.draft ? 'draft' : 'open',
   fork: pull.head.repo?.id !== pull.base.repo.id,
