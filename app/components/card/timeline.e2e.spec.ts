@@ -230,7 +230,7 @@ describe('card comments', async () => {
     await expect.poll(() => page.locator('[role="gridcell"][aria-selected="true"]').getAttribute('aria-label')).toBe('thumbs down')
     await page.keyboard.press('Enter')
     await expect.poll(() => reactions.locator('[data-reaction="👎"]').getAttribute('aria-label')).toBe('👎 1 reaction, you reacted')
-    expect(await search.count()).toBe(0)
+    await expect.poll(() => search.count()).toBe(0)
 
     // Esc closes the picker without reacting; the quick row reacts with one click.
     await add.click()
