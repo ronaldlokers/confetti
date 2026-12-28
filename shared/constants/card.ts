@@ -23,3 +23,5 @@ export const COMMENT_BODY_MAX_LENGTH = 10_000
 export const REMINDER_RECURRENCES = ['daily', 'weekly', 'monthly'] as const
 export type ReminderRecurrence = typeof REMINDER_RECURRENCES[number]
 export const REMINDER_NOTE_MAX_LENGTH = 500
+/** How many days before or after its date a relative reminder can be. */
+export const REMINDER_MAX_OFFSET_DAYS = 365

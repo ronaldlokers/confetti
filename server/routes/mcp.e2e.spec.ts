@@ -316,6 +316,8 @@ test('an agent does the daily card work, under its own name', async () => {
   expect(await run('listReminders', { key })).toEqual([])
   const dropped = await run('createReminder', { key, at: '2030-01-01T09:00:00Z', timeZone: 'UTC', ...once() })
   await run('deleteReminder', { key, reminderId: dropped.id })
+  const relative = { fieldId: null, days: -1, time: '09:00' }
+  expect(await run('createReminder', { key, relative, timeZone: 'UTC', ...once() })).toMatchObject({ relative })
 
   await database.insert(connectedRepository).values({ connectorId: 'fixture', projectId: allowed.id, externalId: 'party', name: 'example/party', url: 'https://fixture.example/party' })
   const linked = await run('linkPullRequest', { key, url: 'https://fixture.example/party/pull/1' })

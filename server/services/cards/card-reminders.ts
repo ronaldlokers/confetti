@@ -5,6 +5,7 @@ import type { Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { cardReminder } from '#server/database/schema/card-reminder'
+import { customField } from '#server/database/schema/custom-field'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import type { ReminderRecurrence } from '#shared/constants/card'
@@ -12,6 +13,7 @@ import type { CreateReminderInput, ReminderResponse, UpdateReminderInput } from 
 import { assertNotArchived } from './archive-card'
 import type { Transaction } from './change-comment'
 import { findOwnedCard } from './list-comments'
+import { syncRelativeReminders } from './reminder-schedule'
 import { CardNotFoundError } from './update-card'
 
 export class ReminderNotFoundError extends Error {
@@ -32,6 +34,20 @@ export class SnoozeInPastError extends Error {
   constructor() {
     super('Snooze to a time in the future')
     this.name = 'SnoozeInPastError'
+  }
+}
+
+export class ReminderDormantError extends Error {
+  constructor() {
+    super('This reminder has no date to follow right now')
+    this.name = 'ReminderDormantError'
+  }
+}
+
+export class RelativeReminderError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'RelativeReminderError'
   }
 }
 
@@ -60,7 +76,8 @@ type Row = typeof cardReminder.$inferSelect
 function toResponse(row: Row, createdBy: ReminderResponse['createdBy']): ReminderResponse {
   return {
     id: row.id,
-    at: row.dueAt.toISOString(),
+    at: row.dueAt?.toISOString() ?? null,
+    relative: row.offsetDays === null ? null : { fieldId: row.dateFieldId, days: row.offsetDays, time: row.timeOfDay! },
     timeZone: row.timeZone,
     recurrence: row.recurrence,
     note: row.note,
@@ -84,7 +101,7 @@ export async function listReminders(database: Pick<Database, 'select'>, actorId:
   return rows.map(row => toResponse(row.reminder, row.createdBy))
 }
 
-type CardRef = { id: string, projectId: string }
+type CardRef = { id: string, projectId: string, type: string }
 
 // Every write: members only, under the project lock, never on an archived project or card.
 function writing<T>(database: Pick<Database, 'transaction'>, actorId: string, key: string, run: (tx: Transaction, found: CardRef) => Promise<T>) {
@@ -93,10 +110,10 @@ function writing<T>(database: Pick<Database, 'transaction'>, actorId: string, ke
     if (!found) throw new CardNotFoundError()
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${found.projectId}))`)
     await assertProjectNotArchived(tx, found.projectId)
-    const [current] = await tx.select({ archivedAt: card.archivedAt }).from(card).where(eq(card.id, found.id))
+    const [current] = await tx.select({ archivedAt: card.archivedAt, type: card.type }).from(card).where(eq(card.id, found.id))
     if (!current) throw new CardNotFoundError()
     assertNotArchived(current)
-    return run(tx, found)
+    return run(tx, { ...found, type: current.type })
   })
 }
 
@@ -115,7 +132,7 @@ async function record(tx: Transaction, actorId: string, key: string, found: Card
     aggregateId: found.id,
     type: 'card.reminder.changed',
     version: 1,
-    payload: { key, action, reminderId: row.id, at: row.dueAt.toISOString(), note: row.note, recurrence: row.recurrence }
+    payload: { key, action, reminderId: row.id, at: row.dueAt?.toISOString() ?? null, note: row.note, recurrence: row.recurrence }
   })
 }
 
@@ -124,13 +141,36 @@ async function save(tx: Transaction, reminderId: string, changes: Partial<Row>) 
   return row!
 }
 
+type Relative = NonNullable<CreateReminderInput['relative']>
+
+async function assertDateField(tx: Transaction, found: CardRef, fieldId: string) {
+  const [field] = await tx.select({ type: customField.type, archivedAt: customField.archivedAt }).from(customField)
+    .where(and(eq(customField.id, fieldId), eq(customField.projectId, found.projectId)))
+  if (found.type !== 'issue' || !field || field.archivedAt || field.type !== 'date') {
+    throw new RelativeReminderError('Choose an active date field of an issue')
+  }
+}
+
+const relativeColumns = (relative: Relative) => ({ dateFieldId: relative.fieldId, offsetDays: relative.days, timeOfDay: relative.time })
+
+/** Sets the times of a relative reminder from its date and returns the row. */
+async function schedule(tx: Transaction, reminderId: string) {
+  await syncRelativeReminders(tx, eq(cardReminder.id, reminderId))
+  const [row] = await tx.select().from(cardReminder).where(eq(cardReminder.id, reminderId))
+  return row!
+}
+
 export function createReminder(database: Pick<Database, 'transaction'>, actorId: string, key: string, input: CreateReminderInput) {
   return writing(database, actorId, key, async (tx, found) => {
-    const at = new Date(input.at)
-    const [row] = await tx.insert(cardReminder).values({
+    const { relative } = input
+    if (relative?.fieldId) await assertDateField(tx, found, relative.fieldId)
+    const at = relative ? null : new Date(input.at!)
+    let [row] = await tx.insert(cardReminder).values({
       cardId: found.id, createdById: actorId, startsAt: at, slotAt: at, dueAt: at,
-      timeZone: input.timeZone, recurrence: input.recurrence ?? null, note: input.note ?? null
+      timeZone: input.timeZone, recurrence: input.recurrence ?? null, note: input.note ?? null,
+      ...(relative ? relativeColumns(relative) : {})
     }).returning()
+    if (relative) row = await schedule(tx, row!.id)
     await record(tx, actorId, key, found, 'added', row!)
     const [creator] = await tx.select({ id: user.id, name: user.name }).from(user).where(eq(user.id, actorId))
     return toResponse(row!, creator!)
@@ -140,19 +180,30 @@ export function createReminder(database: Pick<Database, 'transaction'>, actorId:
 export function updateReminder(database: Pick<Database, 'transaction'>, actorId: string, key: string, reminderId: string, input: UpdateReminderInput) {
   return writing(database, actorId, key, async (tx, found) => {
     const { reminder, createdBy } = await findReminder(tx, found.id, reminderId)
-    // A time or recurrence that is sent back unchanged leaves the series, and a snooze, as they are.
-    const at = input.at === undefined || new Date(input.at).getTime() === reminder.dueAt.getTime() ? undefined : new Date(input.at)
-    const recurrence = input.recurrence === reminder.recurrence ? undefined : input.recurrence
+    // A time, date rule or recurrence that is sent back unchanged leaves the series, and a snooze, as they are.
+    const at = input.at === undefined || new Date(input.at).getTime() === reminder.dueAt?.getTime() ? undefined : new Date(input.at)
+    const relative = input.relative === undefined || (input.relative.fieldId === reminder.dateFieldId
+      && input.relative.days === reminder.offsetDays && input.relative.time === reminder.timeOfDay)
+      ? undefined
+      : input.relative
+    const follows = relative !== undefined || (at === undefined && reminder.offsetDays !== null)
+    if (follows && input.recurrence) throw new RelativeReminderError('A reminder that follows a date cannot repeat')
+    const next = follows ? null : input.recurrence
+    const recurrence = next === undefined || next === reminder.recurrence ? undefined : next
     const note = input.note === reminder.note ? undefined : input.note
-    if (at === undefined && recurrence === undefined && note === undefined) return toResponse(reminder, createdBy)
-    const rescheduled = at !== undefined || recurrence !== undefined
-    const row = await save(tx, reminder.id, {
+    if (at === undefined && relative === undefined && recurrence === undefined && note === undefined) return toResponse(reminder, createdBy)
+    // The field it already follows may be archived meanwhile: only a new one is checked.
+    if (relative?.fieldId && relative.fieldId !== reminder.dateFieldId) await assertDateField(tx, found, relative.fieldId)
+    const rescheduled = at !== undefined || relative !== undefined || recurrence !== undefined
+    let row = await save(tx, reminder.id, {
       ...(note === undefined ? {} : { note }),
       ...(recurrence === undefined ? {} : { recurrence, startsAt: reminder.slotAt }),
-      ...(at === undefined ? {} : { startsAt: at, slotAt: at, dueAt: at }),
+      ...(at === undefined ? {} : { startsAt: at, slotAt: at, dueAt: at, dateFieldId: null, offsetDays: null, timeOfDay: null }),
+      ...(relative === undefined ? {} : { ...relativeColumns(relative), recurrence: null, startsAt: null, slotAt: null, dueAt: null }),
       // The zone belongs to whoever set the schedule: editing the note leaves it.
       ...(rescheduled && input.timeZone ? { timeZone: input.timeZone } : {})
     })
+    if (relative) row = await schedule(tx, row.id)
     await record(tx, actorId, key, found, 'edited', row)
     return toResponse(row, createdBy)
   })
@@ -162,6 +213,7 @@ export function updateReminder(database: Pick<Database, 'transaction'>, actorId:
 export function snoozeReminder(database: Pick<Database, 'transaction'>, actorId: string, key: string, reminderId: string, until: string, now = new Date()) {
   return writing(database, actorId, key, async (tx, found) => {
     const { reminder, createdBy } = await findReminder(tx, found.id, reminderId)
+    if (!reminder.dueAt) throw new ReminderDormantError()
     if (new Date(until) <= now) throw new SnoozeInPastError()
     const row = await save(tx, reminder.id, { dueAt: new Date(until) })
     await record(tx, actorId, key, found, 'snoozed', row)
@@ -176,9 +228,10 @@ export function snoozeReminder(database: Pick<Database, 'transaction'>, actorId:
 export function completeReminder(database: Pick<Database, 'transaction'>, actorId: string, key: string, reminderId: string, at: string, now = new Date()) {
   return writing(database, actorId, key, async (tx, found) => {
     const { reminder, createdBy } = await findReminder(tx, found.id, reminderId)
-    if (new Date(at).getTime() !== reminder.dueAt.getTime()) throw new ReminderMovedError()
+    if (new Date(at).getTime() !== reminder.dueAt?.getTime()) throw new ReminderMovedError()
+    // Only a fixed reminder recurs, and it always has its times.
     const next = reminder.recurrence
-      && nextSlot(reminder.startsAt, reminder.slotAt > now ? reminder.slotAt : now, reminder.recurrence, reminder.timeZone)
+      && nextSlot(reminder.startsAt!, reminder.slotAt! > now ? reminder.slotAt! : now, reminder.recurrence, reminder.timeZone)
     const row = await save(tx, reminder.id, next ? { slotAt: next, dueAt: next } : { completedAt: now })
     // The history names the occurrence that was completed, not the next one.
     await record(tx, actorId, key, found, 'completed', reminder)

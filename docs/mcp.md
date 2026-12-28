@@ -64,7 +64,7 @@ A client only gets these tools when it may write to at least one project or crea
 | `createComment`, `updateComment`, `deleteComment` | Adds a comment, edits one the client wrote, or deletes one. A Member deletes their own, an Owner any |
 | `addReaction`, `removeReaction` | Emoji reactions on a comment |
 | `createCardLink`, `deleteCardLink` | Links two cards, or removes the link |
-| `createReminder`, `updateReminder`, `deleteReminder` | Adds a reminder to a card, changes it or deletes it |
+| `createReminder`, `updateReminder`, `deleteReminder` | Adds a reminder to a card, at a fixed time or relative to a date, changes it or deletes it |
 | `completeReminder`, `snoozeReminder` | Completes or snoozes a reminder, for everyone |
 | `linkPullRequest`, `unlinkPullRequest` | Links a pull request to a card by its address, or removes it |
 | `moveTask` | Reorders a task within its issue |

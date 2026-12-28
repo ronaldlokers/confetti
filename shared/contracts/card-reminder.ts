@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { REMINDER_NOTE_MAX_LENGTH, REMINDER_RECURRENCES } from '../constants/card'
+import { REMINDER_MAX_OFFSET_DAYS, REMINDER_NOTE_MAX_LENGTH, REMINDER_RECURRENCES } from '../constants/card'
 
 function isTimeZone(zone: string) {
   try {
@@ -19,15 +19,38 @@ const timeZone = z.string().max(64).refine(isTimeZone, 'Unknown time zone')
 const note = z.string().trim().max(REMINDER_NOTE_MAX_LENGTH).transform(value => value || null).nullable()
 const recurrence = z.enum(REMINDER_RECURRENCES).nullable()
 
-export const createReminderSchema = z.strictObject({ at, timeZone, note: note.optional(), recurrence: recurrence.optional() })
-export const updateReminderSchema = createReminderSchema.partial()
+const days = z.int().min(-REMINDER_MAX_OFFSET_DAYS).max(REMINDER_MAX_OFFSET_DAYS)
+const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Give a time such as 09:00')
+const relative = z.strictObject({
+  fieldId: z.uuid().nullable().describe('A date custom field of the project, or null for the due date.'),
+  days: days.describe('Days after the date; negative for days before it.'),
+  time: timeOfDay.describe('Time of day in `timeZone`, such as `09:00`.')
+})
+
+const reminderInput = z.strictObject({
+  at: at.optional(),
+  relative: relative.optional().describe('Follow a date instead of a fixed `at`. Such a reminder cannot repeat.'),
+  timeZone,
+  note: note.optional(),
+  recurrence: recurrence.optional()
+})
+const cannotRepeat = (value: { relative?: unknown, recurrence?: unknown }) => !(value.relative && value.recurrence)
+const repeatMessage = 'A reminder that follows a date cannot repeat'
+
+export const createReminderSchema = reminderInput
+  .refine(value => (value.at === undefined) !== (value.relative === undefined), 'Give either at or relative')
+  .refine(cannotRepeat, repeatMessage)
+export const updateReminderSchema = reminderInput.partial()
+  .refine(value => value.at === undefined || value.relative === undefined, 'Give either at or relative')
+  .refine(cannotRepeat, repeatMessage)
 export const snoozeReminderSchema = z.strictObject({ until: time.describe('A time in the future. A recurring reminder keeps its schedule after this occurrence.') })
 
 export const completeReminderSchema = z.strictObject({ at: time.describe('The `at` of the reminder as you last read it. Returns 409 when it has moved since.') })
 
 export const reminderResponseSchema = z.object({
   id: z.uuid(),
-  at: z.iso.datetime(),
+  at: z.iso.datetime().nullable().describe('Null while the date it follows is not set or its field is archived.'),
+  relative: relative.nullable(),
   timeZone: z.string(),
   recurrence: z.enum(REMINDER_RECURRENCES).nullable(),
   note: z.string().nullable(),
