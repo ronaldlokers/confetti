@@ -47,6 +47,14 @@ const pullRequestLines = {
   closed: { key: 'pullRequestClosed', icon: 'i-tabler-git-pull-request-closed' }
 } satisfies Record<PullRequestAction, Pick<Draft, 'key' | 'icon'>>
 
+const reminderLines = {
+  added: { key: 'reminderAdded', icon: 'i-tabler-bell-plus' },
+  edited: { key: 'reminderEdited', icon: 'i-tabler-bell' },
+  snoozed: { key: 'reminderSnoozed', icon: 'i-tabler-bell-z' },
+  completed: { key: 'reminderCompleted', icon: 'i-tabler-bell-check' },
+  deleted: { key: 'reminderDeleted', icon: 'i-tabler-bell-x' }
+}
+
 type StatusEnd = { status?: CardStatus, statusName?: string }
 
 // The project's own status name travels beside the category; events from before statuses have only the category.
@@ -97,6 +105,10 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
   if (entry.type === 'card.pull_request.changed') {
     const { action, repository, number, url } = entry.payload
     return [{ ...pullRequestLines[action], params: { pullRequest: `${repository.split('/').at(-1)}#${number}`, url } }]
+  }
+  if (entry.type === 'card.reminder.changed') {
+    const { action, at, note } = entry.payload
+    return [{ ...reminderLines[action], params: { reminderAt: at, note: note ?? undefined } }]
   }
   if (entry.type === 'card.custom_field.changed') {
     const { field, previous, value, options } = entry.payload

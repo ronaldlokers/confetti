@@ -35,14 +35,15 @@ registerCleanup(() => {
 
 const readTools = [
   'getCard', 'getProject', 'getProjectEstimates', 'getProjectOverview', 'listBacklogCards', 'listBoardCards', 'listCardEvents', 'listCardLinks', 'listCardPullRequests', 'listComments', 'listCustomFields',
-  'listEpics', 'listLabels', 'listMembers', 'listNotifications', 'listPastSprints', 'listProjectEvents', 'listProjects', 'listRepositories', 'listSections', 'listStatuses', 'searchCards'
+  'listEpics', 'listLabels', 'listMembers', 'listNotifications', 'listPastSprints', 'listProjectEvents', 'listProjects', 'listReminders', 'listRepositories', 'listSections', 'listStatuses', 'searchCards'
 ]
 const writeTools = [
-  'addCardLabel', 'addReaction', 'archiveCard', 'archiveProject', 'completeSprint', 'createCard', 'createCardLink', 'createComment', 'createCustomField',
-  'createEpic', 'createLabel', 'createSection', 'createStatus', 'createTask', 'deleteCardLink', 'deleteComment', 'deleteSection', 'deleteStatus', 'disconnectRepository',
-  'linkPullRequest', 'moveBacklogCards', 'moveCard', 'moveSection', 'moveTask', 'orderCustomFields', 'orderStatuses', 'readAllNotifications', 'readNotification', 'removeCardLabel', 'removeReaction', 'renameSection',
-  'restoreCard', 'restoreProject', 'setBoardSection', 'setCardEpic', 'setProjectMode', 'setSectionType', 'startSprint', 'unlinkPullRequest', 'unreadNotification', 'unwatchCard', 'updateCard',
-  'updateComment', 'updateCustomField', 'updateLabel', 'updateProject', 'updateStatus', 'watchCard'
+  'addCardLabel', 'addReaction', 'archiveCard', 'archiveProject', 'completeReminder', 'completeSprint', 'createCard', 'createCardLink', 'createComment',
+  'createCustomField', 'createEpic', 'createLabel', 'createReminder', 'createSection', 'createStatus', 'createTask', 'deleteCardLink', 'deleteComment', 'deleteReminder',
+  'deleteSection', 'deleteStatus', 'disconnectRepository', 'linkPullRequest', 'moveBacklogCards', 'moveCard', 'moveSection', 'moveTask', 'orderCustomFields',
+  'orderStatuses', 'readAllNotifications', 'readNotification', 'removeCardLabel', 'removeReaction', 'renameSection', 'restoreCard', 'restoreProject', 'setBoardSection',
+  'setCardEpic', 'setProjectMode', 'setSectionType', 'snoozeReminder', 'startSprint', 'unlinkPullRequest', 'unreadNotification', 'unwatchCard', 'updateCard',
+  'updateComment', 'updateCustomField', 'updateLabel', 'updateProject', 'updateReminder', 'updateStatus', 'watchCard'
 ]
 
 const url = (path: string) => new URL(path, inject('e2eHost'))
@@ -307,6 +308,15 @@ test('an agent does the daily card work, under its own name', async () => {
   await run('deleteCardLink', { key, linkId: link.id })
   expect(await run('listCardLinks', { key: other })).toEqual([])
 
+  const reminder = await run('createReminder', { key, at: '2030-01-01T09:00:00Z', timeZone: 'Europe/Amsterdam', ...once() })
+  await run('updateReminder', { key, reminderId: reminder.id, note: 'Order cake' })
+  await run('snoozeReminder', { key, reminderId: reminder.id, until: '2030-01-02T09:00:00Z' })
+  expect(await run('listReminders', { key })).toMatchObject([{ note: 'Order cake', at: '2030-01-02T09:00:00.000Z' }])
+  await run('completeReminder', { key, reminderId: reminder.id, at: '2030-01-02T09:00:00Z' })
+  expect(await run('listReminders', { key })).toEqual([])
+  const dropped = await run('createReminder', { key, at: '2030-01-01T09:00:00Z', timeZone: 'UTC', ...once() })
+  await run('deleteReminder', { key, reminderId: dropped.id })
+
   await database.insert(connectedRepository).values({ connectorId: 'fixture', projectId: allowed.id, externalId: 'party', name: 'example/party', url: 'https://fixture.example/party' })
   const linked = await run('linkPullRequest', { key, url: 'https://fixture.example/party/pull/1' })
   expect(await run('listCardPullRequests', { key })).toMatchObject({ items: [{ id: linked.id, repository: 'example/party', number: 1 }] })
@@ -317,7 +327,7 @@ test('an agent does the daily card work, under its own name', async () => {
     .where(and(eq(domainEvent.projectId, allowed.id), eq(domainEvent.actorId, added.agent.userId)))
   expect(new Set(events.map(({ type }) => type))).toEqual(new Set([
     'card.created', 'card.updated', 'card.moved', 'card.assignee.added', 'card.label.added', 'card.label.removed', 'card.custom_field.changed',
-    'card.link.changed', 'card.pull_request.changed', 'comment.created', 'comment.updated'
+    'card.link.changed', 'card.pull_request.changed', 'card.reminder.changed', 'comment.created', 'comment.updated'
   ]))
   const history = (await run('listCardEvents', { key })) as { type: string, actor: object }[]
   expect(history.find(({ type }) => type === 'card.updated')!.actor).toMatchObject({ name: 'Helper', agent: true })
@@ -564,6 +574,11 @@ test('refuses writes outside the scope, and invalid input, without changing anyt
     deleteCardLink: { key, linkId: id },
     linkPullRequest: { key, url: 'https://fixture.example/party/pull/1' },
     unlinkPullRequest: { key, pullRequestId: id },
+    createReminder: { key, at: '2030-01-01T09:00:00Z', timeZone: 'UTC', idempotencyKey: id },
+    updateReminder: { key, reminderId: id, note: 'No' },
+    deleteReminder: { key, reminderId: id },
+    completeReminder: { key, reminderId: id, at: '2030-01-01T09:00:00Z' },
+    snoozeReminder: { key, reminderId: id, until: '2030-01-02T09:00:00Z' },
     archiveCard: { key },
     restoreCard: { key },
     watchCard: { key },

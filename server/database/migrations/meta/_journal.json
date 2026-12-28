@@ -421,6 +421,13 @@
       "when": 1798387640564,
       "tag": "0059_same_susan_delgado",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798457272001,
+      "tag": "0060_card_reminders",
+      "breakpoints": true
     }
   ]
 }

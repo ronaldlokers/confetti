@@ -116,6 +116,10 @@ const fixture = (): AccessFixture => {
       const links = await asOwner('GET', `v1/cards/${key}/links`) as unknown as { id: string }[]
       return { key, id: links[0]!.id }
     },
+    reminder: async () => {
+      const key = await card()
+      return { key, id: (await asOwner('POST', `v1/cards/${key}/reminders`, { at: '2030-01-01T09:00:00Z', timeZone: 'UTC' })).id }
+    },
     member: async () => {
       await database.insert(projectMember).values({ projectId, userId: strangerId, role: 'viewer' }).onConflictDoNothing()
       return strangerId

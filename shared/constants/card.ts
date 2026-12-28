@@ -19,3 +19,7 @@ export const BOARD_DONE_RECENT_DAYS = 14
 
 // Longest Markdown body of one card comment version.
 export const COMMENT_BODY_MAX_LENGTH = 10_000
+
+export const REMINDER_RECURRENCES = ['daily', 'weekly', 'monthly'] as const
+export type ReminderRecurrence = typeof REMINDER_RECURRENCES[number]
+export const REMINDER_NOTE_MAX_LENGTH = 500

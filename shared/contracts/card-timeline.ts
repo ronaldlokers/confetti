@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { REMINDER_RECURRENCES } from '../constants/card'
 import { CUSTOM_FIELD_TYPES } from '../constants/project'
 import { cardResponseSchema, relationshipSchema } from './card'
 
@@ -106,6 +107,18 @@ export const cardTimelineEventSchema = z.discriminatedUnion('type', [
   }),
   assigneeAddedEventSchema,
   assigneeRemovedEventSchema,
+  z.object({
+    ...eventFields,
+    type: z.literal('card.reminder.changed'),
+    // The reminder as it was at that moment; `at` of a completion is the occurrence that was completed.
+    payload: cardResponseSchema.pick({ key: true }).extend({
+      action: z.enum(['added', 'edited', 'snoozed', 'completed', 'deleted']),
+      reminderId: z.uuid(),
+      at: z.iso.datetime(),
+      note: z.string().nullable(),
+      recurrence: z.enum(REMINDER_RECURRENCES).nullable()
+    })
+  }),
   z.object({
     ...eventFields,
     type: z.literal('card.pull_request.changed'),
