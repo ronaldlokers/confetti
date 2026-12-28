@@ -36,8 +36,12 @@ function toggle(event: 'opened' | 'merged', statusId: string, checked: boolean) 
   save({ [`${event}From`]: checked ? [...from, statusId] : from })
 }
 
+// What is being typed: without it, an earlier save that finishes puts the saved names back in the field.
+const branchDraft = ref<string | null>(null)
+
 function saveBranches(text: string) {
   save({ mergedBranches: text.split(',').map(name => name.trim()).filter(Boolean) })
+  branchDraft.value = null
 }
 
 function fromLabel(event: 'opened' | 'merged') {
@@ -166,13 +170,15 @@ function fromLabel(event: 'opened' | 'merged') {
           <template v-if="rules.mergedInto === 'named'">
             <input
               type="text"
-              :value="rules.mergedBranches.join(', ')"
+              :value="branchDraft ?? rules.mergedBranches.join(', ')"
               :disabled="form.disabled"
               :aria-label="$t('connectors.cardMoves.branches')"
               :aria-describedby="`${id}-branches-hint`"
               placeholder="main, release/*"
               class="h-[38px] w-43 max-w-full rounded-lg border border-default bg-default px-2.5 text-sm text-highlighted disabled:opacity-60"
+              @input="branchDraft = ($event.target as HTMLInputElement).value"
               @change="saveBranches(($event.target as HTMLInputElement).value)"
+              @blur="branchDraft = null"
             >
             <p
               :id="`${id}-branches-hint`"

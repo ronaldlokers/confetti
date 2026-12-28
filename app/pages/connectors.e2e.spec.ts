@@ -277,6 +277,30 @@ describe('a page drawn from connector JSON', { timeout: 120_000 }, () => {
     expect(await into.inputValue()).toBe('named')
   })
 
+  test('a save that finishes keeps the branch names being typed', async () => {
+    const { page } = await ownerPage()
+    const names = page.getByRole('textbox', { name: 'Branch names, separated by commas' })
+    await page.getByRole('combobox', { name: 'When a pull request is merged' }).selectOption({ label: 'Done' })
+    await waitForIdle(page)
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route('**/pull-request-rules', async (route) => {
+      await held
+      await route.continue()
+    })
+    await page.getByRole('combobox', { name: 'Merged into' }).selectOption({ label: 'These branches' })
+    await names.fill('main')
+    release()
+    await waitForIdle(page)
+    expect(await names.inputValue()).toBe('main')
+    await names.blur()
+    await waitForIdle(page)
+    await reloadPage(page)
+    await expect.poll(() => names.inputValue()).toBe('main')
+  })
+
   test('a value can be copied', async () => {
     const { page } = await ownerPage()
     await page.context().grantPermissions(['clipboard-write', 'clipboard-read'])
