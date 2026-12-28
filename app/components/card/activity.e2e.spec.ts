@@ -63,6 +63,7 @@ async function seedHistory(ownerId: string) {
     taskDone(3),
     own('card.updated', { key: `${prefix}-1`, changes: { description: 'SECRET-DESCRIPTION-BODY' } }),
     own('card.updated', { key: `${prefix}-1`, changes: { epicKey: `${prefix}-9` }, previous: { epicKey: null } }),
+    own('card.reminder.changed', { key: `${prefix}-1`, action: 'added', reminderId: randomUUID(), at: '2026-01-05T12:00:00.000Z', note: 'Order cake', recurrence: null }),
     // Not part of the contract: must never surface, not even as raw text.
     own('card.exploded', { leak: 'SECRET-PAYLOAD' })
   ])
@@ -76,7 +77,9 @@ const expected = [
   'Ada Activity moved this issue from Backlog to Review',
   `Ada Activity completed task ${prefix}-3 Task 3`,
   'Ada Activity changed the description of this issue',
-  `Ada Activity added this issue to epic ${prefix}-9`
+  `Ada Activity added this issue to epic ${prefix}-9`,
+  // The time of day is the viewer's.
+  expect.stringMatching(/^Ada Activity added a reminder: “Order cake” \(Jan 5, 2026, .+\)$/)
 ].reverse() // The timeline shows the newest entry first.
 
 describe('card activity', async () => {

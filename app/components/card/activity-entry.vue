@@ -19,6 +19,7 @@ const props = defineProps<{
 }>()
 const slots = useSlots()
 const { t, locale } = useI18n()
+const zone = useTimeZone()
 const projectStore = useProjectStore()
 
 const references = useCardReferences()
@@ -58,6 +59,10 @@ const plain = computed(() => {
     if (typeof date === 'string') named[key] = date === 'none' ? t('cards.due.none') : formatDate(date, locale.value, 'UTC')
   }
   if (props.params.relationship) named.relationship = t(`cards.relationships.${props.params.relationship}`).toLowerCase()
+  if (typeof props.params.reminderAt === 'string') {
+    const time = new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short', timeZone: zone.value }).format(new Date(props.params.reminderAt))
+    named.reminder = props.params.note ? `“${props.params.note}” (${time})` : time
+  }
   if (props.params.subject) named.subject = t(`cards.activity.subject.${props.params.subject}`)
   if (props.params.section) named.section = projectStore.sectionName(String(props.params.section))
   return named
