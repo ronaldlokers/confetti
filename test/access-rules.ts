@@ -16,6 +16,7 @@ export interface AccessFixture {
   invite: () => Promise<string>
   agent: () => Promise<string>
   link: () => Promise<{ key: string, id: string }>
+  reminder: () => Promise<{ key: string, id: string }>
   pullRequest: () => Promise<{ key: string, id: string }>
   /** Of a pull request that can be linked to the project's cards. */
   pullRequestUrl: () => Promise<string>
@@ -118,6 +119,7 @@ export const accessRules: Record<string, AccessRule> = {
   'v1/cards/[key]/events.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/events` })),
   'v1/cards/[key]/pull-requests/index.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/pull-requests` })),
   'v1/cards/[key]/links/index.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/links` })),
+  'v1/cards/[key]/reminders/index.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/reminders` })),
 
   'v1/cards/[key]/watch.put.ts': viewer(async f => ({ method: 'PUT', path: `v1/cards/${await f.card()}/watch` })),
   'v1/cards/[key]/watch.delete.ts': viewer(async f => ({ method: 'DELETE', path: `v1/cards/${await f.card()}/watch` })),
@@ -170,6 +172,23 @@ export const accessRules: Record<string, AccessRule> = {
   'v1/cards/[key]/links/[linkId].delete.ts': member(async (f) => {
     const link = await f.link()
     return { method: 'DELETE', path: `v1/cards/${link.key}/links/${link.id}` }
+  }),
+  'v1/cards/[key]/reminders/index.post.ts': member(async f => ({ method: 'POST', path: `v1/cards/${await f.card()}/reminders`, body: { at: '2030-01-01T09:00:00Z', timeZone: 'UTC' } })),
+  'v1/cards/[key]/reminders/[reminderId].patch.ts': member(async (f) => {
+    const { key, id } = await f.reminder()
+    return { method: 'PATCH', path: `v1/cards/${key}/reminders/${id}`, body: { note: 'Changed' } }
+  }),
+  'v1/cards/[key]/reminders/[reminderId]/snooze.post.ts': member(async (f) => {
+    const { key, id } = await f.reminder()
+    return { method: 'POST', path: `v1/cards/${key}/reminders/${id}/snooze`, body: { until: '2030-01-02T09:00:00Z' } }
+  }),
+  'v1/cards/[key]/reminders/[reminderId]/complete.post.ts': member(async (f) => {
+    const { key, id } = await f.reminder()
+    return { method: 'POST', path: `v1/cards/${key}/reminders/${id}/complete` }
+  }),
+  'v1/cards/[key]/reminders/[reminderId].delete.ts': member(async (f) => {
+    const { key, id } = await f.reminder()
+    return { method: 'DELETE', path: `v1/cards/${key}/reminders/${id}` }
   }),
   'v1/cards/[key]/tasks/index.post.ts': member(async f => ({ method: 'POST', path: `v1/cards/${await f.card()}/tasks`, body: { title: 'Made' } })),
   'v1/cards/[key]/tasks/position.patch.ts': member(async f => ({ method: 'PATCH', path: `v1/cards/${await f.task()}/tasks/position`, body: { beforeTaskKey: null } })),

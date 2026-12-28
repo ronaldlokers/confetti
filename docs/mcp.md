@@ -47,7 +47,7 @@ Each tool is an operation of the REST API with the same name, filters and JSON r
 | `listBacklogCards`, `listBoardCards` | The backlog and the board, with the same filters as in Confetti |
 | `searchCards` | Cards by a part of their key or title |
 | `getCard` | One card with its description, tasks, labels, assignees and watchers |
-| `listComments`, `listCardEvents`, `listCardLinks`, `listCardPullRequests` | The comments, history, links and pull requests of a card |
+| `listComments`, `listCardEvents`, `listCardLinks`, `listCardPullRequests`, `listReminders` | The comments, history, links, pull requests and reminders of a card |
 | `listNotifications` | The notifications of the token's person in the projects it may read, with their unread count. Agents get none |
 
 ### Write
@@ -64,6 +64,8 @@ A client only gets these tools when it may write to at least one project or crea
 | `createComment`, `updateComment`, `deleteComment` | Adds a comment, edits one the client wrote, or deletes one. A Member deletes their own, an Owner any |
 | `addReaction`, `removeReaction` | Emoji reactions on a comment |
 | `createCardLink`, `deleteCardLink` | Links two cards, or removes the link |
+| `createReminder`, `updateReminder`, `deleteReminder` | Adds a reminder to a card, changes it or deletes it |
+| `completeReminder`, `snoozeReminder` | Completes or snoozes a reminder, for everyone |
 | `linkPullRequest`, `unlinkPullRequest` | Links a pull request to a card by its address, or removes it |
 | `moveTask` | Reorders a task within its issue |
 | `archiveCard`, `restoreCard` | Archives a card, or brings it back. No tool deletes a card |
@@ -84,7 +86,7 @@ A tool needs the same role as its REST call, so many of the project tools only w
 
 The history of a card shows each change under the name of the token's person or agent.
 
-The tools that create something (a project, card, epic, task, comment, section, status, label or custom field) require an `idempotencyKey`: a new unique value for each item, up to 255 ASCII characters without spaces. If an answer gets lost, the client repeats the call with the same value within 24 hours, gets the first answer and creates nothing twice.
+The tools that create something (a project, card, epic, task, reminder, comment, section, status, label or custom field) require an `idempotencyKey`: a new unique value for each item, up to 255 ASCII characters without spaces. If an answer gets lost, the client repeats the call with the same value within 24 hours, gets the first answer and creates nothing twice.
 
 `project` takes a project prefix such as `CF`, or the project ID. `key` takes a card key such as `CF-42`.
 
