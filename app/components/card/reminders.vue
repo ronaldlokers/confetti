@@ -6,8 +6,8 @@ import { useProjectStore } from '~/stores/project'
 
 // The card's reminders, soonest first. A table on a wide page; a list on a phone and in the side panel.
 const props = defineProps<{ card: CardDetailResponse, readOnly: boolean, panel?: boolean }>()
-const { t, locale } = useI18n()
-const timeZone = useTimeZone()
+const { t } = useI18n()
+const reminderText = useReminderText()
 const store = useProjectStore()
 const phone = useIsPhone()
 const compact = computed(() => props.panel || phone.value)
@@ -28,13 +28,7 @@ let tick: ReturnType<typeof setInterval> | undefined
 onMounted(() => (tick = setInterval(() => (now.value = new Date()), 30_000)))
 onBeforeUnmount(() => clearInterval(tick))
 
-function when(at: string) {
-  if (dayKey(at, timeZone.value) === dayKey(now.value.toISOString(), timeZone.value)) return t('cards.reminders.today', { time: formatTime(at, locale.value, timeZone.value) })
-  const thisYear = dayKey(at, timeZone.value).slice(0, 4) === dayKey(now.value.toISOString(), timeZone.value).slice(0, 4)
-  return new Intl.DateTimeFormat(locale.value, {
-    weekday: 'short', day: 'numeric', month: 'short', year: thisYear ? undefined : 'numeric', hour: '2-digit', minute: '2-digit', timeZone: timeZone.value
-  }).format(new Date(at))
-}
+const when = (at: string) => reminderText.when(at, now.value)
 
 function rule({ relative, at }: ReminderResponse) {
   if (!relative) return
@@ -65,8 +59,6 @@ const who = computed(() => props.card.assignees?.length
 const editing = ref<string>()
 // The row whose own snooze date and time is being picked.
 const picking = ref<string>()
-const pickDate = ref('')
-const pickTime = ref('09:00')
 const busy = ref(false)
 const failure = ref('')
 const addButton = useTemplateRef('addButton')
@@ -120,22 +112,9 @@ function pick(id: string) {
   picking.value = id
   editing.value = undefined
   failure.value = ''
-  pickDate.value = toWallTime(new Date(now.value.getTime() + 86_400_000).toISOString(), timeZone.value).date
-  pickTime.value = '09:00'
 }
 
-function snoozeItems(id: string) {
-  return [
-    ...snoozePresets(now.value, timeZone.value).map(preset => ({
-      label: t(`cards.reminders.snoozeMenu.${preset.key}`),
-      hint: new Intl.DateTimeFormat(locale.value, {
-        weekday: preset.key === 'laterToday' ? undefined : 'short', hour: '2-digit', minute: '2-digit', timeZone: timeZone.value
-      }).format(preset.at),
-      onSelect: () => snooze(id, preset.at.toISOString())
-    })),
-    { label: t('cards.reminders.snoozeMenu.pick'), hint: '', onSelect: () => pick(id) }
-  ]
-}
+const snoozeItems = (id: string) => reminderText.snoozeItems(now.value, until => snooze(id, until), () => pick(id))
 
 const removing = ref<{ id: string, name: string }>()
 const removeOpen = ref(false)
@@ -388,40 +367,12 @@ const snoozeFill = 'bg-primary/15 text-primary ring-transparent hover:bg-primary
               </UDropdownMenu>
             </div>
           </div>
-          <form
+          <CardSnoozeForm
             v-if="picking === item.reminder.id"
-            class="flex flex-wrap items-center gap-2 px-4 pb-3"
-            @submit.prevent="snooze(item.reminder.id, toInstant(pickDate, pickTime, timeZone))"
-            @keydown.esc.stop.prevent="picking = undefined"
-          >
-            <input
-              v-model="pickDate"
-              type="date"
-              required
-              :aria-label="t('cards.reminders.date')"
-              class="h-11 rounded-md border border-default bg-default px-2.5 text-base text-highlighted md:h-8 md:text-[13px]"
-            >
-            <input
-              v-model="pickTime"
-              type="time"
-              required
-              :aria-label="t('cards.reminders.time')"
-              class="h-11 rounded-md border border-default bg-default px-2.5 text-base text-highlighted md:h-8 md:text-[13px]"
-            >
-            <UButton
-              type="submit"
-              :loading="busy"
-            >
-              {{ t('cards.reminders.snooze') }}
-            </UButton>
-            <UButton
-              color="neutral"
-              variant="ghost"
-              @click="picking = undefined"
-            >
-              {{ t('cards.reminders.cancel') }}
-            </UButton>
-          </form>
+            :busy="busy"
+            @snooze="until => snooze(item.reminder.id, until)"
+            @cancel="picking = undefined"
+          />
         </div>
       </div>
       <p
