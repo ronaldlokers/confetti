@@ -140,9 +140,8 @@ describe('card details', async () => {
     await expect.poll(() => details.getByText('Inbox', { exact: true }).isVisible()).toBe(true)
     await page.getByRole('button', { name: `Change the status of ${prefix}-1` }).click()
     await page.getByText('Done', { exact: true }).last().click()
-    // Until the menu is gone, its own "Done" is a second match.
-    await expect.poll(() => page.getByRole('menu').count()).toBe(0)
-    await expect.poll(() => page.getByText('Done', { exact: true }).isVisible()).toBe(true)
+    // By the button's name: the activity timeline shows a "Done" pill of its own once it has loaded.
+    await expect.poll(() => page.getByRole('button', { name: `Done: change the status of ${prefix}-1` }).isVisible()).toBe(true)
     expect(await details.getByRole('button', { name: `Change the backlog section of ${prefix}-1` }).count()).toBe(0)
 
     const malformedStatus = await page.evaluate(async () => {
