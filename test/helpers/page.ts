@@ -53,6 +53,15 @@ export async function reloadPage(page: E2ePage) {
   await waitForIdle(page)
 }
 
+/**
+ * The auth client marks the session as changed 10 ms after a sign-in. This holds that back, so a page that moves
+ * on before the session is fresh fails every time. Reload the page afterwards.
+ */
+export const slowSessionSignal = (page: E2ePage) => page.addInitScript(() => {
+  const later = window.setTimeout.bind(window)
+  window.setTimeout = ((run: TimerHandler, ms?: number, ...args: unknown[]) => later(run, ms === 10 ? 5000 : ms, ...args)) as typeof window.setTimeout
+})
+
 /** A page whose navigations resolve when the app is hydrated and its data is loaded. */
 export async function openPage(path?: string, options?: BrowserContextOptions) {
   const page = await createPage(undefined, options)

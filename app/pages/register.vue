@@ -56,7 +56,8 @@ async function register(event: FormSubmitEvent<Schema>) {
       return
     }
 
-    await navigateTo(safeRedirect(route.query.redirect))
+    // A full load: the cached session refreshes a moment after sign-in, and the route guard would still see none.
+    await navigateTo(safeRedirect(route.query.redirect), { external: true })
   } finally {
     pending.value = false
   }

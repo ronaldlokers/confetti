@@ -4,7 +4,7 @@ import { themeColor, setupE2e } from '~~/test/e2e'
 import { describe, expect, test } from 'vitest'
 import { registerCleanup } from '~~/test/e2e-cleanup'
 import { createTestAccount } from '~~/test/fixtures/auth'
-import { openPage } from '~~/test/helpers/page'
+import { openPage, reloadPage, slowSessionSignal } from '~~/test/helpers/page'
 
 let registeredEmail: string | undefined
 
@@ -49,6 +49,8 @@ describe('login page', async () => {
 
   test('logs in and starts a session', async () => {
     const page = await openPage('/login')
+    await slowSessionSignal(page)
+    await reloadPage(page)
     const account = await createTestAccount({ name: 'Confetti User' })
     registeredEmail = account.email
 
