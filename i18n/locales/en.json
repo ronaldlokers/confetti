@@ -154,6 +154,7 @@
   },
   "today": {
     "title": "Today",
+    "titleDue": "Today, {count} due",
     "subtitle": "Your reminders across all your projects.",
     "upcoming": "Upcoming",
     "upcomingGroup": "Upcoming, {name}",
