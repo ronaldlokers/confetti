@@ -23,6 +23,8 @@ export const createReminderSchema = z.strictObject({ at, timeZone, note: note.op
 export const updateReminderSchema = createReminderSchema.partial()
 export const snoozeReminderSchema = z.strictObject({ until: time.describe('A time in the future. A recurring reminder keeps its schedule after this occurrence.') })
 
+export const completeReminderSchema = z.strictObject({ at: time.describe('The `at` of the reminder as you last read it. Returns 409 when it has moved since.') })
+
 export const reminderResponseSchema = z.object({
   id: z.uuid(),
   at: z.iso.datetime(),

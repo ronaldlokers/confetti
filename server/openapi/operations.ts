@@ -13,7 +13,7 @@ import {
   createTaskSchema, epicListQuerySchema, epicListResponseSchema, epicSummaryResponseSchema, mentionableListResponseSchema, moveBacklogCardsResponseSchema,
   moveBacklogCardsSchema, moveCardSchema, moveTaskSchema, updateCardEpicSchema, updateCardSchema
 } from '#shared/contracts/card'
-import { createReminderSchema, reminderListResponseSchema, reminderResponseSchema, snoozeReminderSchema, updateReminderSchema } from '#shared/contracts/card-reminder'
+import { completeReminderSchema, createReminderSchema, reminderListResponseSchema, reminderResponseSchema, snoozeReminderSchema, updateReminderSchema } from '#shared/contracts/card-reminder'
 import { cardTimelineEventSchema, cardTimelineResponseSchema } from '#shared/contracts/card-timeline'
 import { commentListResponseSchema, commentResponseSchema, createCommentSchema } from '#shared/contracts/comment'
 import {
@@ -132,6 +132,7 @@ export const requestSchemas = {
   CreateReminder: createReminderSchema,
   UpdateReminder: updateReminderSchema,
   SnoozeReminder: snoozeReminderSchema,
+  CompleteReminder: completeReminderSchema,
   LinkPullRequest: linkPullRequestSchema,
   CreateEpic: createEpicSchema,
   CreateLabel: labelCreateInputSchema,
@@ -242,7 +243,7 @@ export const operations: Record<string, Operation> = {
   'v1/cards/[key]/reminders/index.post.ts': { id: 'createReminder', tag: 'Reminders', summary: 'Add a reminder to a card', description: 'It goes to the assignees of the card, or to you when it has none.', body: 'CreateReminder', response: 'Reminder', status: 201, retryable: true },
   'v1/cards/[key]/reminders/[reminderId].patch.ts': { id: 'updateReminder', tag: 'Reminders', summary: 'Change a reminder', description: 'Only the fields sent change. `timeZone` counts only together with a new time or recurrence.', body: 'UpdateReminder', response: 'Reminder' },
   'v1/cards/[key]/reminders/[reminderId].delete.ts': { id: 'deleteReminder', tag: 'Reminders', summary: 'Delete a reminder' },
-  'v1/cards/[key]/reminders/[reminderId]/complete.post.ts': { id: 'completeReminder', tag: 'Reminders', summary: 'Complete a reminder, for everyone', description: 'A recurring reminder moves to its next scheduled time after now; missed ones are skipped.', response: 'Reminder' },
+  'v1/cards/[key]/reminders/[reminderId]/complete.post.ts': { id: 'completeReminder', tag: 'Reminders', summary: 'Complete a reminder, for everyone', description: 'A recurring reminder moves to its next scheduled time after now; missed ones are skipped.', body: 'CompleteReminder', response: 'Reminder' },
   'v1/cards/[key]/reminders/[reminderId]/snooze.post.ts': { id: 'snoozeReminder', tag: 'Reminders', summary: 'Snooze a reminder, for everyone', body: 'SnoozeReminder', response: 'Reminder', errors: [422] },
 
   'v1/cards/[key]/labels/[labelId].put.ts': { id: 'addCardLabel', tag: 'Labels', summary: 'Put a label on a card', response: 'CardDetail', errors: [422] },

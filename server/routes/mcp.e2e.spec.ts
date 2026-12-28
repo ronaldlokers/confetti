@@ -312,7 +312,7 @@ test('an agent does the daily card work, under its own name', async () => {
   await run('updateReminder', { key, reminderId: reminder.id, note: 'Order cake' })
   await run('snoozeReminder', { key, reminderId: reminder.id, until: '2030-01-02T09:00:00Z' })
   expect(await run('listReminders', { key })).toMatchObject([{ note: 'Order cake', at: '2030-01-02T09:00:00.000Z' }])
-  await run('completeReminder', { key, reminderId: reminder.id })
+  await run('completeReminder', { key, reminderId: reminder.id, at: '2030-01-02T09:00:00Z' })
   expect(await run('listReminders', { key })).toEqual([])
   const dropped = await run('createReminder', { key, at: '2030-01-01T09:00:00Z', timeZone: 'UTC', ...once() })
   await run('deleteReminder', { key, reminderId: dropped.id })
@@ -577,7 +577,7 @@ test('refuses writes outside the scope, and invalid input, without changing anyt
     createReminder: { key, at: '2030-01-01T09:00:00Z', timeZone: 'UTC', idempotencyKey: id },
     updateReminder: { key, reminderId: id, note: 'No' },
     deleteReminder: { key, reminderId: id },
-    completeReminder: { key, reminderId: id },
+    completeReminder: { key, reminderId: id, at: '2030-01-01T09:00:00Z' },
     snoozeReminder: { key, reminderId: id, until: '2030-01-02T09:00:00Z' },
     archiveCard: { key },
     restoreCard: { key },

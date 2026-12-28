@@ -21,6 +21,13 @@ export class ReminderNotFoundError extends Error {
   }
 }
 
+export class ReminderMovedError extends Error {
+  constructor() {
+    super('This reminder has moved since you read it')
+    this.name = 'ReminderMovedError'
+  }
+}
+
 export class SnoozeInPastError extends Error {
   constructor() {
     super('Snooze to a time in the future')
@@ -162,10 +169,14 @@ export function snoozeReminder(database: Pick<Database, 'transaction'>, actorId:
   })
 }
 
-/** A recurring reminder moves to its next scheduled time after now, skipping the missed ones. */
-export function completeReminder(database: Pick<Database, 'transaction'>, actorId: string, key: string, reminderId: string, now = new Date()) {
+/**
+ * A recurring reminder moves to its next scheduled time after now, skipping the missed ones. `at` is the time the
+ * caller saw, so two people completing the same occurrence do not skip the one after it.
+ */
+export function completeReminder(database: Pick<Database, 'transaction'>, actorId: string, key: string, reminderId: string, at: string, now = new Date()) {
   return writing(database, actorId, key, async (tx, found) => {
     const { reminder, createdBy } = await findReminder(tx, found.id, reminderId)
+    if (new Date(at).getTime() !== reminder.dueAt.getTime()) throw new ReminderMovedError()
     const next = reminder.recurrence
       && nextSlot(reminder.startsAt, reminder.slotAt > now ? reminder.slotAt : now, reminder.recurrence, reminder.timeZone)
     const row = await save(tx, reminder.id, next ? { slotAt: next, dueAt: next } : { completedAt: now })

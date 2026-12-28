@@ -49,10 +49,12 @@ test('a recurring reminder keeps its schedule through a snooze and a late comple
   // A new note alone leaves the snooze and the series, also when the form sends the rest back unchanged.
   const edited = await updateReminder(tx, owner, key, created.id, { at: '2026-01-07T15:00:00Z', recurrence: 'weekly', timeZone: 'Asia/Tokyo', note: 'Order two cakes' })
   expect(edited).toMatchObject({ at: '2026-01-07T15:00:00.000Z', timeZone: zone, note: 'Order two cakes' })
-  const done = await completeReminder(tx, owner, key, created.id, new Date('2026-01-20T12:00:00Z'))
+  const done = await completeReminder(tx, owner, key, created.id, edited.at, new Date('2026-01-20T12:00:00Z'))
   expect(done).toMatchObject({ at: '2026-01-26T08:00:00.000Z', completedAt: null })
+  // A second person completing the occurrence that was just completed skips nothing.
+  await expect(completeReminder(tx, owner, key, created.id, edited.at)).rejects.toThrow('has moved')
   // Completing early moves to the time after the scheduled one, not to the same one again.
-  expect((await completeReminder(tx, owner, key, created.id, new Date('2026-01-21T12:00:00Z'))).at).toBe('2026-02-02T08:00:00.000Z')
+  expect((await completeReminder(tx, owner, key, created.id, done.at, new Date('2026-01-21T12:00:00Z'))).at).toBe('2026-02-02T08:00:00.000Z')
 }))
 
 test('a completed or deleted one-off reminder leaves the list and stays in the history', () => fixture(async (tx, owner, key) => {
@@ -60,8 +62,8 @@ test('a completed or deleted one-off reminder leaves the list and stays in the h
   const sooner = await createReminder(tx, owner, key, { at: '2026-05-01T09:00:00Z', timeZone: zone })
   expect((await listReminders(tx, owner, key)).map(row => row.id)).toEqual([sooner.id, later.id])
   await updateReminder(tx, owner, key, later.id, {})
-  expect((await completeReminder(tx, owner, key, sooner.id)).completedAt).not.toBeNull()
-  await expect(completeReminder(tx, owner, key, sooner.id)).rejects.toThrow('Reminder not found')
+  expect((await completeReminder(tx, owner, key, sooner.id, sooner.at)).completedAt).not.toBeNull()
+  await expect(completeReminder(tx, owner, key, sooner.id, sooner.at)).rejects.toThrow('Reminder not found')
   await deleteReminder(tx, owner, key, later.id)
   expect(await listReminders(tx, owner, key)).toEqual([])
   const events = await listCardEvents(tx, key, owner)

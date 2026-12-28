@@ -184,7 +184,7 @@ export const accessRules: Record<string, AccessRule> = {
   }),
   'v1/cards/[key]/reminders/[reminderId]/complete.post.ts': member(async (f) => {
     const { key, id } = await f.reminder()
-    return { method: 'POST', path: `v1/cards/${key}/reminders/${id}/complete` }
+    return { method: 'POST', path: `v1/cards/${key}/reminders/${id}/complete`, body: { at: '2030-01-01T09:00:00Z' } }
   }),
   'v1/cards/[key]/reminders/[reminderId].delete.ts': member(async (f) => {
     const { key, id } = await f.reminder()
