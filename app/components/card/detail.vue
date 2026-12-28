@@ -660,6 +660,12 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           </template>
         </section>
 
+        <CardReminders
+          :key="`reminders ${currentCard.key}`"
+          :card="currentCard"
+          :read-only="archived"
+          :panel="panel"
+        />
         <CardRelationships
           v-if="currentCard.type !== 'epic'"
           :key="currentCard.key"

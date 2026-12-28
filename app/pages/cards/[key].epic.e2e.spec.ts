@@ -210,6 +210,8 @@ describe('card details epic', async () => {
     const add = issues.getByRole('button', { name: `Add issue to ${prefix}-1` })
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 })
+      // With room below it: near the bottom of the screen the dropdown opens upwards instead.
+      await add.evaluate(el => el.scrollIntoView({ block: 'center' }))
       await add.click()
       await menu.getByRole('combobox').waitFor()
       // It floats in an overlay outside the section, below the button and aligned to its right edge.
