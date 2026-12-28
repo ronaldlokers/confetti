@@ -10,6 +10,8 @@ export type Shell = {
   project: ProjectSummaryResponse | undefined
   projects: ProjectSummaryResponse[]
   rail: ShellLink[]
+  /** Reminders that are overdue or due today. */
+  dueReminders: number
   /** The Plan sub-tabs on a Plan page, otherwise empty. */
   tabs: ShellLink[]
   userName: string

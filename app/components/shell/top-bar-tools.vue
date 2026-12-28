@@ -27,11 +27,17 @@ const route = useRoute()
       variant="ghost"
       square
       icon="i-tabler-calendar-event"
-      class="size-9 justify-center"
+      class="relative size-9 justify-center"
       :class="route.path === '/today' && 'bg-accented text-highlighted'"
-      :aria-label="$t('today.title')"
+      :aria-label="shell.dueReminders ? $t('today.titleDue', { count: shell.dueReminders }) : $t('today.title')"
       :title="$t('today.title')"
-    />
+    >
+      <span
+        v-if="shell.dueReminders"
+        class="absolute -top-1.5 -right-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-(--ui-bg-muted) bg-button px-[3px] text-[10px]/none font-bold text-on-button"
+        aria-hidden="true"
+      >{{ shell.dueReminders > 99 ? '99+' : shell.dueReminders }}</span>
+    </UButton>
     <NotificationsBell />
     <UDropdownMenu
       :items="shell.userMenu"

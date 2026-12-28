@@ -1,3 +1,4 @@
+import { dayKey } from './format-date'
 import { fromAbsolute, getDayOfWeek, parseDate, parseTime, toCalendarDate, toCalendarDateTime, toZoned, type CalendarDate } from '@internationalized/date'
 
 /** The instant of a date and time input read on the wall clock of the zone. */
@@ -24,4 +25,10 @@ export function snoozePresets(now: Date, timeZone: string): SnoozePreset[] {
     { key: 'nextWeek', at: at(today.add({ days: 7 - getDayOfWeek(today, 'en-GB') }), '09:00') }
   ]
   return presets.filter(preset => preset.at > now)
+}
+
+/** How many of the reminders are overdue or due today: the top list of the Today page. */
+export function countDue(reminders: { at: string }[], now: number, timeZone: string) {
+  const today = dayKey(new Date(now).toISOString(), timeZone)
+  return reminders.filter(reminder => dayKey(reminder.at, timeZone) <= today).length
 }

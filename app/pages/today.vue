@@ -8,10 +8,7 @@ const cardLink = useContextualCardLink()
 const reminderText = useReminderText()
 useHead({ title: () => t('today.title') })
 
-// Typed as any text: resolving the route's type is too deep for TypeScript.
-const address: string = '/api/v1/reminders'
-const signals = useProjectSignals()
-const { data, error, refresh } = useLazyFetch<MyReminderResponse[]>(address, { server: false, watch: [signals] })
+const { data, error, refresh } = useMyReminders()
 const now = useNow()
 
 function item(reminder: MyReminderResponse, today: string) {

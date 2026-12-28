@@ -36,6 +36,11 @@ useCharacterShortcut('g-i', () => {
 
 useLiveUpdates()
 
+const { data: reminders } = useMyReminders()
+const timeZone = useTimeZone()
+const now = useNow()
+const dueReminders = computed(() => countDue(reminders.value ?? [], now.value, timeZone.value))
+
 // Card pages have no project id in the route, but the key's prefix names it (/cards/CF-1), which the server knows too.
 const projectId = computed(() => {
   if (route.path.startsWith('/cards/')) {
@@ -70,7 +75,7 @@ const initials = computed(() => userName.value
 
 async function logout() {
   await authClient.signOut()
-  clearNuxtData(['sidebar-projects', 'account-tokens', NOTIFICATIONS_KEY])
+  clearNuxtData(['sidebar-projects', 'account-tokens', NOTIFICATIONS_KEY, MY_REMINDERS_KEY])
   await navigateTo('/login')
 }
 
@@ -166,6 +171,7 @@ provide(SHELL_KEY, reactive({
   project: shownProject,
   projects,
   rail,
+  dueReminders,
   tabs: computed(() => planPage.value
     ? planTabs.value.map(tab => ({ ...tab, to: `/projects/${projectId.value}/${tab.key}`, active: tab.key === planPage.value }))
     : []),
