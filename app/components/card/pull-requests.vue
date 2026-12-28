@@ -8,16 +8,7 @@ const store = useProjectStore()
 const { t } = useI18n()
 const endpoint = `/api/v1/cards/${props.cardKey}/pull-requests`
 const { data, error, refresh } = useLazyFetch<CardPullRequestList>(endpoint, { server: false, watch: [() => store.liveVersion] })
-const mobile = ref(false)
-onMounted(() => {
-  const media = window.matchMedia('(max-width: 767px)')
-  const resize = () => {
-    mobile.value = media.matches
-  }
-  resize()
-  media.addEventListener('change', resize)
-  onBeforeUnmount(() => media.removeEventListener('change', resize))
-})
+const mobile = useIsPhone()
 
 const looks: Record<PullRequestState, { icon: string, color: string }> = {
   open: { icon: 'i-tabler-git-pull-request', color: 'text-success' },
