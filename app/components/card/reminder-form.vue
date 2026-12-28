@@ -57,8 +57,8 @@ async function submit() {
   }
 }
 
-const control = 'h-11 w-full min-w-0 rounded-[10px] border border-default bg-default px-3 text-base text-highlighted outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/15 md:h-8 md:rounded-md md:px-2.5 md:text-[13px]'
-const label = 'flex min-w-0 flex-col gap-1 text-xs font-medium text-muted'
+const control = 'h-11 w-full min-w-0 rounded-[10px] border border-default bg-default px-3 text-base text-highlighted outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/15 md:h-[34px] md:rounded-lg md:px-2.5 md:text-[13px]'
+const label = 'flex min-w-0 flex-col gap-1 text-xs text-dimmed'
 </script>
 
 <template>
@@ -71,7 +71,7 @@ const label = 'flex min-w-0 flex-col gap-1 text-xs font-medium text-muted'
     <div
       role="group"
       :aria-label="t('cards.reminders.kind')"
-      class="flex gap-1 self-start rounded-lg border border-default p-0.5 max-md:self-stretch"
+      class="flex gap-0.5 self-start rounded-lg border border-default bg-muted p-0.5 max-md:self-stretch"
     >
       <button
         v-for="option in (['date', 'relative'] as const)"
@@ -80,14 +80,14 @@ const label = 'flex min-w-0 flex-col gap-1 text-xs font-medium text-muted'
         type="button"
         :aria-pressed="kind === option"
         class="h-10 cursor-pointer rounded-md px-3 text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-primary max-md:flex-1 md:h-7"
-        :class="kind === option ? 'bg-accented text-highlighted' : 'text-muted'"
+        :class="kind === option ? 'bg-accented text-highlighted ring ring-default' : 'text-muted'"
         @click="kind = option"
       >
         {{ t(option === 'date' ? 'cards.reminders.onDate' : 'cards.reminders.relative') }}
       </button>
     </div>
 
-    <div class="grid grid-cols-2 gap-2 md:flex md:flex-wrap">
+    <div class="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:*:flex-[1_1_120px]">
       <template v-if="kind === 'date'">
         <label :class="label">
           {{ t('cards.reminders.date') }}
@@ -102,7 +102,7 @@ const label = 'flex min-w-0 flex-col gap-1 text-xs font-medium text-muted'
         </label>
       </template>
       <template v-else>
-        <label :class="[label, 'md:w-20']">
+        <label :class="[label, 'md:flex-[0_1_80px]!']">
           {{ t('cards.reminders.days') }}
           <input
             v-model.number="days"
@@ -113,7 +113,7 @@ const label = 'flex min-w-0 flex-col gap-1 text-xs font-medium text-muted'
             :class="control"
           >
         </label>
-        <label :class="label">
+        <label :class="[label, 'md:flex-[0_1_100px]!']">
           {{ t('cards.reminders.direction') }}
           <select
             v-model="direction"

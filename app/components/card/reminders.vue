@@ -155,7 +155,11 @@ const moreItems = (id: string, name: string) => [
   { label: t('cards.reminders.deleteItem'), icon: 'i-tabler-trash', color: 'error' as const, onSelect: () => askRemove(id, name) }
 ]
 
-const columns = 'grid grid-cols-[minmax(0,13rem)_minmax(0,1fr)_5.5rem_auto] items-center gap-3 px-4'
+const columns = 'grid grid-cols-[minmax(0,13rem)_minmax(0,1fr)_4.5rem_146px] items-center gap-3 px-4'
+// The row's buttons, as the mockup colours them: Done in the Done fill, Snooze tinted, the rest outlined.
+const square = 'size-8 justify-center rounded-lg p-0'
+const doneFill = 'bg-done text-on-done ring-done hover:bg-done/90 active:bg-done/90 disabled:bg-done aria-disabled:bg-done'
+const snoozeFill = 'bg-primary/15 text-primary ring-transparent hover:bg-primary/25 active:bg-primary/25 disabled:bg-primary/15'
 </script>
 
 <template>
@@ -181,7 +185,7 @@ const columns = 'grid grid-cols-[minmax(0,13rem)_minmax(0,1fr)_5.5rem_auto] item
         @click="editing === 'new' ? close() : open('new')"
       >
         <UIcon
-          name="i-tabler-bell-plus"
+          name="i-tabler-plus"
           class="size-3.5"
           aria-hidden="true"
         />
@@ -207,15 +211,12 @@ const columns = 'grid grid-cols-[minmax(0,13rem)_minmax(0,1fr)_5.5rem_auto] item
           v-if="!compact"
           role="row"
           :class="columns"
-          class="py-2 text-xs text-dimmed"
+          class="py-2 text-xs font-semibold text-dimmed"
         >
           <span role="columnheader">{{ t('cards.reminders.when') }}</span>
           <span role="columnheader">{{ t('cards.reminders.reminder') }}</span>
           <span role="columnheader">{{ t('cards.reminders.repeats') }}</span>
-          <span
-            role="columnheader"
-            class="w-[124px]"
-          ><span class="sr-only">{{ t('cards.reminders.actions') }}</span></span>
+          <span role="columnheader"><span class="sr-only">{{ t('cards.reminders.actions') }}</span></span>
         </div>
         <div
           v-for="item in items"
@@ -236,13 +237,13 @@ const columns = 'grid grid-cols-[minmax(0,13rem)_minmax(0,1fr)_5.5rem_auto] item
             v-else-if="!compact"
             role="row"
             :class="columns"
-            class="min-h-14 py-2 text-[13px]"
+            class="min-h-14 py-3 text-[13px]"
           >
             <span
               role="cell"
               class="flex min-w-0 flex-col"
             >
-              <span class="font-medium text-highlighted">{{ item.when }}</span>
+              <span class="font-semibold text-highlighted">{{ item.when }}</span>
               <span
                 v-if="item.flag"
                 class="text-xs"
@@ -272,15 +273,15 @@ const columns = 'grid grid-cols-[minmax(0,13rem)_minmax(0,1fr)_5.5rem_auto] item
             >{{ item.repeats }}</span>
             <span
               role="cell"
-              class="flex w-[124px] justify-end gap-0.5"
+              class="flex justify-end gap-1.5"
             >
               <template v-if="!readOnly">
                 <template v-if="item.reminder.at">
                   <UButton
                     color="neutral"
-                    variant="ghost"
+                    variant="outline"
                     icon="i-tabler-check"
-                    class="size-7 justify-center p-0 text-muted"
+                    :class="[square, doneFill]"
                     :aria-label="t('cards.reminders.complete', { name: item.name })"
                     :title="t('cards.reminders.complete', { name: item.name })"
                     :disabled="busy"
@@ -289,9 +290,9 @@ const columns = 'grid grid-cols-[minmax(0,13rem)_minmax(0,1fr)_5.5rem_auto] item
                   <UDropdownMenu :items="snoozeItems(item.reminder.id)">
                     <UButton
                       color="neutral"
-                      variant="ghost"
-                      icon="i-tabler-bell-z"
-                      class="size-7 justify-center p-0 text-muted"
+                      variant="outline"
+                      icon="i-tabler-clock"
+                      :class="[square, snoozeFill]"
                       :aria-label="t('cards.reminders.snoozeName', { name: item.name })"
                       :title="t('cards.reminders.snoozeName', { name: item.name })"
                       :disabled="busy"
@@ -303,18 +304,18 @@ const columns = 'grid grid-cols-[minmax(0,13rem)_minmax(0,1fr)_5.5rem_auto] item
                 </template>
                 <UButton
                   color="neutral"
-                  variant="ghost"
+                  variant="outline"
                   icon="i-tabler-pencil"
-                  class="size-7 justify-center p-0 text-muted"
+                  :class="square"
                   :aria-label="t('cards.reminders.edit', { name: item.name })"
                   :title="t('cards.reminders.edit', { name: item.name })"
                   @click="open(item.reminder.id)"
                 />
                 <UButton
                   color="neutral"
-                  variant="ghost"
+                  variant="outline"
                   icon="i-tabler-trash"
-                  class="size-7 justify-center p-0 text-muted"
+                  :class="[square, 'text-error']"
                   :aria-label="t('cards.reminders.delete', { name: item.name })"
                   :title="t('cards.reminders.delete', { name: item.name })"
                   @click="askRemove(item.reminder.id, item.name)"
@@ -324,53 +325,24 @@ const columns = 'grid grid-cols-[minmax(0,13rem)_minmax(0,1fr)_5.5rem_auto] item
           </div>
           <div
             v-else
-            class="flex items-start gap-3 py-3 ps-4 pe-2"
+            class="grid grid-cols-[18px_minmax(0,1fr)_auto] items-start gap-2.5 py-3.5 ps-3.5 pe-3"
           >
             <UIcon
               name="i-tabler-bell"
-              class="mt-0.5 size-[18px] shrink-0 text-dimmed"
+              class="mt-px size-[18px]"
+              :class="item.flag ? 'text-error' : 'text-dimmed'"
               aria-hidden="true"
             />
-            <div class="flex min-w-0 flex-1 flex-col gap-1">
+            <div class="flex min-w-0 flex-col gap-0.5">
               <span class="text-sm font-semibold text-highlighted">{{ item.when }}</span>
               <span class="text-xs wrap-anywhere text-muted">
                 <span
                   v-if="item.flag"
+                  class="font-semibold"
                   :class="item.flag === 'overdue' ? 'text-error' : 'text-warning'"
                 >{{ t(`cards.reminders.${item.flag}`) }} · </span>
                 {{ [item.reminder.recurrence ? item.repeats : '', item.rule, item.reminder.note].filter(Boolean).join(' · ') }}
               </span>
-              <div
-                v-if="!readOnly && item.reminder.at"
-                class="mt-1 flex flex-wrap gap-2"
-              >
-                <UButton
-                  color="neutral"
-                  variant="outline"
-                  icon="i-tabler-check"
-                  class="max-md:h-11"
-                  :aria-label="t('cards.reminders.doneName', { name: item.name })"
-                  :disabled="busy"
-                  @click="complete(item.reminder)"
-                >
-                  {{ t('cards.reminders.done') }}
-                </UButton>
-                <UDropdownMenu :items="snoozeItems(item.reminder.id)">
-                  <UButton
-                    color="neutral"
-                    variant="outline"
-                    icon="i-tabler-bell-z"
-                    class="max-md:h-11"
-                    :aria-label="t('cards.reminders.snoozeName', { name: item.name })"
-                    :disabled="busy"
-                  >
-                    {{ t('cards.reminders.snooze') }}
-                  </UButton>
-                  <template #item-trailing="{ item: choice }">
-                    <span class="text-xs text-dimmed">{{ choice.hint }}</span>
-                  </template>
-                </UDropdownMenu>
-              </div>
             </div>
             <UDropdownMenu
               v-if="!readOnly"
@@ -380,10 +352,41 @@ const columns = 'grid grid-cols-[minmax(0,13rem)_minmax(0,1fr)_5.5rem_auto] item
                 color="neutral"
                 variant="ghost"
                 icon="i-tabler-dots"
-                class="size-11 shrink-0 justify-center p-0 text-dimmed md:size-7"
+                class="-mt-2.5 -me-1.5 size-11 justify-center p-0 text-dimmed md:mt-0 md:me-0 md:size-7"
                 :aria-label="t('cards.reminders.more', { name: item.name })"
               />
             </UDropdownMenu>
+            <div
+              v-if="!readOnly && item.reminder.at"
+              class="col-start-2 col-end-4 row-start-2 flex gap-2"
+            >
+              <UButton
+                color="neutral"
+                variant="outline"
+                icon="i-tabler-check"
+                :class="['flex-1 justify-center rounded-lg max-md:h-11', doneFill]"
+                :aria-label="t('cards.reminders.doneName', { name: item.name })"
+                :disabled="busy"
+                @click="complete(item.reminder)"
+              >
+                {{ t('cards.reminders.done') }}
+              </UButton>
+              <UDropdownMenu :items="snoozeItems(item.reminder.id)">
+                <UButton
+                  color="neutral"
+                  variant="outline"
+                  icon="i-tabler-clock"
+                  :class="['flex-1 justify-center rounded-lg max-md:h-11', snoozeFill]"
+                  :aria-label="t('cards.reminders.snoozeName', { name: item.name })"
+                  :disabled="busy"
+                >
+                  {{ t('cards.reminders.snooze') }}
+                </UButton>
+                <template #item-trailing="{ item: choice }">
+                  <span class="text-xs text-dimmed">{{ choice.hint }}</span>
+                </template>
+              </UDropdownMenu>
+            </div>
           </div>
           <form
             v-if="picking === item.reminder.id"
