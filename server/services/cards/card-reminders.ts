@@ -1,15 +1,18 @@
 import { fromAbsolute } from '@internationalized/date'
-import { and, asc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, exists, inArray, isNotNull, isNull, not, or, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
+import { cardAssignee } from '#server/database/schema/card-assignee'
 import { cardReminder } from '#server/database/schema/card-reminder'
 import { customField } from '#server/database/schema/custom-field'
 import { domainEvent } from '#server/database/schema/domain-event'
+import { project } from '#server/database/schema/project'
+import { projectMember } from '#server/database/schema/project-member'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import type { ReminderRecurrence } from '#shared/constants/card'
-import type { CreateReminderInput, ReminderResponse, UpdateReminderInput } from '#shared/contracts/card-reminder'
+import type { CreateReminderInput, MyReminderResponse, ReminderResponse, UpdateReminderInput } from '#shared/contracts/card-reminder'
 import { assertNotArchived } from './archive-card'
 import type { Transaction } from './change-comment'
 import { findOwnedCard } from './list-comments'
@@ -99,6 +102,56 @@ export async function listReminders(database: Pick<Database, 'select'>, actorId:
     .where(and(eq(cardReminder.cardId, found.id), isNull(cardReminder.completedAt)))
     .orderBy(asc(cardReminder.dueAt), asc(cardReminder.id))
   return rows.map(row => toResponse(row.reminder, row.createdBy))
+}
+
+/**
+ * The reminders that go to this person, across their projects, soonest first: those of the cards they are assigned to,
+ * and of the cards they created that have no assignee. `readable` and `writable` narrow it to what a token may reach.
+ */
+export async function listMyReminders(database: Pick<Database, 'select'>, actorId: string, readable?: string[], writable?: string[]): Promise<MyReminderResponse[]> {
+  const assignees = database.select({ one: sql`1` }).from(cardAssignee).where(eq(cardAssignee.cardId, card.id))
+  const assigned = database.select({ one: sql`1` }).from(cardAssignee)
+    .where(and(eq(cardAssignee.cardId, card.id), eq(cardAssignee.userId, actorId)))
+  const created = database.select({ one: sql`1` }).from(domainEvent).where(and(
+    eq(domainEvent.projectId, card.projectId),
+    eq(domainEvent.aggregateType, 'card'),
+    eq(domainEvent.aggregateId, sql`${card.id}::text`),
+    eq(domainEvent.type, 'card.created'),
+    eq(domainEvent.actorId, actorId)
+  ))
+  // ponytail: everything in one answer. Page it when someone has hundreds of open reminders.
+  const rows = await database
+    .select({
+      reminder: cardReminder,
+      role: projectMember.role,
+      projectId: project.id,
+      projectName: project.name,
+      prefix: project.prefix,
+      number: card.number,
+      title: card.title
+    })
+    .from(cardReminder)
+    .innerJoin(card, eq(cardReminder.cardId, card.id))
+    .innerJoin(project, eq(card.projectId, project.id))
+    .innerJoin(projectMember, and(eq(projectMember.projectId, project.id), eq(projectMember.userId, actorId)))
+    .where(and(
+      isNull(cardReminder.completedAt),
+      isNotNull(cardReminder.dueAt),
+      isNull(card.archivedAt),
+      isNull(project.archivedAt),
+      readable && inArray(project.id, readable),
+      or(exists(assigned), and(not(exists(assignees)), exists(created)))
+    ))
+    .orderBy(asc(cardReminder.dueAt), asc(cardReminder.id))
+  return rows.map(({ reminder, role, projectId, projectName, prefix, number, title }) => ({
+    id: reminder.id,
+    at: reminder.dueAt!.toISOString(),
+    recurrence: reminder.recurrence,
+    note: reminder.note,
+    card: { key: `${prefix}-${number}`, title },
+    project: { id: projectId, name: projectName },
+    canChange: role !== 'viewer' && (!writable || writable.includes(projectId))
+  }))
 }
 
 type CardRef = { id: string, projectId: string, type: string }

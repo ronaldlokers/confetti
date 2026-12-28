@@ -59,6 +59,15 @@ export const reminderResponseSchema = z.object({
 })
 export const reminderListResponseSchema = z.array(reminderResponseSchema)
 
+export const myReminderResponseSchema = reminderResponseSchema.pick({ id: true, recurrence: true, note: true }).extend({
+  at: z.iso.datetime(),
+  card: z.object({ key: z.string(), title: z.string() }),
+  project: z.object({ id: z.uuid(), name: z.string() }),
+  canChange: z.boolean().describe('Whether you may complete or snooze it.')
+})
+export const myReminderListResponseSchema = z.array(myReminderResponseSchema)
+
 export type CreateReminderInput = z.output<typeof createReminderSchema>
 export type UpdateReminderInput = z.output<typeof updateReminderSchema>
 export type ReminderResponse = z.output<typeof reminderResponseSchema>
+export type MyReminderResponse = z.output<typeof myReminderResponseSchema>

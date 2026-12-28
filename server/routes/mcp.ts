@@ -30,6 +30,7 @@ const files = [
   'v1/cards/[key]/links/index.get.ts',
   'v1/cards/[key]/pull-requests/index.get.ts',
   'v1/cards/[key]/reminders/index.get.ts',
+  'v1/reminders/index.get.ts',
   'v1/projects/[id]/cards/index.post.ts',
   'v1/projects/[id]/epics/index.post.ts',
   'v1/cards/[key]/tasks/index.post.ts',

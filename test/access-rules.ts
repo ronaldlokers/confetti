@@ -82,6 +82,7 @@ export const accessRules: Record<string, AccessRule> = {
   'v1/projects/index.post.ts': { access: 'account', token: 'with permission', request: () => ({ method: 'POST', path: 'v1/projects', body: { name: 'Access', prefix: 'ACCX' } }) },
   'v1/card-references.get.ts': { access: 'account', token: true, request: async f => ({ method: 'GET', path: `v1/card-references?key=${await f.card()}` }) },
   'v1/live.get.ts': { access: 'account', token: false, request: () => ({ method: 'GET', path: 'v1/live' }) },
+  'v1/reminders/index.get.ts': { access: 'account', token: true, request: () => ({ method: 'GET', path: 'v1/reminders' }) },
   'v1/notifications/index.get.ts': { access: 'account', token: true, request: () => ({ method: 'GET', path: 'v1/notifications' }) },
   'v1/notifications/read.post.ts': { access: 'account', token: true, request: () => ({ method: 'POST', path: 'v1/notifications/read' }) },
   'v1/notifications/[id]/read.put.ts': { access: 'account', token: true, accept: [404], request: () => ({ method: 'PUT', path: 'v1/notifications/00000000-0000-4000-8000-000000000000/read' }) },

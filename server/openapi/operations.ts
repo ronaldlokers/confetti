@@ -13,7 +13,7 @@ import {
   createTaskSchema, epicListQuerySchema, epicListResponseSchema, epicSummaryResponseSchema, mentionableListResponseSchema, moveBacklogCardsResponseSchema,
   moveBacklogCardsSchema, moveCardSchema, moveTaskSchema, updateCardEpicSchema, updateCardSchema
 } from '#shared/contracts/card'
-import { completeReminderSchema, createReminderSchema, reminderListResponseSchema, reminderResponseSchema, snoozeReminderSchema, updateReminderSchema } from '#shared/contracts/card-reminder'
+import { completeReminderSchema, createReminderSchema, myReminderListResponseSchema, reminderListResponseSchema, reminderResponseSchema, snoozeReminderSchema, updateReminderSchema } from '#shared/contracts/card-reminder'
 import { cardTimelineEventSchema, cardTimelineResponseSchema } from '#shared/contracts/card-timeline'
 import { commentListResponseSchema, commentResponseSchema, createCommentSchema } from '#shared/contracts/comment'
 import {
@@ -70,6 +70,7 @@ export const responseSchemas = {
   CardLinkList: cardLinkListResponseSchema,
   Reminder: reminderResponseSchema,
   ReminderList: reminderListResponseSchema,
+  MyReminderList: myReminderListResponseSchema,
   CardLinkChange: cardLinkChangeResponseSchema,
   CardPullRequestList: cardPullRequestListResponseSchema,
   CardPullRequestChange: cardPullRequestChangeResponseSchema,
@@ -239,6 +240,7 @@ export const operations: Record<string, Operation> = {
   'v1/cards/[key]/pull-requests/index.post.ts': { id: 'linkPullRequest', tag: 'Links', summary: 'Link a pull request to a card', description: 'For a pull request that does not name the card. Its repository must be connected to the project. Returns 409 when it is already linked.', body: 'LinkPullRequest', response: 'CardPullRequestChange', status: 201, errors: [422] },
   'v1/cards/[key]/pull-requests/[pullRequestId].delete.ts': { id: 'unlinkPullRequest', tag: 'Links', summary: 'Remove a pull request from a card', description: 'It stays away, also when it names the card, until someone links it again.', response: 'CardPullRequestChange' },
 
+  'v1/reminders/index.get.ts': { id: 'listMyReminders', tag: 'Reminders', summary: 'List your reminders, across projects', description: 'Those of cards you are assigned to, and of cards you created that have no assignee: overdue and upcoming, soonest first. A recurring reminder shows its next occurrence. A token sees those of the projects it may read.', response: 'MyReminderList', access: 'account' },
   'v1/cards/[key]/reminders/index.get.ts': { id: 'listReminders', tag: 'Reminders', summary: 'List the reminders of a card', description: 'Soonest first, then those without a time. A completed one-off reminder is only in the history of the card.', response: 'ReminderList' },
   'v1/cards/[key]/reminders/index.post.ts': { id: 'createReminder', tag: 'Reminders', summary: 'Add a reminder to a card', description: 'At a fixed time (`at`), or some days before or after the due date or a date field (`relative`). It goes to the assignees of the card, or to you when it has none.', body: 'CreateReminder', response: 'Reminder', status: 201, retryable: true, errors: [422] },
   'v1/cards/[key]/reminders/[reminderId].patch.ts': { id: 'updateReminder', tag: 'Reminders', summary: 'Change a reminder', description: 'Only the fields sent change. `timeZone` counts only together with a new time, date rule or recurrence. Sending `at` or `relative` switches between a fixed and a date-following reminder.', body: 'UpdateReminder', response: 'Reminder', errors: [422] },
