@@ -108,7 +108,7 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
   }
   if (entry.type === 'card.reminder.changed') {
     const { action, at, note } = entry.payload
-    return [{ ...reminderLines[action], params: { reminderAt: at, note: note ?? undefined } }]
+    return [{ ...reminderLines[action], params: { reminderAt: at ?? '', note: note ?? undefined } }]
   }
   if (entry.type === 'card.custom_field.changed') {
     const { field, previous, value, options } = entry.payload

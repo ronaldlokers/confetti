@@ -1325,6 +1325,7 @@
       "reminderSnoozed": "snoozed a reminder: {reminder}",
       "reminderCompleted": "completed a reminder: {reminder}",
       "reminderDeleted": "deleted a reminder: {reminder}",
+      "reminderNoDate": "no date yet",
       "archived": "archived {subject}",
       "restored": "restored {subject}",
       "taskCreated": "added task {task} | added {count} tasks",

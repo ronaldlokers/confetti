@@ -60,7 +60,9 @@ const plain = computed(() => {
   }
   if (props.params.relationship) named.relationship = t(`cards.relationships.${props.params.relationship}`).toLowerCase()
   if (typeof props.params.reminderAt === 'string') {
-    const time = new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short', timeZone: zone.value }).format(new Date(props.params.reminderAt))
+    const time = props.params.reminderAt
+      ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short', timeZone: zone.value }).format(new Date(props.params.reminderAt))
+      : t('cards.activity.reminderNoDate')
     named.reminder = props.params.note ? `“${props.params.note}” (${time})` : time
   }
   if (props.params.subject) named.subject = t(`cards.activity.subject.${props.params.subject}`)

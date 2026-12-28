@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
+import { cardReminder } from '#server/database/schema/card-reminder'
 import { customField, customFieldOption } from '#server/database/schema/custom-field'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { project } from '#server/database/schema/project'
@@ -22,6 +23,7 @@ import {
   customFieldRestoredEventSchema,
   customFieldUpdatedEventSchema
 } from '#shared/events/custom-field'
+import { syncRelativeReminders } from '../cards/reminder-schedule'
 
 export class CustomFieldNameConflictError extends Error {
   constructor() {
@@ -194,6 +196,8 @@ export async function updateCustomField(database: Pick<Database, 'transaction'>,
   return database.transaction(async (transaction) => {
     if (!await requireProjectRole(transaction, actorId, { id: projectId }, 'owner')) return undefined
     await assertProjectNotArchived(transaction, projectId)
+    // Card and reminder writes hold this lock: archiving must not cross one that reads the field.
+    await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${projectId}))`)
 
     const [existing] = await transaction.select().from(customField)
       .where(and(eq(customField.projectId, projectId), eq(customField.id, fieldId)))
@@ -247,6 +251,8 @@ export async function updateCustomField(database: Pick<Database, 'transaction'>,
       assertRoomForOneMore(stats)
       await transaction.update(customField).set({ archivedAt: null, position: stats.last + 1 }).where(eq(customField.id, fieldId))
     }
+
+    if (toggle !== undefined) await syncRelativeReminders(transaction, eq(cardReminder.dateFieldId, fieldId))
 
     const event = { version: 1, actorId, projectId, aggregateType: 'custom_field', aggregateId: fieldId, occurredAt: new Date() }
     const currentName = changes.name ?? existing.name

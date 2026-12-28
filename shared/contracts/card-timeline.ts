@@ -114,7 +114,8 @@ export const cardTimelineEventSchema = z.discriminatedUnion('type', [
     payload: cardResponseSchema.pick({ key: true }).extend({
       action: z.enum(['added', 'edited', 'snoozed', 'completed', 'deleted']),
       reminderId: z.uuid(),
-      at: z.iso.datetime(),
+      // Null for a reminder that follows a date which was not there.
+      at: z.iso.datetime().nullable(),
       note: z.string().nullable(),
       recurrence: z.enum(REMINDER_RECURRENCES).nullable()
     })

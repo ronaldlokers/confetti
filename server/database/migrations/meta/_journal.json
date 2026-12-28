@@ -428,6 +428,13 @@
       "when": 1798457272001,
       "tag": "0060_card_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798475555109,
+      "tag": "0061_relative_reminders",
+      "breakpoints": true
     }
   ]
 }

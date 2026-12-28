@@ -5,6 +5,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { assertUnblocked } from './card-links'
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
+import { cardReminder } from '#server/database/schema/card-reminder'
 import { domainEvent } from '#server/database/schema/domain-event'
 import { requireProjectRole } from '#server/services/projects/project-access'
 import { section } from '#server/database/schema/section'
@@ -12,6 +13,7 @@ import { assertProjectNotArchived } from '#server/services/projects/archive-proj
 import { assertNotArchived } from './archive-card'
 import { replaceCardAssignees } from './card-assignees'
 import { setCardCustomFields } from './card-custom-fields'
+import { syncRelativeReminders } from './reminder-schedule'
 import { moveCard } from './move-card'
 import { addedMentions, notifyCardChange } from './notify'
 import type { UpdateCardInput } from '#shared/contracts/card'
@@ -140,6 +142,7 @@ export async function updateCard(
       throw new CardNotFoundError()
     }
     const updated = await withStatus(transaction, updatedRow)
+    if (fields.includes('dueDate') || customFieldsChanged) await syncRelativeReminders(transaction, eq(cardReminder.cardId, existing.id))
     // Custom field changes have their own events; only touch updatedAt for them.
     if (!fields.length && !statusChanged) return { ...updated, key }
 
