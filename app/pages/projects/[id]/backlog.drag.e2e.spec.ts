@@ -264,6 +264,8 @@ describe('backlog drag and drop', async () => {
       const row = list.getByRole('listitem').filter({ has: page.getByRole('link', { name: target, exact: true }) })
       const box = await row.boundingBox()
       if (!box) throw new Error('Drop target is not visible')
+      // Dragging is off while the last move saves, and its response arrives before the app has finished with it.
+      await expect.poll(() => list.getByTitle(`Drag to reorder ${source}`).getAttribute('draggable')).toBe('true')
       const [response] = await Promise.all([
         page.waitForResponse(response => response.url().endsWith(`/cards/${source}/tasks/position`) && response.request().method() === 'PATCH'),
         list.getByTitle(`Drag to reorder ${source}`).dragTo(row, {
