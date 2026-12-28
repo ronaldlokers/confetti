@@ -152,6 +152,20 @@
       "failed": "Could not revoke access. Try again."
     }
   },
+  "today": {
+    "title": "Today",
+    "subtitle": "Your reminders across all your projects.",
+    "upcoming": "Upcoming",
+    "upcomingGroup": "Upcoming, {name}",
+    "card": "Card",
+    "note": "Note",
+    "yesterday": "Yesterday, {time}",
+    "completeName": "Complete reminder on {key}",
+    "doneName": "Done reminder on {key}",
+    "snoozeName": "Snooze reminder on {key}",
+    "emptyTitle": "Nothing due",
+    "emptyText": "Reminders on cards assigned to you show up here when they are due."
+  },
   "navigation": {
     "main": "Main navigation",
     "search": "Search or jump to…",

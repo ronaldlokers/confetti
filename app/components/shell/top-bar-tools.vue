@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const shell = useShell()
+const route = useRoute()
 </script>
 
 <template>
@@ -20,6 +21,17 @@ const shell = useShell()
         aria-hidden="true"
       />
     </UButton>
+    <UButton
+      to="/today"
+      color="neutral"
+      variant="ghost"
+      square
+      icon="i-tabler-calendar-event"
+      class="size-9 justify-center"
+      :class="route.path === '/today' && 'bg-accented text-highlighted'"
+      :aria-label="$t('today.title')"
+      :title="$t('today.title')"
+    />
     <NotificationsBell />
     <UDropdownMenu
       :items="shell.userMenu"

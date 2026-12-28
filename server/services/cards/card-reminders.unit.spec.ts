@@ -1,15 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from 'vitest'
+import { eq } from 'drizzle-orm'
 
 import { user } from '#server/database/schema/auth'
 import { project } from '#server/database/schema/project'
+import { projectMember } from '#server/database/schema/project-member'
 import { ArchivedProjectError, setProjectArchived } from '#server/services/projects/archive-project'
 import { createCustomField, updateCustomField } from '#server/services/projects/custom-fields'
 import { createDefaultSections } from '#server/services/projects/sections'
 import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
 import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { setCardArchived } from './archive-card'
-import { completeReminder, createReminder, deleteReminder, listReminders, nextSlot, snoozeReminder, updateReminder } from './card-reminders'
+import { completeReminder, createReminder, deleteReminder, listMyReminders, listReminders, nextSlot, snoozeReminder, updateReminder } from './card-reminders'
 import { createCard } from './create-card'
 import { listCardEvents } from './list-card-events'
 import { updateCard } from './update-card'
@@ -171,3 +173,46 @@ test.each([
 ])('a new reminder with %s is refused', (_, input) => {
   expect(createReminderSchema.safeParse(input).success).toBe(false)
 })
+
+test('your reminders are those of your cards and of your unassigned cards, in the projects you can reach', () => fixture(async (tx, owner, key, projectId) => {
+  const other = randomUUID()
+  await tx.insert(user).values({ id: other, name: 'Other', email: `${other}@example.com` })
+  await tx.insert(projectMember).values({ projectId, userId: other, role: 'member' })
+  const newCard = async (actor: string, title: string, assigneeIds: string[] = []) => {
+    const created = await createCard(tx, actor, projectId, { title, description: null, backlogSection: 'ready' })
+    if (assigneeIds.length) await updateCard(tx, actor, created.key, { assigneeIds })
+    return created.key
+  }
+  const remind = (cardKey: string, at: string) => createReminder(tx, owner, cardKey, { at, timeZone: zone, note: cardKey })
+  const mine = async (actor = owner, readable?: string[], writable?: string[]) =>
+    (await listMyReminders(tx, actor, readable, writable)).map(row => row.card.key)
+
+  const assignedToMe = await newCard(other, 'Mine by assignment', [owner])
+  const unassigned = key
+  const theirs = await newCard(owner, 'Mine but given away', [other])
+  const notMine = await newCard(other, 'Theirs, unassigned')
+  await remind(unassigned, '2026-05-03T09:00:00Z')
+  await remind(assignedToMe, '2026-05-01T09:00:00Z')
+  await remind(theirs, '2026-05-02T09:00:00Z')
+  await remind(notMine, '2026-05-04T09:00:00Z')
+  const done = await remind(unassigned, '2026-05-05T09:00:00Z')
+  await completeReminder(tx, owner, unassigned, done.id, done.at!)
+  // Waits for a due date the card does not have.
+  await createReminder(tx, owner, unassigned, { relative: { fieldId: null, days: 0, time: '09:00' }, timeZone: zone })
+
+  expect(await mine()).toEqual([assignedToMe, unassigned])
+  expect(await mine(other)).toEqual([theirs, notMine])
+  const [first] = await listMyReminders(tx, owner)
+  expect(first).toMatchObject({ card: { title: 'Mine by assignment' }, project: { id: projectId, name: 'Reminders' }, canChange: true })
+  // A token: only what it may read, and no changes without write access.
+  expect(await mine(owner, [])).toEqual([])
+  expect((await listMyReminders(tx, owner, [projectId], [])).map(row => row.canChange)).toEqual([false, false])
+  // A Viewer can have created the card before losing the role.
+  await tx.update(projectMember).set({ role: 'viewer' }).where(eq(projectMember.userId, other))
+  expect((await listMyReminders(tx, other)).map(row => row.canChange)).toEqual([false, false])
+
+  await setCardArchived(tx, owner, assignedToMe, true)
+  expect(await mine()).toEqual([unassigned])
+  await setProjectArchived(tx, owner, projectId, true)
+  expect(await mine()).toEqual([])
+}))

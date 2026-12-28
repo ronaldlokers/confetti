@@ -35,7 +35,7 @@ registerCleanup(() => {
 
 const readTools = [
   'getCard', 'getProject', 'getProjectEstimates', 'getProjectOverview', 'listBacklogCards', 'listBoardCards', 'listCardEvents', 'listCardLinks', 'listCardPullRequests', 'listComments', 'listCustomFields',
-  'listEpics', 'listLabels', 'listMembers', 'listNotifications', 'listPastSprints', 'listProjectEvents', 'listProjects', 'listReminders', 'listRepositories', 'listSections', 'listStatuses', 'searchCards'
+  'listEpics', 'listLabels', 'listMembers', 'listMyReminders', 'listNotifications', 'listPastSprints', 'listProjectEvents', 'listProjects', 'listReminders', 'listRepositories', 'listSections', 'listStatuses', 'searchCards'
 ]
 const writeTools = [
   'addCardLabel', 'addReaction', 'archiveCard', 'archiveProject', 'completeReminder', 'completeSprint', 'createCard', 'createCardLink', 'createComment',

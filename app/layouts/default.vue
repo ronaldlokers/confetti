@@ -106,6 +106,7 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
     id: 'actions',
     label: t('navigation.actions'),
     items: [
+      { label: t('today.title'), icon: 'i-tabler-calendar-event', to: '/today' },
       { label: t('notifications.inbox'), icon: 'i-tabler-inbox', to: '/inbox' },
       { label: t('navigation.newProject'), icon: 'i-tabler-plus', to: '/projects/new' },
       { label: t('auth.logout.submit'), icon: 'i-tabler-logout', onSelect: logout }
