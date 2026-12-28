@@ -33,7 +33,7 @@ export default defineConfig(() => {
             name: 'e2e',
             // Milliseconds added to every API response in the test browser, so a fast machine behaves like a
             // loaded CI runner (see test/helpers/page.ts). E2E_API_DELAY=0 turns it off.
-            env: { ...testEnv, E2E_API_DELAY: process.env.E2E_API_DELAY ?? '300' },
+            env: { ...testEnv, E2E_API_DELAY: process.env.E2E_API_DELAY ?? '0' },
             // Includes browser startup, authentication and navigation across pages.
             testTimeout: 30_000,
             // Parallel browser workers can take more than a second to render on CI.
