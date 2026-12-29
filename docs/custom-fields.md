@@ -43,6 +43,16 @@ Filters on different fields, and the label, epic, status and assignee filters, m
 
 The filter menu on the backlog and board has a row per active field (URL fields excepted), with From and To for numbers, amounts and dates, Contains for text, Yes and No for checkboxes and a checkbox per select option. Typed values apply on Enter or on leaving the input. The filters live in the URL as the same `field=` entries. Cards do not carry every value, so the page asks these endpoints which cards match and narrows what it already shows.
 
+## Table rows · CF-589
+
+`GET /api/v1/projects/{id}/cards/table` lists every issue that is not archived, done ones too, with the values of every active field. It takes the filters above (not `archived`), plus:
+
+- `sort`: `key` (default), `title`, `status`, `priority`, `estimate`, `dueDate` or a field id. Status sorts in project status order, priority from low to urgent, a single select in option order, text ignoring case.
+- `direction`: `asc` (default) or `desc`. Issues without a value come last either way; a checkbox without a value counts as unchecked. Equal values are in key order.
+- `limit` (50, at most 100) and `cursor`: the response's `nextCursor`, left out on the last page. A cursor only fits the sort and direction it came from.
+
+Sorting on an archived, deleted or unknown field leaves the issues in key order.
+
 ## Later design decisions
 
 These decisions guide future work. They do not change current lifecycle rules or expand CF-564.
