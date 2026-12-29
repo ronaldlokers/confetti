@@ -32,6 +32,18 @@ const viewer = computed(() => role.value === 'viewer')
 const projectReadOnly = computed(() => !canEdit.value)
 const archived = computed(() => !!currentCard.value.archivedAt || projectReadOnly.value)
 const archive = useCardArchive()
+// On a phone the properties below status and assignees sit behind "Details", so the description comes first.
+const detailsOpen = ref(false)
+watch(() => props.card.key, () => (detailsOpen.value = false))
+const detailsSummary = computed(() => {
+  const { issueKind, priority, dueDate, estimate } = currentCard.value
+  return [
+    issueKind && t(`cards.kind.${issueKind}`),
+    priority && t(`cards.priority.${priority}`),
+    dueDate && formatDate(dueDate, locale.value, 'UTC'),
+    estimate && t('cards.activity.createdPoints', { points: estimate }, estimate)
+  ].filter(Boolean).join(' · ')
+})
 // The details split into several lists around the custom Fields block, each laid out alike.
 // The panel and, from `md`, the page put a label above its value. Otherwise (mobile) the label sits in front, at the top, level
 // with the first row of its value (rows are at least 32px tall: `leading-8`).
@@ -438,136 +450,159 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
               :card="currentCard"
               :read-only="archived"
             />
-            <template v-if="currentCard.type === 'issue'">
-              <dt class="text-dimmed">
-                {{ $t('cards.kind.label') }}
-              </dt>
-              <dd>
-                <CardKindPicker
-                  :model-value="currentCard.issueKind ?? null"
-                  :disabled="archived || updating"
-                  @update:model-value="updateCard({ issueKind: $event })"
-                />
-              </dd>
-            </template>
-            <template v-if="currentCard.type !== 'epic'">
-              <dt class="text-dimmed">
-                {{ $t('cards.priority.label') }}
-              </dt>
-              <dd>
-                <CardPriorityPicker
-                  :model-value="currentCard.priority ?? null"
-                  :disabled="archived || updating"
-                  @update:model-value="updateCard({ priority: $event })"
-                />
-              </dd>
-            </template>
-            <dt class="text-dimmed">
-              {{ $t('cards.due.label') }}
-            </dt>
-            <dd>
-              <CardDuePicker
-                :model-value="currentCard.dueDate ?? null"
-                :disabled="archived || updating"
-                :done="currentCard.status === 'done'"
-                detail
-                @update:model-value="updateCard({ dueDate: $event })"
-              />
-            </dd>
-            <template v-if="currentCard.type === 'issue'">
-              <dt class="text-dimmed">
-                {{ $t('cards.estimate.label') }}
-              </dt>
-              <dd>
-                <CardEstimatePicker
-                  :model-value="currentCard.estimate ?? null"
-                  :disabled="archived || updating"
-                  detail
-                  @update:model-value="updateCard({ estimate: $event })"
-                />
-              </dd>
-            </template>
           </dl>
-          <CardCustomFields
-            v-if="currentCard.type === 'issue'"
-            :card="currentCard"
-            :read-only="archived"
-            :hide-manage="!canManage"
-            :list-class="listClass"
-          />
-          <dl :class="listClass">
-            <template v-if="currentCard.type !== 'epic'">
-              <dt class="text-dimmed">
-                <template v-if="panel">
-                  {{ $t('cards.detail.sectionLabel') }}
-                </template>
-                <template v-else>
-                  <span class="md:hidden">{{ $t('cards.detail.sectionLabel') }}</span>
-                  <span class="max-md:hidden">{{ $t('cards.detail.backlogSectionLabel') }}</span>
-                </template>
-              </dt>
-              <dd class="flex items-center gap-1.5">
-                <UDropdownMenu
-                  v-if="currentCard.status !== 'done'"
-                  :items="backlogSectionItems"
-                >
-                  <button
-                    type="button"
-                    :aria-label="$t('cards.detail.changeBacklogSection', { key: currentCard.key, section: projectStore.sectionName(currentCard.backlogSection) })"
-                    class="inline-flex cursor-pointer items-center gap-1 rounded focus-visible:outline-2 focus-visible:outline-primary"
-                  >
-                    {{ projectStore.sectionName(currentCard.backlogSection) }}
-                    <UIcon
-                      name="i-tabler-chevron-down"
-                      class="size-3 text-dimmed"
-                      aria-hidden="true"
-                    />
-                  </button>
-                </UDropdownMenu>
-                <span v-else>{{ projectStore.sectionName(currentCard.backlogSection) }}</span>
-                <UDropdownMenu
-                  v-if="currentCard.type === 'issue' && currentCard.status !== 'done'"
-                  :items="moveItems"
-                >
-                  <UButton
-                    :aria-label="$t('cards.detail.move', { key: currentCard.key })"
-                    icon="i-tabler-arrows-sort"
-                    color="neutral"
-                    variant="ghost"
-                    size="xs"
-                    class="size-6 p-1 text-dimmed"
-                    data-card-move
+          <button
+            type="button"
+            class="flex h-11 w-full cursor-pointer items-center gap-2 rounded-xl border border-default bg-elevated px-3 text-start font-medium text-highlighted focus-visible:outline-2 focus-visible:outline-primary md:hidden"
+            :aria-expanded="detailsOpen"
+            data-card-details-toggle
+            @click="detailsOpen = !detailsOpen"
+          >
+            <UIcon
+              :name="detailsOpen ? 'i-tabler-chevron-down' : 'i-tabler-chevron-right'"
+              class="size-3.5 flex-none"
+              aria-hidden="true"
+            />
+            {{ $t('cards.detail.details') }}
+            <span class="ms-auto truncate text-xs font-normal text-dimmed">{{ detailsSummary }}</span>
+          </button>
+          <div
+            class="flex flex-col gap-y-2.5"
+            :class="[!panel && 'md:gap-y-0', !detailsOpen && 'max-md:hidden']"
+            data-card-more-fields
+          >
+            <dl :class="listClass">
+              <template v-if="currentCard.type === 'issue'">
+                <dt class="text-dimmed">
+                  {{ $t('cards.kind.label') }}
+                </dt>
+                <dd>
+                  <CardKindPicker
+                    :model-value="currentCard.issueKind ?? null"
+                    :disabled="archived || updating"
+                    @update:model-value="updateCard({ issueKind: $event })"
                   />
-                </UDropdownMenu>
+                </dd>
+              </template>
+              <template v-if="currentCard.type !== 'epic'">
+                <dt class="text-dimmed">
+                  {{ $t('cards.priority.label') }}
+                </dt>
+                <dd>
+                  <CardPriorityPicker
+                    :model-value="currentCard.priority ?? null"
+                    :disabled="archived || updating"
+                    @update:model-value="updateCard({ priority: $event })"
+                  />
+                </dd>
+              </template>
+              <dt class="text-dimmed">
+                {{ $t('cards.due.label') }}
+              </dt>
+              <dd>
+                <CardDuePicker
+                  :model-value="currentCard.dueDate ?? null"
+                  :disabled="archived || updating"
+                  :done="currentCard.status === 'done'"
+                  detail
+                  @update:model-value="updateCard({ dueDate: $event })"
+                />
               </dd>
-            </template>
-            <CardEpicPicker
+              <template v-if="currentCard.type === 'issue'">
+                <dt class="text-dimmed">
+                  {{ $t('cards.estimate.label') }}
+                </dt>
+                <dd>
+                  <CardEstimatePicker
+                    :model-value="currentCard.estimate ?? null"
+                    :disabled="archived || updating"
+                    detail
+                    @update:model-value="updateCard({ estimate: $event })"
+                  />
+                </dd>
+              </template>
+            </dl>
+            <CardCustomFields
               v-if="currentCard.type === 'issue'"
-              :key="currentCard.id"
               :card="currentCard"
+              :read-only="archived"
+              :hide-manage="!canManage"
+              :list-class="listClass"
             />
-            <CardLabelPicker
-              :key="currentCard.id"
-              :card="currentCard"
-            />
-            <template v-if="!panel">
-              <dt class="text-dimmed max-md:hidden">
-                {{ $t('cards.detail.createdLabel') }}
-              </dt>
-              <dd class="max-md:hidden">
-                <time :datetime="currentCard.createdAt">{{ formatDate(currentCard.createdAt, locale, timeZone) }}</time>
-                <template v-if="currentCard.createdBy">
-                  {{ ' ' + $t('cards.detail.createdBy', { name: currentCard.createdBy.name }) }}
-                </template>
-              </dd>
-              <dt class="text-dimmed max-md:hidden">
-                {{ $t('cards.detail.updatedLabel') }}
-              </dt>
-              <dd class="max-md:hidden">
-                <time :datetime="currentCard.updatedAt">{{ formatDate(currentCard.updatedAt, locale, timeZone) }}</time>
-              </dd>
-            </template>
-          </dl>
+            <dl :class="listClass">
+              <template v-if="currentCard.type !== 'epic'">
+                <dt class="text-dimmed">
+                  <template v-if="panel">
+                    {{ $t('cards.detail.sectionLabel') }}
+                  </template>
+                  <template v-else>
+                    <span class="md:hidden">{{ $t('cards.detail.sectionLabel') }}</span>
+                    <span class="max-md:hidden">{{ $t('cards.detail.backlogSectionLabel') }}</span>
+                  </template>
+                </dt>
+                <dd class="flex items-center gap-1.5">
+                  <UDropdownMenu
+                    v-if="currentCard.status !== 'done'"
+                    :items="backlogSectionItems"
+                  >
+                    <button
+                      type="button"
+                      :aria-label="$t('cards.detail.changeBacklogSection', { key: currentCard.key, section: projectStore.sectionName(currentCard.backlogSection) })"
+                      class="inline-flex cursor-pointer items-center gap-1 rounded focus-visible:outline-2 focus-visible:outline-primary"
+                    >
+                      {{ projectStore.sectionName(currentCard.backlogSection) }}
+                      <UIcon
+                        name="i-tabler-chevron-down"
+                        class="size-3 text-dimmed"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </UDropdownMenu>
+                  <span v-else>{{ projectStore.sectionName(currentCard.backlogSection) }}</span>
+                  <UDropdownMenu
+                    v-if="currentCard.type === 'issue' && currentCard.status !== 'done'"
+                    :items="moveItems"
+                  >
+                    <UButton
+                      :aria-label="$t('cards.detail.move', { key: currentCard.key })"
+                      icon="i-tabler-arrows-sort"
+                      color="neutral"
+                      variant="ghost"
+                      size="xs"
+                      class="tap-target size-6 p-1 text-dimmed"
+                      data-card-move
+                    />
+                  </UDropdownMenu>
+                </dd>
+              </template>
+              <CardEpicPicker
+                v-if="currentCard.type === 'issue'"
+                :key="currentCard.id"
+                :card="currentCard"
+              />
+              <CardLabelPicker
+                :key="currentCard.id"
+                :card="currentCard"
+              />
+              <template v-if="!panel">
+                <dt class="text-dimmed max-md:hidden">
+                  {{ $t('cards.detail.createdLabel') }}
+                </dt>
+                <dd class="max-md:hidden">
+                  <time :datetime="currentCard.createdAt">{{ formatDate(currentCard.createdAt, locale, timeZone) }}</time>
+                  <template v-if="currentCard.createdBy">
+                    {{ ' ' + $t('cards.detail.createdBy', { name: currentCard.createdBy.name }) }}
+                  </template>
+                </dd>
+                <dt class="text-dimmed max-md:hidden">
+                  {{ $t('cards.detail.updatedLabel') }}
+                </dt>
+                <dd class="max-md:hidden">
+                  <time :datetime="currentCard.updatedAt">{{ formatDate(currentCard.updatedAt, locale, timeZone) }}</time>
+                </dd>
+              </template>
+            </dl>
+          </div>
           <p
             v-if="viewer"
             class="text-xs text-dimmed md:mb-3.5"

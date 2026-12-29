@@ -67,6 +67,15 @@ const statusOf = async (projectId: string, key: string) => (await database.selec
 describe('board columns from the project statuses', { timeout: 120_000 }, async () => {
   await setupE2e()
 
+  test('swipes sideways on a phone, opening on the work in progress', async () => {
+    const { page } = await seed([['To Do'], ['In Progress']], { width: 390, height: 800 })
+    const column = async (name: string) => (await page.locator(`[data-board-column]:has(h2:text-is("${name}"))`).boundingBox())!
+    await expect.poll(async () => Math.round((await column('In Progress')).x)).toBeLessThan(30)
+    // Side by side, not stacked, and To Do is a swipe back.
+    expect((await column('To Do')).y).toBe((await column('In Progress')).y)
+    expect((await column('To Do')).x).toBeLessThan(0)
+  })
+
   test('shows one column per status in board order, with its cards', async () => {
     const { page, projectId } = await seed([['Review'], ['To Do'], ['Shipped', 1]])
     await expect.poll(() => headings(page)).toEqual(['To Do', 'In Progress', 'Done', 'Review', 'Shipped'])
@@ -108,7 +117,7 @@ describe('board columns from the project statuses', { timeout: 120_000 }, async 
     expect(await keysIn(page, 'Shipped')).toEqual([`${prefix}-3`])
   })
 
-  test('on mobile every column stays reachable, stacked', async () => {
+  test('on mobile every column stays reachable, side by side', async () => {
     const { page } = await seed([['Shipped', 1]], { width: 390, height: 800 })
     const columns = page.locator('[data-board-column]')
     await expect.poll(() => columns.count()).toBe(5)
@@ -118,6 +127,6 @@ describe('board columns from the project statuses', { timeout: 120_000 }, async 
       const box = (await last.boundingBox())!
       return box.x >= 0 && box.x + box.width <= 390
     }).toBe(true)
-    expect(new Set(await columns.evaluateAll(els => els.map(el => el.getBoundingClientRect().top))).size).toBe(5)
+    expect(new Set(await columns.evaluateAll(els => els.map(el => el.getBoundingClientRect().top))).size).toBe(1)
   })
 })

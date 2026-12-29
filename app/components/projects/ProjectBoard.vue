@@ -29,6 +29,18 @@ const columnOf = (id: string) => columns.value.find(column => column.id === id)
 const isDone = (id: string) => columnOf(id)?.category === 'done'
 const firstDoneId = computed(() => columns.value.find(column => column.category === 'done')?.id)
 
+// On a phone the columns swipe sideways: open on the work in progress, once, when the real columns are there.
+const scroller = useTemplateRef<HTMLElement>('scroller')
+let opened = false
+watch(() => boardLoaded.value && !boardLoading.value && store.statusesOf(props.projectId).length > 0 && scroller.value, (element) => {
+  if (!element || opened) return
+  opened = true
+  const column = element.querySelector('[data-board-column="in_progress"]')
+  if (column && window.matchMedia('(max-width: 767px)').matches) {
+    element.scrollLeft += column.getBoundingClientRect().left - element.getBoundingClientRect().left - 4
+  }
+}, { flush: 'post', immediate: true })
+
 // Keyboard move: Space picks a card up, arrows move it (previewed locally), Space or Enter drops it with
 // one request, Escape or leaving the card puts it back. `index` counts among the column's other cards.
 type KeyboardMove = { key: string, from: string, fromIndex: number, status: string, index: number }
@@ -382,7 +394,8 @@ void store.loadBoard(props.projectId).catch(() => undefined)
 
     <div
       v-if="!boardError && !noSprint"
-      class="grid grid-cols-1 items-start gap-4 overflow-x-auto p-1 focus-visible:outline-2 focus-visible:outline-primary md:min-h-0 md:flex-1 md:grid-cols-[repeat(var(--board-columns),minmax(280px,1fr))] md:grid-rows-[minmax(0,1fr)]"
+      ref="scroller"
+      class="flex snap-x snap-mandatory scroll-px-1 items-start gap-3 overflow-x-auto p-1 md:grid md:snap-none md:gap-4 focus-visible:outline-2 focus-visible:outline-primary md:min-h-0 md:flex-1 md:grid-cols-[repeat(var(--board-columns),minmax(280px,1fr))] md:grid-rows-[minmax(0,1fr)]"
       :style="{ '--board-columns': columns.length }"
       role="region"
       tabindex="0"
@@ -393,7 +406,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
       <section
         v-for="column in columns"
         :key="column.id"
-        class="min-w-0 rounded-xl border border-default bg-elevated p-2.5 md:flex md:max-h-full md:min-h-0 md:flex-col"
+        class="flex max-h-[70dvh] w-[310px] max-w-[85vw] min-w-0 shrink-0 snap-start flex-col rounded-xl border border-default bg-elevated p-2.5 md:max-h-full md:min-h-0 md:w-auto md:max-w-none md:shrink"
         :data-board-column="column.category"
         :data-board-status="column.id"
         :aria-labelledby="`board-${column.id}`"
@@ -441,7 +454,7 @@ void store.loadBoard(props.projectId).catch(() => undefined)
         </header>
 
         <div
-          class="flex flex-col gap-2 pt-2 md:min-h-0 md:overflow-y-auto"
+          class="flex min-h-0 flex-col gap-2 overflow-y-auto pt-2"
           data-board-cards
         >
           <template v-if="boardLoading">

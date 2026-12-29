@@ -12,6 +12,16 @@ const { data } = useLazyFetch<CustomFieldListResponse>(() => `/api/v1/projects/$
 // Archived fields are not listed, even where the issue still holds a value.
 const fields = computed(() => data.value?.items ?? [])
 const values = computed(() => new Map((props.card.customFields ?? []).map(item => [item.id, item.value])))
+// Empty fields wait behind one button. A field that held a value on this card stays listed, so clearing it keeps focus on it.
+const showEmpty = ref(false)
+const held = ref(new Set<string>())
+watch(() => props.card.key, () => {
+  showEmpty.value = false
+  held.value = new Set()
+})
+watchEffect(() => values.value.forEach((_, id) => held.value.add(id)))
+const listed = computed(() => fields.value.filter(field => showEmpty.value || values.value.has(field.id) || held.value.has(field.id)))
+const emptyCount = computed(() => fields.value.filter(field => !values.value.has(field.id) && !held.value.has(field.id)).length)
 </script>
 
 <template>
@@ -37,11 +47,12 @@ const values = computed(() => new Map((props.card.customFields ?? []).map(item =
       </NuxtLink>
     </div>
     <dl
+      v-if="listed.length"
       :class="listClass"
       :aria-labelledby="headingId"
     >
       <CardCustomField
-        v-for="field in fields"
+        v-for="field in listed"
         :key="field.id"
         :card-key="card.key"
         :field="field"
@@ -49,5 +60,20 @@ const values = computed(() => new Map((props.card.customFields ?? []).map(item =
         :read-only="readOnly"
       />
     </dl>
+    <button
+      v-if="emptyCount"
+      type="button"
+      class="inline-flex h-11 cursor-pointer items-center gap-1.5 self-start rounded-lg px-2 -ms-2 text-[13px] text-muted hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary md:mb-2 md:h-[30px]"
+      :aria-expanded="showEmpty"
+      data-show-empty-fields
+      @click="showEmpty = !showEmpty"
+    >
+      <UIcon
+        :name="showEmpty ? 'i-tabler-chevron-up' : 'i-tabler-chevron-down'"
+        class="size-3.5"
+        aria-hidden="true"
+      />
+      {{ showEmpty ? $t('cards.customFields.hideEmpty') : $t('cards.customFields.showEmpty', { count: emptyCount }, emptyCount) }}
+    </button>
   </section>
 </template>

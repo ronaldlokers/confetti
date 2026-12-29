@@ -71,7 +71,8 @@ export async function moveBacklogCards(
       throw new BacklogCardsNotFoundError()
     }
 
-    const movedCards = selectedCards.filter(item => item !== undefined)
+    // Any open cards of the source side, in any order; they keep their backlog order.
+    const movedCards = selectedCards.filter(item => item !== undefined).sort((left, right) => left.rank - right.rank)
     const isSourceSection = (section: typeof values.fromSection) => {
       const sectionPosition = positions.get(section)!
       return movingUp
@@ -82,18 +83,6 @@ export async function moveBacklogCards(
     if (movedCards.some(item =>
       item.status === 'done' || !isSourceSection(item.backlogSection)
     )) {
-      throw new BacklogCardsConflictError()
-    }
-
-    const sourceCards = projectCards.filter(item =>
-      item.type === 'issue' && item.status !== 'done' && isSourceSection(item.backlogSection)
-    )
-    const expectedCards = movingUp
-      ? sourceCards.slice(0, movedCards.length)
-      : sourceCards.slice(-movedCards.length)
-
-    if (expectedCards.length !== movedCards.length
-      || expectedCards.some((item, index) => item.id !== movedCards[index]?.id)) {
       throw new BacklogCardsConflictError()
     }
 

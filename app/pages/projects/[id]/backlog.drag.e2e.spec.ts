@@ -60,7 +60,7 @@ describe('backlog drag and drop', async () => {
     await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
     const backlog = page.locator('[data-backlog-list]')
     await expect.poll(
-      () => backlog.locator('[data-backlog-section] [role="heading"]').allTextContents()
+      () => backlog.locator('[data-backlog-section] [data-section-title]').allTextContents()
     ).toEqual(['Ready', 'Refined', 'Inbox'])
     await expect.poll(
       () => backlog.locator('[data-backlog-boundary]').evaluateAll(

@@ -156,7 +156,7 @@ async function save() {
       <USwitch
         v-model="shortcuts"
         :label="t('account.characterShortcuts')"
-        :ui="{ wrapper: 'ms-0' }"
+        :ui="{ wrapper: 'ms-0', base: 'tap-target' }"
         class="w-full flex-row-reverse justify-between gap-3"
       />
     </section>

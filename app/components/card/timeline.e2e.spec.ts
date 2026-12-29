@@ -71,8 +71,8 @@ describe('card comments', async () => {
     await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
     const section = page.locator('[data-card-comments]')
     await expect.poll(() => section.getByText('Nothing here yet.').isVisible()).toBe(true)
-    // The comment box only lives on the Comments view.
-    expect(await section.locator('[data-comment-composer]').count()).toBe(0)
+    // The comment box shows on the default, mixed view too.
+    expect(await section.locator('[data-comment-composer]').isVisible()).toBe(true)
     await section.getByRole('button', { name: 'Comments' }).click()
     await expect.poll(() => section.getByText('No comments yet.').isVisible()).toBe(true)
 
@@ -190,7 +190,7 @@ describe('card comments', async () => {
 
     await section.getByRole('button', { name: 'Mixed' }).click()
     await expect.poll(rows).toEqual(['tombstone', 'comment', 'activity'])
-    expect(await section.locator('[data-comment-composer]').count()).toBe(0)
+    expect(await section.locator('[data-comment-composer]').count()).toBe(1)
     expect(new URL(page.url()).searchParams.has('timeline')).toBe(false)
   })
 

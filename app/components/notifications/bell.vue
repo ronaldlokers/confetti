@@ -25,7 +25,7 @@ function time(iso: string) {
   >
     <button
       type="button"
-      class="relative grid size-7 flex-none cursor-pointer place-items-center rounded-md text-muted hover:bg-accented hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
+      class="tap-target relative grid size-7 flex-none cursor-pointer place-items-center rounded-md text-muted hover:bg-accented hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
       :class="(open || route.path === '/inbox') && 'bg-accented text-highlighted'"
       :aria-label="label"
       :title="$t('notifications.title')"
@@ -38,7 +38,7 @@ function time(iso: string) {
       />
       <span
         v-if="unread"
-        class="absolute -top-1.5 -right-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-(--ui-bg-muted) bg-button px-[3px] text-[10px]/none font-bold text-on-button"
+        class="absolute -top-1.5 -right-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-(--ui-bg-muted) bg-button px-[3px] text-[11px]/none font-bold text-on-button"
         aria-hidden="true"
         data-bell-count
       >{{ unread > 99 ? '99+' : unread }}</span>

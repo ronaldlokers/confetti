@@ -220,7 +220,7 @@ async function remove(task: CardSummaryResponse) {
         icon="i-tabler-plus"
         color="neutral"
         variant="ghost"
-        class="ms-auto size-7 justify-center p-0 text-dimmed"
+        class="tap-target ms-auto size-7 justify-center p-0 text-dimmed"
         :ui="{ leadingIcon: 'size-3.5' }"
         :aria-label="$t('cards.detail.tasks.addSubtask')"
         @click="openAdd"
@@ -273,7 +273,7 @@ async function remove(task: CardSummaryResponse) {
           <!-- Same status icon as the backlog and board; a 24px target around the 16px icon. -->
           <button
             type="button"
-            class="-m-1 grid size-6 shrink-0 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-primary"
+            class="tap-target -m-1 grid size-6 shrink-0 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-primary"
             :aria-label="$t('cards.detail.changeStatus', { key: task.key, status: task.statusName })"
             :data-task-status="task.status"
             @click.stop
@@ -337,7 +337,7 @@ async function remove(task: CardSummaryResponse) {
             color="neutral"
             variant="ghost"
             size="xs"
-            class="size-6 shrink-0 p-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
+            class="tap-target size-6 shrink-0 p-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
             :aria-label="$t('cards.detail.tasks.more', { key: task.key })"
           />
         </UDropdownMenu>

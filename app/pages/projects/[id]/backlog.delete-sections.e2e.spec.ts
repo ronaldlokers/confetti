@@ -55,7 +55,7 @@ async function open(page: Page, path: string) {
   await page.goto(new URL(path, page.url()).href, { waitUntil: 'hydration' })
 }
 
-const headings = (page: Page) => page.locator('[data-backlog-list] [data-backlog-section] [role="heading"]').allTextContents()
+const headings = (page: Page) => page.locator('[data-backlog-list] [data-backlog-section] [data-section-title]').allTextContents()
   .then(texts => texts.map(text => text.trim()))
 const storedCards = async (projectId: string) =>
   (await database.select({ number: card.number, section: card.backlogSection, rank: card.rank }).from(card)

@@ -8,7 +8,7 @@ import { useProjectStore } from '~/stores/project'
 // The card's timeline: activity and comments merged newest first on one rail, under the comment box. Comment Markdown goes through the
 // description renderer; only the author sees edit and delete; a deleted comment stays as a tombstone. Drafts
 // survive failed saves.
-// readOnly (an archived card): no comment box, and the fieldset disables comment actions and reactions.
+// The comment box shows in every view but Activity. readOnly (an archived card): no comment box, and the fieldset disables comment actions and reactions.
 const props = defineProps<{ cardKey: string, projectId: string, subject: ActivitySubject, panel?: boolean, readOnly?: boolean }>()
 const { t, locale } = useI18n()
 const timeZone = useTimeZone()
@@ -37,6 +37,11 @@ function selectView(next: TimelineView) {
 const items = computed(() => comments.value && events.value
   ? mergeTimeline(buildActivity(events.value, props.subject), comments.value, view.value)
   : undefined)
+// The merged assignment lines opened up into their single changes.
+const opened = ref(new Set<string>())
+function toggleChanges(id: string) {
+  if (!opened.value.delete(id)) opened.value.add(id)
+}
 const failed = computed(() => status.value === 'error' || eventsStatus.value === 'error')
 
 // A link to a comment (a notification's) scrolls to it once it is there. Without it, a deleted one, the page stays at the top.
@@ -172,7 +177,7 @@ const deleteOpen = computed({
           v-for="option in TIMELINE_VIEWS"
           :key="option"
           type="button"
-          class="h-7 cursor-pointer rounded-md px-3 text-xs font-medium text-muted hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary aria-pressed:bg-elevated aria-pressed:text-highlighted aria-pressed:ring aria-pressed:ring-(--ui-border)"
+          class="tap-target h-7 cursor-pointer rounded-md px-3 text-xs font-medium text-muted hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary aria-pressed:bg-elevated aria-pressed:text-highlighted aria-pressed:ring aria-pressed:ring-(--ui-border)"
           :aria-pressed="view === option"
           :data-timeline-view="option"
           @click="selectView(option)"
@@ -197,7 +202,7 @@ const deleteOpen = computed({
     </p>
     <template v-else>
       <p
-        v-if="view === 'comments' && role === 'viewer'"
+        v-if="view !== 'activity' && role === 'viewer'"
         class="mb-4 flex items-center gap-2 rounded-xl border border-dashed border-default px-3.5 py-2.5 text-[13px] text-dimmed"
         data-viewer-note
       >
@@ -208,7 +213,7 @@ const deleteOpen = computed({
         {{ $t('projects.roles.viewerComments') }}
       </p>
       <div
-        v-if="view === 'comments' && !readOnly"
+        v-if="view !== 'activity' && !readOnly"
         class="mb-4 flex gap-3.5"
         data-comment-composer
       >
@@ -279,6 +284,7 @@ const deleteOpen = computed({
             v-for="item in items"
             :key="item.id"
           >
+            <!-- A merged run keeps its own line; its single changes open below it. -->
             <CardActivityEntry
               v-if="item.kind === 'activity'"
               :actor="item.entry.actor"
@@ -293,9 +299,42 @@ const deleteOpen = computed({
               :datetime="item.entry.occurredAt"
               :time="formatDate(item.entry.occurredAt, locale, timeZone)"
               class="relative"
-            />
+            >
+              <template
+                v-if="item.entry.changes"
+                #more
+              >
+                ·
+                <button
+                  type="button"
+                  class="tap-target cursor-pointer rounded text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+                  :aria-expanded="opened.has(item.id)"
+                  data-activity-changes
+                  @click="toggleChanges(item.id)"
+                >
+                  {{ $t(opened.has(item.id) ? 'cards.activity.hideChanges' : 'cards.activity.showChanges') }}
+                </button>
+              </template>
+            </CardActivityEntry>
+            <template v-if="item.kind === 'activity' && item.entry.changes && opened.has(item.id)">
+              <CardActivityEntry
+                v-for="change in [...item.entry.changes].reverse()"
+                :key="change.id"
+                :actor="change.actor"
+                :agent="change.agent"
+                :app="change.app"
+                :icon="change.icon"
+                :tone="change.tone"
+                :keypath="`cards.activity.${change.key}`"
+                :params="change.params"
+                :people="change.people"
+                :datetime="change.occurredAt"
+                :time="formatDate(change.occurredAt, locale, timeZone)"
+                class="relative ps-6"
+              />
+            </template>
             <li
-              v-else
+              v-if="item.kind === 'comment'"
               class="relative flex gap-3.5 outline-none"
               tabindex="-1"
               :data-comment="item.comment.id"

@@ -51,7 +51,7 @@ describe('stored backlog sections', async () => {
     await open(page, `/projects/${projectId}/backlog`)
     const backlog = page.locator('[data-backlog-list]')
 
-    await expect.poll(() => backlog.locator('[data-backlog-section] [role="heading"]').allTextContents()
+    await expect.poll(() => backlog.locator('[data-backlog-section] [data-section-title]').allTextContents()
       .then(texts => texts.map(text => text.trim()))).toEqual(['Ready', 'Sprint 13', 'Refined', 'Inbox'])
     await expect.poll(() => backlog.locator(`[data-backlog-section="${sprint}"] [data-card-row]`)
       .evaluateAll(items => items.map(item => item.getAttribute('data-card-row')))).toEqual([`${prefix}-2`, `${prefix}-3`])

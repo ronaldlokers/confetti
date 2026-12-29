@@ -259,11 +259,11 @@ describe('buildActivity', () => {
     const claude = person('u3', 'Claude', true)
 
     test('says who was assigned or unassigned, themselves for the actor, and marks agents', () => {
-      expect(people(feed(
-        assignee('added', sanne, 1),
-        assignee('removed', person('u1', 'Ada'), 2),
-        assignee('added', claude, 3, { ...claude })
-      ))).toEqual([
+      expect(people([
+        ...feed(assignee('added', sanne, 1)),
+        ...feed(assignee('removed', person('u1', 'Ada'), 2)),
+        ...feed(assignee('added', claude, 3, { ...claude }))
+      ])).toEqual([
         { key: 'assigned', icon: 'i-tabler-user-plus', people: [{ name: 'Sanne', agent: false, self: false }] },
         { key: 'unassigned', icon: 'i-tabler-user-minus', people: [{ name: 'Ada', agent: false, self: true }] },
         { key: 'assigned', icon: 'i-tabler-user-plus', people: [{ name: 'Claude', agent: true, self: true }] }
@@ -278,12 +278,30 @@ describe('buildActivity', () => {
         assignee('added', claude, 2),
         assignee('added', sanne, 2, { id: 'u9', name: 'Bo' })
       )
-      expect(entries.map(({ key, actor, people }) => [key, actor, people?.map(who => who.self ? 'self' : who.name)])).toEqual([
+      // Ada's three lines merge into one; the singles stay readable behind it.
+      expect(entries.map(({ key, actor, count }) => [key, actor, count])).toEqual([
+        ['assigneesChanged', 'Ada', 3],
+        ['assigned', 'Bo', undefined]
+      ])
+      expect([...entries[0]!.changes!, entries[1]!].map(({ key, actor, people }) => [key, actor, people?.map(who => who.self ? 'self' : who.name)])).toEqual([
         ['assigned', 'Ada', ['self', 'Sanne']],
         ['unassigned', 'Ada', ['Claude']],
         ['assigned', 'Ada', ['Claude']],
         ['assigned', 'Bo', ['Sanne']]
       ])
+    })
+
+    test('only consecutive assignment changes of one person merge', () => {
+      const entries = feed(
+        assignee('added', sanne, 1),
+        assignee('removed', sanne, 2),
+        event('card.archived', { key: 'CF-1' }, 3),
+        assignee('added', sanne, 4),
+        assignee('added', claude, 5, { id: 'u9', name: 'Bo' }),
+        assignee('removed', claude, 6)
+      )
+      expect(entries.map(entry => entry.key)).toEqual(['assigneesChanged', 'archived', 'assigned', 'assigned', 'unassigned'])
+      expect(entries[0]!.occurredAt).toBe(entries[0]!.changes![1]!.occurredAt)
     })
 
     test('an event without the assignee falls back to a generic line', () => {

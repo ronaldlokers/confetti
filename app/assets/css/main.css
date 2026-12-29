@@ -11,6 +11,23 @@
   --ui-header-height: 3.5rem;
 }
 
+/* A 44px touch area on phones around a control that stays small on screen. Not for absolutely placed elements. */
+@utility tap-target {
+  @media (width < 48rem) {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      translate: -50% -50%;
+    }
+  }
+}
+
 @layer base {
   :where(button, [role="button"]):not(:disabled, [aria-disabled="true"], [data-disabled]) {
     cursor: pointer;

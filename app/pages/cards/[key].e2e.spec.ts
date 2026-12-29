@@ -42,6 +42,23 @@ describe('card details', async () => {
 
   const seed = (options: { prefix?: string } = {}) => seedCardPage(track, { prefix, ...options })
 
+  test('small controls take a 44px tap on phones, and only on phones', { timeout: 60_000 }, async () => {
+    const { page, projectId: id } = await seed()
+    await database.insert(card).values({ projectId: id, number: 1, rank: 1, title: 'Small controls', backlogSection: 'ready' })
+    await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
+    // Whether a touch 21px above and below the control's centre still lands on it.
+    const reaches = (selector: string) => page.locator(selector).first().evaluate((el) => {
+      el.scrollIntoView({ block: 'center' })
+      const { x, y, width, height } = el.getBoundingClientRect()
+      return [-21, 21].every(dy => el.contains(document.elementFromPoint(x + width / 2, y + height / 2 + dy)))
+    })
+    const controls = ['[data-account-menu]', '[data-timeline-view]', '[aria-label="Add subtask"]']
+    await page.setViewportSize({ width: 390, height: 800 })
+    for (const control of controls) await expect.poll(() => reaches(control), { message: control }).toBe(true)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    for (const control of controls) await expect.poll(() => reaches(control), { message: control }).toBe(false)
+  })
+
   test('shows and edits an owned card with safe Markdown', { timeout: 60_000 }, async () => {
     const page = await openPage('/login')
     const account = await createTestAccount({ name: 'Project Owner' })
@@ -179,6 +196,18 @@ describe('card details', async () => {
     expect(mobile.fields.y).toBeGreaterThan(mobile.title.y + mobile.title.height)
     expect(mobile.description.y).toBeGreaterThan(mobile.fields.y + mobile.fields.height)
     expect(mobile.fields.x).toBe(mobile.description.x)
+    // The other properties wait behind "Details": status and assignees stay, the description comes up.
+    const more = page.locator('[data-card-more-fields]')
+    const toggle = page.getByRole('button', { name: /^Details/ })
+    expect(await more.isVisible()).toBe(false)
+    expect(await page.locator('[data-status-button]').isVisible()).toBe(true)
+    await toggle.click()
+    expect(await more.isVisible()).toBe(true)
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await toggle.waitFor({ state: 'hidden' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await toggle.click()
+    expect(await more.isVisible()).toBe(false)
     expect(await title.evaluate(el => getComputedStyle(el).fontSize)).toBe('22px')
     expect(await fields.evaluate(el => getComputedStyle(el).borderTopWidth)).toBe('0px')
   })

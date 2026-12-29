@@ -118,7 +118,7 @@ a.mention:hover {
 }
 
 .mention-you {
-  color: var(--cf-on-solid);
+  color: var(--cf-on-button);
   background: var(--cf-button);
 }
 

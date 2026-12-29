@@ -166,7 +166,7 @@ const tileSize = (prefix: string) => prefix.length <= 2 ? 'text-sm' : prefix.len
                       aria-hidden="true"
                       class="size-5 flex-none"
                       :style="{ background: avatarColor(project.owner.name) }"
-                      :ui="{ fallback: 'text-[9px] font-semibold text-on-solid' }"
+                      :ui="{ fallback: 'text-[11px] font-semibold text-on-solid' }"
                     />
                     {{ project.owner.name }}
                   </span>

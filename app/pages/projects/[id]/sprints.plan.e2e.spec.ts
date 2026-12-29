@@ -43,7 +43,7 @@ const stored = async (projectId: string) =>
 const eventTypes = async (projectId: string, type: string) =>
   (await database.select({ type: domainEvent.type, payload: domainEvent.payload }).from(domainEvent)
     .where(eq(domainEvent.projectId, projectId)).orderBy(asc(domainEvent.occurredAt))).filter(item => item.type === type).map(item => item.payload)
-const headings = (page: Page) => page.locator('[data-backlog-list] [data-backlog-section] [role="heading"]').allTextContents()
+const headings = (page: Page) => page.locator('[data-backlog-list] [data-backlog-section] [data-section-title]').allTextContents()
   .then(texts => texts.map(text => text.trim()))
 const focusedIs = (page: Page, selector: string) => page.evaluate(selector => document.activeElement?.matches(selector) ?? false, selector)
 const noMenu = (page: Page) => expect.poll(() => page.getByRole('menuitem').count()).toBe(0)
@@ -341,7 +341,7 @@ describe('switching to sprint mode and planning sprints', { timeout: 120_000 }, 
       const header = page.locator('[data-backlog-section="ready"] [data-section-header]')
       await expect.poll(() => header.locator('[data-complete-sprint]').isEnabled()).toBe(true)
       // One line of text is 20px high.
-      expect((await header.locator('[role="heading"]').boundingBox())!.height).toBeLessThan(24)
+      expect((await header.locator('[data-section-title]').boundingBox())!.height).toBeLessThan(24)
       const menu = (await header.locator('[data-section-actions]').boundingBox())!
       const complete = (await header.locator('[data-complete-sprint]').boundingBox())!
       const apart = menu.x >= complete.x + complete.width || complete.x >= menu.x + menu.width
