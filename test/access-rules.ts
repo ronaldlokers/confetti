@@ -108,6 +108,7 @@ export const accessRules: Record<string, AccessRule> = {
   'v1/projects/[id]/timeline.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/timeline') })),
   'v1/projects/[id]/board/cards/index.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/board/cards') })),
   'v1/projects/[id]/cards/index.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/cards') })),
+  'v1/projects/[id]/cards/table.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/cards/table') })),
   'v1/projects/[id]/cards/search.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/cards/search?q=a') }), true),
   'v1/projects/[id]/custom-fields/index.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/custom-fields') })),
   'v1/projects/[id]/epics/index.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/epics') })),

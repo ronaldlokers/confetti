@@ -23,6 +23,7 @@ const files = [
   'v1/projects/[id]/past-sprints.get.ts',
   'v1/projects/[id]/cards/index.get.ts',
   'v1/projects/[id]/board/cards/index.get.ts',
+  'v1/projects/[id]/cards/table.get.ts',
   'v1/projects/[id]/cards/search.get.ts',
   'v1/cards/[key].get.ts',
   'v1/cards/[key]/comments/index.get.ts',
