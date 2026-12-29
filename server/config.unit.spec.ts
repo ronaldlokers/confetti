@@ -82,6 +82,12 @@ test('names the missing OpenID Connect variables of a partial setup', () => {
   expect(oidcConfig({ CONFETTI_OIDC_CLIENT_ID: 'confetti', CONFETTI_OIDC_CLIENT_SECRET: 'secret' })).toBeNull()
 })
 
+test('needs addresses or ranges as trusted proxies', () => {
+  expect(() => loadConfig({ ...valid, CONFETTI_TRUSTED_PROXIES: '198.51.100.0/24, 2001:db8::1' })).not.toThrow()
+  expect(() => loadConfig({ ...valid, CONFETTI_TRUSTED_PROXIES: 'cloudflare' }))
+    .toThrow('  CONFETTI_TRUSTED_PROXIES must be a comma-separated list of addresses and CIDR ranges')
+})
+
 test('needs an http(s) issuer URL', () => {
   expect(() => loadConfig({
     ...valid,

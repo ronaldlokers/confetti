@@ -33,6 +33,7 @@ services:
       CONFETTI_OIDC_CLIENT_ID: ${CONFETTI_OIDC_CLIENT_ID:-}
       CONFETTI_OIDC_CLIENT_SECRET: ${CONFETTI_OIDC_CLIENT_SECRET:-}
       CONFETTI_OIDC_NAME: ${CONFETTI_OIDC_NAME:-}
+      CONFETTI_TRUSTED_PROXIES: ${CONFETTI_TRUSTED_PROXIES:-}
     extra_hosts:
       # Reaches a PostgreSQL server on the Docker host as host.docker.internal, also on Linux.
       - host.docker.internal:host-gateway

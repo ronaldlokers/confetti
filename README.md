@@ -209,6 +209,10 @@ confetti.example.com {
 
 Set `CONFETTI_URL=https://confetti.example.com`. To reach Confetti from other machines without a proxy, set `CONFETTI_PORT=3000`.
 
+Sign-in and registration are rate limited per visitor address. The proxy has to add the visitor's address to the `X-Forwarded-For` header, which Caddy and Traefik do by themselves; with nginx, set `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Confetti reads that header from the right and skips proxies it trusts, so what a visitor puts in it themselves does not count. It trusts loopback and private addresses, so a proxy on the same server or Docker network needs no setting. If requests also pass a proxy with a public address, such as Cloudflare in front of your own proxy, list its addresses or CIDR ranges in `CONFETTI_TRUSTED_PROXIES`, separated by commas ([Cloudflare's ranges](https://www.cloudflare.com/ips/)); otherwise everyone behind the same address of that proxy shares one limit. Your own proxy also has to keep the header it receives from that public proxy: in Traefik, list the same ranges in the entry point's `forwardedHeaders.trustedIPs`. A `cloudflared` tunnel on a private address needs no setting.
+
+Because private addresses are trusted, someone on your local network can choose which limit they count towards by sending the header themselves.
+
 Open pages keep one connection to `/api/v1/live` to hear about changes. Confetti tells the proxy not to buffer it (`X-Accel-Buffering: no`, which nginx follows) and sends something every 25 seconds, so a proxy timeout has to be longer than that. Pages reconnect by themselves when the connection is lost.
 
 ### Sign in with OpenID Connect
@@ -288,6 +292,7 @@ All settings are environment variables; the image holds no secrets.
 | `CONFETTI_OIDC_CLIENT_ID` | The client ID Confetti has at the provider. |
 | `CONFETTI_OIDC_CLIENT_SECRET` | The client secret. It stays on the server. |
 | `CONFETTI_OIDC_NAME` | Optional. The provider's name on the login button; default `single sign-on`. |
+| `CONFETTI_TRUSTED_PROXIES` | Optional. Addresses or CIDR ranges of reverse proxies with a public address, separated by commas. See [Behind a reverse proxy](#behind-a-reverse-proxy-with-https). |
 
 Confetti checks these at startup and exits with a message naming each missing or invalid variable.
 
