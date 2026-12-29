@@ -1,6 +1,7 @@
 import { defineEventHandler, getQuery, getRouterParam } from 'nuxt/server'
 
 import { useDatabase } from '#server/database'
+import { CustomFieldFilterError } from '#server/services/cards/card-filter-sql'
 import { visibleBlockers } from '#server/services/cards/card-links'
 import { listBoardCards } from '#server/services/cards/list-board-cards'
 import { apiError } from '#server/utils/api-error'
@@ -22,7 +23,13 @@ export default defineEventHandler(async (event) => {
     throw apiError(400, 'Invalid board query')
   }
 
-  const cards = await listBoardCards(useDatabase(), projectId.data, user.id, query.data.done, undefined, query.data)
+  let cards
+  try {
+    cards = await listBoardCards(useDatabase(), projectId.data, user.id, query.data.done, undefined, query.data)
+  } catch (error) {
+    if (error instanceof CustomFieldFilterError) throw apiError(400, error.message)
+    throw error
+  }
 
   if (!cards) {
     throw apiError(404, 'Project not found')

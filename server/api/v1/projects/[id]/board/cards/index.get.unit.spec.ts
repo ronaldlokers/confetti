@@ -2,6 +2,7 @@ import type { RequestEvent } from 'nuxt/server'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { useDatabase } from '#server/database'
+import { CustomFieldFilterError } from '#server/services/cards/card-filter-sql'
 import { listBoardCards } from '#server/services/cards/list-board-cards'
 import { requireUser } from '#server/utils/require-user'
 import handler from './index.get'
@@ -89,14 +90,14 @@ test('lists ready board cards, including completed cards', async () => {
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString()
   }])
-  expect(listBoardCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, 'recent', undefined, { label: [], epic: [], assignee: [], done: 'recent' })
+  expect(listBoardCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, 'recent', undefined, { label: [], epic: [], assignee: [], field: [], done: 'recent' })
 })
 
 test('passes done=all on to the service', async () => {
   vi.mocked(listBoardCards).mockResolvedValue([])
 
   await expect(handler(createEvent(projectId, '?done=all'))).resolves.toEqual([])
-  expect(listBoardCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, 'all', undefined, { label: [], epic: [], assignee: [], done: 'all' })
+  expect(listBoardCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, 'all', undefined, { label: [], epic: [], assignee: [], field: [], done: 'all' })
 })
 
 test('passes the labels, epics and assignees on to the service, with done', async () => {
@@ -106,7 +107,7 @@ test('passes the labels, epics and assignees on to the service, with done', asyn
 
   await handler(createEvent(projectId, `?done=all&label=${labelId}&label=${otherLabelId}&epic=CF-12&assignee=me`))
   expect(listBoardCards).toHaveBeenCalledWith(database, projectId, authenticatedUser.id, 'all', undefined, {
-    label: [labelId, otherLabelId], epic: ['CF-12'], assignee: ['me'], done: 'all'
+    label: [labelId, otherLabelId], epic: ['CF-12'], assignee: ['me'], field: [], done: 'all'
   })
 })
 
@@ -131,4 +132,10 @@ test('rejects anonymous requests before listing board cards', async () => {
 
   await expect(handler(createEvent())).rejects.toBe(unauthorized)
   expect(listBoardCards).not.toHaveBeenCalled()
+})
+
+test('answers 400 when a custom field filter does not fit its field', async () => {
+  vi.mocked(listBoardCards).mockRejectedValue(new CustomFieldFilterError('Hours: Invalid is filter'))
+
+  await expect(handler(createEvent())).rejects.toMatchObject({ statusCode: 400 })
 })

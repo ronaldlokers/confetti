@@ -96,12 +96,23 @@ const repeatable = <T extends z.ZodType>(item: T) => z.preprocess(
   z.array(item).max(50)
 )
 
+// `<field id>:<operator>:<value>`; the value is everything after the second colon. No NUL: PostgreSQL refuses it.
+const customFieldFilterSchema = z.string().max(600)
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:(contains|gte|lte|is):[^\0]+$/i)
+  .transform((filter) => {
+    const [fieldId, op, ...value] = filter.split(':')
+    return { fieldId: fieldId!.toLowerCase(), op: op as 'contains' | 'gte' | 'lte' | 'is', value: value.join(':') }
+  })
+
+export type CustomFieldFilter = z.output<typeof customFieldFilterSchema>
+
 /** Query of GET /cards (the backlog): cards with any of the values of each filter. */
 export const cardListQuerySchema = z.strictObject({
   label: repeatable(z.uuid()).describe('Label ids; repeat for cards with any of them.'),
   epic: repeatable(cardKeySchema).describe('Epic keys; repeat for cards in any of them.'),
   status: repeatable(cardStatusSchema).describe('Status categories; repeat for cards in any of them.'),
   assignee: repeatable(z.string().min(1).max(100)).describe('User ids, `me` for the caller or `unassigned` for cards with nobody assigned; repeat for any of them.'),
+  field: repeatable(customFieldFilterSchema).describe('Custom field filters, `<field id>:<operator>:<value>`. Text takes `contains`; number, currency and date `gte` and `lte`; checkbox `is:true` or `is:false` (which includes no value); single select `is:<option id>`, repeated for any of them. URL fields cannot be filtered. A filter on an archived or unknown field is ignored.'),
   archived: z.stringbool().default(false).describe('`true` for the archived issues instead, done ones included, most recently archived first.')
 })
 
