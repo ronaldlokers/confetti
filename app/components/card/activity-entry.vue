@@ -203,6 +203,7 @@ const badgeTone = {
         </template>
         <span v-if="params.createdPoints">, {{ $t('cards.activity.createdPoints', Number(params.createdPoints), { named: { points: params.createdPoints } }) }}</span>
       </template>
+      <slot name="more" />
     </span>
     <time
       class="text-xs whitespace-nowrap text-dimmed"

@@ -22,6 +22,18 @@ registerCleanup(() => {
 type Seed = { name: string, type: typeof customField.$inferInsert.type, currency?: string, archived?: boolean, options?: string[] }
 
 // Fields in the given order, on a project with one issue, and the issue's page open.
+// Empty fields wait behind one button.
+async function showEmptyFields(page: E2ePage) {
+  await waitForIdle(page)
+  const toggle = page.locator('[data-show-empty-fields][aria-expanded="false"]')
+  if (await toggle.count()) await toggle.click()
+}
+
+async function reload(page: E2ePage) {
+  await reloadPage(page)
+  await showEmptyFields(page)
+}
+
 async function seed(fields: Seed[], { timezoneId, path = '/cards/{key}', archiveProject = false }: { timezoneId?: string, path?: string, archiveProject?: boolean } = {}) {
   const prefix = uniquePrefix()
   const { page, projectId } = await seedCardPage(tracked => (rows = tracked), { prefix, context: { timezoneId } })
@@ -40,6 +52,7 @@ async function seed(fields: Seed[], { timezoneId, path = '/cards/{key}', archive
   const visit = async () => {
     await page.goto(new URL(path.replace('{key}', key).replace('{project}', projectId), page.url()).href, { waitUntil: 'hydration' })
     await page.locator('[data-card-detail]').waitFor()
+    await showEmptyFields(page)
   }
   const setValue = (name: string, value: Partial<typeof cardCustomFieldValue.$inferInsert>) =>
     database.insert(cardCustomFieldValue).values({ projectId, cardId: issue!.id, fieldId: ids[name]!, ...value })
@@ -91,6 +104,25 @@ describe('custom field values on an issue', async () => {
     expect(strays).toEqual([])
   })
 
+  test('keeps empty fields behind one button, and a cleared field stays listed', { timeout: 60_000 }, async () => {
+    const { page, visit, setValue } = await seed([{ name: 'Location', type: 'text' }, { name: 'Hours', type: 'number' }, { name: 'Ref', type: 'text' }])
+    await setValue('Hours', { numberValue: '36' })
+    await visit()
+    const labels = () => page.locator('[data-card-custom-fields] dt').allInnerTexts()
+    const toggle = page.locator('[data-show-empty-fields]')
+    // The visit helper opened them: close first.
+    expect(await labels()).toEqual(['Location', 'Hours', 'Ref'])
+    await toggle.click()
+    expect(await labels()).toEqual(['Hours'])
+    expect(await toggle.innerText()).toBe('Show 2 empty fields')
+
+    await page.getByRole('button', { name: 'Hours: 36' }).click()
+    await page.getByRole('spinbutton', { name: 'Hours', exact: true }).fill('')
+    await page.getByRole('spinbutton', { name: 'Hours', exact: true }).press('Enter')
+    await visible(page.getByRole('button', { name: 'Set Hours' }))
+    expect(await labels()).toEqual(['Hours'])
+  })
+
   test('saves and clears text and number values, zero included, across reload', { timeout: 90_000 }, async () => {
     const { page, key, visit } = await seed([{ name: 'Location', type: 'text' }, { name: 'Hours', type: 'number' }])
     await visit()
@@ -105,7 +137,7 @@ describe('custom field values on an issue', async () => {
     await hours.fill('0')
     await hours.press('Enter')
     await visible(page.getByRole('button', { name: 'Hours: 0' }))
-    await reloadPage(page)
+    await reload(page)
     await visible(page.getByRole('button', { name: 'Location: Utrecht' }))
     await visible(page.getByRole('button', { name: 'Hours: 0' }))
     expect(await stored(page, key)).toEqual({ Location: 'Utrecht', Hours: 0 })
@@ -118,7 +150,7 @@ describe('custom field values on an issue', async () => {
     await hours.fill('32.5')
     await hours.press('Enter')
     await visible(page.getByRole('button', { name: 'Hours: 32.5' }))
-    await reloadPage(page)
+    await reload(page)
     await visible(page.getByRole('button', { name: 'Set Location' }))
     await visible(page.getByRole('button', { name: 'Hours: 32.5' }))
     expect(await stored(page, key)).toEqual({ Hours: 32.5 })
@@ -145,7 +177,7 @@ describe('custom field values on an issue', async () => {
     await visible(page.getByRole('alert').filter({ hasText: 'Enter a full link, starting with https://.' }))
     await waitForIdle(page)
     expect(await stored(page, key)).toEqual({})
-    await reloadPage(page)
+    await reload(page)
     await visible(page.getByRole('button', { name: 'Set Posting' }))
 
     await page.getByRole('button', { name: 'Set Posting' }).click()
@@ -167,7 +199,7 @@ describe('custom field values on an issue', async () => {
     await offer.fill('62,000.50')
     await offer.press('Enter')
     await visible(page.getByRole('button', { name: 'Offer: €62,000.50' }))
-    await reloadPage(page)
+    await reload(page)
     await page.getByRole('button', { name: 'Offer: €62,000.50' }).click()
     expect(await offer.inputValue()).toBe('62000.50')
     expect(Number((await stored(page, key)).Offer)).toBe(62000.5)
@@ -178,7 +210,7 @@ describe('custom field values on an issue', async () => {
     await offer.fill('')
     await offer.press('Enter')
     await visible(page.getByRole('button', { name: 'Set Offer' }))
-    await reloadPage(page)
+    await reload(page)
     await visible(page.getByRole('button', { name: 'Set Offer' }))
     expect(await stored(page, key)).toEqual({})
   })
@@ -192,14 +224,14 @@ describe('custom field values on an issue', async () => {
       await date.fill('2031-03-05')
       await date.press('Enter')
       await visible(page.getByRole('button', { name: 'Follow-up: Mar 5, 2031' }))
-      await reloadPage(page)
+      await reload(page)
       await visible(page.getByRole('button', { name: 'Follow-up: Mar 5, 2031' }))
       expect(await stored(page, key)).toEqual({ 'Follow-up': '2031-03-05' })
 
       await page.getByRole('button', { name: 'Follow-up: Mar 5, 2031' }).click()
       await page.getByRole('button', { name: 'Clear follow-up' }).click()
       await visible(page.getByRole('button', { name: 'Set Follow-up' }))
-      await reloadPage(page)
+      await reload(page)
       await visible(page.getByRole('button', { name: 'Set Follow-up' }))
       expect(await stored(page, key)).toEqual({})
     })
@@ -220,7 +252,7 @@ describe('custom field values on an issue', async () => {
     await expect.poll(() => remote.isEnabled()).toBe(true)
     await remote.uncheck()
     await expect.poll(() => stored(page, key)).toEqual({ Remote: false })
-    await reloadPage(page)
+    await reload(page)
     expect(await remote.isChecked()).toBe(false)
     expect(await stored(page, key)).toEqual({ Remote: false })
   })
@@ -231,16 +263,16 @@ describe('custom field values on an issue', async () => {
     await page.getByRole('button', { name: 'Set Stage' }).click()
     await page.getByRole('menuitemradio', { name: 'Interview' }).click()
     await visible(page.getByRole('button', { name: 'Stage: Interview' }))
-    await reloadPage(page)
+    await reload(page)
     await page.getByRole('button', { name: 'Stage: Interview' }).click()
     expect(await page.getByRole('menuitemradio', { name: 'Interview' }).getAttribute('aria-checked')).toBe('true')
     await page.getByRole('menuitemradio', { name: 'Offer' }).click()
     await visible(page.getByRole('button', { name: 'Stage: Offer' }))
-    await reloadPage(page)
+    await reload(page)
     await page.getByRole('button', { name: 'Stage: Offer' }).click()
     await page.getByRole('menuitem', { name: 'Clear stage' }).click()
     await visible(page.getByRole('button', { name: 'Set Stage' }))
-    await reloadPage(page)
+    await reload(page)
     await visible(page.getByRole('button', { name: 'Set Stage' }))
     expect(await stored(page, key)).toEqual({})
   })
@@ -295,7 +327,7 @@ describe('custom field values on an issue', async () => {
     expect((await patch('62000')).status()).toBe(200)
     expect((await patch('62000.00')).status()).toBe(200)
     expect((await patch('1.234')).status()).toBe(422)
-    await reloadPage(page)
+    await reload(page)
     await expect.poll(lines).toContain('Project Owner changed Offer from €55,000 to €62,000')
 
     await page.getByRole('button', { name: 'Offer: €62,000' }).click()
@@ -310,7 +342,7 @@ describe('custom field values on an issue', async () => {
     ])
 
     await database.update(customField).set({ archivedAt: new Date() }).where(eq(customField.id, fieldId))
-    await reloadPage(page)
+    await reload(page)
     await expect.poll(lines).toContain('Project Owner cleared Offer (archived), was €62,000')
   })
 })

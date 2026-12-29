@@ -21,6 +21,8 @@ export type ActivityEntry = {
   count?: number
   /** Who was assigned or unassigned; `self` is the actor. */
   people?: ActivityPerson[]
+  /** The single lines behind a merged run of assignment changes, oldest first. */
+  changes?: ActivityEntry[]
 }
 
 export type ActivityPerson = { name: string, agent: boolean, self: boolean }
@@ -193,7 +195,8 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
 
 /**
  * Turns the API's newest-first events into chronological readable entries.
- * Consecutive task creations, completions or deletions by one actor collapse into a single counted entry.
+ * Consecutive task creations, completions or deletions by one actor collapse into a single counted entry,
+ * and so do consecutive assignment changes.
  */
 export function buildActivity(events: readonly ActivityInput[], subject: ActivitySubject): ActivityEntry[] {
   const entries: (ActivityEntry & { group?: string, actorId: string })[] = []
@@ -229,5 +232,17 @@ export function buildActivity(events: readonly ActivityInput[], subject: Activit
     }
   }
 
-  return entries.map(({ group: _group, actorId: _actorId, ...entry }) => ({ ...entry, params: { subject, ...entry.params } }))
+  const runs: (typeof entries)[] = []
+  for (const entry of entries) {
+    const run = runs.at(-1)
+    if (entry.people && run?.[0]?.people && run[0].actorId === entry.actorId) run.push(entry)
+    else runs.push([entry])
+  }
+
+  const plain = ({ group: _group, actorId: _actorId, ...entry }: (typeof entries)[number]): ActivityEntry => ({ ...entry, params: { subject, ...entry.params } })
+  return runs.map((run) => {
+    if (run.length === 1) return plain(run[0]!)
+    const { people: _people, ...last } = plain(run.at(-1)!)
+    return { ...last, key: 'assigneesChanged', icon: 'i-tabler-users', count: run.length, changes: run.map(plain) }
+  })
 }

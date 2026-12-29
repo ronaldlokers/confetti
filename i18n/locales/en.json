@@ -870,6 +870,8 @@
   },
   "cards": {
     "customFields": {
+      "showEmpty": "Show {count} empty field | Show {count} empty fields",
+      "hideEmpty": "Hide empty fields",
       "heading": "Fields",
       "manage": "Manage fields",
       "set": "Set {name}",
@@ -1205,6 +1207,7 @@
         "title": "Card not updated",
         "description": "We couldn't update this card. Try again."
       },
+      "details": "Details",
       "statusLabel": "Status",
       "backlogSectionLabel": "Backlog section",
       "sectionLabel": "Section",
@@ -1425,6 +1428,9 @@
       "generic": "made a change to {subject}",
       "assigned": "assigned {people}",
       "unassigned": "unassigned {people}",
+      "assigneesChanged": "changed assignees {count} times",
+      "showChanges": "Show changes",
+      "hideChanges": "Hide changes",
       "themselves": "themselves"
     },
     "watch": {
