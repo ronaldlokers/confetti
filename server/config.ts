@@ -1,8 +1,19 @@
 import { z } from 'zod'
 
+import { trustedProxies } from './client-ip.ts'
+
 const required = (rule: string) => (issue: { input: unknown }) => issue.input ? rule : 'is required'
 
 const publicUrl = z.url({ protocol: /^https?$/, error: required('must be an http:// or https:// URL') })
+
+function isProxyList(value: string) {
+  try {
+    trustedProxies(value)
+    return true
+  } catch {
+    return false
+  }
+}
 
 // Development and tests derive the public URL from the request; production must state it.
 const configSchema = (production: boolean) => z.object({
@@ -11,7 +22,8 @@ const configSchema = (production: boolean) => z.object({
   CONFETTI_URL: production ? publicUrl : publicUrl.optional(),
   CONFETTI_MIGRATE_ON_START: z.enum(['true', 'false'], { error: 'must be true or false' }).default('true'),
   CONFETTI_ALLOW_REGISTRATION: z.enum(['true', 'false'], { error: 'must be true or false' }).default('true'),
-  CONFETTI_OIDC_ISSUER: publicUrl.optional()
+  CONFETTI_OIDC_ISSUER: publicUrl.optional(),
+  CONFETTI_TRUSTED_PROXIES: z.string().refine(isProxyList, 'must be a comma-separated list of addresses and CIDR ranges').optional()
 })
 
 const oidcVariables = ['CONFETTI_OIDC_ISSUER', 'CONFETTI_OIDC_CLIENT_ID', 'CONFETTI_OIDC_CLIENT_SECRET'] as const
