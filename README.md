@@ -18,6 +18,8 @@ Confetti is an open source project-management application for small teams and so
 - **Your own statuses.** Add, rename, reorder and delete statuses under project settings, each in the To Do, In Progress or Done category. Activity and timelines show your status names.
 - **Cards that hold the work.** Markdown descriptions, ordered tasks, epics that group issues, and a timeline that shows comments and activity together, newest first. Edit or delete your comments and react with emoji.
 - **Planning details.** Mark an issue as a story or a bug, set a priority, a due date with an overdue flag, and a point estimate. Backlog sections sum their estimates.
+- **Custom fields.** Add text, number, URL, currency, date, checkbox and single-select fields to a project, fill them in on issues, and choose which show on board cards. Changes appear in the timeline.
+- **Reminders and Today.** Set a reminder on an issue, once, repeating or relative to a date field, then complete or snooze it. The Today page lists the reminders on the cards assigned to you, and on cards you created that nobody is assigned to, across all your projects.
 - **Card links.** Mark that a card blocks, duplicates or relates to another, also across your projects. An unfinished blocker keeps a card from starting.
 - **Editor shortcuts.** Type `#` in a description or comment to link an issue or epic. Type `:` followed by a name to find an emoji.
 - **Archiving.** Archive an issue with its tasks, an epic without moving its issues, or a project with no active sprint. Choose **Undo** within six seconds or restore it later from the backlog’s **Archived** filter or **Show archived** on the epics or projects page.
@@ -52,7 +54,7 @@ See the [roadmap](docs/roadmap.md) for planned improvements.
 
 - **GitHub only.** There are no connectors for other services yet. GitHub needs a public `https://` address to reach Confetti, and only pull requests are linked, not commits or issues.
 - **Fixed project roles.** Owner, Member and Viewer are the only roles. There are no groups or per-project permission settings.
-- **Notifications stay in Confetti.** Mentions, assignments and changes on watched cards show up under the bell and in the inbox. Confetti sends no email, so people find out they were added to a project when they open Confetti.
+- **Notifications stay in Confetti.** Mentions, assignments and changes on watched cards show up under the bell and in the inbox. Confetti sends no email, so people find out they were added to a project when they open Confetti. Reminders do not notify anyone either: a due one shows on the Today page and in the count in the navigation.
 - **No password reset or change.** Confetti sends no email. Someone who forgets their password cannot reset it, and a signed-in person cannot change it; sign in with OpenID Connect if your team needs recovery through its identity provider.
 - **Little administration.** An [administrator](#administrators) can see who has an account and hand out the role. There is no way to add, deactivate or remove an account from the web UI, and registration is opened or closed through `CONFETTI_ALLOW_REGISTRATION`.
 - **Deleting is permanent.** Only archiving offers Undo. Recovering a deleted issue or epic requires a [backup](#back-up-and-restore). Projects cannot be deleted.
