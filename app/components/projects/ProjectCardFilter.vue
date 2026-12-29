@@ -16,8 +16,8 @@ const options = computed(() => labels.value.filter(label => !label.archived || l
 const open = ref(false)
 const kindValues: KindFilter[] = ['story', 'bug', 'unspecified']
 // One group's popover open at a time; all close with the menu.
-const group = ref<'assignee' | 'epic' | 'kind' | 'status'>()
-const groupOpen = (name: NonNullable<typeof group.value>) => computed({
+const group = ref<string>()
+const groupOpen = (name: string) => computed({
   get: () => group.value === name,
   set: (value) => {
     group.value = value ? name : group.value === name ? undefined : group.value
@@ -51,7 +51,7 @@ const any = (values: unknown[]) => values.length ? String(values.length) : t('ca
   <UPopover
     v-model:open="open"
     :content="{ align: 'start', side: 'bottom', sideOffset: 6, collisionPadding: 12 }"
-    :ui="{ content: 'w-64 max-w-[calc(100vw-1.5rem)] p-1.5 bg-elevated rounded-[10px] shadow-md' }"
+    :ui="{ content: 'w-64 max-w-[calc(100vw-1.5rem)] max-h-(--reka-popover-content-available-height) overflow-y-auto p-1.5 bg-elevated rounded-[10px] shadow-md' }"
   >
     <UButton
       icon="i-tabler-filter"
@@ -266,6 +266,10 @@ const any = (values: unknown[]) => values.length ? String(values.length) : t('ca
           </label>
         </ProjectsProjectFilterGroup>
       </div>
+      <ProjectsProjectFieldFilters
+        v-model:open="group"
+        :project-id="props.projectId"
+      />
       <!-- Backlog only, with the status filter: the archived issues in place of the sections. -->
       <label
         v-if="props.statuses"

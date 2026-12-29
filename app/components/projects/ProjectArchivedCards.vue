@@ -7,7 +7,7 @@ import { useProjectStore } from '~/stores/project'
 const props = defineProps<{ projectId: string, query: string }>()
 const { locale } = useI18n()
 const timeZone = useTimeZone()
-const cardFilter = useCardFilters(props.projectId)
+const cardFilter = useCardFilters(props.projectId, 'archived')
 const cardLink = useContextualCardLink()
 const { pending, setArchived } = useCardArchive()
 const store = useProjectStore()

@@ -41,6 +41,8 @@ To verify the workflow, enter an offer, select a stage and set a follow-up date.
 
 Filters on different fields, and the label, epic, status and assignee filters, must all match. Issues without a value never match, except checkbox `false`. A filter on an archived, deleted or unknown field is ignored, so an old link keeps working. A malformed filter, an operator or value that does not fit the field type, and any filter on a URL field return 400.
 
+The filter menu on the backlog and board has a row per active field (URL fields excepted), with From and To for numbers, amounts and dates, Contains for text, Yes and No for checkboxes and a checkbox per select option. Typed values apply on Enter or on leaving the input. The filters live in the URL as the same `field=` entries. Cards do not carry every value, so the page asks these endpoints which cards match and narrows what it already shows.
+
 ## Later design decisions
 
 These decisions guide future work. They do not change current lifecycle rules or expand CF-564.

@@ -4,12 +4,14 @@
 defineOptions({ inheritAttrs: false })
 defineProps<{ label: string, summary: string, active: boolean }>()
 const open = defineModel<boolean>('open', { default: false })
+// A phone has no room beside the menu, so the options open under their row.
+const phone = useIsPhone()
 </script>
 
 <template>
   <UPopover
     v-model:open="open"
-    :content="{ side: 'right', align: 'start', sideOffset: 8, collisionPadding: 12 }"
+    :content="{ side: phone ? 'bottom' : 'right', align: 'start', sideOffset: 8, collisionPadding: 12 }"
     :ui="{ content: 'w-70 max-w-[calc(100vw-1.5rem)] p-1.5 bg-elevated rounded-[10px] shadow-md' }"
   >
     <button

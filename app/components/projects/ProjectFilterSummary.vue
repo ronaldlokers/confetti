@@ -7,9 +7,11 @@ import type { CardAssignee } from '#shared/contracts/card'
 const props = defineProps<{ projectId: string, shown: number, total: number, assignees?: CardAssignee[] }>()
 const {
   selected, selectedEpics, statuses, kinds, assignees: selectedAssignees, me, archived, people,
-  toggle, toggleEpic, toggleStatus, toggleKind, toggleAssignee, toggleArchived, clear
+  toggle, toggleEpic, toggleStatus, toggleKind, toggleAssignee, toggleArchived, clear,
+  customFields, fieldFilters, fieldError, setField
 } = useCardFilters(props.projectId)
 const { t } = useI18n()
+const fieldText = useFieldFilterText()
 // "Unassigned", "Me" (with the signed-in person's avatar), or the person by name; a stale link's person who left is a former member.
 const assigneeChips = computed(() => {
   const known = people(props.assignees ?? [])
@@ -27,7 +29,9 @@ const chips = computed(() => [
     key: `status-${value}`,
     name: t('cards.filters.statusChip', { status: t(`cards.detail.status.${value}`) }),
     remove: () => toggleStatus(value as CardStatus)
-  }))
+  })),
+  ...customFields.value.flatMap(field => fieldText.chips(field, fieldFilters.value.filter(filter => filter.fieldId === field.id))
+    .map(chip => ({ key: chip.key, name: chip.name, remove: () => setField(field.id, chip.keep) })))
 ])
 </script>
 
@@ -120,6 +124,11 @@ const chips = computed(() => [
         />
       </button>
     </span>
+    <span
+      v-if="fieldError"
+      class="text-error"
+      role="alert"
+    >{{ $t('cards.filters.fieldsError') }}</span>
     <UButton
       color="neutral"
       variant="link"
