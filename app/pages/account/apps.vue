@@ -120,7 +120,7 @@ async function revoke() {
               :key="scope.projectId"
               class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px]"
             >
-              <span class="rounded bg-tint px-1.5 py-0.5 text-[10px] font-bold text-primary">{{ scope.prefix }}</span>
+              <span class="rounded bg-tint px-1.5 py-0.5 text-[11px] font-bold text-primary">{{ scope.prefix }}</span>
               <span
                 v-if="scope.name"
                 class="min-w-0 wrap-anywhere max-lg:flex-1"

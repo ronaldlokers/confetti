@@ -150,7 +150,7 @@ useSeoMeta({ title: () => request.value ? t('oauth.title', { app: request.value.
             </legend>
             <div class="flex min-w-28 flex-1 flex-col gap-0.5 text-sm">
               <span class="flex items-center gap-2">
-                <span class="text-[10px] font-bold text-primary">{{ project.prefix }}</span>
+                <span class="text-[11px] font-bold text-primary">{{ project.prefix }}</span>
                 <span class="wrap-anywhere">{{ project.name }}</span>
               </span>
               <span

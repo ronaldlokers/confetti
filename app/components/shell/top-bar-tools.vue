@@ -34,7 +34,7 @@ const route = useRoute()
     >
       <span
         v-if="shell.dueReminders"
-        class="absolute -top-1.5 -right-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-(--ui-bg-muted) bg-button px-[3px] text-[10px]/none font-bold text-on-button"
+        class="absolute -top-1.5 -right-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-(--ui-bg-muted) bg-button px-[3px] text-[11px]/none font-bold text-on-button"
         aria-hidden="true"
       >{{ shell.dueReminders > 99 ? '99+' : shell.dueReminders }}</span>
     </UButton>

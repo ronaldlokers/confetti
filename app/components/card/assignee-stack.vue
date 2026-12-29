@@ -36,7 +36,7 @@ const label = computed(() => {
     <span
       v-if="rest.length"
       :title="rest.map(nameOf).join(', ')"
-      class="relative -ms-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full border border-default bg-elevated px-1.5 text-[10px] font-semibold text-muted ring-2 ring-(--stack-ring,var(--ui-bg-accented))"
+      class="relative -ms-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full border border-default bg-elevated px-1.5 text-[11px] font-semibold text-muted ring-2 ring-(--stack-ring,var(--ui-bg-accented))"
     >+{{ rest.length }}</span>
   </span>
 </template>
