@@ -28,6 +28,19 @@ All seven field types are optional and shared by issues in the same project. Fol
 
 To verify the workflow, enter an offer, select a stage and set a follow-up date. Reload the issue, revise the offer and check both amounts in the timeline. Show only the stage and follow-up date on the board. Tasks, epics and projects without fields keep their current behaviour.
 
+## Filtering · CF-587
+
+`GET` backlog cards (the archived list too) and board cards take a repeatable `field=<field id>:<operator>:<value>`.
+
+| Field type | Operator | Match |
+| --- | --- | --- |
+| Text | `contains` | Ignores case; `%` and `_` are plain characters. |
+| Number, currency, date | `gte`, `lte` | Inclusive; both on one field make a range. |
+| Checkbox | `is:true`, `is:false` | `false` includes issues without a value. |
+| Single select | `is:<option id>` | Repeat for any of the options. |
+
+Filters on different fields, and the label, epic, status and assignee filters, must all match. Issues without a value never match, except checkbox `false`. A filter on an archived, deleted or unknown field is ignored, so an old link keeps working. A malformed filter, an operator or value that does not fit the field type, and any filter on a URL field return 400.
+
 ## Later design decisions
 
 These decisions guide future work. They do not change current lifecycle rules or expand CF-564.

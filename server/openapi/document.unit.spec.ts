@@ -65,7 +65,7 @@ test('paths, parameters and schemas follow from the handler files and the contra
 
   const list = document.paths['/api/v1/projects/{id}/cards'].get
   expect(list.parameters.map(({ name, in: place, required }: { name: string, in: string, required: boolean }) => [name, place, required])).toEqual([
-    ['id', 'path', true], ['label', 'query', false], ['epic', 'query', false], ['status', 'query', false], ['assignee', 'query', false], ['archived', 'query', false]
+    ['id', 'path', true], ['label', 'query', false], ['epic', 'query', false], ['status', 'query', false], ['assignee', 'query', false], ['field', 'query', false], ['archived', 'query', false]
   ])
   expect(list.parameters[1].schema).toMatchObject({ type: 'array', items: { format: 'uuid' } })
 

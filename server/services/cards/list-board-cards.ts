@@ -12,7 +12,7 @@ import { section } from '#server/database/schema/section'
 import { BOARD_DONE_RECENT_DAYS } from '#shared/constants/card'
 import type { BoardDoneFilter } from '#shared/contracts/card'
 import { statusEvents } from '../projects/status-events'
-import { type CardFilters, cardFilters, cardLabels } from './card-filter-sql'
+import { type CardFilters, cardFilters, cardLabels, customFieldFilters } from './card-filter-sql'
 import { cardCategory, cardColumns } from './card-status'
 
 type CardDatabase = Pick<Database, 'select'>
@@ -51,13 +51,14 @@ export async function listBoardCards(
     order by s.occurred_at desc, s.id desc limit 1) end`
   const cutoff = new Date(now.getTime() - BOARD_DONE_RECENT_DAYS * 86_400_000)
 
+  const fieldFilters = await customFieldFilters(database, projectId, filters.field)
   const epic = alias(card, 'epic')
   const cards = await database
     .select({ ...cardColumns, blockers: blockersFor(ownerId), completedAt, labels: cardLabels(), epic: { number: epic.number, title: epic.title } })
     .from(card)
     .leftJoin(epic, and(eq(epic.id, card.epicId), eq(epic.projectId, card.projectId), eq(epic.type, 'epic')))
     .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), eq(card.backlogSection, feedKey), isNull(card.archivedAt),
-      cardFilters(filters, ownedProject.prefix, epic.number, ownerId),
+      cardFilters(filters, ownedProject.prefix, epic.number, ownerId), fieldFilters,
       ownedProject.mode === 'sprints' || done === 'all' ? undefined : sql`(${cardCategory} <> 'done' or ${completedAt} >= ${cutoff.toISOString()}::timestamptz)`
     ))
     // Done: most recently completed first (cards without a date last); the other columns keep their rank.

@@ -1,12 +1,16 @@
-import { type AnyColumn, and, asc, eq, inArray, not, or, sql } from 'drizzle-orm'
+import { type AnyColumn, type SQL, and, asc, eq, inArray, isNull, not, or, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { cardCategory } from './card-status'
 import { cardAssignee } from '#server/database/schema/card-assignee'
+import { cardCustomFieldValue } from '#server/database/schema/card-custom-field-value'
+import { customField } from '#server/database/schema/custom-field'
 import { cardLabel, label } from '#server/database/schema/label'
 import type { CardStatus } from '#shared/constants/card'
-import type { CardLabelResponse } from '#shared/contracts/card'
+import type { CardLabelResponse, CustomFieldFilter } from '#shared/contracts/card'
+import type { CustomFieldType } from '#shared/constants/project'
+import { customFieldValueSchemas } from '#shared/contracts/custom-field'
 
 // Each card's labels, active and archived, by name ignoring case (as in get-card): one correlated lookup in the
 // same query, so no request per card.
@@ -41,7 +45,7 @@ export function hasAnyAssignee(assignees: string[], actorId: string) {
   return anyOf ? or(anyOf, not(assigned([]))) : not(assigned([]))
 }
 
-export type CardFilters = { label?: string[], epic?: string[], status?: CardStatus[], assignee?: string[] }
+export type CardFilters = { label?: string[], epic?: string[], status?: CardStatus[], assignee?: string[], field?: CustomFieldFilter[] }
 
 // The list filters: any of the labels, any of the epics (by key; a key of another project matches nothing), any of
 // the statuses and any of the assignees; an empty or missing list is no filter. `epicNumber` is the joined epic's
@@ -57,4 +61,66 @@ export function cardFilters(filters: CardFilters, prefix: string, epicNumber: An
     filters.status?.length ? inArray(cardCategory, filters.status) : undefined,
     hasAnyAssignee(filters.assignee ?? [], actorId)
   )
+}
+
+/** A custom field filter whose operator or value does not fit the field's type. */
+export class CustomFieldFilterError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'CustomFieldFilterError'
+  }
+}
+
+const rangeOperators = ['gte', 'lte']
+const operators: Record<CustomFieldType, string[]> = {
+  text: ['contains'],
+  url: [],
+  number: rangeOperators,
+  currency: rangeOperators,
+  date: rangeOperators,
+  checkbox: ['is'],
+  single_select: ['is']
+}
+
+const hasValue = (fieldId: string, condition: SQL) => sql`exists (select 1 from ${cardCustomFieldValue}
+  where ${cardCustomFieldValue.cardId} = ${card.id} and ${cardCustomFieldValue.projectId} = ${card.projectId}
+  and ${cardCustomFieldValue.fieldId} = ${fieldId} and ${condition})`
+
+function fieldCondition(field: { name: string, type: CustomFieldType }, { fieldId, op, value }: CustomFieldFilter): SQL {
+  const invalid = new CustomFieldFilterError(`${field.name}: Invalid ${op} filter`)
+  if (!operators[field.type].includes(op)) throw invalid
+  const compare = (column: AnyColumn, operand: SQL) => hasValue(fieldId, op === 'gte' ? sql`${column} >= ${operand}` : sql`${column} <= ${operand}`)
+
+  if (field.type === 'text') return hasValue(fieldId, sql`strpos(lower(${cardCustomFieldValue.textValue}), lower(${value})) > 0`)
+  if (field.type === 'number') {
+    if (!value.trim() || !Number.isFinite(Number(value))) throw invalid
+    return compare(cardCustomFieldValue.numberValue, sql`${String(Number(value))}::numeric`)
+  }
+  if (field.type === 'checkbox') {
+    if (value !== 'true' && value !== 'false') throw invalid
+    // Unchecked and never set look the same on the card, so `false` takes both.
+    const checked = hasValue(fieldId, sql`${cardCustomFieldValue.booleanValue}`)
+    return value === 'true' ? checked : not(checked)
+  }
+  if (!customFieldValueSchemas[field.type].safeParse(value).success) throw invalid
+  if (field.type === 'currency') return compare(cardCustomFieldValue.numberValue, sql`${value}::numeric`)
+  if (field.type === 'date') return compare(cardCustomFieldValue.dateValue, sql`${value}::date`)
+  return hasValue(fieldId, sql`${cardCustomFieldValue.optionId} = ${value}`)
+}
+
+/**
+ * The custom field filters of one project: every filter has to match, except that several `is` on one field match
+ * any of them. Filters on a field that is not an active one of the project are ignored.
+ */
+export async function customFieldFilters(database: Pick<Database, 'select'>, projectId: string, filters: CustomFieldFilter[] = []) {
+  if (!filters.length) return undefined
+  const fields = await database.select({ id: customField.id, name: customField.name, type: customField.type }).from(customField)
+    .where(and(eq(customField.projectId, projectId), isNull(customField.archivedAt),
+      inArray(customField.id, filters.map(filter => filter.fieldId))))
+
+  return and(...fields.map((field) => {
+    const own = filters.filter(filter => filter.fieldId === field.id)
+    const conditions = own.map(filter => fieldCondition(field, filter))
+    return own.every(filter => filter.op === 'is') ? or(...conditions) : and(...conditions)
+  }))
 }
