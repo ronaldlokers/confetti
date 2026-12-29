@@ -80,7 +80,7 @@ const searchInput = ref<HTMLInputElement>()
 // Filtering is client-side and instant over the loaded cards, so there is no debounce. It never touches ranks.
 const query = computed(() => search.value.trim())
 // Labels, epics and statuses filter the same loaded cards; the server query can filter too, for API clients.
-const cardFilter = useCardFilters(props.projectId)
+const cardFilter = useCardFilters(props.projectId, 'backlog')
 // The backlog holds no done cards, so done is no filter here.
 const backlogStatuses = CARD_STATUSES.filter(status => status !== 'done')
 const filtering = computed(() => !!query.value || cardFilter.active.value)
@@ -115,8 +115,10 @@ const totalCount = computed(() => count(cardsBySection.value))
 const showSection = (section: string) => !cardFilter.active.value || !!visibleCards.value[section]?.length
 // A card created here while filtering that the search or filters would hide clears them, so it does not vanish.
 // Cards that others create leave them alone.
-watch(() => projectStore.createdCardKey, (key) => {
+watch(() => projectStore.createdCardKey, async (key) => {
   if (!filtering.value) return
+  // Field filters need the server's answer for the new card.
+  if (cardFilter.fieldFilters.value.length) await cardFilter.refreshMatches()
   const created = Object.values(cardsBySection.value).flat().find(card => card.key === key)
   if (!created) return
   if (!matchesBacklogSearch(created, query.value)) search.value = ''
@@ -417,7 +419,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
         <p class="font-semibold text-highlighted">
           {{ $t('cards.filters.noMatchTitle') }}
         </p>
-        <p v-if="!query && (cardFilter.epicKeys.value.length || cardFilter.statuses.value.length || cardFilter.kinds.value.length)">
+        <p v-if="!query && (cardFilter.epicKeys.value.length || cardFilter.statuses.value.length || cardFilter.kinds.value.length || cardFilter.fieldFilters.value.length)">
           {{ $t('cards.filters.noMatchFilters') }}
         </p>
         <p v-else-if="!query">

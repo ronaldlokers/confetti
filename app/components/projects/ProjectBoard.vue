@@ -50,7 +50,7 @@ useLiveHold(() => !!(draggingCardKey.value || keyboardMove.value))
 let resultTimer: ReturnType<typeof setTimeout> | undefined
 
 // Labels and epics filter the loaded cards; moves and keyboard positions count among the cards shown.
-const cardFilter = useCardFilters(props.projectId)
+const cardFilter = useCardFilters(props.projectId, 'board')
 const shownCards = computed(() => boardCards.value.filter(cardFilter.matches))
 const cardAssignees = computed(() => boardCards.value.flatMap(card => card.assignees ?? []))
 
