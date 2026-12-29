@@ -97,7 +97,7 @@ const repeatable = <T extends z.ZodType>(item: T) => z.preprocess(
 )
 
 // `<field id>:<operator>:<value>`; the value is everything after the second colon. No NUL: PostgreSQL refuses it.
-const customFieldFilterSchema = z.string().max(600)
+export const customFieldFilterSchema = z.string().max(600)
   .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:(contains|gte|lte|is):[^\0]+$/i)
   .transform((filter) => {
     const [fieldId, op, ...value] = filter.split(':')
