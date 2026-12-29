@@ -523,6 +523,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
               <h2
                 v-else
                 class="contents"
+                :aria-labelledby="`backlog-${section}`"
               >
                 <button
                   type="button"
