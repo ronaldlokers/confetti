@@ -30,7 +30,7 @@ Run lint, typecheck and the affected tests yourself before calling work done. Do
 
 ## Board and workflow words
 
-The work is tracked on the production board at https://confetti.ronaldlokers.nl, project "Confetti App" (prefix CF). Change the board with the `confetti` MCP tools, never SQL.
+The work is tracked on the production board at https://confetti.lokilabs.net, project "Confetti App" (prefix CF). Change the board with the `confetti` MCP tools, never SQL.
 
 - `listBoardCards` (active sprint), `listBacklogCards`, `getCard`, `updateCard` with `status`: a category (`todo`, `in_progress`, `done`) or a status name such as `"In Review"`. Tasks are cards too.
 - If a tool is missing (production only has it after a release) or there is no `confetti` MCP server, use the REST API under `/api/v1` with the same operation, described at `/docs/api`. Do not fall back to SQL.
