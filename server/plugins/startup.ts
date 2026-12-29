@@ -1,3 +1,4 @@
+import { Server } from 'node:net'
 import process, { argv, env, exit } from 'node:process'
 
 import { ConfigError, loadConfig } from '#server/config'
@@ -33,6 +34,14 @@ async function makeAdmin(databaseUrl: string, email: string | undefined) {
   exit(0)
 }
 
+// Nitro calls listen() right after the plugins, and a plugin cannot hold that back. A command serves nothing, and its
+// port is already taken when it runs inside a running container, so listen() is made to do nothing.
+function skipListening() {
+  Server.prototype.listen = function (this: Server) {
+    return this
+  }
+}
+
 export default defineNitroPlugin((nitroApp) => {
   let config
 
@@ -46,6 +55,7 @@ export default defineNitroPlugin((nitroApp) => {
 
   // `node .output/server/index.mjs --migrate` migrates and exits, for setups that migrate as a separate step.
   if (argv.includes('--migrate')) {
+    skipListening()
     migrate(config.databaseUrl).then(() => exit(0))
     return
   }
@@ -53,6 +63,7 @@ export default defineNitroPlugin((nitroApp) => {
   // `--make-admin <email>` makes that account administrator and exits.
   const command = argv.indexOf('--make-admin')
   if (command !== -1) {
+    skipListening()
     void makeAdmin(config.databaseUrl, argv[command + 1])
     return
   }

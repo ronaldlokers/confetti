@@ -2,6 +2,7 @@
 import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
 
@@ -76,6 +77,7 @@ export default async function setup(project: TestProject) {
 
   project.provide('databaseUrls', urls)
   project.provide('e2eHost', ctx.url!)
+  project.provide('serverEntry', join(ctx.nuxt!.options.nitro.output!.dir!, 'server/index.mjs'))
   project.provide('oidcIssuer', oidc.issuer)
 
   // The server process is a child of this process and is killed here; the build dir is removed by test-utils.
