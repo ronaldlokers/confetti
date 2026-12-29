@@ -181,6 +181,23 @@ test.each([
   })
 })
 
+test('moves cards that are not at the section edge, in any order, keeping backlog order', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId } = await createBacklog(transaction)
+
+    await moveBacklogCards(transaction, ownerId, projectId, {
+      fromSection: 'refined',
+      toSection: 'ready',
+      cardKeys: ['CF-7', 'CF-5']
+    })
+
+    const ordered = await orderedCards(transaction, projectId)
+    expect(ordered.map(item => [item.number, item.section])).toEqual([
+      [1, 'ready'], [2, 'ready'], [5, 'ready'], [7, 'ready'], [3, 'inbox'], [4, 'refined'], [6, 'inbox']
+    ])
+  })
+})
+
 test('rejects inaccessible and stale moves without changing cards', async () => {
   await inRollbackTransaction(async (transaction) => {
     const { ownerId, otherOwnerId, projectId } = await createBacklog(transaction)
@@ -192,13 +209,10 @@ test('rejects inaccessible and stale moves without changing cards', async () => 
 
     await expect(moveBacklogCards(transaction, otherOwnerId, projectId, input))
       .rejects.toBeInstanceOf(BacklogCardsNotFoundError)
+    // CF-1 is already in the target section: it left the source.
     await expect(moveBacklogCards(transaction, ownerId, projectId, {
       ...input,
-      cardKeys: ['CF-5']
-    })).rejects.toBeInstanceOf(BacklogCardsConflictError)
-    await expect(moveBacklogCards(transaction, ownerId, projectId, {
-      ...input,
-      cardKeys: ['CF-5', 'CF-4']
+      cardKeys: ['CF-4', 'CF-1']
     })).rejects.toBeInstanceOf(BacklogCardsConflictError)
     await expect(moveBacklogCards(transaction, ownerId, projectId, {
       ...input,
