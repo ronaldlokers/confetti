@@ -38,6 +38,10 @@ An [administrator](../README.md#administrators) role manages settings of the who
 
 Colour themes. Everyone can pick a light and a dark theme on their account, among them red-green and blue-yellow colour-blind friendly ones, and an administrator chooses the default for people who have not picked one and for the sign-in pages. Toasts and the low ready count carry an icon, so they do not rest on colour alone.
 
+## Available in v1.11.0
+
+Reminders and Today. Set reminders on issues, at a fixed time, repeating daily, weekly or monthly, or relative to a date field, then complete or snooze them. A personal Today page shows what is due across all your projects, with a count in the navigation. Sign-in rate limits follow the visitor's address [behind a reverse proxy](../README.md#behind-a-reverse-proxy-with-https).
+
 ## After V1 — Organize expansion
 
 ### Custom fields MVP (CF-564)
@@ -46,7 +50,7 @@ Track job applications using existing issues. The [scope and design decisions](c
 
 ### Follow-up work
 
-Prioritise configurable statuses, date reminders, custom field filtering and a table view. Later work includes custom card types, structured relationships, multiple saved boards, calendar and timeline views, a personal Today page and reusable project templates. Explore dashboards, automations, calculated fields and custom terminology separately.
+Prioritise custom field filtering and a table view. Later work includes reminder notifications, custom card types, custom relationship types, multiple saved boards, calendar and timeline views and reusable project templates. Explore dashboards, automations, calculated fields and custom terminology separately.
 
 This expansion also brings cross-project transfers with historical key aliases and a broader REST API. Self-hosting hardening, MFA and recovery follow when their operational cost is justified.
 
