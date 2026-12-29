@@ -25,7 +25,7 @@ function time(iso: string) {
   >
     <button
       type="button"
-      class="relative grid size-7 flex-none cursor-pointer place-items-center rounded-md text-muted hover:bg-accented hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
+      class="tap-target relative grid size-7 flex-none cursor-pointer place-items-center rounded-md text-muted hover:bg-accented hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
       :class="(open || route.path === '/inbox') && 'bg-accented text-highlighted'"
       :aria-label="label"
       :title="$t('notifications.title')"

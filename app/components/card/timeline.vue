@@ -177,7 +177,7 @@ const deleteOpen = computed({
           v-for="option in TIMELINE_VIEWS"
           :key="option"
           type="button"
-          class="h-7 cursor-pointer rounded-md px-3 text-xs font-medium text-muted hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary aria-pressed:bg-elevated aria-pressed:text-highlighted aria-pressed:ring aria-pressed:ring-(--ui-border)"
+          class="tap-target h-7 cursor-pointer rounded-md px-3 text-xs font-medium text-muted hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary aria-pressed:bg-elevated aria-pressed:text-highlighted aria-pressed:ring aria-pressed:ring-(--ui-border)"
           :aria-pressed="view === option"
           :data-timeline-view="option"
           @click="selectView(option)"
@@ -307,7 +307,7 @@ const deleteOpen = computed({
                 ·
                 <button
                   type="button"
-                  class="cursor-pointer rounded text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+                  class="tap-target cursor-pointer rounded text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
                   :aria-expanded="opened.has(item.id)"
                   data-activity-changes
                   @click="toggleChanges(item.id)"

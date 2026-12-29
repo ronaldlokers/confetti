@@ -10,7 +10,7 @@ const route = useRoute()
       variant="ghost"
       icon="i-tabler-search"
       :aria-label="$t('navigation.search')"
-      class="h-9 gap-[7px] px-2"
+      class="tap-target h-9 gap-[7px] px-2"
       @click="shell.openSearch()"
     >
       <UKbd
@@ -27,7 +27,7 @@ const route = useRoute()
       variant="ghost"
       square
       icon="i-tabler-calendar-event"
-      class="relative size-9 justify-center"
+      class="tap-target relative size-9 justify-center"
       :class="route.path === '/today' && 'bg-accented text-highlighted'"
       :aria-label="shell.dueReminders ? $t('today.titleDue', { count: shell.dueReminders }) : $t('today.title')"
       :title="$t('today.title')"
@@ -48,7 +48,7 @@ const route = useRoute()
         color="neutral"
         variant="ghost"
         square
-        class="size-9 justify-center"
+        class="tap-target size-9 justify-center"
         :aria-label="$t('navigation.accountMenu', { name: shell.userName })"
         data-account-menu
       >

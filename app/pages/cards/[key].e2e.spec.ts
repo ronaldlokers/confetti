@@ -42,6 +42,23 @@ describe('card details', async () => {
 
   const seed = (options: { prefix?: string } = {}) => seedCardPage(track, { prefix, ...options })
 
+  test('small controls take a 44px tap on phones, and only on phones', { timeout: 60_000 }, async () => {
+    const { page, projectId: id } = await seed()
+    await database.insert(card).values({ projectId: id, number: 1, rank: 1, title: 'Small controls', backlogSection: 'ready' })
+    await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
+    // Whether a touch 21px above and below the control's centre still lands on it.
+    const reaches = (selector: string) => page.locator(selector).first().evaluate((el) => {
+      el.scrollIntoView({ block: 'center' })
+      const { x, y, width, height } = el.getBoundingClientRect()
+      return [-21, 21].every(dy => el.contains(document.elementFromPoint(x + width / 2, y + height / 2 + dy)))
+    })
+    const controls = ['[data-account-menu]', '[data-timeline-view]', '[aria-label="Add subtask"]']
+    await page.setViewportSize({ width: 390, height: 800 })
+    for (const control of controls) await expect.poll(() => reaches(control), { message: control }).toBe(true)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    for (const control of controls) await expect.poll(() => reaches(control), { message: control }).toBe(false)
+  })
+
   test('shows and edits an owned card with safe Markdown', { timeout: 60_000 }, async () => {
     const page = await openPage('/login')
     const account = await createTestAccount({ name: 'Project Owner' })

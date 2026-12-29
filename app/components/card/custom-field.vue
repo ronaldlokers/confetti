@@ -153,7 +153,7 @@ const editHint = computed(() => ['↵', t('cards.customFields.save'), 'Esc', t('
       v-else-if="type === 'checkbox'"
       class="inline-flex items-center gap-2"
     >
-      <label class="inline-flex min-h-[30px] cursor-pointer items-center gap-2">
+      <label class="tap-target inline-flex min-h-[30px] cursor-pointer items-center gap-2">
         <input
           type="checkbox"
           :checked="saving ? pending === true : value === true"

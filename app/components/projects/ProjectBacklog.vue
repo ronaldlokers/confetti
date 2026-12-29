@@ -665,7 +665,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                   variant="ghost"
                   size="sm"
                   icon="i-tabler-dots"
-                  class="size-7 justify-center"
+                  class="tap-target size-7 justify-center"
                   :aria-label="$t('cards.backlog.sections.actions', { section: sectionLabel(section) })"
                   :data-section-actions="section"
                 />
@@ -744,7 +744,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                             :aria-label="$t('cards.backlog.reorder', { key: row.original.key })"
                             :aria-describedby="reorderLocked ? 'backlog-search-reason' : 'backlog-reorder-hint'"
                             :title="reorderLocked ? reorderReason : undefined"
-                            class="grid size-7 shrink-0 cursor-grab place-items-center rounded disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-primary max-md:col-start-1 max-md:row-span-2 max-md:row-start-1 max-md:self-start"
+                            class="tap-target grid size-7 shrink-0 cursor-grab place-items-center rounded disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-primary max-md:col-start-1 max-md:row-span-2 max-md:row-start-1 max-md:self-start"
                             :disabled="reorderLocked"
                             data-row-handle
                             @click.stop
@@ -900,7 +900,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                         <button
                           type="button"
                           :aria-label="$t('cards.backlog.changeStatus', { key: row.original.key, status: row.original.statusName })"
-                          class="box-content inline-flex h-[22px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary"
+                          class="tap-target box-content inline-flex h-[22px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary"
                           :class="[STATUS_PILL[row.original.status], { 'opacity-60': updatingCardKey === row.original.key }]"
                           :data-status-pill="row.original.status"
                         >

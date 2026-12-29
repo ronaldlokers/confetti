@@ -569,7 +569,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
                       color="neutral"
                       variant="ghost"
                       size="xs"
-                      class="size-6 p-1 text-dimmed"
+                      class="tap-target size-6 p-1 text-dimmed"
                       data-card-move
                     />
                   </UDropdownMenu>
