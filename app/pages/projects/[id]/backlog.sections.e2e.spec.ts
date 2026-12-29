@@ -252,7 +252,7 @@ describe('backlog sections and layout', async () => {
       () => board.locator('[data-board-scroll]').evaluate(el => el.scrollWidth > el.clientWidth && getComputedStyle(el).overflowX === 'auto')
     ).toBe(true)
     await page.setViewportSize({ width: 390, height: 800 })
-    await expect.poll(async () => new Set(await columnTops()).size).toBe(3)
+    await expect.poll(async () => new Set(await columnTops()).size).toBe(1)
     await page.setViewportSize({ width: 1280, height: 800 })
     await expect.poll(
       () => board.locator('[data-board-column="done"] h2').locator('xpath=..').locator('[data-status-icon]').getAttribute('data-status-icon')
