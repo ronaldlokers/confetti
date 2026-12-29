@@ -8,7 +8,7 @@ import { useProjectStore } from '~/stores/project'
 // The card's timeline: activity and comments merged newest first on one rail, under the comment box. Comment Markdown goes through the
 // description renderer; only the author sees edit and delete; a deleted comment stays as a tombstone. Drafts
 // survive failed saves.
-// readOnly (an archived card): no comment box, and the fieldset disables comment actions and reactions.
+// The comment box shows in every view but Activity. readOnly (an archived card): no comment box, and the fieldset disables comment actions and reactions.
 const props = defineProps<{ cardKey: string, projectId: string, subject: ActivitySubject, panel?: boolean, readOnly?: boolean }>()
 const { t, locale } = useI18n()
 const timeZone = useTimeZone()
@@ -197,7 +197,7 @@ const deleteOpen = computed({
     </p>
     <template v-else>
       <p
-        v-if="view === 'comments' && role === 'viewer'"
+        v-if="view !== 'activity' && role === 'viewer'"
         class="mb-4 flex items-center gap-2 rounded-xl border border-dashed border-default px-3.5 py-2.5 text-[13px] text-dimmed"
         data-viewer-note
       >
@@ -208,7 +208,7 @@ const deleteOpen = computed({
         {{ $t('projects.roles.viewerComments') }}
       </p>
       <div
-        v-if="view === 'comments' && !readOnly"
+        v-if="view !== 'activity' && !readOnly"
         class="mb-4 flex gap-3.5"
         data-comment-composer
       >
