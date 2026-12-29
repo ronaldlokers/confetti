@@ -506,96 +506,99 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                 v-if="renamingKey === section"
                 class="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-1 md:min-h-9"
               >
-                <span
+                <h2
                   :id="`backlog-${section}`"
                   class="sr-only"
-                  role="heading"
-                  aria-level="2"
+                  data-section-title
                 >
                   {{ sectionLabel(section) }}
-                </span>
+                </h2>
                 <ProjectsProjectSectionRename
                   :project-id="props.projectId"
                   :section-key="section"
                   @done="finishRename(section)"
                 />
               </div>
-              <button
+              <!-- A heading inside a button is not announced as one, so the heading goes around it. -->
+              <h2
                 v-else
-                type="button"
-                class="group flex min-h-11 min-w-0 flex-1 flex-wrap cursor-pointer items-center gap-2 rounded-md text-start focus-visible:outline-2 focus-visible:outline-primary md:min-h-9"
-                :class="{ 'px-1': !sprintMode, '@4xl:flex-initial': projectStore.activeSprint?.key === section && projectStore.activeSprint.endDate, 'cursor-default': filtering }"
-                :aria-expanded="!!filtering || isOpen(section)"
-                :disabled="!!filtering"
-                @click="toggleSection(section)"
+                class="contents"
               >
-                <span
-                  class="grid shrink-0 place-items-center text-dimmed"
-                  :class="sprintMode ? 'size-3.5 md:w-6' : 'size-7'"
+                <button
+                  type="button"
+                  class="group flex min-h-11 min-w-0 flex-1 flex-wrap cursor-pointer items-center gap-2 rounded-md text-start focus-visible:outline-2 focus-visible:outline-primary md:min-h-9"
+                  :class="{ 'px-1': !sprintMode, '@4xl:flex-initial': projectStore.activeSprint?.key === section && projectStore.activeSprint.endDate, 'cursor-default': filtering }"
+                  :aria-expanded="!!filtering || isOpen(section)"
+                  :disabled="!!filtering"
+                  @click="toggleSection(section)"
                 >
-                  <UIcon
-                    name="i-tabler-chevron-down"
-                    class="size-3.5 transition-transform duration-200"
-                    :class="{ '-rotate-90': !filtering && !isOpen(section) }"
-                    aria-hidden="true"
+                  <span
+                    class="grid shrink-0 place-items-center text-dimmed"
+                    :class="sprintMode ? 'size-3.5 md:w-6' : 'size-7'"
+                  >
+                    <UIcon
+                      name="i-tabler-chevron-down"
+                      class="size-3.5 transition-transform duration-200"
+                      :class="{ '-rotate-90': !filtering && !isOpen(section) }"
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <span
+                    :id="`backlog-${section}`"
+                    class="font-semibold wrap-anywhere text-highlighted"
+                    :class="sprintMode ? 'text-sm' : 'text-[13px]'"
+                    data-section-title
+                  >
+                    {{ sectionLabel(section) }}
+                  </span>
+                  <span
+                    v-if="isPlannedSprint(section)"
+                    class="inline-flex h-[22px] items-center rounded-full border border-default px-2 text-xs font-medium text-muted"
+                    data-sprint-tag
+                  >
+                    {{ section === nextSprint ? $t('sprint.nextLabel') : $t('cards.backlog.sections.planned') }}
+                  </span>
+                  <USkeleton
+                    v-if="backlogLoading"
+                    class="h-4 w-5 rounded"
                   />
-                </span>
-                <span
-                  :id="`backlog-${section}`"
-                  class="font-semibold wrap-anywhere text-highlighted"
-                  :class="sprintMode ? 'text-sm' : 'text-[13px]'"
-                  role="heading"
-                  aria-level="2"
-                >
-                  {{ sectionLabel(section) }}
-                </span>
-                <span
-                  v-if="isPlannedSprint(section)"
-                  class="inline-flex h-[22px] items-center rounded-full border border-default px-2 text-xs font-medium text-muted"
-                  data-sprint-tag
-                >
-                  {{ section === nextSprint ? $t('sprint.nextLabel') : $t('cards.backlog.sections.planned') }}
-                </span>
-                <USkeleton
-                  v-if="backlogLoading"
-                  class="h-4 w-5 rounded"
-                />
-                <span
-                  v-else-if="projectStore.activeSprint?.key !== section"
-                  class="text-xs font-normal tabular-nums text-dimmed"
-                  data-section-card-count
-                >
-                  <template v-if="cardFilter.active.value">
-                    {{ $t(sprintMode ? 'cards.filters.sectionCardCount' : 'cards.filters.sectionCount', { shown: visibleCards[section]!.length, total: cardsBySection[section]!.length }) }}
-                  </template>
-                  <template v-else>
-                    {{ sprintMode ? $t('sprint.cardCount', visibleCards[section]!.length) : visibleCards[section]!.length }}
-                  </template>
-                </span>
-                <span
-                  v-if="isPinnedSection(section) && !sprintMode"
-                  class="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-primary bg-primary/10 px-2 text-xs font-medium text-highlighted"
-                  data-board-tag
-                >
-                  <UIcon
-                    name="i-tabler-layout-columns"
-                    class="size-3"
-                    aria-hidden="true"
-                  />
-                  {{ $t('projects.detail.feedsBoard') }}
-                </span>
-                <span
-                  v-if="projectStore.activeSprint?.key === section"
-                  class="inline-flex h-[22px] items-center gap-1 rounded-full border border-primary bg-tint px-2 text-xs font-medium text-highlighted"
-                  data-active-sprint
-                >
-                  <UIcon
-                    name="i-tabler-player-play"
-                    class="hidden size-3.5 md:block"
-                  />
-                  {{ $t('sprint.active') }}
-                </span>
-              </button>
+                  <span
+                    v-else-if="projectStore.activeSprint?.key !== section"
+                    class="text-xs font-normal tabular-nums text-dimmed"
+                    data-section-card-count
+                  >
+                    <template v-if="cardFilter.active.value">
+                      {{ $t(sprintMode ? 'cards.filters.sectionCardCount' : 'cards.filters.sectionCount', { shown: visibleCards[section]!.length, total: cardsBySection[section]!.length }) }}
+                    </template>
+                    <template v-else>
+                      {{ sprintMode ? $t('sprint.cardCount', visibleCards[section]!.length) : visibleCards[section]!.length }}
+                    </template>
+                  </span>
+                  <span
+                    v-if="isPinnedSection(section) && !sprintMode"
+                    class="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-primary bg-primary/10 px-2 text-xs font-medium text-highlighted"
+                    data-board-tag
+                  >
+                    <UIcon
+                      name="i-tabler-layout-columns"
+                      class="size-3"
+                      aria-hidden="true"
+                    />
+                    {{ $t('projects.detail.feedsBoard') }}
+                  </span>
+                  <span
+                    v-if="projectStore.activeSprint?.key === section"
+                    class="inline-flex h-[22px] items-center gap-1 rounded-full border border-primary bg-tint px-2 text-xs font-medium text-highlighted"
+                    data-active-sprint
+                  >
+                    <UIcon
+                      name="i-tabler-player-play"
+                      class="hidden size-3.5 md:block"
+                    />
+                    {{ $t('sprint.active') }}
+                  </span>
+                </button>
+              </h2>
               <template v-if="projectStore.activeSprint?.key === section">
                 <span
                   v-if="projectStore.activeSprint.endDate"
