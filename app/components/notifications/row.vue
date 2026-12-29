@@ -80,13 +80,24 @@ const actionClass = 'grid size-8 cursor-pointer place-items-center rounded-lg te
       @click="emit('open')"
       @auxclick="$event.button === 1 && emit('open')"
     >
-      <span class="break-words">
-        <b class="font-semibold text-highlighted">{{ notification.actor.name }}</b> {{ verb }}
-        <AgentBadge v-if="notification.actor.agent" />
+      <!-- On a phone the inbox puts the time on the first line, so the title gets the row's width. -->
+      <span class="flex gap-2">
+        <span class="min-w-0 flex-1 break-words">
+          <b class="font-semibold text-highlighted">{{ notification.actor.name }}</b> {{ verb }}
+          <AgentBadge v-if="notification.actor.agent" />
+        </span>
+        <time
+          v-if="!compact"
+          :datetime="notification.createdAt"
+          class="flex-none text-xs/5 whitespace-nowrap text-dimmed lg:hidden"
+        >{{ shortTime ?? time }}</time>
       </span>
-      <span class="flex min-w-0 items-center gap-2">
+      <span
+        class="flex min-w-0 gap-2"
+        :class="compact ? 'items-center' : 'items-center max-lg:items-start'"
+      >
         <CardKey :card-key="notification.card.key" />
-        <span class="truncate">{{ notification.card.title }}</span>
+        <span :class="compact ? 'truncate' : 'max-lg:line-clamp-2 max-lg:break-words lg:truncate'">{{ notification.card.title }}</span>
         <span
           v-if="!notification.read"
           class="sr-only"
@@ -119,7 +130,10 @@ const actionClass = 'grid size-8 cursor-pointer place-items-center rounded-lg te
       </span>
     </NuxtLink>
     <!-- The actions lie over the time, so the row keeps its width when they show. -->
-    <span class="grid flex-none items-start justify-items-end *:[grid-area:1/1]">
+    <span
+      class="grid flex-none items-start justify-items-end *:[grid-area:1/1]"
+      :class="!compact && 'max-lg:hidden'"
+    >
       <time
         :datetime="notification.createdAt"
         class="mt-1.5 text-xs whitespace-nowrap text-dimmed"
