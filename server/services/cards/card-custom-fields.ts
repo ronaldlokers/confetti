@@ -62,9 +62,9 @@ export async function listCardCustomFields(database: Pick<Database, 'select'>, c
 
 /**
  * The values board cards show, by card id: active fields shown on cards, in project field order. A single select
- * gives its option's name; unchecked checkboxes are left out.
+ * gives its option's name; unchecked checkboxes are left out. `all` includes the fields not shown on cards.
  */
-export async function listBoardCardFields(database: Pick<Database, 'select'>, projectId: string, cardIds: string[]) {
+export async function listBoardCardFields(database: Pick<Database, 'select'>, projectId: string, cardIds: string[], all = false) {
   const byCard = new Map<string, BoardCardField[]>()
   if (cardIds.length === 0) return byCard
 
@@ -88,7 +88,7 @@ export async function listBoardCardFields(database: Pick<Database, 'select'>, pr
       eq(cardCustomFieldValue.projectId, projectId),
       inArray(cardCustomFieldValue.cardId, cardIds),
       isNull(customField.archivedAt),
-      eq(customField.showOnCard, true),
+      all ? undefined : eq(customField.showOnCard, true),
       sql`${cardCustomFieldValue.booleanValue} is not false`
     ))
     .orderBy(asc(customField.position), asc(customField.id))

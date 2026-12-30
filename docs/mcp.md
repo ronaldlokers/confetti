@@ -45,6 +45,7 @@ Each tool is an operation of the REST API with the same name, filters and JSON r
 | `listRepositories` | The repositories connected to a project |
 | `listPastSprints` | The completed sprints with their cards |
 | `listBacklogCards`, `listBoardCards` | The backlog and the board, with the same filters as in Confetti |
+| `listTableCards` | All issues sorted by one column, a page at a time |
 | `searchCards` | Cards by a part of their key or title |
 | `getCard` | One card with its description, tasks, labels, assignees and watchers |
 | `listComments`, `listCardEvents`, `listCardLinks`, `listCardPullRequests`, `listReminders` | The comments, history, links, pull requests and reminders of a card |

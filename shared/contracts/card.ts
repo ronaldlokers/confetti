@@ -189,7 +189,7 @@ export const cardSummaryResponseSchema = cardResponseSchema.omit({
   labels: z.array(cardLabelSchema).optional(),
   // On the backlog's archived list.
   archivedAt: z.iso.datetime().nullable().optional(),
-  // On board cards: the values of the fields shown on cards.
+  // On board cards: the values of the fields shown on cards. On table rows: every active field.
   customFields: z.array(boardCardFieldSchema).optional()
 })
 
@@ -222,6 +222,23 @@ export const epicSummaryResponseSchema = cardSummaryResponseSchema.extend({
 export const epicListResponseSchema = z.array(epicSummaryResponseSchema)
 
 export const cardListResponseSchema = z.array(cardSummaryResponseSchema)
+
+export const TABLE_CARD_SORTS = ['key', 'title', 'status', 'priority', 'estimate', 'dueDate'] as const
+export const TABLE_CARDS_MAX_LIMIT = 100
+
+/** Query of GET /cards/table: the backlog filters, one sort column and a page. */
+export const tableCardsQuerySchema = cardListQuerySchema.omit({ archived: true }).extend({
+  sort: z.union([z.enum(TABLE_CARD_SORTS), z.uuid()]).default('key').describe('A column, or the id of a custom field.'),
+  direction: z.enum(['asc', 'desc']).default('asc').describe('Issues without a value come last in both directions.'),
+  limit: z.coerce.number().int().min(1).max(TABLE_CARDS_MAX_LIMIT).default(50),
+  cursor: z.string().max(2000).optional().describe('`nextCursor` of the previous page, with the same sort and direction.')
+})
+
+export const tableCardsResponseSchema = z.object({
+  items: cardListResponseSchema,
+  // Left out on the last page.
+  nextCursor: z.string().optional()
+})
 
 export const moveBacklogCardsResponseSchema = z.object({
   cards: cardListResponseSchema

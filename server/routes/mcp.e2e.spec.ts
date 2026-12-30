@@ -35,7 +35,7 @@ registerCleanup(() => {
 
 const readTools = [
   'getCard', 'getProject', 'getProjectEstimates', 'getProjectOverview', 'listBacklogCards', 'listBoardCards', 'listCardEvents', 'listCardLinks', 'listCardPullRequests', 'listComments', 'listCustomFields',
-  'listEpics', 'listLabels', 'listMembers', 'listMyReminders', 'listNotifications', 'listPastSprints', 'listProjectEvents', 'listProjects', 'listReminders', 'listRepositories', 'listSections', 'listStatuses', 'searchCards'
+  'listEpics', 'listLabels', 'listMembers', 'listMyReminders', 'listNotifications', 'listPastSprints', 'listProjectEvents', 'listProjects', 'listReminders', 'listRepositories', 'listSections', 'listStatuses', 'listTableCards', 'searchCards'
 ]
 const writeTools = [
   'addCardLabel', 'addReaction', 'archiveCard', 'archiveProject', 'completeReminder', 'completeSprint', 'createCard', 'createCardLink', 'createComment',
@@ -161,7 +161,7 @@ test('every tool answers what REST answers, by project prefix and by id', async 
   const { call } = await connect(secret)
   const inProject = {
     listSections: 'sections', listStatuses: 'statuses', listLabels: 'labels', listRepositories: 'repositories', listCustomFields: 'custom-fields', listEpics: 'epics', listMembers: 'members',
-    listPastSprints: 'past-sprints', listBacklogCards: 'cards', listBoardCards: 'board/cards', searchCards: 'cards/search'
+    listPastSprints: 'past-sprints', listBacklogCards: 'cards', listBoardCards: 'board/cards', searchCards: 'cards/search', listTableCards: 'cards/table'
   }
   Object.assign(inProject, { getProjectOverview: 'overview', listProjectEvents: 'timeline', getProjectEstimates: 'estimates' })
   const onCard = { getCard: '', listComments: '/comments', listCardEvents: '/events', listCardLinks: '/links', listCardPullRequests: '/pull-requests' }
