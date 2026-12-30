@@ -449,6 +449,13 @@
       "when": 1798649227350,
       "tag": "0063_range_custom_field",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1798652623646,
+      "tag": "0064_card_attachments",
+      "breakpoints": true
     }
   ]
 }

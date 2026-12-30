@@ -6,6 +6,7 @@ import {
 } from '#shared/contracts/agent'
 import { administratorListResponseSchema, adminUserListResponseSchema, defaultThemesInputSchema, defaultThemesSchema } from '#shared/contracts/admin'
 import { apiErrorSchema } from '#shared/contracts/api-error'
+import { attachmentListResponseSchema, attachmentSchema, uploadAttachmentQuerySchema } from '#shared/contracts/attachment'
 import {
   assignableListResponseSchema, boardCardsQuerySchema, cardDetailResponseSchema, cardLinkChangeResponseSchema, cardLinkListResponseSchema, cardLinkSchema,
   cardListQuerySchema, cardListResponseSchema, cardReferenceListResponseSchema, cardReferenceResponseSchema, cardReferencesQuerySchema,
@@ -69,6 +70,8 @@ export const responseSchemas = {
   CardEventList: cardTimelineResponseSchema,
   CardLink: cardLinkSchema,
   CardLinkList: cardLinkListResponseSchema,
+  Attachment: attachmentSchema,
+  AttachmentList: attachmentListResponseSchema,
   Reminder: reminderResponseSchema,
   ReminderList: reminderListResponseSchema,
   MyReminderList: myReminderListResponseSchema,
@@ -167,17 +170,21 @@ export const requestSchemas = {
 
 export interface Operation {
   id: string
-  tag: 'Projects' | 'Cards' | 'Tasks' | 'Comments' | 'Links' | 'Reminders' | 'Labels' | 'Epics' | 'Sections' | 'Statuses' | 'Custom fields' | 'Repositories' | 'Members' | 'Invites' | 'Agents' | 'Notifications' | 'Tokens' | 'Administration' | 'API'
+  tag: 'Projects' | 'Cards' | 'Tasks' | 'Comments' | 'Attachments' | 'Links' | 'Reminders' | 'Labels' | 'Epics' | 'Sections' | 'Statuses' | 'Custom fields' | 'Repositories' | 'Members' | 'Invites' | 'Agents' | 'Notifications' | 'Tokens' | 'Administration' | 'API'
   summary: string
   description?: string
   query?: z.ZodObject
+  /** The body is a file, not JSON. */
+  upload?: true
+  /** The success answers with a file, not JSON. */
+  download?: true
   body?: keyof typeof requestSchemas
   /** Without one the operation answers 204. */
   response?: keyof typeof responseSchemas
   /** Set when a success is not 200. */
   status?: 201
   /** Error statuses besides those that follow from the method, query and body (see document.ts). */
-  errors?: (400 | 403 | 404 | 409 | 422 | 429)[]
+  errors?: (400 | 403 | 404 | 409 | 413 | 422 | 429)[]
   /** Not about one project, so no 403 or 404 by itself. `public` needs no credentials either. */
   access?: 'public' | 'account'
   /** Only for a signed-in browser: an API token gets a 403. */
@@ -241,6 +248,10 @@ export const operations: Record<string, Operation> = {
   'v1/cards/[key]/pull-requests/index.get.ts': { id: 'listCardPullRequests', tag: 'Links', summary: 'List the pull requests of a card', response: 'CardPullRequestList' },
   'v1/cards/[key]/pull-requests/index.post.ts': { id: 'linkPullRequest', tag: 'Links', summary: 'Link a pull request to a card', description: 'For a pull request that does not name the card. Its repository must be connected to the project. Returns 409 when it is already linked.', body: 'LinkPullRequest', response: 'CardPullRequestChange', status: 201, errors: [422] },
   'v1/cards/[key]/pull-requests/[pullRequestId].delete.ts': { id: 'unlinkPullRequest', tag: 'Links', summary: 'Remove a pull request from a card', description: 'It stays away, also when it names the card, until someone links it again.', response: 'CardPullRequestChange' },
+  'v1/cards/[key]/attachments/index.get.ts': { id: 'listAttachments', tag: 'Attachments', summary: 'List the files of a card', description: 'Newest first.', response: 'AttachmentList' },
+  'v1/cards/[key]/attachments/index.post.ts': { id: 'uploadAttachment', tag: 'Attachments', summary: 'Attach a file to a card', description: 'The body is the file itself, at most 10 MB.', query: uploadAttachmentQuerySchema, upload: true, response: 'Attachment', status: 201, errors: [413] },
+  'v1/cards/[key]/attachments/[attachmentId].get.ts': { id: 'downloadAttachment', tag: 'Attachments', summary: 'Download a file of a card', download: true },
+  'v1/cards/[key]/attachments/[attachmentId].delete.ts': { id: 'deleteAttachment', tag: 'Attachments', summary: 'Delete a file from a card', description: 'For good, for everyone.' },
 
   'v1/reminders/index.get.ts': { id: 'listMyReminders', tag: 'Reminders', summary: 'List your reminders, across projects', description: 'Those of cards you are assigned to, and of cards you created that have no assignee: overdue and upcoming, soonest first. A recurring reminder shows its next occurrence. A token sees those of the projects it may read.', response: 'MyReminderList', access: 'account' },
   'v1/cards/[key]/reminders/index.get.ts': { id: 'listReminders', tag: 'Reminders', summary: 'List the reminders of a card', description: 'Soonest first, then those without a time. A completed one-off reminder is only in the history of the card.', response: 'ReminderList' },

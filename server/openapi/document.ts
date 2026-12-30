@@ -28,6 +28,7 @@ const errorDescriptions: Partial<Record<ErrorStatus, string>> = {
   403: 'The token lacks the scope, the operation needs a session, or the role in the project does not allow this.',
   404: 'Not found, or not in a project the caller is a member of.',
   409: 'In conflict with the current state, such as an archived card or project, or an `Idempotency-Key` used for another request.',
+  413: 'The file is larger than allowed.',
   422: 'The input breaks a business rule.',
   429: 'Too many requests; try again in a minute.'
 }
@@ -41,6 +42,7 @@ const pathParameters: Record<string, Pick<Parameter, 'schema' | 'description'>> 
   'cards/{key}': { schema: jsonSchema(cardKeySchema, 'input') },
   'comments/{commentId}': { schema: uuid },
   'links/{linkId}': { schema: uuid },
+  'attachments/{attachmentId}': { schema: uuid },
   'reminders/{reminderId}': { schema: uuid },
   'pull-requests/{pullRequestId}': { schema: uuid },
   'labels/{labelId}': { schema: uuid },
@@ -83,7 +85,7 @@ export function route(file: string) {
 }
 
 /** Every status an operation can answer with, besides 5xx: the first one is the success. */
-export function statuses(file: string, { access, body, errors = [], query, response, session, status }: Operation) {
+export function statuses(file: string, { access, body, download, errors = [], query, response, session, status }: Operation) {
   const inProject = !access
   const all: number[] = [...errors]
   // The bearer middleware refuses a bad token on every versioned route, public ones included.
@@ -93,7 +95,7 @@ export function statuses(file: string, { access, body, errors = [], query, respo
   if (inProject) all.push(403, 404)
   // Every write refuses an archived project.
   if (inProject && route(file).method !== 'get') all.push(409)
-  return [response ? status ?? 200 : 204, ...[...new Set(all)].sort()]
+  return [response || download ? status ?? 200 : 204, ...[...new Set(all)].sort()]
 }
 
 interface Parameter { name: string, in: string, required: boolean, description?: string, schema: JsonSchema }
@@ -130,10 +132,12 @@ export function parameters(path: string, query?: z.ZodObject, retryable?: true):
   ]
 }
 
+const binary = { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } }
+
 const content = (schema: keyof typeof responseSchemas, type = 'application/json') => ({ [type]: { schema: reference('schemas', schema) } })
 
 function describeOperation(file: string, operation: Operation) {
-  const { access, body, contentType, description, failure, id, query, response, retryable, session, summary, tag } = operation
+  const { access, body, contentType, description, download, failure, id, query, response, retryable, session, summary, tag, upload } = operation
   const { method, path } = route(file)
   const [success, ...errors] = statuses(file, operation)
   return {
@@ -143,11 +147,13 @@ function describeOperation(file: string, operation: Operation) {
     description,
     security: access === 'public' ? [] : [...session ? [] : [{ token: [method === 'get' ? 'read' : 'write'] }], { session: [] }],
     parameters: parameters(path, query, retryable),
-    requestBody: body && { required: true, content: { 'application/json': { schema: reference('schemas', body) } } },
+    requestBody: upload
+      ? { required: true, content: binary }
+      : body && { required: true, content: { 'application/json': { schema: reference('schemas', body) } } },
     responses: {
       [success!]: response
         ? { description: 'Success', content: content(response, contentType) }
-        : { description: 'Success, without a body' },
+        : download ? { description: 'The file', content: binary } : { description: 'Success, without a body' },
       ...Object.fromEntries(errors.map(status => [status, reference('responses', status)])),
       '5XX': failure ? { description: 'Unexpected failure', content: content(failure) } : reference('responses', '5XX')
     }

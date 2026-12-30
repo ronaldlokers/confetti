@@ -34,12 +34,12 @@ registerCleanup(() => {
 })
 
 const readTools = [
-  'getCard', 'getProject', 'getProjectEstimates', 'getProjectOverview', 'listBacklogCards', 'listBoardCards', 'listCardEvents', 'listCardLinks', 'listCardPullRequests', 'listComments', 'listCustomFields',
+  'getCard', 'getProject', 'getProjectEstimates', 'getProjectOverview', 'listAttachments', 'listBacklogCards', 'listBoardCards', 'listCardEvents', 'listCardLinks', 'listCardPullRequests', 'listComments', 'listCustomFields',
   'listEpics', 'listLabels', 'listMembers', 'listMyReminders', 'listNotifications', 'listPastSprints', 'listProjectEvents', 'listProjects', 'listReminders', 'listRepositories', 'listSections', 'listStatuses', 'listTableCards', 'searchCards'
 ]
 const writeTools = [
   'addCardLabel', 'addReaction', 'archiveCard', 'archiveProject', 'completeReminder', 'completeSprint', 'createCard', 'createCardLink', 'createComment',
-  'createCustomField', 'createEpic', 'createLabel', 'createReminder', 'createSection', 'createStatus', 'createTask', 'deleteCardLink', 'deleteComment', 'deleteReminder',
+  'createCustomField', 'createEpic', 'createLabel', 'createReminder', 'createSection', 'createStatus', 'createTask', 'deleteAttachment', 'deleteCardLink', 'deleteComment', 'deleteReminder',
   'deleteSection', 'deleteStatus', 'disconnectRepository', 'linkPullRequest', 'moveBacklogCards', 'moveCard', 'moveSection', 'moveTask', 'orderCustomFields',
   'orderStatuses', 'readAllNotifications', 'readNotification', 'removeCardLabel', 'removeReaction', 'renameSection', 'restoreCard', 'restoreProject', 'setBoardSection',
   'setCardEpic', 'setProjectMode', 'setSectionType', 'snoozeReminder', 'startSprint', 'unlinkPullRequest', 'unreadNotification', 'unwatchCard', 'updateCard',
@@ -603,6 +603,7 @@ test('refuses writes outside the scope, and invalid input, without changing anyt
     createCustomField: { project: allowed.prefix, name: 'No', type: 'text', idempotencyKey: id },
     updateCustomField: { project: allowed.prefix, fieldId: id, name: 'No' },
     orderCustomFields: { project: allowed.prefix, ids: [id] },
+    deleteAttachment: { key, attachmentId: id },
     createLabel: { project: allowed.prefix, name: 'No', idempotencyKey: id },
     updateLabel: { project: allowed.prefix, labelId: id, name: 'No' },
     disconnectRepository: { project: allowed.prefix, repositoryId: id },

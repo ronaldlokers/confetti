@@ -123,6 +123,11 @@ export const accessRules: Record<string, AccessRule> = {
   'v1/cards/[key]/comments/index.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/comments` })),
   'v1/cards/[key]/events.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/events` })),
   'v1/cards/[key]/pull-requests/index.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/pull-requests` })),
+  'v1/cards/[key]/attachments/index.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/attachments` })),
+  // attachments.e2e.spec.ts holds the file itself; here the roles count, so a JSON body and an unknown id do.
+  'v1/cards/[key]/attachments/index.post.ts': member(async f => ({ method: 'POST', path: `v1/cards/${await f.card()}/attachments?name=a`, body: {} }), [400]),
+  'v1/cards/[key]/attachments/[attachmentId].get.ts': { access: 'project', minimum: 'viewer', accept: [404], request: async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/attachments/00000000-0000-4000-8000-000000000000` }) },
+  'v1/cards/[key]/attachments/[attachmentId].delete.ts': member(async f => ({ method: 'DELETE', path: `v1/cards/${await f.card()}/attachments/00000000-0000-4000-8000-000000000000` }), [404]),
   'v1/cards/[key]/links/index.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/links` })),
   'v1/cards/[key]/reminders/index.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/reminders` })),
 
