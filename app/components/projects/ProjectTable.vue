@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CARD_STATUSES } from '#shared/constants/card'
-import type { CardSummaryResponse } from '#shared/contracts/card'
+import type { CardResponse, CardSummaryResponse, UpdateCardInput } from '#shared/contracts/card'
 import type { CustomFieldListResponse, CustomFieldResponse } from '#shared/contracts/custom-field'
 import type { SectionListResponse } from '#shared/contracts/section'
 import { useProjectStore } from '~/stores/project'
@@ -11,6 +11,7 @@ type Page = { items: CardSummaryResponse[], nextCursor?: string, matching: numbe
 const props = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ 'select': [key: string], 'new-issue': [] }>()
 const { t, locale } = useI18n()
+const toast = useToast()
 const route = useRoute()
 const store = useProjectStore()
 const signals = useProjectSignals()
@@ -75,6 +76,8 @@ const counts = ref({ matching: 0, total: 0 })
 const loading = ref(true)
 const failed = ref(false)
 let request = 0
+// Rows edited here keep their place until the sort or a filter changes.
+const edited = new Set<string>()
 
 const fetchPage = (limit: number, cursor?: string) => $fetch<Page>(`/api/v1/projects/${props.projectId}/cards/table`, {
   query: { ...params.value, limit, cursor }
@@ -91,11 +94,11 @@ async function load({ count = PAGE, more = false } = {}) {
     do {
       const page = await fetchPage(Math.min(more ? PAGE : count - rows.length, 100), cursor)
       if (current !== request) return
-      rows.push(...page.items)
+      rows.push(...page.items.filter(item => !rows.some(row => row.key === item.key)))
       cursor = page.nextCursor
       counts.value = { matching: page.matching, total: page.total }
     } while (!more && cursor && rows.length < count)
-    items.value = rows
+    items.value = more ? rows : keepInPlace(items.value, rows, edited)
     nextCursor.value = cursor
   } catch {
     if (current === request) failed.value = true
@@ -107,7 +110,10 @@ async function load({ count = PAGE, more = false } = {}) {
 // Field filters need the fields to be read first, or a filtered link would load unfiltered.
 const startable = computed(() => ready.value && (fieldStatus.value === 'success' || fieldStatus.value === 'error'))
 watch(() => startable.value && JSON.stringify(params.value), (next) => {
-  if (next) void load()
+  if (!next) return
+  edited.clear()
+  editing.value = undefined
+  void load()
 }, { immediate: true })
 // A change to a card, here or elsewhere: read the rows on screen again.
 // ponytail: a change in any project reloads; fine until the live signal says which one.
@@ -126,6 +132,107 @@ function clearAll() {
 const valueOf = (card: CardSummaryResponse, id: string) => card.customFields?.find(field => field.id === id)
 const overdue = (card: CardSummaryResponse) => !!card.dueDate && dueDateState(card.dueDate, today.value, card.status === 'done') === 'late'
 const ariaSort = (id: string) => view.value.sort !== id ? undefined : view.value.direction === 'asc' ? 'ascending' : 'descending'
+
+// Editing: one cell at a time, saved through the store as on the issue page.
+type Column = (typeof columns.value)[number]
+const EDITABLE = ['status', 'priority', 'estimate', 'dueDate']
+const editable = (column: Column) => canEdit.value && (EDITABLE.includes(column.id) || (!!column.field && column.field.type !== 'checkbox'))
+const editing = ref<{ key: string, column: string }>()
+const saving = ref<{ key: string, column: string }>()
+const isCell = (cell: typeof editing.value, card: CardSummaryResponse, column: Column) => cell?.key === card.key && cell.column === column.id
+const statuses = computed(() => store.statusesOf(props.projectId))
+void store.loadStatuses(props.projectId).catch(() => undefined)
+
+const patchRow = (key: string, patch: (row: CardSummaryResponse) => Partial<CardSummaryResponse>) => {
+  items.value = items.value.map(row => row.key === key ? { ...row, ...patch(row) } : row)
+}
+function startEdit(card: CardSummaryResponse, column: Column) {
+  if (saving.value) return
+  edited.add(card.key)
+  editing.value = { key: card.key, column: column.id }
+}
+async function update(key: string, column: string, input: Omit<UpdateCardInput, 'customFields'>) {
+  saving.value = { key, column }
+  try {
+    const updated: CardResponse = await store.updateCard(key, input)
+    patchRow(key, () => updated)
+  } catch {
+    toast.add({ title: t('cards.detail.updateError.title'), description: t('cards.detail.updateError.description'), color: 'error' })
+  } finally {
+    saving.value = undefined
+  }
+}
+function savedField(key: string, field: CustomFieldResponse, value: string | number | boolean | null) {
+  patchRow(key, (row) => {
+    const others = (row.customFields ?? []).filter(item => item.id !== field.id)
+    const { id, name, type, currency } = field
+    return { customFields: value === null ? others : [...others, { id, name, type, currency, archived: false, value }] }
+  })
+}
+async function toggle(card: CardSummaryResponse, field: CustomFieldResponse, input: HTMLInputElement) {
+  const value = input.checked
+  edited.add(card.key)
+  input.disabled = true
+  try {
+    await store.updateCardCustomField(card.key, field, value)
+    savedField(card.key, field, value)
+  } catch {
+    input.checked = !value
+    toast.add({ title: t('cards.detail.updateError.title'), description: t('cards.detail.updateError.description'), color: 'error' })
+  } finally {
+    input.disabled = false
+  }
+}
+
+// The table is one Tab stop: arrows move between its cells, header row included.
+const table = useTemplateRef<HTMLTableElement>('table')
+const active = ref({ row: 1, cell: 0 })
+const tabStop = (row: number, cell: number) =>
+  Math.min(active.value.row, items.value.length) === row && Math.min(active.value.cell, columns.value.length - 1) === cell ? 0 : -1
+function focusin(event: FocusEvent) {
+  const cell = (event.target as HTMLElement).closest('th, td') as HTMLTableCellElement | null
+  if (cell) active.value = { row: (cell.parentElement as HTMLTableRowElement).rowIndex, cell: cell.cellIndex }
+}
+const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }
+function keydown(event: KeyboardEvent) {
+  const cell = event.target as HTMLTableCellElement
+  if (!cell.matches('th, td') || event.altKey || event.ctrlKey || event.metaKey) return
+  const step = ARROWS[event.key]
+  if (step) {
+    event.preventDefault()
+    const row = table.value?.rows[(cell.parentElement as HTMLTableRowElement).rowIndex + step[0]]
+    row?.cells[cell.cellIndex + step[1]]?.focus()
+  } else if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    const card = items.value[(cell.parentElement as HTMLTableRowElement).rowIndex - 1]
+    const column = columns.value[cell.cellIndex]!
+    if (card && editable(column)) startEdit(card, column)
+    else cell.querySelector<HTMLElement>(column.field?.type === 'checkbox' ? 'input' : 'a, button')?.click()
+  }
+}
+/** Closes the editor, and gives the cell its focus back unless the user went elsewhere. */
+async function done(key: string, column: string) {
+  if (editing.value?.key !== key || editing.value.column !== column) return
+  const cell = table.value?.querySelector<HTMLElement>('[data-table-editing]')
+  editing.value = undefined
+  await nextTick()
+  if (document.activeElement === document.body || cell?.contains(document.activeElement)) cell?.focus()
+}
+
+function clickCell(event: MouseEvent, card: CardSummaryResponse, column: Column) {
+  // Clicks in a menu or popover bubble here through Vue though they are outside the cell.
+  const target = event.target as HTMLElement
+  if (!(event.currentTarget as HTMLElement).contains(target) || !editable(column)) return
+  event.stopPropagation()
+  if (!target.closest('a') && !isCell(editing.value, card, column)) startEdit(card, column)
+}
+
+// On a phone the editor opens in a bottom sheet.
+const sheet = computed(() => {
+  const card = phone.value ? items.value.find(row => row.key === editing.value?.key) : undefined
+  const column = columns.value.find(item => item.id === editing.value?.column)
+  return card && column ? { card, column } : undefined
+})
 
 // A click anywhere on the row opens the card, except on the row's own controls.
 function openRow(event: MouseEvent, key: string) {
@@ -317,21 +424,27 @@ const columnsOpen = ref(false)
       class="overflow-x-auto rounded-xl border border-default bg-elevated max-md:-me-4 max-md:rounded-e-none max-md:border-e-0"
     >
       <table
+        ref="table"
+        role="grid"
         class="w-full border-collapse text-[13px] whitespace-nowrap"
         :aria-label="$t('projects.table.label')"
+        @focusin="focusin"
+        @keydown="keydown"
       >
         <thead>
           <tr class="border-b border-default">
             <th
-              v-for="column in columns"
+              v-for="(column, index) in columns"
               :key="column.id"
               scope="col"
-              class="h-10 px-3 text-start"
+              :tabindex="tabStop(0, index)"
+              class="h-10 px-3 text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
               :class="[phone && column.id === 'title' && 'sticky start-0 z-1 bg-elevated', numeric(column.field?.type) && 'text-end']"
               :aria-sort="ariaSort(column.id)"
             >
               <button
                 type="button"
+                tabindex="-1"
                 class="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
                 :class="view.sort === column.id ? 'text-highlighted' : 'text-muted'"
                 :data-table-sort="column.label"
@@ -350,7 +463,7 @@ const columnsOpen = ref(false)
         </thead>
         <tbody>
           <tr
-            v-for="card in items"
+            v-for="(card, rowIndex) in items"
             :key="card.id"
             class="cursor-pointer border-b border-default last:border-b-0 hover:bg-tint"
             :data-table-row="card.key"
@@ -358,17 +471,35 @@ const columnsOpen = ref(false)
           >
             <component
               :is="column.id === 'title' ? 'th' : 'td'"
-              v-for="column in columns"
+              v-for="(column, index) in columns"
               :key="column.id"
               :scope="column.id === 'title' ? 'row' : undefined"
-              class="h-11 px-3 text-start font-normal text-default"
+              :tabindex="tabStop(rowIndex + 1, index)"
+              class="h-11 px-3 text-start font-normal text-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
               :class="[phone && column.id === 'title' && 'sticky start-0 z-1 bg-elevated', numeric(column.field?.type) && 'text-end tabular-nums']"
               :data-table-cell="column.label"
+              :data-table-editing="isCell(editing, card, column) || undefined"
+              @click="clickCell($event, card, column)"
             >
+              <ProjectsProjectTableEditor
+                v-if="!phone && isCell(editing, card, column)"
+                :card="card"
+                :column="column"
+                :statuses="statuses"
+                :on-update="input => update(card.key, column.id, input)"
+                :on-saved="value => savedField(card.key, column.field!, value)"
+                :on-done="() => done(card.key, column.id)"
+              />
+              <UIcon
+                v-else-if="isCell(saving, card, column)"
+                name="i-tabler-loader-2"
+                class="size-3.5 animate-spin text-dimmed"
+              />
               <NuxtLink
-                v-if="column.id === 'key'"
+                v-else-if="column.id === 'key'"
                 :to="cardLink(card.key)"
                 :data-card-key="card.key"
+                tabindex="-1"
                 class="hover:underline"
                 @click.exact.prevent="emit('select', card.key)"
               >
@@ -382,6 +513,7 @@ const columnsOpen = ref(false)
                   v-if="phone"
                   :to="cardLink(card.key)"
                   :data-card-key="card.key"
+                  tabindex="-1"
                   @click.exact.prevent="emit('select', card.key)"
                 >
                   <CardKey :card-key="card.key" />
@@ -389,6 +521,7 @@ const columnsOpen = ref(false)
                 <NuxtLink
                   :to="cardLink(card.key)"
                   :title="card.title"
+                  tabindex="-1"
                   class="truncate text-highlighted hover:underline"
                   @click.exact.prevent="emit('select', card.key)"
                 >
@@ -431,7 +564,9 @@ const columnsOpen = ref(false)
                 class="size-3.5 accent-(--ui-primary)"
                 :checked="!!valueOf(card, column.id)"
                 :aria-label="`${column.label}, ${card.key}`"
-                disabled
+                :disabled="!canEdit"
+                tabindex="-1"
+                @change="toggle(card, column.field, $event.target as HTMLInputElement)"
               >
               <template v-else-if="column.field && valueOf(card, column.id)">
                 <a
@@ -439,6 +574,7 @@ const columnsOpen = ref(false)
                   :href="String(valueOf(card, column.id)!.value)"
                   target="_blank"
                   rel="noopener noreferrer"
+                  tabindex="-1"
                   class="text-primary hover:underline"
                 >{{ fieldValueText(valueOf(card, column.id)!, locale) }}</a>
                 <span
@@ -458,6 +594,25 @@ const columnsOpen = ref(false)
           </tr>
         </tbody>
       </table>
+      <div
+        v-if="canEdit"
+        class="sticky start-0 flex flex-wrap items-center gap-1 border-t border-default px-3 py-1.5 text-[11px] text-dimmed max-md:hidden"
+        data-table-keys
+      >
+        <UKbd value="←" /><UKbd value="↑" /><UKbd value="↓" /><UKbd value="→" /> {{ $t('cards.customFields.move') }}
+        <UKbd
+          value="↵"
+          class="ms-2"
+        /> {{ $t('projects.table.keys.edit') }}
+        <UKbd
+          value="Esc"
+          class="ms-2"
+        /> {{ $t('cards.customFields.cancel') }}
+        <UKbd
+          value="Space"
+          class="ms-2"
+        /> {{ $t('projects.table.keys.toggle') }}
+      </div>
       <div class="sticky start-0 flex items-center justify-between gap-2 border-t border-default px-3 py-1.5 text-[13px] text-muted max-md:flex-col md:min-h-11">
         <span
           class="tabular-nums"
@@ -478,5 +633,26 @@ const columnsOpen = ref(false)
         </UButton>
       </div>
     </div>
+    <UDrawer
+      v-if="phone"
+      :open="!!sheet"
+      :title="sheet?.column.label"
+      :description="sheet && `${sheet.card.key} ${sheet.card.title}`"
+      @update:open="!$event && (editing = undefined)"
+    >
+      <template #body>
+        <ProjectsProjectTableEditor
+          v-if="sheet"
+          :key="`${sheet.card.key} ${sheet.column.id}`"
+          :card="sheet.card"
+          :column="sheet.column"
+          :statuses="statuses"
+          phone
+          :on-update="input => update(sheet!.card.key, sheet!.column.id, input)"
+          :on-saved="value => savedField(sheet!.card.key, sheet!.column.field!, value)"
+          :on-done="() => done(sheet!.card.key, sheet!.column.id)"
+        />
+      </template>
+    </UDrawer>
   </div>
 </template>

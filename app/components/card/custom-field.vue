@@ -6,7 +6,8 @@ import { useProjectStore } from '~/stores/project'
 
 type Value = string | number | boolean
 
-const props = defineProps<{ cardKey: string, field: CustomFieldResponse, value?: Value, readOnly: boolean }>()
+// `cell` drops the label, for the table; `onSaved` and `onDone` are props so they also run after the cell is gone.
+const props = defineProps<{ cardKey: string, field: CustomFieldResponse, value?: Value, readOnly: boolean, cell?: boolean, onSaved?: (value: Value | null) => void, onDone?: () => void }>()
 const { t, locale } = useI18n()
 const toast = useToast()
 const projectStore = useProjectStore()
@@ -15,6 +16,7 @@ const trigger = useTemplateRef<HTMLButtonElement>('trigger')
 const input = useTemplateRef<HTMLInputElement>('input')
 const editing = ref(false)
 const saving = ref(false)
+const menuOpen = ref(false)
 const draft = ref('')
 const badInput = ref(false)
 // What a save in flight writes, shown disabled until the store has it.
@@ -74,6 +76,7 @@ async function save(value: Value | null, restoreFocus = true) {
   pending.value = value
   try {
     await projectStore.updateCardCustomField(props.cardKey, props.field, value)
+    props.onSaved?.(value)
     editing.value = false
     if (restoreFocus) await nextTick(() => trigger.value?.focus())
   } catch {
@@ -108,6 +111,15 @@ function onFocusOut(event: FocusEvent) {
   void saveDraft(false)
 }
 
+function start() {
+  if (type.value === 'single_select') menuOpen.value = true
+  else void edit()
+}
+watch(() => editing.value || menuOpen.value || saving.value, (active) => {
+  if (!active) props.onDone?.()
+})
+defineExpose({ start, saveDraft, clear: () => save(null, false) })
+
 const currencySymbol = computed(() => props.field.currency
   ? new Intl.NumberFormat(locale.value, { style: 'currency', currency: props.field.currency, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find(part => part.type === 'currency')?.value
   : '')
@@ -116,10 +128,16 @@ const editHint = computed(() => ['↵', t('cards.customFields.save'), 'Esc', t('
 </script>
 
 <template>
-  <dt class="text-dimmed">
+  <dt
+    v-if="!cell"
+    class="text-dimmed"
+  >
     {{ field.name }}
   </dt>
-  <dd class="min-w-0">
+  <component
+    :is="cell ? 'div' : 'dd'"
+    class="min-w-0"
+  >
     <!-- Read-only: the plain value, a link for a URL, a disabled box for a checkbox -->
     <template v-if="readOnly">
       <label
@@ -180,6 +198,7 @@ const editHint = computed(() => ['↵', t('cards.customFields.save'), 'Esc', t('
     <!-- Single select: pick an option or clear it -->
     <DropdownMenu.Root
       v-else-if="type === 'single_select'"
+      v-model:open="menuOpen"
       :modal="false"
     >
       <span class="inline-flex max-w-full items-center gap-1.5">
@@ -301,6 +320,7 @@ const editHint = computed(() => ['↵', t('cards.customFields.save'), 'Esc', t('
           variant="ghost"
           size="xs"
           icon="i-tabler-x"
+          data-inline-clear
           :aria-label="$t('cards.customFields.clear', { name: lowerName })"
           @mousedown.prevent
           @click="save(null)"
@@ -358,6 +378,7 @@ const editHint = computed(() => ['↵', t('cards.customFields.save'), 'Esc', t('
       <span
         v-else
         class="flex flex-wrap items-center gap-1 text-[11px] text-dimmed"
+        :class="cell && 'max-md:hidden'"
       ><UKbd :value="editHint[0]" /> {{ editHint[1] }} <UKbd :value="editHint[2]" /> {{ editHint[3] }}</span>
     </div>
 
@@ -400,5 +421,5 @@ const editHint = computed(() => ['↵', t('cards.customFields.save'), 'Esc', t('
         />
       </a>
     </span>
-  </dd>
+  </component>
 </template>

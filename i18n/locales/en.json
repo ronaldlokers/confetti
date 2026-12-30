@@ -898,7 +898,12 @@
       "emptyTitle": "No issues yet",
       "emptyText": "Issues you add to this project show up here, one per row.",
       "noMatchTitle": "No issues match these filters",
-      "noMatchText": "Remove a filter, or clear them all to see every issue."
+      "noMatchText": "Remove a filter, or clear them all to see every issue.",
+      "save": "Save",
+      "keys": {
+        "edit": "edit",
+        "toggle": "toggle a checkbox"
+      }
     }
   },
   "cards": {

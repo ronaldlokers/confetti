@@ -97,7 +97,7 @@ describe('project table', { timeout: 60_000 }, async () => {
     await expect.poll(() => page.locator('[data-table-count]').innerText()).toBe('Showing 3 of 3 issues')
 
     // A change in the side panel shows in the row.
-    await page.locator(`[data-table-row="${prefix}-2"] [data-table-cell="Status"]`).click()
+    await page.locator(`[data-table-row="${prefix}-2"] [data-table-cell="Section"]`).click()
     await expect.poll(() => new URL(page.url()).searchParams.get('card')).toBe(`${prefix}-2`)
     await page.locator('[data-card-panel-docked], [role="dialog"]').getByRole('button', { name: /^Priority/ }).click()
     await page.getByRole('menuitemradio', { name: 'Urgent' }).click()
@@ -109,6 +109,82 @@ describe('project table', { timeout: 60_000 }, async () => {
     await page.locator('[data-view-switcher]').getByRole('link', { name: 'Table' }).click()
     await waitForIdle(page)
     expect(await rowKeys(page)).toEqual(keys([1, 2, 3]))
+  })
+
+  test('edits cells with the keyboard, and an edited row keeps its place', async () => {
+    const { page, projectId } = await seed(3)
+    const cell = (number: number, column: string) => page.locator(`[data-table-row="${prefix}-${number}"] [data-table-cell="${column}"]`)
+    const focused = () => page.evaluate(() => [
+      document.activeElement?.closest('[data-table-row]')?.getAttribute('data-table-row'),
+      document.activeElement?.getAttribute('data-table-cell')
+    ])
+    await page.locator('[data-table-sort="Hours"]').click()
+    await waitForIdle(page)
+    expect(await rowKeys(page)).toEqual(keys([1, 2, 3]))
+
+    // Type a value: it is saved, the row does not move to the new sort position, and focus is back on the cell.
+    await cell(1, 'Hours').focus()
+    await page.keyboard.press('Enter')
+    const input = page.getByRole('spinbutton', { name: 'Hours' })
+    await input.fill('9')
+    await input.press('Enter')
+    await waitForIdle(page)
+    await expect.poll(focused).toEqual([`${prefix}-1`, 'Hours'])
+    await cell(2, 'Hours').click()
+    await page.getByRole('spinbutton', { name: 'Hours' }).fill('1')
+    await page.getByRole('spinbutton', { name: 'Hours' }).press('Enter')
+    await waitForIdle(page)
+    expect(await rowKeys(page)).toEqual(keys([1, 2, 3]))
+    expect(await cell(1, 'Hours').innerText()).toBe('9')
+
+    // Escape leaves the value alone.
+    await cell(1, 'Hours').focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('spinbutton', { name: 'Hours' }).fill('7')
+    await page.getByRole('spinbutton', { name: 'Hours' }).press('Escape')
+    await expect.poll(focused).toEqual([`${prefix}-1`, 'Hours'])
+    expect(await cell(1, 'Hours').innerText()).toBe('9')
+
+    // Arrows move between cells; Enter on a choice opens its menu.
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowLeft')
+    expect(await focused()).toEqual([`${prefix}-2`, 'Due date'])
+    await cell(2, 'Priority').focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('menuitemradio', { name: 'Urgent' }).click()
+    await waitForIdle(page)
+    expect(await cell(2, 'Priority').textContent()).toContain('Urgent')
+    await cell(3, 'Status').click()
+    await page.getByRole('menuitemcheckbox', { name: 'Done' }).click()
+    await waitForIdle(page)
+    await expect.poll(() => cell(3, 'Status').innerText()).toContain('Done')
+    // Editing a cell does not open the card.
+    expect(new URL(page.url()).searchParams.get('card')).toBeNull()
+
+    // The next sort change reads the order anew, from the saved values.
+    await page.locator('[data-table-sort="Hours"]').click()
+    await waitForIdle(page)
+    await expect.poll(() => rowKeys(page)).toEqual(keys([1, 2, 3]))
+    await page.locator('[data-table-sort="Hours"]').click()
+    await waitForIdle(page)
+    await expect.poll(() => rowKeys(page)).toEqual(keys([2, 1, 3]))
+
+    // A phone edits in a bottom sheet.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(new URL(`/projects/${projectId}/table`, page.url()).href, { waitUntil: 'hydration' })
+    await waitForIdle(page)
+    await cell(1, 'Hours').click()
+    await page.getByRole('dialog').getByRole('spinbutton', { name: 'Hours' }).fill('12')
+    await page.locator('[data-table-save]').click()
+    await waitForIdle(page)
+    await expect.poll(() => page.getByRole('dialog').count()).toBe(0)
+    expect(await cell(1, 'Hours').innerText()).toBe('12')
+
+    await cell(1, 'Hours').click()
+    await page.locator('[data-table-clear]').click()
+    await waitForIdle(page)
+    await expect.poll(() => page.getByRole('dialog').count()).toBe(0)
+    expect(await cell(1, 'Hours').innerText()).toContain('–')
   })
 
   test('an empty project offers a new issue, and a phone pins key and title', async () => {
