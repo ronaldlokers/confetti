@@ -124,6 +124,11 @@ export const cardTimelineEventSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     ...eventFields,
+    type: z.literal('card.attachment.changed'),
+    payload: cardResponseSchema.pick({ key: true }).extend({ action: z.enum(['added', 'deleted']), name: z.string() })
+  }),
+  z.object({
+    ...eventFields,
     type: z.literal('card.pull_request.changed'),
     // The repository, title and address as they were at that moment.
     payload: cardResponseSchema.pick({ key: true }).extend({

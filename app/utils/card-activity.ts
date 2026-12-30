@@ -104,6 +104,10 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
     const { otherKey, title, relationship, removed } = entry.payload
     return [{ key: removed ? 'unlinked' : 'linked', icon: removed ? 'i-tabler-unlink' : 'i-tabler-link', params: { otherKey, title, relationship } }]
   }
+  if (entry.type === 'card.attachment.changed') {
+    const { action, name } = entry.payload
+    return [{ key: action === 'added' ? 'attached' : 'attachmentDeleted', icon: action === 'added' ? 'i-tabler-paperclip' : 'i-tabler-trash', params: { file: name } }]
+  }
   if (entry.type === 'card.pull_request.changed') {
     const { action, repository, number, url } = entry.payload
     return [{ ...pullRequestLines[action], params: { pullRequest: `${repository.split('/').at(-1)}#${number}`, url } }]

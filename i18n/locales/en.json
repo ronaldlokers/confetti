@@ -1495,6 +1495,8 @@
       "deleted": "deleted {subject}",
       "linked": "linked {otherKey}: {relationship}",
       "unlinked": "removed the link to {otherKey}: {relationship}",
+      "attached": "attached {file}",
+      "attachmentDeleted": "deleted the attachment {file}",
       "pullRequestLinked": "linked {pullRequest}",
       "pullRequestUnlinked": "removed the link to {pullRequest}",
       "pullRequestOpened": "opened {pullRequest}",

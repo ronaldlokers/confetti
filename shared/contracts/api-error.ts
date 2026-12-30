@@ -6,6 +6,7 @@ export const apiErrorCodes = {
   403: 'forbidden',
   404: 'not_found',
   409: 'conflict',
+  413: 'validation',
   422: 'validation',
   429: 'rate_limited'
 } as const
