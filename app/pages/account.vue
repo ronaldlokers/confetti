@@ -3,6 +3,7 @@ const route = useRoute()
 const { t } = useI18n()
 const tabs = [
   { to: '/account', label: t('account.profile') },
+  { to: '/account/notifications', label: t('account.push.title') },
   { to: '/account/tokens', label: t('account.tokens') },
   { to: '/account/apps', label: t('account.apps.title') }
 ]

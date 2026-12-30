@@ -150,6 +150,56 @@
       "confirm": "Revoke {name}’s access?",
       "warning": "It stops working with its next request. Changes it made stay in the history.",
       "failed": "Could not revoke access. Try again."
+    },
+    "push": {
+      "title": "Notifications",
+      "intro": "Get a notification when a reminder is due, even when Confetti is closed. You turn this on for each browser and phone.",
+      "due": "Due reminders",
+      "thisBrowser": "This browser",
+      "thisPhone": "This phone",
+      "toggle": "Notify this browser about due reminders",
+      "off": "{name} · Off",
+      "on": "{name} · On",
+      "onSince": "{name} · On since {date}",
+      "blocked": "{name} · Blocked",
+      "install": "{name} · Needs the app",
+      "unsupported": "Not supported",
+      "ask": "Your browser asks for permission when you turn this on.",
+      "blockedBrowser": {
+        "title": "This browser blocks notifications from Confetti",
+        "text": "Confetti can’t ask again. Allow them yourself:",
+        "step1": "Select the icon beside the address bar.",
+        "step2": "Set Notifications to Allow.",
+        "step3": "Reload this page and turn them on."
+      },
+      "blockedPhone": {
+        "title": "This phone blocks notifications from Confetti",
+        "text": "Open the phone’s Settings, choose Notifications, then Confetti, and allow them. Come back here to turn them on."
+      },
+      "installApp": {
+        "title": "Add Confetti to your home screen first",
+        "text": "An iPhone only shows notifications from installed apps.",
+        "step1": "Tap Share in Safari.",
+        "step2": "Choose Add to Home Screen.",
+        "step3": "Open Confetti from there and come back to this page."
+      },
+      "noSupport": {
+        "title": "This browser can’t show notifications",
+        "text": "Open Confetti in a recent Firefox, Chrome, Edge or Safari, or on your phone. Your reminders stay on {today}."
+      },
+      "others": "Other browsers and phones",
+      "added": "Added {date}",
+      "lastNotified": "last notified {date}",
+      "notifiedToday": "last notified today",
+      "notNotified": "not notified yet",
+      "remove": "Remove",
+      "removeDevice": "Remove {name}",
+      "removeHint": "A removed browser or phone stops getting notifications right away. Turn it on again from that device.",
+      "confirm": "Remove {name}?",
+      "warning": "It stops getting notifications right away.",
+      "removeFailed": "Could not remove it. Try again.",
+      "failed": "Could not change notifications. Try again.",
+      "loadError": "Could not load your notification settings."
     }
   },
   "today": {
