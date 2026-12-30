@@ -224,12 +224,12 @@ describe('buildActivity', () => {
 
   test('describes set, changed and cleared custom field values with their field', () => {
     const fieldId = '8f8e7f0e-0000-4000-8000-0000000000f1'
-    const field = (type: string, extra: object = {}) => ({ name: 'Offer', type, currency: null, archived: false, ...extra })
+    const field = (type: string, extra: object = {}) => ({ name: 'Offer', type, currency: null, rangeOf: null, archived: false, ...extra })
     const changed = (type: string, previous: unknown, value: unknown, extra: object = {}, options = {}) =>
       event('card.custom_field.changed', { key: 'CF-1', fieldId, field: field(type, extra), previous, value, options })
     expect(lines(feed(
       changed('currency', null, '55000.00', { currency: 'EUR' }),
-      changed('currency', '55000.00', '62000.00', { currency: 'EUR', archived: true }),
+      changed('currency', '55000.00', '62000.00', { currency: 'EUR', rangeOf: null, archived: true }),
       changed('checkbox', true, null)
     ))).toEqual([
       { key: 'customFieldSet', params: { subject: 'issue', field: 'Offer', fieldArchived: undefined, valueType: 'currency', currency: 'EUR', fromValue: undefined, toValue: '55000.00' }, count: undefined },
@@ -242,7 +242,7 @@ describe('buildActivity', () => {
     const changed = event('card.custom_field.changed', {
       key: 'CF-1',
       fieldId: '8f8e7f0e-0000-4000-8000-0000000000f2',
-      field: { name: 'Stage', type: 'single_select', currency: null, archived: false },
+      field: { name: 'Stage', type: 'single_select', currency: null, rangeOf: null, archived: false },
       previous: '8f8e7f0e-0000-4000-8000-0000000000a1',
       value: '8f8e7f0e-0000-4000-8000-0000000000a2',
       options: { '8f8e7f0e-0000-4000-8000-0000000000a2': 'Interview' }

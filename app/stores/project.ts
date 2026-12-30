@@ -13,7 +13,7 @@ import type {
 } from '#shared/contracts/card'
 import type { ProjectMode, SectionType } from '#shared/constants/project'
 import type { ProjectStatusResponse } from '#shared/contracts/status'
-import type { CustomFieldResponse } from '#shared/contracts/custom-field'
+import type { CustomFieldResponse, CustomFieldValue } from '#shared/contracts/custom-field'
 import type { SectionListResponse, SectionResponse, StartSprintInput } from '#shared/contracts/section'
 import { postOnce } from '../utils/post-once'
 
@@ -1009,7 +1009,7 @@ export const useProjectStore = defineStore('project', () => {
   }
 
   /** Sets or clears (null) one custom field of an issue, and the cached card detail follows. */
-  async function updateCardCustomField(key: string, field: CustomFieldResponse, value: string | number | boolean | null) {
+  async function updateCardCustomField(key: string, field: CustomFieldResponse, value: CustomFieldValue | null) {
     await apiFetch<CardResponse>(`/api/v1/cards/${encodeURIComponent(key)}`, {
       method: 'PATCH',
       body: { customFields: { [field.id]: value } }
@@ -1017,8 +1017,8 @@ export const useProjectStore = defineStore('project', () => {
     const detail = details.value[key]
     if (detail) {
       const others = (detail.customFields ?? []).filter(item => item.id !== field.id)
-      const { id, name, type, currency } = field
-      details.value = { ...details.value, [key]: { ...detail, customFields: value === null ? others : [...others, { id, name, type, currency, archived: false, value }] } }
+      const { id, name, type, currency, rangeOf } = field
+      details.value = { ...details.value, [key]: { ...detail, customFields: value === null ? others : [...others, { id, name, type, currency, rangeOf, archived: false, value }] } }
     }
     activityVersion.value++
     if (field.showOnCard && boardCards.value.some(item => item.key === key)) void refreshBoardFields()

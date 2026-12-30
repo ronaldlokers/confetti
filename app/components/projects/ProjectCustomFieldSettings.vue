@@ -30,9 +30,11 @@ watch(() => list.value?.items, items => order.value = items?.filter(item => !ite
 const rows = computed(() => order.value.flatMap(id => list.value?.items.find(item => item.id === id) ?? []))
 const nameOf = (id: string) => list.value?.items.find(item => item.id === id)?.name ?? ''
 const typeLabel = (item: CustomFieldResponse) => t(`projects.customFields.types.${item.type}`)
-const typeDetail = (item: CustomFieldResponse) => item.type === 'currency'
-  ? item.currency
-  : item.type === 'single_select' ? t('projects.customFields.optionCount', { count: item.options.length }, item.options.length) : undefined
+const typeDetail = (item: CustomFieldResponse) => item.type === 'range'
+  ? [t(`projects.customFields.types.${item.rangeOf}`), item.currency].filter(Boolean).join(', ')
+  : item.type === 'currency'
+    ? item.currency
+    : item.type === 'single_select' ? t('projects.customFields.optionCount', { count: item.options.length }, item.options.length) : undefined
 
 async function saveOrder(from: string[]) {
   if (order.value.join() === from.join()) return

@@ -4,7 +4,7 @@ import type { BoardCardField } from '#shared/contracts/custom-field'
 defineProps<{ fields: BoardCardField[] }>()
 const { t, locale } = useI18n()
 
-const display = (field: BoardCardField) => field.type === 'checkbox' ? t('cards.customFields.yes') : fieldValueText(field, locale.value)
+const display = (field: BoardCardField) => field.type === 'checkbox' ? t('cards.customFields.yes') : fieldValueText(field, locale.value, t)
 // The tooltip names the field; a link shows its full address.
 const title = (field: BoardCardField) => `${field.name}: ${field.type === 'url' ? field.value : display(field)}`
 </script>
@@ -32,7 +32,7 @@ const title = (field: BoardCardField) => `${field.name}: ${field.type === 'url' 
       </template>
       <template v-else>
         <UIcon
-          v-if="field.type === 'date'"
+          v-if="field.type === 'date' || field.rangeOf === 'date'"
           name="i-tabler-calendar"
           class="size-3 shrink-0 text-dimmed"
         />

@@ -135,6 +135,21 @@ describe('managing custom fields in project settings', { timeout: 120_000 }, asy
     expect(await page.locator('[data-field-row]').filter({ hasText: 'Offer' }).locator('[data-field-type-text]').textContent()).toContain('USD')
   })
 
+  test('a range field is created with the data type picked for it', async () => {
+    const { page, projectId } = await seed({ withFields: false })
+    await page.locator('[data-field-new]').click()
+    await page.locator('[data-field-name]').fill('Salary')
+    await dialog(page).locator('[data-field-type="range"]').click()
+    await dialog(page).locator('[data-field-range-of="currency"]').click()
+    expect(await page.locator('[data-field-currency]').textContent()).toContain('EUR, Euro (€)')
+    await page.locator('[data-field-submit]').click()
+    await expect.poll(() => names(page)).toEqual(['Salary'])
+    await reloadPage(page)
+    expect(await page.locator('[data-field-type-text]').textContent()).toContain('Currency, EUR')
+    const [created] = await database.select().from(customField).where(eq(customField.projectId, projectId))
+    expect([created!.type, created!.rangeOf, created!.currency]).toEqual(['range', 'currency', 'EUR'])
+  })
+
   test('editing renames, changes the currency and replaces the options, with the type fixed', async () => {
     const { page, projectId } = await seed()
     await page.getByRole('button', { name: 'Edit Offer' }).click()

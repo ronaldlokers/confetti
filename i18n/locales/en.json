@@ -759,7 +759,8 @@
         "currency": "Currency",
         "date": "Date",
         "checkbox": "Checkbox",
-        "single_select": "Single-select"
+        "single_select": "Single-select",
+        "range": "Range"
       },
       "typeHints": {
         "text": "A line of text",
@@ -768,7 +769,8 @@
         "currency": "An amount in one currency",
         "date": "A day, picked from a calendar",
         "checkbox": "Yes or no",
-        "single_select": "One choice from your list"
+        "single_select": "One choice from your list",
+        "range": "A from and a to"
       },
       "optionCount": "0 options | 1 option | {count} options",
       "fieldCount": "0 fields | 1 field | {count} fields",
@@ -823,7 +825,8 @@
       "create": "Create field",
       "save": "Save",
       "error": "We couldn't change the custom fields",
-      "errorDescription": "Try again."
+      "errorDescription": "Try again.",
+      "rangeOfLegend": "Range of"
     },
     "invites": {
       "new": "New invite link",
@@ -986,8 +989,13 @@
         "number": "Enter a number, like 36 or 32.5.",
         "url": "Enter a full link, starting with https://.",
         "currency": "Enter an amount, like 62,000.50.",
-        "date": "Enter a date, like 23 Dec 2026."
-      }
+        "date": "Enter a date, like 23 Dec 2026.",
+        "rangeOrder": "From cannot be greater than to."
+      },
+      "rangeFrom": "{name}, from",
+      "rangeTo": "{name}, to",
+      "rangeSince": "From {value}",
+      "rangeUntil": "Until {value}"
     },
     "reminders": {
       "heading": "Reminders",

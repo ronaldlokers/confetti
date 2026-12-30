@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CUSTOM_FIELD_MAX_OPTIONS, CUSTOM_FIELD_NAME_MAX_LENGTH, CUSTOM_FIELD_OPTION_NAME_MAX_LENGTH, CUSTOM_FIELD_TYPES, type CustomFieldType } from '#shared/constants/project'
+import { CUSTOM_FIELD_MAX_OPTIONS, CUSTOM_FIELD_NAME_MAX_LENGTH, CUSTOM_FIELD_OPTION_NAME_MAX_LENGTH, CUSTOM_FIELD_RANGE_TYPES, CUSTOM_FIELD_TYPES, type CustomFieldRangeType, type CustomFieldType } from '#shared/constants/project'
 import { customFieldNameSchema, customFieldOptionNameSchema, type CustomFieldResponse } from '#shared/contracts/custom-field'
 
 // `field` set edits that field; left out creates one. `fields` are all of the project's, archived ones too, for names.
@@ -21,6 +21,8 @@ let nextKey = 0
 const name = ref('')
 const type = ref<CustomFieldType>('text')
 const currency = ref('EUR')
+const rangeOf = ref<CustomFieldRangeType>('date')
+const hasCurrency = computed(() => type.value === 'currency' || (type.value === 'range' && rangeOf.value === 'currency'))
 const options = ref<DraftOption[]>([])
 const newOption = ref('')
 const nameError = ref<string>()
@@ -34,6 +36,7 @@ watch(open, (value) => {
   name.value = props.field?.name ?? ''
   type.value = props.field?.type ?? 'text'
   currency.value = props.field?.currency ?? 'EUR'
+  rangeOf.value = props.field?.rangeOf ?? 'date'
   options.value = props.field?.options.map(option => ({ key: `o${nextKey++}`, id: option.id, name: option.name })) ?? []
   newOption.value = ''
   nameError.value = optionsError.value = newOptionError.value = undefined
@@ -99,7 +102,7 @@ const optionsBody = () => options.value.map(option => option.id ? { id: option.i
 function changes(field: CustomFieldResponse) {
   const body: Record<string, unknown> = {}
   if (name.value.trim() !== field.name) body.name = name.value
-  if (field.type === 'currency' && currency.value !== field.currency) body.currency = currency.value
+  if (field.currency && currency.value !== field.currency) body.currency = currency.value
   if (field.type === 'single_select' && JSON.stringify(optionsBody()) !== JSON.stringify(field.options.map(({ id, name }) => ({ id, name })))) {
     body.options = optionsBody()
   }
@@ -120,7 +123,8 @@ async function submit() {
     }
   } else {
     body = { name: name.value, type: type.value }
-    if (type.value === 'currency') body.currency = currency.value
+    if (type.value === 'range') body.rangeOf = rangeOf.value
+    if (hasCurrency.value) body.currency = currency.value
     if (type.value === 'single_select') body.options = optionsBody()
   }
   pending.value = true
@@ -232,7 +236,7 @@ const shown = computed({
               :name="CUSTOM_FIELD_TYPE_ICONS[field.type]"
               class="size-4"
             />
-            {{ $t(`projects.customFields.types.${field.type}`) }}
+            {{ $t(`projects.customFields.types.${field.type}`) }}{{ field.rangeOf ? ` · ${$t(`projects.customFields.types.${field.rangeOf}`)}` : '' }}
             <UIcon
               name="i-tabler-lock"
               class="size-3.5 text-dimmed"
@@ -241,8 +245,38 @@ const shown = computed({
           <span class="text-xs text-dimmed">{{ $t('projects.customFields.typeFixed') }}</span>
         </div>
 
+        <fieldset
+          v-if="!field && type === 'range'"
+          class="flex flex-col gap-2"
+        >
+          <legend class="mb-2 p-0 text-[13px] font-medium">
+            {{ $t('projects.customFields.rangeOfLegend') }}
+          </legend>
+          <div class="grid grid-cols-3 gap-2">
+            <label
+              v-for="value in CUSTOM_FIELD_RANGE_TYPES"
+              :key="value"
+              class="flex cursor-pointer items-center gap-2 rounded-lg border border-default bg-default px-3 py-2 has-checked:border-primary has-checked:bg-primary/10 has-focus-visible:outline-2 has-focus-visible:outline-primary"
+              :data-field-range-of="value"
+            >
+              <input
+                v-model="rangeOf"
+                type="radio"
+                name="field-range-of"
+                :value="value"
+                class="sr-only"
+              >
+              <UIcon
+                :name="CUSTOM_FIELD_TYPE_ICONS[value]"
+                class="size-4 shrink-0 text-muted"
+              />
+              <b class="truncate text-[13px] font-semibold">{{ $t(`projects.customFields.types.${value}`) }}</b>
+            </label>
+          </div>
+        </fieldset>
+
         <div
-          v-if="type === 'currency'"
+          v-if="hasCurrency"
           class="flex flex-col gap-1.5"
         >
           <label

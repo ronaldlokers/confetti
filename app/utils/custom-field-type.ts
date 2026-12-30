@@ -1,4 +1,4 @@
-import type { CustomFieldType } from '#shared/constants/project'
+import type { CustomFieldRangeType, CustomFieldType } from '#shared/constants/project'
 
 /** One icon per custom field type, wherever a field's type shows. */
 export const CUSTOM_FIELD_TYPE_ICONS: Record<CustomFieldType, string> = {
@@ -8,8 +8,13 @@ export const CUSTOM_FIELD_TYPE_ICONS: Record<CustomFieldType, string> = {
   currency: 'i-tabler-coin',
   date: 'i-tabler-calendar',
   checkbox: 'i-tabler-square-check',
-  single_select: 'i-tabler-circle-chevron-down'
+  single_select: 'i-tabler-circle-chevron-down',
+  range: 'i-tabler-arrows-horizontal'
 }
+
+/** What a field's values are: its type, or for a range what both ends are. */
+export const fieldKind = (field: { type: CustomFieldType, rangeOf?: CustomFieldRangeType | null }): Exclude<CustomFieldType, 'range'> =>
+  field.type === 'range' ? field.rangeOf! : field.type
 
 /** Every currency code the API accepts, labelled like "EUR, Euro (€)"; the symbol is left out where it is the code. */
 export function currencyChoices(locale: string) {

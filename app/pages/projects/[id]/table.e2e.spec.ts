@@ -111,6 +111,19 @@ describe('project table', { timeout: 60_000 }, async () => {
     expect(await rowKeys(page)).toEqual(keys([1, 2, 3]))
   })
 
+  test('edits a range in its cell', async () => {
+    const { page, projectId } = await seed(1)
+    await database.insert(customField).values({ projectId, name: 'Band', type: 'range', rangeOf: 'number', position: 2 })
+    await reloadPage(page)
+    const cell = page.locator(`[data-table-row="${prefix}-1"] [data-table-cell="Band"]`)
+    await cell.click()
+    await page.getByRole('spinbutton', { name: 'Band, from' }).fill('5')
+    await page.getByRole('spinbutton', { name: 'Band, to' }).fill('9')
+    await page.getByRole('spinbutton', { name: 'Band, to' }).press('Enter')
+    await waitForIdle(page)
+    await expect.poll(() => cell.innerText()).toBe('5 – 9')
+  })
+
   test('edits cells with the keyboard, and an edited row keeps its place', async () => {
     const { page, projectId } = await seed(3)
     const cell = (number: number, column: string) => page.locator(`[data-table-row="${prefix}-${number}"] [data-table-cell="${column}"]`)

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CardSummaryResponse, UpdateCardInput } from '#shared/contracts/card'
-import type { CustomFieldResponse } from '#shared/contracts/custom-field'
+import type { CustomFieldResponse, CustomFieldValue } from '#shared/contracts/custom-field'
 import type { ProjectStatusResponse } from '#shared/contracts/status'
 
 /**
@@ -13,7 +13,7 @@ const props = defineProps<{
   statuses: ProjectStatusResponse[]
   phone?: boolean
   onUpdate: (input: Omit<UpdateCardInput, 'customFields'>) => void
-  onSaved: (value: string | number | boolean | null) => void
+  onSaved: (value: CustomFieldValue | null) => void
   onDone: () => void
 }>()
 

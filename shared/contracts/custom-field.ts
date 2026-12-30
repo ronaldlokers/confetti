@@ -90,6 +90,7 @@ const rangeEndSchema = z.union([z.string(), z.number()]).nullable()
 /** A range value: numbers for a number range, decimal strings for a currency range, ISO dates for a date range. */
 export const rangeValueSchema = z.strictObject({ from: rangeEndSchema.default(null), to: rangeEndSchema.default(null) })
 export type RangeValue = z.output<typeof rangeValueSchema>
+export type CustomFieldValue = string | number | boolean | RangeValue
 
 /** A value as an issue's custom field holds it, per field type: what PATCH takes and the card detail returns. */
 export const customFieldValueSchemas = {
