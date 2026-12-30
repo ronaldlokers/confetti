@@ -18,6 +18,7 @@ Confetti is an open source project-management application for small teams and so
 - **Your own statuses.** Add, rename, reorder and delete statuses under project settings, each in the To Do, In Progress or Done category. Activity and timelines show your status names.
 - **Cards that hold the work.** Markdown descriptions, ordered tasks, epics that group issues, and a timeline that shows comments and activity together, newest first. Edit or delete your comments and react with emoji.
 - **Planning details.** Mark an issue as a story or a bug, set a priority, a due date with an overdue flag, and a point estimate. Backlog sections sum their estimates.
+- **Attachments.** Add files of any type, up to 10 MB each, to issues, tasks and epics. Viewers can download them; Owners and Members can also upload and delete. They are stored in PostgreSQL, so a database backup covers them.
 - **Custom fields.** Add text, number, URL, currency, date, checkbox, single-select and range (of dates, numbers or amounts) fields to a project, fill them in on issues, and choose which show on board cards. Changes appear in the timeline.
 - **Reminders and Today.** Set a reminder on an issue, once, repeating or relative to a date field, then complete or snooze it. The Today page lists the reminders on the cards assigned to you, and on cards you created that nobody is assigned to, across all your projects.
 - **Card links.** Mark that a card blocks, duplicates or relates to another, also across your projects. An unfinished blocker keeps a card from starting.
@@ -214,6 +215,8 @@ Set `CONFETTI_URL=https://confetti.example.com`. To reach Confetti from other ma
 Sign-in and registration are rate limited per visitor address. The proxy has to add the visitor's address to the `X-Forwarded-For` header, which Caddy and Traefik do by themselves; with nginx, set `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Confetti reads that header from the right and skips proxies it trusts, so what a visitor puts in it themselves does not count. It trusts loopback and private addresses, so a proxy on the same server or Docker network needs no setting. If requests also pass a proxy with a public address, such as Cloudflare in front of your own proxy, list its addresses or CIDR ranges in `CONFETTI_TRUSTED_PROXIES`, separated by commas ([Cloudflare's ranges](https://www.cloudflare.com/ips/)); otherwise everyone behind the same address of that proxy shares one limit. Your own proxy also has to keep the header it receives from that public proxy: in Traefik, list the same ranges in the entry point's `forwardedHeaders.trustedIPs`. A `cloudflared` tunnel on a private address needs no setting.
 
 Because private addresses are trusted, someone on your local network can choose which limit they count towards by sending the header themselves.
+
+Attachments are up to 10 MB, so the proxy has to accept request bodies of that size. Caddy and Traefik do by default; nginx stops at 1 MB unless you set `client_max_body_size 11m;`.
 
 Open pages keep one connection to `/api/v1/live` to hear about changes. Confetti tells the proxy not to buffer it (`X-Accel-Buffering: no`, which nginx follows) and sends something every 25 seconds, so a proxy timeout has to be longer than that. Pages reconnect by themselves when the connection is lost.
 
