@@ -6,7 +6,7 @@ import type { SectionListResponse } from '#shared/contracts/section'
 import { useProjectStore } from '~/stores/project'
 
 const PAGE = 50
-type Page = { items: CardSummaryResponse[], nextCursor?: string }
+type Page = { items: CardSummaryResponse[], nextCursor?: string, matching: number, total: number }
 
 const props = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ 'select': [key: string], 'new-issue': [] }>()
@@ -71,6 +71,7 @@ const params = computed(() => {
 
 const items = ref<CardSummaryResponse[]>([])
 const nextCursor = ref<string>()
+const counts = ref({ matching: 0, total: 0 })
 const loading = ref(true)
 const failed = ref(false)
 let request = 0
@@ -92,6 +93,7 @@ async function load({ count = PAGE, more = false } = {}) {
       if (current !== request) return
       rows.push(...page.items)
       cursor = page.nextCursor
+      counts.value = { matching: page.matching, total: page.total }
     } while (!more && cursor && rows.length < count)
     items.value = rows
     nextCursor.value = cursor
@@ -456,18 +458,25 @@ const columnsOpen = ref(false)
           </tr>
         </tbody>
       </table>
-      <UButton
-        v-if="nextCursor"
-        color="neutral"
-        variant="ghost"
-        block
-        class="sticky start-0 h-12 rounded-none border-t border-default md:h-10"
-        :loading="loading"
-        data-table-more
-        @click="load({ more: true })"
-      >
-        {{ $t('projects.table.loadMore', { count: PAGE }) }}
-      </UButton>
+      <div class="sticky start-0 flex items-center justify-between gap-2 border-t border-default px-3 py-1.5 text-[13px] text-muted max-md:flex-col md:min-h-11">
+        <span
+          class="tabular-nums"
+          data-table-count
+        >{{ filtering
+          ? $t('projects.table.countFiltered', { shown: items.length, matching: counts.matching, total: counts.total })
+          : $t('projects.table.count', { shown: items.length, total: counts.total }, counts.total) }}</span>
+        <UButton
+          v-if="nextCursor"
+          color="neutral"
+          variant="outline"
+          class="justify-center max-md:h-11 max-md:w-full"
+          :loading="loading"
+          data-table-more
+          @click="load({ more: true })"
+        >
+          {{ $t('projects.table.loadMore', { count: PAGE }) }}
+        </UButton>
+      </div>
     </div>
   </div>
 </template>

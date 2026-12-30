@@ -890,6 +890,8 @@
       "dueDate": "Due date",
       "empty": "Empty",
       "overdue": "Overdue,",
+      "count": "Showing {shown} of {total} issue | Showing {shown} of {total} issues",
+      "countFiltered": "Showing {shown} of {matching} matching · {total} in total",
       "loadMore": "Load {count} more",
       "loadError": "We couldn't load the issues. Try again.",
       "retry": "Try again",

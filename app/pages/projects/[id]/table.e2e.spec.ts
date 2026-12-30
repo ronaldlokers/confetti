@@ -48,6 +48,7 @@ describe('project table', { timeout: 60_000 }, async () => {
     expect(await rowKeys(page)).toEqual(keys(Array.from({ length: 50 }, (_, index) => index + 1)))
     expect(await page.locator(`[data-table-row="${prefix}-1"] [data-table-cell="Hours"]`).innerText()).toBe('4')
 
+    expect(await page.locator('[data-table-count]').innerText()).toBe('Showing 50 of 52 issues')
     await page.locator('[data-table-more]').click()
     await expect.poll(async () => (await rowKeys(page)).length).toBe(52)
     expect(await page.locator('[data-table-more]').count()).toBe(0)
@@ -93,6 +94,7 @@ describe('project table', { timeout: 60_000 }, async () => {
     expect(await list.getAttribute('href')).not.toContain('section')
     await page.locator('[data-filter-chip="Section: Inbox"] button').click()
     await expect.poll(() => rowKeys(page)).toEqual(keys([1, 2, 3]))
+    await expect.poll(() => page.locator('[data-table-count]').innerText()).toBe('Showing 3 of 3 issues')
 
     // A change in the side panel shows in the row.
     await page.locator(`[data-table-row="${prefix}-2"] [data-table-cell="Status"]`).click()
