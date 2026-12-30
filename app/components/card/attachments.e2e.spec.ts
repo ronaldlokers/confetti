@@ -87,6 +87,42 @@ describe('files on a card', async () => {
     await expect.poll(() => section.getByRole('link', { name: 'dropped.txt', exact: true }).count()).toBe(1)
   })
 
+  test('closes the drop zone when a drag that entered over a file leaves', async () => {
+    const { page, section, input, rows } = await openCard()
+    await input.setInputFiles(notes)
+    await expect.poll(() => section.getByRole('link', { name: `Download ${notes.name}` }).count()).toBe(1)
+    const transfer = await page.evaluateHandle(() => {
+      const data = new DataTransfer()
+      data.items.add(new File(['x'], 'x.txt'))
+      return data
+    })
+    // The drop zone replaces the list, so the row entered first never reports leaving.
+    await rows.dispatchEvent('dragenter', { dataTransfer: transfer })
+    const heading = section.getByRole('heading')
+    await heading.dispatchEvent('dragenter', { dataTransfer: transfer })
+    await expect.poll(() => section.innerText()).toContain('Drop to attach to')
+    await heading.dispatchEvent('dragleave', { dataTransfer: transfer })
+    await expect.poll(() => section.innerText()).not.toContain('Drop to attach to')
+  })
+
+  test('still shows a running upload when the list cannot load', async () => {
+    const { page, section, input } = await openCard()
+    let release = () => {}
+    const held = new Promise<void>(resolve => release = resolve)
+    await page.route('**/attachments**', async (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ status: 500, json: {} })
+      await held
+      await route.abort()
+    })
+    await reloadPage(page)
+    await expect.poll(() => section.innerText()).toContain('Couldn’t load the attachments.')
+    await input.setInputFiles(notes)
+    await expect.poll(() => section.getByRole('progressbar').count()).toBe(1)
+    await section.getByRole('button', { name: `Cancel uploading ${notes.name}` }).click()
+    await expect.poll(() => section.getByRole('progressbar').count()).toBe(0)
+    release()
+  })
+
   test('lets a viewer download but not upload or delete', async () => {
     const { page, projectId, section, input } = await openCard()
     await input.setInputFiles(notes)

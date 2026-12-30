@@ -90,25 +90,21 @@ function chosen() {
   input.value!.value = ''
 }
 
-// dragenter and dragleave also fire for every child, so count them.
-const dragDepth = ref(0)
+const dragging = ref(false)
 const dragsFiles = (event: DragEvent) => !props.readOnly && !!event.dataTransfer?.types.includes('Files')
-function dragenter(event: DragEvent) {
-  if (dragsFiles(event)) {
-    event.preventDefault()
-    dragDepth.value++
-  }
-}
 function dragover(event: DragEvent) {
-  if (dragsFiles(event)) event.preventDefault()
+  if (!dragsFiles(event)) return
+  event.preventDefault()
+  dragging.value = true
 }
+// Not a count of enters and leaves: the drop zone replaces the list, and a removed row never reports leaving.
 function dragleave(event: DragEvent) {
-  if (dragsFiles(event)) dragDepth.value--
+  if (!(event.currentTarget as Node).contains(event.relatedTarget as Node | null)) dragging.value = false
 }
 function drop(event: DragEvent) {
   if (!dragsFiles(event)) return
   event.preventDefault()
-  dragDepth.value = 0
+  dragging.value = false
   add(event.dataTransfer!.files)
 }
 
@@ -142,7 +138,7 @@ const iconButton = 'size-11 shrink-0 justify-center p-0 text-dimmed md:size-7'
   <section
     class="flex min-w-0 flex-col gap-2.5"
     :aria-label="t('cards.attachments.heading')"
-    @dragenter="dragenter"
+    @dragenter="dragover"
     @dragover="dragover"
     @dragleave="dragleave"
     @drop="drop"
@@ -208,7 +204,7 @@ const iconButton = 'size-11 shrink-0 justify-center p-0 text-dimmed md:size-7'
     </div>
 
     <div
-      v-if="dragDepth > 0"
+      v-if="dragging"
       class="pointer-events-none flex h-[226px] flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary bg-primary/10 px-4 text-center"
     >
       <UIcon
@@ -222,7 +218,7 @@ const iconButton = 'size-11 shrink-0 justify-center p-0 text-dimmed md:size-7'
         {{ t('cards.attachments.dropDetail') }}
       </p>
     </div>
-    <template v-else-if="data">
+    <template v-else-if="data || uploads.length">
       <ul
         v-if="items.length || uploads.length"
         class="divide-y divide-default rounded-xl border border-default bg-elevated"
