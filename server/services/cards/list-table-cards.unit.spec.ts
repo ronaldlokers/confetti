@@ -195,3 +195,17 @@ test('counts the matching and all issues, whatever the page', async () => {
     expect(await page({ limit: '2', section: 'inbox' })).toMatchObject({ matching: 3, total: 5 })
   })
 })
+
+test('sorts a range field by from, then to, an open from first and no value last', async () => {
+  await withTable(async ({ field, all }) => {
+    const number = await field({ name: 'Size', type: 'range', rangeOf: 'number' }, () => [
+      { numberRangeValue: '[5,9]' }, undefined, { numberRangeValue: '[,2]' }, { numberRangeValue: '[5,7]' }, { numberRangeValue: '[5,]' }
+    ])
+    const date = await field({ name: 'Period', type: 'range', rangeOf: 'date' }, () => [
+      { dateRangeValue: '[2027-02-01,]' }, { dateRangeValue: '[2027-01-01,2027-01-31]' }
+    ])
+
+    expect([await all({ sort: number }), await all({ sort: number, direction: 'desc' })]).toEqual([[3, 4, 1, 5, 2], [5, 1, 4, 3, 2]])
+    expect([await all({ sort: date }), await all({ sort: date, direction: 'desc' })]).toEqual([[2, 1, 3, 4, 5], [1, 2, 3, 4, 5]])
+  })
+})

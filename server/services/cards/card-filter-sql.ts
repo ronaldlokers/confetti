@@ -9,8 +9,9 @@ import { customField } from '#server/database/schema/custom-field'
 import { cardLabel, label } from '#server/database/schema/label'
 import type { CardStatus } from '#shared/constants/card'
 import type { CardLabelResponse, CustomFieldFilter } from '#shared/contracts/card'
-import type { CustomFieldType } from '#shared/constants/project'
+import type { CustomFieldRangeType, CustomFieldType } from '#shared/constants/project'
 import { customFieldValueSchemas } from '#shared/contracts/custom-field'
+import { toRangeLiteral } from './range-literal'
 
 // Each card's labels, active and archived, by name ignoring case (as in get-card): one correlated lookup in the
 // same query, so no request per card.
@@ -79,18 +80,28 @@ const operators: Record<CustomFieldType, string[]> = {
   currency: rangeOperators,
   date: rangeOperators,
   checkbox: ['is'],
-  single_select: ['is']
+  single_select: ['is'],
+  range: rangeOperators
 }
 
 const hasValue = (fieldId: string, condition: SQL) => sql`exists (select 1 from ${cardCustomFieldValue}
   where ${cardCustomFieldValue.cardId} = ${card.id} and ${cardCustomFieldValue.projectId} = ${card.projectId}
   and ${cardCustomFieldValue.fieldId} = ${fieldId} and ${condition})`
 
-function fieldCondition(field: { name: string, type: CustomFieldType }, { fieldId, op, value }: CustomFieldFilter): SQL {
+function fieldCondition(field: { name: string, type: CustomFieldType, rangeOf: CustomFieldRangeType | null }, { fieldId, op, value }: CustomFieldFilter): SQL {
   const invalid = new CustomFieldFilterError(`${field.name}: Invalid ${op} filter`)
   if (!operators[field.type].includes(op)) throw invalid
   const compare = (column: AnyColumn, operand: SQL) => hasValue(fieldId, op === 'gte' ? sql`${column} >= ${operand}` : sql`${column} <= ${operand}`)
 
+  // A range matches when it overlaps what the filter leaves: from the value up (gte) or up to it (lte).
+  if (field.type === 'range') {
+    const rangeOf = field.rangeOf!
+    if (!(rangeOf === 'number' ? Number.isFinite(Number(value)) && value.trim() : customFieldValueSchemas[rangeOf].safeParse(value).success)) throw invalid
+    const literal = toRangeLiteral({ from: null, to: null, [op === 'gte' ? 'from' : 'to']: rangeOf === 'number' ? Number(value) : value })
+    return hasValue(fieldId, rangeOf === 'date'
+      ? sql`${cardCustomFieldValue.dateRangeValue} && ${literal}::daterange`
+      : sql`${cardCustomFieldValue.numberRangeValue} && ${literal}::numrange`)
+  }
   if (field.type === 'text') return hasValue(fieldId, sql`strpos(lower(${cardCustomFieldValue.textValue}), lower(${value})) > 0`)
   if (field.type === 'number') {
     if (!value.trim() || !Number.isFinite(Number(value))) throw invalid
@@ -114,7 +125,7 @@ function fieldCondition(field: { name: string, type: CustomFieldType }, { fieldI
  */
 export async function customFieldFilters(database: Pick<Database, 'select'>, projectId: string, filters: CustomFieldFilter[] = []) {
   if (!filters.length) return undefined
-  const fields = await database.select({ id: customField.id, name: customField.name, type: customField.type }).from(customField)
+  const fields = await database.select({ id: customField.id, name: customField.name, type: customField.type, rangeOf: customField.rangeOf }).from(customField)
     .where(and(eq(customField.projectId, projectId), isNull(customField.archivedAt),
       inArray(customField.id, filters.map(filter => filter.fieldId))))
 

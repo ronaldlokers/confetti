@@ -157,3 +157,20 @@ test('the query refuses a malformed filter', () => {
   }
   expect(cardListQuerySchema.safeParse({ field: Array.from({ length: 51 }, () => `${id}:gte:1`) }).success).toBe(false)
 })
+
+test('a range field matches any overlap, an open end being unbounded', async () => {
+  await withFields(async ({ field, find }) => {
+    const size = await field({ name: 'Size', type: 'range', rangeOf: 'number' }, [{ numberRangeValue: '[5,10]' }, { numberRangeValue: '[20,]' }, { numberRangeValue: '[,3]' }])
+    const period = await field({ name: 'Period', type: 'range', rangeOf: 'date' }, [{ dateRangeValue: '[2027-01-01,2027-01-31]' }])
+
+    // 10 to 20: both ends touch.
+    expect(await find(`${size.id}:gte:10`, `${size.id}:lte:20`)).toEqual(['CF-1', 'CF-2'])
+    expect(await find(`${size.id}:gte:11`, `${size.id}:lte:19`)).toEqual([])
+    expect(await find(`${size.id}:gte:11`)).toEqual(['CF-2'])
+    expect(await find(`${size.id}:lte:0`)).toEqual(['CF-3'])
+    expect(await find(`${period.id}:gte:2027-01-31`)).toEqual(['CF-1'])
+    expect(await find(`${period.id}:gte:2027-02-01`)).toEqual([])
+    await expect(find(`${size.id}:gte:x`)).rejects.toThrow()
+    await expect(find(`${period.id}:lte:soon`)).rejects.toThrow()
+  })
+})

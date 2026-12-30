@@ -23,13 +23,23 @@ export class TableCursorError extends Error {
 
 type TableQuery = z.output<typeof tableCardsQuerySchema>
 
+/** A range literal as PostgreSQL prints it, in order: a forged one with from above to would fail the cast. */
+function isRangeLiteral(literal: string, end: z.ZodType, order: (end: string) => number) {
+  const match = /^[[(]([^,]*),([^,]*)[\])]$/.exec(literal)
+  if (!match) return false
+  const [, from, to] = match as unknown as [string, string, string]
+  return [from, to].every(text => !text || end.safeParse(text).success) && (!from || !to || order(from) <= order(to))
+}
+
 // What a sort value looks like in a cursor, so a forged one is a 400 and not a failed cast.
 const kinds = {
   integer: z.string().regex(/^\d{1,9}$/),
   numeric: z.string().regex(/^-?\d+(\.\d+)?$/),
   text: z.string().refine(value => !value.includes('\0')),
   date: z.iso.date(),
-  boolean: z.enum(['true', 'false'])
+  boolean: z.enum(['true', 'false']),
+  numrange: z.string().refine(value => isRangeLiteral(value, z.string().regex(/^-?\d+(\.\d+)?$/), Number)),
+  daterange: z.string().refine(value => isRangeLiteral(value, z.iso.date(), Date.parse))
 }
 type SortColumn = { value: ReturnType<typeof sql>, kind: keyof typeof kinds }
 
@@ -48,7 +58,7 @@ const columns: Record<string, SortColumn> = {
 async function sortColumn(database: Pick<Database, 'select'>, projectId: string, sort: string): Promise<SortColumn> {
   if (columns[sort]) return columns[sort]
 
-  const [field] = await database.select({ type: customField.type }).from(customField)
+  const [field] = await database.select({ type: customField.type, rangeOf: customField.rangeOf }).from(customField)
     .where(and(eq(customField.id, sort), eq(customField.projectId, projectId), isNull(customField.archivedAt)))
     .limit(1)
   if (!field) return { value: sql`null::integer`, kind: 'integer' }
@@ -62,6 +72,10 @@ async function sortColumn(database: Pick<Database, 'select'>, projectId: string,
     // No value is unchecked, as in the filters.
     case 'checkbox': return { value: sql`coalesce(${stored(sql`v.boolean_value`)}, false)`, kind: 'boolean' }
     case 'single_select': return { value: stored(sql`o.position`), kind: 'integer' }
+    // PostgreSQL orders ranges by from, then to, an open from first and an open to last.
+    case 'range': return field.rangeOf === 'date'
+      ? { value: stored(sql`v.date_range_value`), kind: 'daterange' }
+      : { value: stored(sql`v.number_range_value`), kind: 'numrange' }
     default: return { value: stored(sql`lower(v.text_value)`), kind: 'text' }
   }
 }
