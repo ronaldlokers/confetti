@@ -4,10 +4,12 @@ const props = defineProps<{ projectId: string }>()
 const route = useRoute()
 const views = computed(() => {
   const { card: _card, archived: _archived, sort: _sort, ...query } = route.query
+  // The list is grouped by section and cannot filter on it.
+  const { section: _section, ...listQuery } = query
   return [
-    { key: 'list', path: `/projects/${props.projectId}/backlog` },
-    { key: 'title', path: `/projects/${props.projectId}/table` }
-  ].map(view => ({ ...view, to: { path: view.path, query }, current: route.path === view.path }))
+    { key: 'list', path: `/projects/${props.projectId}/backlog`, query: listQuery },
+    { key: 'title', path: `/projects/${props.projectId}/table`, query }
+  ].map(view => ({ ...view, to: { path: view.path, query: view.query }, current: route.path === view.path }))
 })
 </script>
 

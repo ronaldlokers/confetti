@@ -2,6 +2,7 @@
 import { CARD_STATUSES } from '#shared/constants/card'
 import type { CardSummaryResponse } from '#shared/contracts/card'
 import type { CustomFieldListResponse, CustomFieldResponse } from '#shared/contracts/custom-field'
+import type { SectionListResponse } from '#shared/contracts/section'
 import { useProjectStore } from '~/stores/project'
 
 const PAGE = 50
@@ -25,7 +26,15 @@ const { data: fieldData, status: fieldStatus } = useLazyFetch<CustomFieldListRes
   server: false
 })
 
-const builtIn = computed(() => ['status', 'priority', 'estimate', 'dueDate'].map(id => ({ id, label: t(`projects.table.${id}`) })))
+const { data: sectionData, refresh: refreshSections } = useLazyFetch<SectionListResponse>(`/api/v1/projects/${props.projectId}/sections`, {
+  key: `table-sections-${props.projectId}`,
+  server: false
+})
+const sections = computed(() => sectionData.value?.items ?? [])
+// Done issues stay in a completed sprint, which only `deleted` still names.
+const sectionNames = computed(() => new Map([...sectionData.value?.deleted ?? [], ...sections.value].map(item => [item.key, item.name])))
+
+const builtIn = computed(() => ['status', 'section', 'priority', 'estimate', 'dueDate'].map(id => ({ id, label: t(`projects.table.${id}`) })))
 const fields = computed(() => fieldData.value?.items ?? [])
 const fieldColumns = computed(() => fields.value.map(field => ({ id: field.id, label: field.name, field })))
 const columns = computed<{ id: string, label: string, field?: CustomFieldResponse }[]>(() => [
@@ -50,9 +59,9 @@ const searchInput = ref<HTMLInputElement>()
 const shortcuts = useCharacterShortcut('/', () => searchInput.value?.focus())
 
 const params = computed(() => {
-  const { label, epic, status, kind, assignee } = route.query
+  const { label, epic, status, kind, assignee, section } = route.query
   return {
-    label, epic, status, kind, assignee,
+    label, epic, status, kind, assignee, section,
     field: cardFilter.fieldFilters.value.map(fieldFilterEntry),
     q: query.value || undefined,
     sort: view.value.sort,
@@ -101,6 +110,7 @@ watch(() => startable.value && JSON.stringify(params.value), (next) => {
 // A change to a card, here or elsewhere: read the rows on screen again.
 // ponytail: a change in any project reloads; fine until the live signal says which one.
 watch([() => store.activityVersion, signals], () => {
+  void refreshSections()
   if (startable.value) void load({ count: Math.max(items.value.length, PAGE) })
 })
 
@@ -158,6 +168,7 @@ const columnsOpen = ref(false)
         :project-id="projectId"
         :statuses="[...CARD_STATUSES]"
         :assignees="items.flatMap(card => card.assignees ?? [])"
+        :sections="sections"
         no-archived
       />
       <UDrawer
@@ -243,6 +254,7 @@ const columnsOpen = ref(false)
       v-if="cardFilter.active.value"
       :project-id="projectId"
       :assignees="items.flatMap(card => card.assignees ?? [])"
+      :sections="sections"
     />
 
     <UAlert
@@ -389,6 +401,7 @@ const columnsOpen = ref(false)
                 <CardStatusIcon :status="card.status" />
                 {{ card.statusName }}
               </span>
+              <span v-else-if="column.id === 'section'">{{ sectionNames.get(card.backlogSection) }}</span>
               <span
                 v-else-if="column.id === 'priority' && card.priority"
                 class="inline-flex items-center gap-1.5"

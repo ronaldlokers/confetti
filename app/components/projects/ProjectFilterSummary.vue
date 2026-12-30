@@ -4,10 +4,10 @@ import type { CardAssignee } from '#shared/contracts/card'
 
 // "Showing 7 of 60 with any of [a11y ×] [api ×] [Epic: Sprints ×] · Clear filters", under the toolbar while filters
 // narrow the cards. `assignees`: the people on the loaded cards, for the assignee chips.
-const props = defineProps<{ projectId: string, shown?: number, total?: number, assignees?: CardAssignee[] }>()
+const props = defineProps<{ projectId: string, shown?: number, total?: number, assignees?: CardAssignee[], sections?: { key: string, name: string }[] }>()
 const {
-  selected, selectedEpics, statuses, kinds, assignees: selectedAssignees, me, archived, people,
-  toggle, toggleEpic, toggleStatus, toggleKind, toggleAssignee, toggleArchived, clear,
+  selected, selectedEpics, statuses, kinds, assignees: selectedAssignees, sections: selectedSections, me, archived, people,
+  toggle, toggleEpic, toggleStatus, toggleKind, toggleAssignee, toggleSection, toggleArchived, clear,
   customFields, fieldFilters, fieldError, setField
 } = useCardFilters(props.projectId)
 const { t } = useI18n()
@@ -30,6 +30,10 @@ const chips = computed(() => [
     name: t('cards.filters.statusChip', { status: t(`cards.detail.status.${value}`) }),
     remove: () => toggleStatus(value as CardStatus)
   })),
+  // The table passes its sections; a key it does not (yet) know shows as the key.
+  ...props.sections
+    ? selectedSections.value.map(key => ({ key: `section-${key}`, name: t('cards.filters.sectionChip', { name: props.sections!.find(item => item.key === key)?.name ?? key }), remove: () => toggleSection(key) }))
+    : [],
   ...customFields.value.flatMap(field => fieldText.chips(field, fieldFilters.value.filter(filter => filter.fieldId === field.id))
     .map(chip => ({ key: chip.key, name: chip.name, remove: () => setField(field.id, chip.keep) })))
 ])

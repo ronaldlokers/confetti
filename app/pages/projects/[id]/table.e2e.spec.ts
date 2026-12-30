@@ -44,7 +44,7 @@ describe('project table', { timeout: 60_000 }, async () => {
 
   test('pages, sorts and chooses columns, remembered after a reload', async () => {
     const { page } = await seed(52)
-    expect(await headers(page)).toEqual(['Key', 'Title', 'Status', 'Priority', 'Estimate', 'Due date', 'Hours'])
+    expect(await headers(page)).toEqual(['Key', 'Title', 'Status', 'Section', 'Priority', 'Estimate', 'Due date', 'Hours'])
     expect(await rowKeys(page)).toEqual(keys(Array.from({ length: 50 }, (_, index) => index + 1)))
     expect(await page.locator(`[data-table-row="${prefix}-1"] [data-table-cell="Hours"]`).innerText()).toBe('4')
 
@@ -62,7 +62,7 @@ describe('project table', { timeout: 60_000 }, async () => {
     await expect.poll(() => headers(page)).not.toContain('Priority')
 
     await reloadPage(page)
-    expect(await headers(page)).toEqual(['Key', 'Title', 'Status', 'Estimate', 'Due date', 'Hours'])
+    expect(await headers(page)).toEqual(['Key', 'Title', 'Status', 'Section', 'Estimate', 'Due date', 'Hours'])
     expect((await rowKeys(page))[0]).toBe(`${prefix}-52`)
 
     await page.locator('[data-table-columns]').click()
@@ -78,6 +78,20 @@ describe('project table', { timeout: 60_000 }, async () => {
     await page.locator('[data-table-search]').fill('nothing')
     await expect.poll(() => page.locator('[data-table-empty]').innerText()).toContain('No issues match these filters')
     await page.locator('[data-table-clear]').click()
+    await expect.poll(() => rowKeys(page)).toEqual(keys([1, 2, 3]))
+
+    // The section filter narrows the rows, shows a chip, and stays off the list.
+    expect(await page.locator(`[data-table-row="${prefix}-1"] [data-table-cell="Section"]`).innerText()).toBe('Ready')
+    await page.locator('[data-label-filter]').click()
+    await page.locator('[data-section-filter]').click()
+    await page.locator('[data-section-filter-option="Inbox"]').click()
+    await expect.poll(() => rowKeys(page)).toEqual([])
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => page.locator('[data-filter-chip="Section: Inbox"]').count()).toBe(1)
+    const list = page.locator('[data-view-switcher]').getByRole('link', { name: 'List' })
+    expect(await list.getAttribute('href')).not.toContain('section')
+    await page.locator('[data-filter-chip="Section: Inbox"] button').click()
     await expect.poll(() => rowKeys(page)).toEqual(keys([1, 2, 3]))
 
     // A change in the side panel shows in the row.

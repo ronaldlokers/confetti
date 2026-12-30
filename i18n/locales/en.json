@@ -884,6 +884,7 @@
       "key": "Key",
       "titleColumn": "Title",
       "status": "Status",
+      "section": "Section",
       "priority": "Priority",
       "estimate": "Estimate",
       "dueDate": "Due date",
@@ -1574,7 +1575,9 @@
       "archivedAt": "Archived {date}",
       "archivedEmpty": "No archived cards match.",
       "archivedLoadError": "We couldn't load the archived cards. Try again.",
-      "filteredBy": "Filtered by"
+      "filteredBy": "Filtered by",
+      "section": "Section",
+      "sectionChip": "Section: {name}"
     },
     "comments": {
       "addLabel": "Add a comment",
