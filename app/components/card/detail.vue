@@ -695,6 +695,12 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           </template>
         </section>
 
+        <CardAttachments
+          :key="`attachments ${currentCard.key}`"
+          :card-key="currentCard.key"
+          :read-only="archived"
+        />
+
         <CardReminders
           :key="`reminders ${currentCard.key}`"
           :card="currentCard"
