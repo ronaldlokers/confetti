@@ -31,13 +31,13 @@ function post(endpoint: string, { method, headers, body }: { method: string, hea
   })
 }
 
-export const webPushSend: PushSend = async ({ endpoint, p256dh, auth }, payload, keys) => {
+export const webPushSend: PushSend = async ({ endpoint, p256dh, auth }, payload, keys, ttl) => {
   // Push services want a way to reach the sender; without an https address there is only a placeholder.
   const subject = env.CONFETTI_URL?.startsWith('https:') ? env.CONFETTI_URL : 'mailto:confetti@localhost'
   try {
     const details = generateRequestDetails({ endpoint, keys: { p256dh, auth } }, JSON.stringify(payload), {
       vapidDetails: { subject, ...keys },
-      TTL: 24 * 60 * 60
+      TTL: ttl
     })
     const status = await post(endpoint, details)
     if (status >= 200 && status < 300) return 'sent'

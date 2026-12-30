@@ -1,5 +1,10 @@
 type PushState = 'unsupported' | 'install' | 'blocked' | 'off' | 'on'
 
+// Some browsers drop the subscription when permission is taken away; this still tells which device in the list is this one.
+const ENDPOINT_KEY = 'confetti-push-endpoint'
+// Signing out does not wait longer than this for the server.
+const SIGN_OUT_TIMEOUT = 2000
+
 const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 
 // An iPhone or iPad only offers push to the installed app. An iPad may call itself a Mac.
@@ -23,9 +28,9 @@ export async function turnOffPush() {
     const subscription = await currentSubscription()
     if (!subscription) return
     try {
-      const { devices } = await $fetch('/api/push')
+      const { devices } = await $fetch('/api/push', { timeout: SIGN_OUT_TIMEOUT })
       const device = devices.find(item => item.endpoint === subscription.endpoint)
-      if (device) await $fetch(`/api/push/subscriptions/${device.id}`, { method: 'DELETE' })
+      if (device) await $fetch(`/api/push/subscriptions/${device.id}`, { method: 'DELETE', timeout: SIGN_OUT_TIMEOUT })
     } finally {
       // The server drops a subscription the browser has ended, so this is enough when the request failed.
       await subscription.unsubscribe()
@@ -43,8 +48,13 @@ export function usePush() {
   async function read() {
     if (needsInstall()) browser.value = { kind: 'install' }
     else if (!supported()) browser.value = { kind: 'unsupported' }
-    else if (Notification.permission === 'denied') browser.value = { kind: 'blocked', endpoint: (await currentSubscription())?.endpoint }
-    else browser.value = { kind: 'ready', endpoint: (await currentSubscription())?.endpoint }
+    else {
+      const endpoint = (await currentSubscription())?.endpoint
+      if (endpoint) localStorage.setItem(ENDPOINT_KEY, endpoint)
+      browser.value = Notification.permission === 'denied'
+        ? { kind: 'blocked', endpoint: endpoint ?? localStorage.getItem(ENDPOINT_KEY) ?? undefined }
+        : { kind: 'ready', endpoint }
+    }
   }
   onMounted(read)
 

@@ -15,7 +15,9 @@ export type PushPayload = { title: string, body: string, url: string, tag: strin
 export type PushSend = (
   to: { endpoint: string, p256dh: string, auth: string },
   payload: PushPayload,
-  keys: { publicKey: string, privateKey: string }
+  keys: { publicKey: string, privateKey: string },
+  /** Seconds the push service may hold the message for a device that is offline. */
+  ttl: number
 ) => Promise<'sent' | 'gone' | 'failed'>
 
 const GIVE_UP_AFTER = 24 * 60 * 60_000
@@ -107,7 +109,7 @@ async function deliver(database: Pick<Database, 'transaction' | 'update' | 'dele
       url: `/cards/${found.prefix}-${found.number}`,
       // One per occurrence: a retry replaces the notification, the next occurrence alerts again.
       tag: `${found.reminderId}-${found.dueAt.getTime()}`
-    }, keys)
+    }, keys, Math.max(0, Math.floor((found.dueAt.getTime() + GIVE_UP_AFTER - now.getTime()) / 1000)))
     if (result === 'sent') await tx.delete(pushDelivery).where(eq(pushDelivery.id, id))
     return { result, subscriptionId: found.subscriptionId }
   })

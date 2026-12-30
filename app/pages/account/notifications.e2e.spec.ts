@@ -142,6 +142,37 @@ describe('Notifications on the Account page', async () => {
     expect(await endpoints(person.email)).toEqual([other])
   })
 
+  test.each(['keeps', 'drops'])('a blocked browser that %s its subscription is not listed as another device', { timeout: 30000 }, async (subscription) => {
+    const { page } = await signedIn()
+    const mine = endpoint()
+    await stubPush(page, 'default', mine)
+    await visit(page)
+    await page.getByRole('switch', { name: 'Notify this browser about due reminders' }).click()
+    await waitForIdle(page)
+
+    await stubPush(page, 'denied', mine)
+    if (subscription === 'drops') await page.evaluate(() => localStorage.removeItem('push'))
+    await reloadPage(page)
+
+    await expect.poll(() => page.getByText('This browser blocks notifications from Confetti').isVisible()).toBe(true)
+    expect(await page.getByText('Other browsers and phones').count()).toBe(0)
+  })
+
+  test('signs out when the server is slow to remove this browser', { timeout: 30000 }, async () => {
+    const { page, person } = await signedIn()
+    await stubPush(page, 'default', endpoint())
+    await visit(page)
+    await page.getByRole('switch', { name: 'Notify this browser about due reminders' }).click()
+    await waitForIdle(page)
+    // Never answered.
+    await page.route('**/api/push/subscriptions/*', () => {})
+
+    await page.getByRole('button', { name: `Account menu, ${person.name}` }).click()
+    await page.getByRole('menuitem', { name: 'Log out' }).click()
+    await expect.poll(() => new URL(page.url()).pathname, { timeout: 8000 }).toBe('/login')
+    expect(await page.evaluate(() => localStorage.getItem('push'))).toBeNull()
+  })
+
   test('explains a blocked permission instead of offering the switch', { timeout: 30000 }, async () => {
     const { page } = await signedIn()
     await stubPush(page, 'denied', endpoint())
