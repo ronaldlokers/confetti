@@ -240,7 +240,9 @@ export const tableCardsQuerySchema = cardListQuerySchema.omit({ archived: true }
 export const tableCardsResponseSchema = z.object({
   items: cardListResponseSchema,
   // Left out on the last page.
-  nextCursor: z.string().optional()
+  nextCursor: z.string().optional(),
+  matching: z.int().describe('Issues that match the filters and search, on all pages.'),
+  total: z.int().describe('Issues in the table with no filter or search.')
 })
 
 export const moveBacklogCardsResponseSchema = z.object({

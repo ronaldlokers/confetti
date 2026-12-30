@@ -54,11 +54,13 @@ The filter menu on the backlog and board has a row per active field (URL fields 
 - `direction`: `asc` (default) or `desc`. Issues without a value come last either way; a checkbox without a value counts as unchecked. Equal values are in key order.
 - `limit` (50, at most 100) and `cursor`: the response's `nextCursor`, left out on the last page. A cursor only fits the sort and direction it came from.
 
+The response also has `matching`, the issues that match the filters and search on all pages, and `total`, the issues with none of them.
+
 Sorting on an archived, deleted or unknown field leaves the issues in key order.
 
 ## Table view · CF-590
 
-The Table view next to the backlog's List view (`/projects/{id}/table`) shows those rows with the key, title, status, section, priority, estimate, due date and every active field. Click a header to sort. Hidden columns and the sort are remembered per project in the browser, so a new field shows up by itself. The filter menu also filters on section. A row opens the issue in the side panel.
+The Table view next to the backlog's List view (`/projects/{id}/table`) shows those rows with the key, title, status, section, priority, estimate, due date and every active field. Click a header to sort. Hidden columns and the sort are remembered per project in the browser, so a new field shows up by itself. The filter menu also filters on section, and a line under the rows counts those shown, matching and in total. A row opens the issue in the side panel.
 
 ## Later design decisions
 

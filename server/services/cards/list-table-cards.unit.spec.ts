@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { expect, test } from 'vitest'
 
 import { user } from '#server/database/schema/auth'
@@ -24,7 +24,7 @@ async function withTable(body: (context: {
   ownerId: string
   ids: string[]
   field: (input: Parameters<typeof createCustomField>[3], values: (options: { id: string }[]) => Values) => Promise<string>
-  page: (query: Record<string, unknown>) => Promise<{ keys: number[], nextCursor?: string }>
+  page: (query: Record<string, unknown>) => Promise<{ keys: number[], nextCursor?: string, matching: number, total: number }>
   all: (query: Record<string, unknown>) => Promise<number[]>
 }) => Promise<void>) {
   await inRollbackTransaction(async (transaction) => {
@@ -49,7 +49,7 @@ async function withTable(body: (context: {
 
     const page = async (query: Record<string, unknown>) => {
       const result = (await listTableCards(transaction, projectId, ownerId, tableCardsQuerySchema.parse(query)))!
-      return { keys: result.items.map(item => item.number), nextCursor: result.nextCursor }
+      return { keys: result.items.map(item => item.number), nextCursor: result.nextCursor, matching: result.matching, total: result.total }
     }
 
     await body({
@@ -184,5 +184,14 @@ test('narrows by section and sorts in backlog order', async () => {
     expect((await page({ section: ['inbox', 'refined'] })).keys).toEqual([1, 3])
     // Ready, Refined, Inbox is the order of a new project's sections.
     expect((await page({ sort: 'section' })).keys).toEqual([2, 4, 5, 1, 3])
+  })
+})
+
+test('counts the matching and all issues, whatever the page', async () => {
+  await withTable(async ({ transaction, ids, page }) => {
+    await transaction.update(card).set({ backlogSection: 'inbox' }).where(inArray(card.id, [ids[0]!, ids[1]!, ids[2]!]))
+
+    expect(await page({ limit: '2' })).toMatchObject({ matching: 5, total: 5 })
+    expect(await page({ limit: '2', section: 'inbox' })).toMatchObject({ matching: 3, total: 5 })
   })
 })
