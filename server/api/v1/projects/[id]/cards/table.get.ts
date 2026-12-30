@@ -37,6 +37,8 @@ export default defineEventHandler(async (event) => {
 
   return tableCardsResponseSchema.parse({
     nextCursor: page.nextCursor,
+    matching: page.matching,
+    total: page.total,
     items: page.items.map(card => ({
       id: card.id,
       key: card.key,

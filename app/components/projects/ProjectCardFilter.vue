@@ -4,11 +4,12 @@ import type { CardAssignee } from '#shared/contracts/card'
 import type { KindFilter } from '~/composables/useCardFilters'
 
 // `statuses`: the status filter, on the backlog only (it holds no done cards; the board's columns are statuses).
+// `sections`: the section filter, on the table only.
 // `assignees`: the people on the loaded cards, the assignee filter's list for Viewers (who cannot load the assignable ones).
-const props = defineProps<{ projectId: string, statuses?: CardStatus[], assignees?: CardAssignee[] }>()
+const props = defineProps<{ projectId: string, statuses?: CardStatus[], assignees?: CardAssignee[], noArchived?: boolean, sections?: { key: string, name: string }[] }>()
 const {
-  ids, epicKeys, statuses: selectedStatuses, kinds, assignees: selectedAssignees, me, archived, count, labels, epics, status, people,
-  refresh, toggle, toggleEpic, toggleStatus, toggleKind, toggleAssignee, toggleArchived
+  ids, epicKeys, statuses: selectedStatuses, kinds, assignees: selectedAssignees, sections: selectedSections, me, archived, count, labels, epics, status, people,
+  refresh, toggle, toggleEpic, toggleStatus, toggleKind, toggleAssignee, toggleSection, toggleArchived
 } = useCardFilters(props.projectId)
 const { t } = useI18n()
 // Archived labels only while still assigned (or selected): an unused one filters nothing.
@@ -27,6 +28,7 @@ const assigneeOpen = groupOpen('assignee')
 const epicOpen = groupOpen('epic')
 const kindOpen = groupOpen('kind')
 const statusOpen = groupOpen('status')
+const sectionOpen = groupOpen('section')
 const search = ref('')
 watch(open, (isOpen) => {
   group.value = undefined
@@ -265,6 +267,29 @@ const any = (values: unknown[]) => values.length ? String(values.length) : t('ca
             <span class="min-w-0 flex-1 truncate">{{ $t(`cards.detail.status.${value}`) }}</span>
           </label>
         </ProjectsProjectFilterGroup>
+        <ProjectsProjectFilterGroup
+          v-if="props.sections"
+          v-model:open="sectionOpen"
+          :label="$t('cards.filters.section')"
+          :summary="any(selectedSections)"
+          :active="selectedSections.length > 0"
+          data-section-filter
+        >
+          <label
+            v-for="section in props.sections"
+            :key="section.key"
+            class="flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-2 text-[13px] text-highlighted hover:bg-tint has-focus-visible:outline-2 has-focus-visible:outline-primary"
+            :data-section-filter-option="section.name"
+          >
+            <input
+              type="checkbox"
+              class="size-3.5 accent-(--ui-primary)"
+              :checked="selectedSections.includes(section.key)"
+              @change="toggleSection(section.key)"
+            >
+            <span class="min-w-0 flex-1 truncate">{{ section.name }}</span>
+          </label>
+        </ProjectsProjectFilterGroup>
       </div>
       <ProjectsProjectFieldFilters
         v-model:open="group"
@@ -272,7 +297,7 @@ const any = (values: unknown[]) => values.length ? String(values.length) : t('ca
       />
       <!-- Backlog only, with the status filter: the archived issues in place of the sections. -->
       <label
-        v-if="props.statuses"
+        v-if="props.statuses && !props.noArchived"
         class="mt-1 flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md border-t border-default px-2 pt-1 text-[13px] text-highlighted hover:bg-tint has-focus-visible:outline-2 has-focus-visible:outline-primary"
         data-archived-filter
       >

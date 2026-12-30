@@ -4,7 +4,7 @@ import type { CustomFieldListResponse } from '#shared/contracts/custom-field'
 import type { LabelListResponse } from '#shared/contracts/label'
 import { useProjectStore } from '~/stores/project'
 
-type FilterKey = 'label' | 'epic' | 'status' | 'kind' | 'assignee'
+type FilterKey = 'label' | 'epic' | 'status' | 'kind' | 'assignee' | 'section'
 // `unspecified` is the issues without a kind.
 export type KindFilter = NonNullable<IssueKind> | 'unspecified'
 type FilterableCard = { labels?: CardLabelResponse[], epic?: { key: string } | null, status: CardStatus, key: string, issueKind?: IssueKind, assignees?: Pick<CardAssignee, 'id'>[] }
@@ -12,7 +12,7 @@ type FilterableCard = { labels?: CardLabelResponse[], epic?: { key: string } | n
 /**
  * The card filters shared by the backlog and the board, in the URL so they survive reload and navigation:
  * `?label=<id>`, `?epic=<key>`, `?kind=<story|bug|unspecified>`, `?assignee=<user id|me|unassigned>` and (backlog only)
- * `?status=<status>`, each repeatable. `me` follows whoever is signed in, so a shared link works for everyone. A card matches any of the
+ * `?status=<status>` and (table only) `?section=<key>`, each repeatable. `me` follows whoever is signed in, so a shared link works for everyone. A card matches any of the
  * values within one filter, and every filter that is set. `?archived=1` (backlog only) lists the archived issues
  * instead, which the other filters then narrow. `?field=<id>:<operator>:<value>` filters on custom fields.
  *
@@ -27,6 +27,8 @@ export function useCardFilters(projectId: string, scope?: 'backlog' | 'board' | 
   const statuses = values('status')
   const kinds = values('kind') as ComputedRef<KindFilter[]>
   const assignees = values('assignee')
+  // The table only; the other views have sections or columns of their own.
+  const sections = values('section')
   const me = useSessionUser()
   const archived = computed(() => route.query.archived === '1')
   const { data: fieldData, refresh: refreshFields } = useLazyFetch<CustomFieldListResponse>(`/api/v1/projects/${projectId}/custom-fields`, {
@@ -53,7 +55,7 @@ export function useCardFilters(projectId: string, scope?: 'backlog' | 'board' | 
   // Nothing is narrowed until the first answer is in.
   const matchingKeys = computed(() => entries.value.length && matching.value ? new Set(matching.value) : undefined)
 
-  const count = computed(() => fieldFilters.value.length + ids.value.length + epicKeys.value.length + statuses.value.length + kinds.value.length + assignees.value.length + Number(archived.value))
+  const count = computed(() => fieldFilters.value.length + ids.value.length + epicKeys.value.length + statuses.value.length + kinds.value.length + assignees.value.length + sections.value.length + Number(archived.value))
   const active = computed(() => count.value > 0)
   // Client-only: on the server these requests would hold back the render, long enough for the backlog or board
   // cards (loaded without waiting) to land in the server HTML but not in the client's first render, a hydration
@@ -94,13 +96,14 @@ export function useCardFilters(projectId: string, scope?: 'backlog' | 'board' | 
   const toggleStatus = (value: CardStatus) => toggleIn('status', statuses.value, value)
   const toggleKind = (value: KindFilter) => toggleIn('kind', kinds.value, value)
   const toggleAssignee = (value: string) => toggleIn('assignee', assignees.value, value)
+  const toggleSection = (key: string) => toggleIn('section', sections.value, key)
   const toggleArchived = () => router.replace({ query: { ...route.query, archived: archived.value ? undefined : '1' } })
   /** Replaces one field's filters. */
   const setField = (fieldId: string, next: Omit<CustomFieldFilter, 'fieldId'>[]) => {
     const all = [...fieldFilters.value.filter(filter => filter.fieldId !== fieldId), ...next.map(filter => ({ fieldId, ...filter }))]
     return router.replace({ query: { ...route.query, field: all.length ? all.map(fieldFilterEntry) : undefined } })
   }
-  const clear = () => router.replace({ query: { ...route.query, field: undefined, label: undefined, epic: undefined, status: undefined, kind: undefined, assignee: undefined, archived: undefined } })
+  const clear = () => router.replace({ query: { ...route.query, field: undefined, label: undefined, epic: undefined, status: undefined, kind: undefined, assignee: undefined, section: undefined, archived: undefined } })
   const matchesAssignee = (people: Pick<CardAssignee, 'id'>[]) =>
     (assignees.value.includes('unassigned') && !people.length)
     || people.some(person => assignees.value.includes(person.id) || (person.id === me.value?.id && assignees.value.includes('me')))
@@ -113,9 +116,9 @@ export function useCardFilters(projectId: string, scope?: 'backlog' | 'board' | 
     && (!matchingKeys.value || matchingKeys.value.has(card.key))
 
   return {
-    ids, epicKeys, statuses, kinds, assignees, me, archived, count, active, labels, epics, status, selected, selectedEpics,
+    ids, epicKeys, statuses, kinds, assignees, sections, me, archived, count, active, labels, epics, status, selected, selectedEpics,
     assignable, people, customFields, fieldFilters, fieldError, setField, refreshMatches,
     refresh: () => Promise.all([refresh(), refreshEpics(), loadAssignable(), refreshFields()]),
-    toggle, toggleEpic, toggleStatus, toggleKind, toggleAssignee, toggleArchived, clear, matches
+    toggle, toggleEpic, toggleStatus, toggleKind, toggleAssignee, toggleSection, toggleArchived, clear, matches
   }
 }

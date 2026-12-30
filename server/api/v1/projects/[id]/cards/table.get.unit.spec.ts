@@ -35,6 +35,8 @@ test('passes the sort, page and filters on and returns the rows with the next cu
   const now = new Date('2026-12-30T10:00:00.000Z')
   vi.mocked(listTableCards).mockResolvedValue({
     nextCursor: 'next',
+    matching: 1,
+    total: 2,
     items: [{
       id: '4c7a097e-7539-4c7d-a216-8a63bca91432', projectId, type: 'issue', number: 1, key: 'CF-1', title: 'Row', rank: 1,
       backlogSection: 'ready', status: 'todo', statusId: '0f6d1c2e-0000-4000-8000-000000000001', statusName: 'To Do',
@@ -44,10 +46,10 @@ test('passes the sort, page and filters on and returns the rows with the next cu
   })
 
   await expect(handler(createEvent('?sort=title&direction=desc&limit=10&cursor=abc&assignee=me'))).resolves.toMatchObject({
-    nextCursor: 'next', items: [{ key: 'CF-1', blockers: [{ key: 'CF-3', active: true }], createdAt: now.toISOString() }]
+    nextCursor: 'next', matching: 1, total: 2, items: [{ key: 'CF-1', blockers: [{ key: 'CF-3', active: true }], createdAt: now.toISOString() }]
   })
   expect(listTableCards).toHaveBeenCalledWith(database, projectId, 'user-id', {
-    label: [], epic: [], assignee: ['me'], status: [], field: [], sort: 'title', direction: 'desc', limit: 10, cursor: 'abc'
+    label: [], epic: [], assignee: ['me'], status: [], field: [], kind: [], section: [], sort: 'title', direction: 'desc', limit: 10, cursor: 'abc'
   })
 })
 
