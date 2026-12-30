@@ -36,6 +36,7 @@ To verify the workflow, enter an offer, select a stage and set a follow-up date.
 | --- | --- | --- |
 | Text | `contains` | Ignores case; `%` and `_` are plain characters. |
 | Number, currency, date | `gte`, `lte` | Inclusive; both on one field make a range. |
+| Range | `gte`, `lte` | Ranges that overlap from that value up, or up to it; both make the span to overlap. An open end has no limit. Values are of the range's data type. |
 | Checkbox | `is:true`, `is:false` | `false` includes issues without a value. |
 | Single select | `is:<option id>` | Repeat for any of the options. |
 
@@ -50,7 +51,7 @@ The filter menu on the backlog and board has a row per active field (URL fields 
 - `q`: text to find in the key or title, ignoring case.
 - `kind`: `story`, `bug` or `unspecified`, repeatable.
 - `section`: a backlog section key, repeatable.
-- `sort`: `key` (default), `title`, `status`, `section` (backlog order), `priority`, `estimate`, `dueDate` or a field id. Status sorts in project status order, priority from low to urgent, a single select in option order, text ignoring case.
+- `sort`: `key` (default), `title`, `status`, `section` (backlog order), `priority`, `estimate`, `dueDate` or a field id. Status sorts in project status order, priority from low to urgent, a single select in option order, text ignoring case, a range by its from and then its to.
 - `direction`: `asc` (default) or `desc`. Issues without a value come last either way; a checkbox without a value counts as unchecked. Equal values are in key order.
 - `limit` (50, at most 100) and `cursor`: the response's `nextCursor`, left out on the last page. A cursor only fits the sort and direction it came from.
 

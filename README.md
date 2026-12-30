@@ -18,7 +18,7 @@ Confetti is an open source project-management application for small teams and so
 - **Your own statuses.** Add, rename, reorder and delete statuses under project settings, each in the To Do, In Progress or Done category. Activity and timelines show your status names.
 - **Cards that hold the work.** Markdown descriptions, ordered tasks, epics that group issues, and a timeline that shows comments and activity together, newest first. Edit or delete your comments and react with emoji.
 - **Planning details.** Mark an issue as a story or a bug, set a priority, a due date with an overdue flag, and a point estimate. Backlog sections sum their estimates.
-- **Custom fields.** Add text, number, URL, currency, date, checkbox and single-select fields to a project, fill them in on issues, and choose which show on board cards. Changes appear in the timeline.
+- **Custom fields.** Add text, number, URL, currency, date, checkbox, single-select and range (of dates, numbers or amounts) fields to a project, fill them in on issues, and choose which show on board cards. Changes appear in the timeline.
 - **Reminders and Today.** Set a reminder on an issue, once, repeating or relative to a date field, then complete or snooze it. The Today page lists the reminders on the cards assigned to you, and on cards you created that nobody is assigned to, across all your projects.
 - **Card links.** Mark that a card blocks, duplicates or relates to another, also across your projects. An unfinished blocker keeps a card from starting.
 - **Editor shortcuts.** Type `#` in a description or comment to link an issue or epic. Type `:` followed by a name to find an emoji.
@@ -462,9 +462,10 @@ Issues hold values for their project's custom fields. Send `customFields` to `PA
 | `currency` | A decimal string such as `"4250.50"`, with at most the currency's decimals |
 | `date` | `YYYY-MM-DD` |
 | `checkbox` | `true` or `false` |
+| `range` | `{"from": …, "to": …}`, both of the field's `rangeOf` type (`date`, `number` or `currency`). Either end may be left out or `null`; `from` cannot be greater than `to`; both empty clears the field |
 | `single_select` | The ID of one of the field's options |
 
-The issue detail lists its values under `customFields`, each with the field's ID, name, type, currency, archive flag and value. Archived fields keep their values but take no writes. Unknown or archived fields, values that do not fit the field, and values on tasks or epics return 422. Each changed value is recorded in the issue's history.
+The issue detail lists its values under `customFields`, each with the field's ID, name, type, currency, range data type, archive flag and value. Archived fields keep their values but take no writes. Unknown or archived fields, values that do not fit the field, and values on tasks or epics return 422. Each changed value is recorded in the issue's history.
 
 ## Development
 
