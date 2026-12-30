@@ -16,7 +16,7 @@ import { createDefaultSections } from '#server/services/projects/sections'
 import { database, inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
 import { syncProjectOwners } from '~~/test/helpers/project-owners'
 import { sendDueReminders, type PushSend } from './send-reminders'
-import { listSubscriptions, saveSubscription } from './subscriptions'
+import { listSubscriptions, removeSubscription, saveSubscription } from './subscriptions'
 
 const due = new Date('2030-05-01T09:00:00Z')
 const after = (milliseconds: number) => new Date(due.getTime() + milliseconds)
@@ -49,14 +49,14 @@ async function member(tx: DatabaseTransaction, projectId: string) {
 const endpoints = (send: ReturnType<typeof sender>) => send.mock.calls.map(([to]) => to.endpoint)
 
 test('a due reminder is sent once, with the card title, note and address', () => inRollbackTransaction(async (tx) => {
-  const { owner, key } = await setup(tx)
+  const { owner, key, reminderId } = await setup(tx)
   const send = sender()
   await sendDueReminders(tx, send, after(-MINUTE))
   expect(send).not.toHaveBeenCalled()
   await sendDueReminders(tx, send, after(MINUTE))
   await sendDueReminders(tx, send, after(2 * MINUTE))
   expect(send).toHaveBeenCalledTimes(1)
-  expect(send.mock.calls[0]![1]).toMatchObject({ title: 'Party', body: 'Order cake', url: `/cards/${key}` })
+  expect(send.mock.calls[0]![1]).toMatchObject({ title: 'Party', body: 'Order cake', url: `/cards/${key}`, tag: `${reminderId}-${due.getTime()}` })
   expect((await listSubscriptions(tx, owner))[0]!.lastNotifiedAt).toBe(after(MINUTE).toISOString())
 }))
 
@@ -138,15 +138,11 @@ test('a long note is cut without splitting an emoji', () => inRollbackTransactio
   expect(send.mock.calls[0]![1].body).toBe(`${'🎉'.repeat(199)}…`)
 }))
 
-test('two copies running at once send one notification', async () => {
+// What runs at the same time as a send needs committed rows and its own connections.
+async function withCommittedRows(run: (made: Awaited<ReturnType<typeof setup>>) => Promise<void>) {
   const made = await database.transaction(tx => setup(tx))
   try {
-    const send = vi.fn<PushSend>(async () => {
-      await new Promise(resolve => setTimeout(resolve, 200))
-      return 'sent'
-    })
-    await Promise.all([sendDueReminders(database, send, after(MINUTE)), sendDueReminders(database, send, after(MINUTE))])
-    expect(endpoints(send)).toEqual([`https://push.example.com/${made.owner}`])
+    await run(made)
   } finally {
     await database.transaction(async (tx) => {
       // Domain events are append-only; the replica role skips the trigger that guards them (test/e2e-cleanup.ts).
@@ -159,4 +155,43 @@ test('two copies running at once send one notification', async () => {
       await tx.delete(pushKey)
     })
   }
-})
+}
+
+const slow = () => new Promise(resolve => setTimeout(resolve, 200))
+
+test('two copies running at once send one notification', () => withCommittedRows(async ({ owner }) => {
+  const send = vi.fn<PushSend>(async () => {
+    await slow()
+    return 'sent'
+  })
+  await Promise.all([sendDueReminders(database, send, after(MINUTE)), sendDueReminders(database, send, after(MINUTE))])
+  expect(endpoints(send)).toEqual([`https://push.example.com/${owner}`])
+}))
+
+test('a reminder completed during a run reaches no further device', () => withCommittedRows(async ({ owner, key, reminderId }) => {
+  // Five are sent at once, so the sixth waits for them.
+  for (let extra = 0; extra < 5; extra++) await saveSubscription(database, owner, { endpoint: `https://push.example.com/${owner}/${extra}`, keys }, '')
+  let completed: Promise<unknown> | undefined
+  const send = vi.fn<PushSend>(async () => {
+    completed ??= database.transaction(tx => completeReminder(tx, owner, key, reminderId, due.toISOString()))
+    await completed
+    await slow()
+    return 'sent'
+  })
+  await sendDueReminders(database, send, after(MINUTE))
+  expect(send).toHaveBeenCalledTimes(5)
+}))
+
+test.each(['sent', 'gone'] as const)('a device can be removed while a notification to it is being %s', result => withCommittedRows(async ({ owner }) => {
+  const [device] = await listSubscriptions(database, owner)
+  let removed: Promise<boolean> | undefined
+  const send = vi.fn<PushSend>(async () => {
+    removed = removeSubscription(database, owner, device!.id)
+    // Reported by the assertion below, not as an unhandled rejection.
+    removed.catch(() => {})
+    await slow()
+    return result
+  })
+  await sendDueReminders(database, send, after(MINUTE))
+  await expect(removed).resolves.toBe(true)
+}))

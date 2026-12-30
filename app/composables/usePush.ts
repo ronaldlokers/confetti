@@ -73,10 +73,15 @@ export function usePush() {
 
   async function turnOff() {
     try {
-      if (device.value) await $fetch(`/api/push/subscriptions/${device.value.id}`, { method: 'DELETE' })
+      if (device.value) {
+        await $fetch(`/api/push/subscriptions/${device.value.id}`, { method: 'DELETE' }).catch((error) => {
+          // Already removed, in another tab or on another device.
+          if (error.statusCode !== 404) throw error
+        })
+      }
       await (await currentSubscription())?.unsubscribe()
-      await refresh()
     } finally {
+      await refresh()
       await read()
     }
   }

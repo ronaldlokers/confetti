@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq, ne, notInArray } from 'drizzle-orm'
 import { generateVAPIDKeys } from 'web-push'
 
 import type { Database } from '#server/database'
@@ -16,13 +16,20 @@ export async function vapidKeys(database: Pick<Database, 'select' | 'insert'>) {
   return made!
 }
 
+// Every device is a request per reminder, to an address the person chose.
+const MOST_DEVICES = 20
+
 /** A browser has one subscription: turning it on as another person moves it to that person. */
-export async function saveSubscription(database: Pick<Database, 'insert'>, userId: string, { endpoint, keys }: PushSubscriptionInput, userAgent: string) {
+export async function saveSubscription(database: Pick<Database, 'select' | 'insert' | 'delete'>, userId: string, { endpoint, keys }: PushSubscriptionInput, userAgent: string) {
   const values = { userId, endpoint, ...keys, name: deviceName(userAgent) }
   await database.insert(pushSubscription).values(values).onConflictDoUpdate({
     target: pushSubscription.endpoint,
     set: values
   })
+  const others = and(eq(pushSubscription.userId, userId), ne(pushSubscription.endpoint, endpoint))
+  const newest = database.select({ id: pushSubscription.id }).from(pushSubscription).where(others)
+    .orderBy(desc(pushSubscription.createdAt), desc(pushSubscription.id)).limit(MOST_DEVICES - 1)
+  await database.delete(pushSubscription).where(and(others, notInArray(pushSubscription.id, newest)))
 }
 
 export async function listSubscriptions(database: Pick<Database, 'select'>, userId: string): Promise<PushDevice[]> {

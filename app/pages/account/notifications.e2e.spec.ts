@@ -78,6 +78,24 @@ describe('Notifications on the Account page', async () => {
     expect(await endpoints(person.email)).toEqual([])
   })
 
+  test('turns off a browser that was already removed elsewhere', { timeout: 30000 }, async () => {
+    const { page } = await signedIn()
+    await stubPush(page, 'default', endpoint())
+    await visit(page)
+    const toggle = page.getByRole('switch', { name: 'Notify this browser about due reminders' })
+    await toggle.click()
+    await waitForIdle(page)
+    await page.evaluate(async () => {
+      const { devices } = await (await fetch('/api/push')).json()
+      await fetch(`/api/push/subscriptions/${devices[0].id}`, { method: 'DELETE' })
+    })
+
+    await toggle.click()
+    await waitForIdle(page)
+    expect(await toggle.getAttribute('aria-checked')).toBe('false')
+    expect(await page.getByRole('alert').count()).toBe(0)
+  })
+
   test('removes another device only after confirming', { timeout: 30000 }, async () => {
     const { page, person } = await signedIn()
     const other = endpoint()

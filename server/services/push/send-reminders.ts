@@ -75,10 +75,11 @@ async function queue(database: Pick<Database, 'transaction'>, now: Date) {
 }
 
 /** One delivery, locked while it is sent so that no other copy sends it too. A failed one stays for the next run. */
-function deliver(database: Pick<Database, 'transaction'>, id: string, send: PushSend, keys: Parameters<PushSend>[2], now: Date) {
-  return database.transaction(async (tx) => {
+async function deliver(database: Pick<Database, 'transaction' | 'update' | 'delete'>, id: string, send: PushSend, keys: Parameters<PushSend>[2], now: Date) {
+  const done = await database.transaction(async (tx) => {
     const [found] = await tx
       .select({
+        dueAt: pushDelivery.dueAt,
         reminderId: cardReminder.id,
         note: cardReminder.note,
         title: card.title,
@@ -95,7 +96,8 @@ function deliver(database: Pick<Database, 'transaction'>, id: string, send: Push
       .innerJoin(card, eq(cardReminder.cardId, card.id))
       .innerJoin(project, eq(card.projectId, project.id))
       .innerJoin(projectMember, and(eq(projectMember.projectId, project.id), eq(projectMember.userId, pushSubscription.userId)))
-      .where(and(eq(pushDelivery.id, id), reachable))
+      // Completed or snoozed since this run queued it: the next run drops the delivery.
+      .where(and(eq(pushDelivery.id, id), isNull(cardReminder.completedAt), eq(cardReminder.dueAt, pushDelivery.dueAt), reachable))
       .for('update', { of: pushDelivery, skipLocked: true })
     if (!found) return
 
@@ -103,16 +105,18 @@ function deliver(database: Pick<Database, 'transaction'>, id: string, send: Push
       title: found.title,
       body: shorten(found.note ?? ''),
       url: `/cards/${found.prefix}-${found.number}`,
-      tag: found.reminderId
+      // One per occurrence: a retry replaces the notification, the next occurrence alerts again.
+      tag: `${found.reminderId}-${found.dueAt.getTime()}`
     }, keys)
-    if (result === 'gone') await tx.delete(pushSubscription).where(eq(pushSubscription.id, found.subscriptionId))
-    if (result !== 'sent') return
-    await tx.delete(pushDelivery).where(eq(pushDelivery.id, id))
-    await tx.update(pushSubscription).set({ lastNotifiedAt: now }).where(eq(pushSubscription.id, found.subscriptionId))
+    if (result === 'sent') await tx.delete(pushDelivery).where(eq(pushDelivery.id, id))
+    return { result, subscriptionId: found.subscriptionId }
   })
+  // The device is written only after the delivery is committed: removing a device locks them the other way round.
+  if (done?.result === 'gone') await database.delete(pushSubscription).where(eq(pushSubscription.id, done.subscriptionId))
+  if (done?.result === 'sent') await database.update(pushSubscription).set({ lastNotifiedAt: now }).where(eq(pushSubscription.id, done.subscriptionId))
 }
 
-export async function sendDueReminders(database: Pick<Database, 'select' | 'insert' | 'transaction'>, send: PushSend = webPushSend, now = new Date()) {
+export async function sendDueReminders(database: Pick<Database, 'select' | 'insert' | 'transaction' | 'update' | 'delete'>, send: PushSend = webPushSend, now = new Date()) {
   await queue(database, now)
   const waiting = await database.select({ id: pushDelivery.id }).from(pushDelivery)
   if (!waiting.length) return

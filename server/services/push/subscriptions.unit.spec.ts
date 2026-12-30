@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto'
+import { eq } from 'drizzle-orm'
 import { expect, test } from 'vitest'
 
 import { user } from '#server/database/schema/auth'
+import { pushSubscription } from '#server/database/schema/push'
 import { deviceName, pushSubscriptionSchema } from '#shared/contracts/push'
 import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
 import { listSubscriptions, removeSubscription, saveSubscription, vapidKeys } from './subscriptions'
@@ -32,6 +34,17 @@ test('only your own device can be removed', () => inRollbackTransaction(async (t
   expect(await listSubscriptions(tx, owner)).toHaveLength(1)
   expect(await removeSubscription(tx, owner, device!.id)).toBe(true)
   expect(await listSubscriptions(tx, owner)).toEqual([])
+}))
+
+test('a person keeps the 20 newest devices', () => inRollbackTransaction(async (tx) => {
+  const owner = await person(tx)
+  const save = (number: number) => saveSubscription(tx, owner, { endpoint: `https://push.example.com/${number}`, keys }, firefox)
+  await save(0)
+  await tx.update(pushSubscription).set({ createdAt: new Date('2020-01-01') }).where(eq(pushSubscription.userId, owner))
+  for (let number = 1; number <= 20; number++) await save(number)
+  const kept = (await listSubscriptions(tx, owner)).map(device => device.endpoint)
+  expect(kept).toHaveLength(20)
+  expect(kept).not.toContain('https://push.example.com/0')
 }))
 
 test('the server keys are made once', () => inRollbackTransaction(async (tx) => {
