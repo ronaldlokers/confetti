@@ -97,18 +97,11 @@ test('a failed send is tried again, until 24 hours past due', () => inRollbackTr
   expect(send).toHaveBeenCalledTimes(2)
 }))
 
-test('a send that throws is kept and does not stop the others', () => inRollbackTransaction(async (tx) => {
-  const { projectId, cardId, owner } = await setup(tx)
-  const other = await member(tx, projectId)
-  await tx.insert(cardAssignee).values([{ projectId, cardId, userId: owner }, { projectId, cardId, userId: other }])
-  const send = vi.fn<PushSend>(async (to) => {
-    if (to.endpoint.endsWith(owner)) throw new Error('Socket timeout')
-    return 'sent'
-  })
-  await sendDueReminders(tx, send, after(MINUTE))
-  expect(send).toHaveBeenCalledTimes(2)
-  await sendDueReminders(tx, send, after(2 * MINUTE))
-  expect(send).toHaveBeenCalledTimes(3)
+test('a send tells the push service to keep it only until 24 hours past due', () => inRollbackTransaction(async (tx) => {
+  await setup(tx)
+  const send = sender()
+  await sendDueReminders(tx, send, after(23 * HOUR))
+  expect(send.mock.calls[0]![3]).toBe(60 * 60)
 }))
 
 test('a device the push service no longer knows is removed', () => inRollbackTransaction(async (tx) => {
@@ -158,6 +151,25 @@ async function withCommittedRows(run: (made: Awaited<ReturnType<typeof setup>>) 
 }
 
 const slow = () => new Promise(resolve => setTimeout(resolve, 200))
+
+test('a send that throws is kept and does not stop the others', () => withCommittedRows(async ({ owner, projectId, cardId }) => {
+  const other = await database.transaction(tx => member(tx, projectId))
+  try {
+    await database.insert(cardAssignee).values([{ projectId, cardId, userId: owner }, { projectId, cardId, userId: other }])
+    const send = vi.fn<PushSend>(async (to) => {
+      if (to.endpoint.endsWith(owner)) throw new Error('Socket timeout')
+      await slow()
+      return 'sent'
+    })
+    await expect(sendDueReminders(database, send, after(MINUTE))).resolves.toBeUndefined()
+    expect((await listSubscriptions(database, other))[0]!.lastNotifiedAt).toBe(after(MINUTE).toISOString())
+    await sendDueReminders(database, send, after(2 * MINUTE))
+    expect(endpoints(send).filter(endpoint => endpoint.endsWith(other))).toHaveLength(1)
+    expect(endpoints(send).filter(endpoint => endpoint.endsWith(owner))).toHaveLength(2)
+  } finally {
+    await database.delete(user).where(eq(user.id, other))
+  }
+}))
 
 test('two copies running at once send one notification', () => withCommittedRows(async ({ owner }) => {
   const send = vi.fn<PushSend>(async () => {

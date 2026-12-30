@@ -20,7 +20,7 @@ test('never connects to a name that resolves to a private address', async () => 
     endpoint: `https://localhost:${(server.address() as AddressInfo).port}/push`,
     p256dh: browser.generateKeys('base64url'),
     auth: randomBytes(16).toString('base64url')
-  }, { title: 'Title', body: '', url: '/cards/AB-1', tag: 'tag' }, generateVAPIDKeys())
+  }, { title: 'Title', body: '', url: '/cards/AB-1', tag: 'tag' }, generateVAPIDKeys(), 60)
   server.close()
 
   expect(result).toBe('failed')
