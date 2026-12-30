@@ -17,8 +17,6 @@ function updateDraft(event: Event) {
   badInput.value = field.validity.badInput
 }
 
-defineExpose({ invalid: computed(() => open.value && invalid.value) })
-
 async function edit() {
   badInput.value = false
   draft.value = draftBefore = props.modelValue?.toString() ?? ''
@@ -39,6 +37,8 @@ let draftBefore = ''
 function finishDraft(restoreFocus = true) {
   if (!invalid.value) finish(draft.value && draft.value !== draftBefore ? Number(draft.value) : props.modelValue, restoreFocus)
 }
+
+defineExpose({ invalid: computed(() => open.value && invalid.value), edit, finishDraft, clear: () => finish(null, false) })
 
 function onFocusOut(event: FocusEvent) {
   if (!open.value || (event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) return
@@ -73,6 +73,7 @@ function onFocusOut(event: FocusEvent) {
         variant="ghost"
         icon="i-tabler-x"
         size="xs"
+        data-inline-clear
         :aria-label="$t('cards.estimate.clear')"
         @mousedown.prevent
         @click="finish(null)"
