@@ -6,7 +6,7 @@ import { useProjectStore } from '~/stores/project'
 const { canEdit } = useProjectAccess()
 const props = defineProps<{
   project: ProjectResponse
-  initialTab: 'backlog' | 'board' | 'epics'
+  initialTab: 'backlog' | 'board' | 'epics' | 'table'
 }>()
 const route = useRoute()
 const store = useProjectStore()
@@ -19,7 +19,8 @@ const selectedTab = computed(() => {
 const pageLabel = computed(() => t({
   backlog: 'projects.detail.backlog',
   board: 'projects.detail.board',
-  epics: 'projects.epics.title'
+  epics: 'projects.epics.title',
+  table: 'projects.table.title'
 }[selectedTab.value]))
 const breadcrumb = computed(() => [
   { label: props.project.name, to: `/projects/${props.project.id}` },
@@ -87,6 +88,7 @@ watch(selectedCardKey, async (_key, previous) => {
 // The board fills the panel body from md up; backlog and epics keep their natural height.
 const fillHeight = computed(() => selectedTab.value === 'board')
 const backlog = useTemplateRef('backlog')
+const newIssue = useTemplateRef('newIssue')
 const sprintBacklog = computed(() => selectedTab.value === 'backlog' && store.mode === 'sprints')
 const sprintBoard = computed(() => fillHeight.value && store.mode === 'sprints')
 
@@ -116,6 +118,7 @@ useSeoMeta({ title: () => `${pageLabel.value} · ${props.project.name}` })
         />
         <ProjectsProjectNewIssue
           v-if="canEdit"
+          ref="newIssue"
           :project-id="project.id"
           :link-toast="selectedTab === 'board'"
           @created="addCreatedCard"
@@ -138,13 +141,13 @@ useSeoMeta({ title: () => `${pageLabel.value} · ${props.project.name}` })
       >
         <UContainer
           :class="[
-            selectedTab === 'backlog' || sprintBoard ? 'max-w-none pt-5 pb-10 lg:px-6' : 'pt-2 pb-8',
+            selectedTab === 'backlog' || selectedTab === 'table' || sprintBoard ? 'max-w-none pt-5 pb-10 lg:px-6' : 'pt-2 pb-8',
             { 'md:flex md:min-h-0 md:flex-1 md:flex-col md:pb-4': fillHeight }
           ]"
         >
           <div
             class="flex-none"
-            :class="{ 'mt-2': selectedTab !== 'backlog' && !sprintBoard, 'md:flex md:min-h-0 md:flex-1 md:flex-col': fillHeight }"
+            :class="{ 'mt-2': selectedTab !== 'backlog' && selectedTab !== 'table' && !sprintBoard, 'md:flex md:min-h-0 md:flex-1 md:flex-col': fillHeight }"
             data-card-layout
           >
             <div
@@ -160,6 +163,12 @@ useSeoMeta({ title: () => `${pageLabel.value} · ${props.project.name}` })
                   ref="backlog"
                   :project-id="project.id"
                   @select="selectCard"
+                />
+                <ProjectsProjectTable
+                  v-else-if="selectedTab === 'table'"
+                  :project-id="project.id"
+                  @select="selectCard"
+                  @new-issue="newIssue?.show()"
                 />
                 <ProjectsProjectBoard
                   v-else-if="selectedTab === 'board'"

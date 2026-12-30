@@ -866,6 +866,36 @@
       "note": "Agents work only through the API, with their own token. They can’t sign in to the web UI, can never do more than their role allows, and the history marks their work “by an agent”.",
       "error": "We couldn’t change the agents",
       "errorDescription": "Try again."
+    },
+    "table": {
+      "title": "Table",
+      "list": "List",
+      "view": "View",
+      "label": "Issues",
+      "search": "Search key or title",
+      "searchLabel": "Search the table by key or title",
+      "columns": "Columns",
+      "alwaysShown": "Always shown",
+      "keyAndTitle": "Key and title",
+      "fields": "Fields",
+      "remembered": "Remembered for this project",
+      "reset": "Reset",
+      "done": "Done",
+      "key": "Key",
+      "titleColumn": "Title",
+      "status": "Status",
+      "priority": "Priority",
+      "estimate": "Estimate",
+      "dueDate": "Due date",
+      "empty": "Empty",
+      "overdue": "Overdue,",
+      "loadMore": "Load {count} more",
+      "loadError": "We couldn't load the issues. Try again.",
+      "retry": "Try again",
+      "emptyTitle": "No issues yet",
+      "emptyText": "Issues you add to this project show up here, one per row.",
+      "noMatchTitle": "No issues match these filters",
+      "noMatchText": "Remove a filter, or clear them all to see every issue."
     }
   },
   "cards": {
@@ -1543,7 +1573,8 @@
       "archivedHint": "A restored card returns to the section it came from",
       "archivedAt": "Archived {date}",
       "archivedEmpty": "No archived cards match.",
-      "archivedLoadError": "We couldn't load the archived cards. Try again."
+      "archivedLoadError": "We couldn't load the archived cards. Try again.",
+      "filteredBy": "Filtered by"
     },
     "comments": {
       "addLabel": "Add a comment",

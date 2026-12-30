@@ -133,7 +133,8 @@ const { data: hasSprints } = await useAsyncData('shell-sprint-history', async ()
 }, { watch: [() => shownProject.value?.id, () => shownProject.value?.mode], default: () => false })
 
 const planCookie = useCookie('confetti-plan-tab', { default: () => 'backlog', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' })
-const planPage = computed(() => route.path.match(/^\/projects\/[^/]+\/(backlog|epics|past-sprints)\/?$/)?.[1])
+// The table is another view of the backlog, so it sits under that tab.
+const planPage = computed(() => route.path.match(/^\/projects\/[^/]+\/(backlog|table|epics|past-sprints)\/?$/)?.[1]?.replace('table', 'backlog'))
 watch(planPage, (page) => {
   if (page) planCookie.value = page
 }, { immediate: true })

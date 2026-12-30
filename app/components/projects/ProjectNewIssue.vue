@@ -5,6 +5,11 @@ import type { CardResponse } from '#shared/contracts/card'
 defineProps<{ projectId: string, linkToast?: boolean }>()
 const emit = defineEmits<{ created: [card: CardResponse] }>()
 const open = ref(false)
+defineExpose({
+  show: () => {
+    open.value = true
+  }
+})
 
 // defineShortcuts ignores keys typed into inputs, textareas and contenteditables, and keys with modifiers.
 const shortcuts = useCharacterShortcut('c', () => {

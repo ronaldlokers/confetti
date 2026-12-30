@@ -4,7 +4,7 @@ import type { CardAssignee } from '#shared/contracts/card'
 
 // "Showing 7 of 60 with any of [a11y ×] [api ×] [Epic: Sprints ×] · Clear filters", under the toolbar while filters
 // narrow the cards. `assignees`: the people on the loaded cards, for the assignee chips.
-const props = defineProps<{ projectId: string, shown: number, total: number, assignees?: CardAssignee[] }>()
+const props = defineProps<{ projectId: string, shown?: number, total?: number, assignees?: CardAssignee[] }>()
 const {
   selected, selectedEpics, statuses, kinds, assignees: selectedAssignees, me, archived, people,
   toggle, toggleEpic, toggleStatus, toggleKind, toggleAssignee, toggleArchived, clear,
@@ -40,11 +40,14 @@ const chips = computed(() => [
     class="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-muted"
     data-filter-summary
   >
+    <!-- The table loads a page at a time and has no total to show. -->
+    <span v-if="shown === undefined">{{ $t('cards.filters.filteredBy') }}</span>
     <span
+      v-else
       role="status"
       data-filter-showing
     >{{ archived ? $t('cards.filters.showingArchived', { shown }, shown) : $t('cards.filters.showing', { shown, total }) }}</span>
-    <span v-if="selected.length">{{ $t('cards.filters.withAnyOf', selected.length) }}</span>
+    <span v-if="selected.length && shown !== undefined">{{ $t('cards.filters.withAnyOf', selected.length) }}</span>
     <span
       v-for="label in selected"
       :key="label.id"

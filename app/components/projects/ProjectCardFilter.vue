@@ -5,7 +5,7 @@ import type { KindFilter } from '~/composables/useCardFilters'
 
 // `statuses`: the status filter, on the backlog only (it holds no done cards; the board's columns are statuses).
 // `assignees`: the people on the loaded cards, the assignee filter's list for Viewers (who cannot load the assignable ones).
-const props = defineProps<{ projectId: string, statuses?: CardStatus[], assignees?: CardAssignee[] }>()
+const props = defineProps<{ projectId: string, statuses?: CardStatus[], assignees?: CardAssignee[], noArchived?: boolean }>()
 const {
   ids, epicKeys, statuses: selectedStatuses, kinds, assignees: selectedAssignees, me, archived, count, labels, epics, status, people,
   refresh, toggle, toggleEpic, toggleStatus, toggleKind, toggleAssignee, toggleArchived
@@ -272,7 +272,7 @@ const any = (values: unknown[]) => values.length ? String(values.length) : t('ca
       />
       <!-- Backlog only, with the status filter: the archived issues in place of the sections. -->
       <label
-        v-if="props.statuses"
+        v-if="props.statuses && !props.noArchived"
         class="mt-1 flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md border-t border-default px-2 pt-1 text-[13px] text-highlighted hover:bg-tint has-focus-visible:outline-2 has-focus-visible:outline-primary"
         data-archived-filter
       >

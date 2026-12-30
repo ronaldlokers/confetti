@@ -312,9 +312,13 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
       </p>
     </div>
     <div
-      class="flex items-center justify-end gap-3"
+      class="flex flex-wrap items-center justify-end gap-3"
       :class="sprintMode ? 'mb-3 -mt-2 md:mt-0 md:mb-4' : 'mb-3'"
     >
+      <ProjectsProjectViewSwitcher
+        :project-id="projectId"
+        class="max-md:w-full"
+      />
       <label
         class="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[9px] border border-default bg-elevated px-2.5 text-[13px] text-dimmed focus-within:border-primary focus-within:ring-1 focus-within:ring-primary md:h-[34px] md:max-w-80"
       >
