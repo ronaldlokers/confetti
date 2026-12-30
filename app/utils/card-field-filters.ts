@@ -1,13 +1,14 @@
 import { customFieldFilterSchema, type CustomFieldFilter } from '#shared/contracts/card'
 import { currencyAmountSchema, customFieldValueSchemas, type CustomFieldResponse } from '#shared/contracts/custom-field'
+import { fieldKind } from './custom-field-type'
 
 const OPS: Record<CustomFieldResponse['type'], CustomFieldFilter['op'][]> = {
-  text: ['contains'], number: ['gte', 'lte'], currency: ['gte', 'lte'], date: ['gte', 'lte'], checkbox: ['is'], single_select: ['is'], url: []
+  text: ['contains'], number: ['gte', 'lte'], currency: ['gte', 'lte'], date: ['gte', 'lte'], checkbox: ['is'], single_select: ['is'], range: ['gte', 'lte'], url: []
 }
 
 /** Whether the API accepts this value for the field: a hand-edited URL must not turn the whole filter into a 400. */
 export function isFieldFilterValue(field: CustomFieldResponse, value: string) {
-  switch (field.type) {
+  switch (fieldKind(field)) {
     case 'text': return !!value.trim()
     case 'number':
     case 'currency': return currencyAmountSchema.safeParse(value).success

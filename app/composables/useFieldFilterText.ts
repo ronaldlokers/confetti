@@ -5,7 +5,7 @@ import type { CustomFieldResponse } from '#shared/contracts/custom-field'
 export function useFieldFilterText() {
   const { t, locale } = useI18n()
   const show = (field: CustomFieldResponse, value: string) => {
-    switch (field.type) {
+    switch (fieldKind(field)) {
       case 'currency': return formatCurrency(value, locale.value, field.currency!)
       case 'date': return formatDate(value, locale.value, 'UTC')
       case 'number': return new Intl.NumberFormat(locale.value, { maximumFractionDigits: 20 }).format(Number(value))
@@ -30,7 +30,7 @@ export function useFieldFilterText() {
     if (isRange(filters)) {
       const text = range(field, filters)
       const both = filters.length > 1 && filters.some(filter => filter.op === 'gte') && filters.some(filter => filter.op === 'lte')
-      const name = field.type === 'date' || both ? `${field.name}: ${text}` : `${field.name} ${text}`
+      const name = fieldKind(field) === 'date' || both ? `${field.name}: ${text}` : `${field.name} ${text}`
       return [{ key: `field-${field.id}`, name, keep: [] as CustomFieldFilter[] }]
     }
     return filters.map((filter, index) => ({

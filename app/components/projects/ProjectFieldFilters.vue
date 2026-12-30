@@ -34,7 +34,7 @@ async function apply(field: CustomFieldResponse, op: CustomFieldFilter['op'], ev
   if (value !== valueOf(field, op)) await setField(field.id, [...own(field).filter(filter => filter.op !== op), ...value ? [{ op, value }] : []])
   drafts[draftOf(field, op)] = undefined
 }
-const inputType = (field: CustomFieldResponse) => field.type === 'date' ? 'date' : field.type === 'text' ? 'text' : 'number'
+const inputType = (field: CustomFieldResponse) => fieldKind(field) === 'date' ? 'date' : field.type === 'text' ? 'text' : 'number'
 const bounds = (field: CustomFieldResponse) => field.type === 'text'
   ? [{ op: 'contains' as const, label: 'cards.filters.fieldContains' }]
   : [{ op: 'gte' as const, label: 'cards.filters.fieldFrom' }, { op: 'lte' as const, label: 'cards.filters.fieldTo' }]
@@ -75,7 +75,7 @@ const bounds = (field: CustomFieldResponse) => field.type === 'text'
       <div
         v-else
         class="flex gap-2 p-1"
-        :class="field.type === 'date' && 'flex-col'"
+        :class="fieldKind(field) === 'date' && 'flex-col'"
       >
         <label
           v-for="bound in bounds(field)"
