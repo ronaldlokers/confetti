@@ -220,9 +220,9 @@ test('returns the values of fields shown on cards in field order, without empty,
 
     const [one, two] = (await listBoardCards(transaction, projectId, ownerId, 'recent', now))!
     expect(one!.customFields).toEqual([
-      { id: followUp.id, name: 'Follow-up', type: 'date', currency: null, value: '2026-12-28' },
-      { id: stage.id, name: 'Stage', type: 'single_select', currency: null, value: 'Interview' },
-      { id: hours.id, name: 'Hours', type: 'number', currency: null, value: 32 }
+      { id: followUp.id, name: 'Follow-up', type: 'date', currency: null, rangeOf: null, value: '2026-12-28' },
+      { id: stage.id, name: 'Stage', type: 'single_select', currency: null, rangeOf: null, value: 'Interview' },
+      { id: hours.id, name: 'Hours', type: 'number', currency: null, rangeOf: null, value: 32 }
     ])
     // An unchecked box is left out like an empty value.
     expect(two!.customFields).toEqual([])
@@ -232,6 +232,6 @@ test('returns the values of fields shown on cards in field order, without empty,
     await updateCustomField(transaction as never, ownerId, projectId, salary.id, { showOnCard: true })
     const [again, secondAgain] = (await listBoardCards(transaction, projectId, ownerId, 'recent', now))!
     expect(again!.customFields!.map(field => field.name)).toEqual(['Follow-up', 'Hours', 'Salary'])
-    expect(secondAgain!.customFields).toEqual([{ id: salary.id, name: 'Salary', type: 'currency', currency: 'EUR', value: '48500.00' }])
+    expect(secondAgain!.customFields).toEqual([{ id: salary.id, name: 'Salary', type: 'currency', currency: 'EUR', rangeOf: null, value: '48500.00' }])
   })
 })

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { CUSTOM_FIELD_TYPES } from '../constants/project'
+import { CUSTOM_FIELD_RANGE_TYPES, CUSTOM_FIELD_TYPES } from '../constants/project'
 import { currencyCodeSchema, customFieldNameSchema, customFieldOptionSchema } from '../contracts/custom-field'
 
 const eventFields = {
@@ -20,6 +20,8 @@ export const customFieldCreatedEventSchema = z.strictObject({
     name: customFieldNameSchema,
     type: z.enum(CUSTOM_FIELD_TYPES),
     currency: currencyCodeSchema.nullable(),
+    // Missing on events from before ranges.
+    rangeOf: z.enum(CUSTOM_FIELD_RANGE_TYPES).nullable().optional(),
     options: z.array(customFieldOptionSchema)
   })
 })

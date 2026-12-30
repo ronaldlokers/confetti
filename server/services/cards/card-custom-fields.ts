@@ -6,11 +6,12 @@ import type { Database } from '#server/database'
 import { cardCustomFieldValue } from '#server/database/schema/card-custom-field-value'
 import { customField, customFieldOption } from '#server/database/schema/custom-field'
 import { domainEvent } from '#server/database/schema/domain-event'
-import type { CustomFieldType } from '#shared/constants/project'
-import { type BoardCardField, customFieldValueSchemas } from '#shared/contracts/custom-field'
+import type { CustomFieldRangeType, CustomFieldType } from '#shared/constants/project'
+import { type BoardCardField, customFieldValueSchemas, type RangeValue } from '#shared/contracts/custom-field'
 import { cardCustomFieldChangedEventSchema } from '#shared/events/card'
+import { fromRangeLiteral, toRangeLiteral } from './range-literal'
 
-type Value = string | number | boolean
+type Value = string | number | boolean | RangeValue
 type Writer = Pick<Database, 'select' | 'insert' | 'delete'>
 
 /** A custom field value the issue cannot take: an unknown or archived field, or a value that does not fit it. */
@@ -21,7 +22,9 @@ export class CustomFieldValueError extends Error {
   }
 }
 
-const valueColumns = {
+type FieldKind = { type: CustomFieldType, rangeOf: CustomFieldRangeType | null }
+
+const scalarColumns = {
   text: 'textValue',
   url: 'textValue',
   number: 'numberValue',
@@ -29,9 +32,22 @@ const valueColumns = {
   date: 'dateValue',
   checkbox: 'booleanValue',
   single_select: 'optionId'
-} as const satisfies Record<CustomFieldType, string>
+} as const satisfies Record<Exclude<CustomFieldType, 'range'>, string>
 
-const emptyRow = { textValue: null, numberValue: null, dateValue: null, booleanValue: null, optionId: null }
+const valueColumn = ({ type, rangeOf }: FieldKind) =>
+  type === 'range' ? rangeOf === 'date' ? 'dateRangeValue' : 'numberRangeValue' : scalarColumns[type]
+
+/** A stored column value as the API gives it: numeric comes back as a string, a range as its literal. */
+function toValue({ type, rangeOf }: FieldKind, stored: unknown): Value {
+  if (type === 'range') return fromRangeLiteral(stored as string, rangeOf!)
+  // A number field returns a number, a currency amount keeps its decimals.
+  return type === 'number' ? Number(stored) : stored as Value
+}
+
+const sameValue = (a: Value | null, b: Value | null) =>
+  a === b || (typeof a === 'object' && typeof b === 'object' && !!a && !!b && a.from === b.from && a.to === b.to)
+
+const emptyRow = { textValue: null, numberValue: null, dateValue: null, booleanValue: null, optionId: null, numberRangeValue: null, dateRangeValue: null }
 
 /** The issue's values with their fields, active fields first, each in project field order. */
 export async function listCardCustomFields(database: Pick<Database, 'select'>, cardId: string, projectId: string) {
@@ -41,22 +57,24 @@ export async function listCardCustomFields(database: Pick<Database, 'select'>, c
       name: customField.name,
       type: customField.type,
       currency: customField.currency,
+      rangeOf: customField.rangeOf,
       archived: sql<boolean>`${customField.archivedAt} is not null`,
       textValue: cardCustomFieldValue.textValue,
       numberValue: cardCustomFieldValue.numberValue,
       dateValue: cardCustomFieldValue.dateValue,
       booleanValue: cardCustomFieldValue.booleanValue,
-      optionId: cardCustomFieldValue.optionId
+      optionId: cardCustomFieldValue.optionId,
+      numberRangeValue: cardCustomFieldValue.numberRangeValue,
+      dateRangeValue: cardCustomFieldValue.dateRangeValue
     })
     .from(cardCustomFieldValue)
     .innerJoin(customField, eq(cardCustomFieldValue.fieldId, customField.id))
     .where(and(eq(cardCustomFieldValue.cardId, cardId), eq(cardCustomFieldValue.projectId, projectId)))
     .orderBy(asc(sql`${customField.archivedAt} is not null`), asc(customField.position), asc(customField.id))
 
-  return rows.map(({ textValue, numberValue, dateValue, booleanValue, optionId, ...field }) => {
-    const stored = { textValue, numberValue, dateValue, booleanValue, optionId }[valueColumns[field.type]]!
-    // Numeric comes back as a string: a number field returns a number, a currency amount keeps its decimals.
-    return { ...field, value: field.type === 'number' ? Number(stored) : stored as Value }
+  return rows.map(({ textValue, numberValue, dateValue, booleanValue, optionId, numberRangeValue, dateRangeValue, ...field }) => {
+    const stored = { textValue, numberValue, dateValue, booleanValue, optionId, numberRangeValue, dateRangeValue }[valueColumn(field)]
+    return { ...field, value: toValue(field, stored) }
   })
 }
 
@@ -75,11 +93,14 @@ export async function listBoardCardFields(database: Pick<Database, 'select'>, pr
       name: customField.name,
       type: customField.type,
       currency: customField.currency,
+      rangeOf: customField.rangeOf,
       textValue: cardCustomFieldValue.textValue,
       numberValue: cardCustomFieldValue.numberValue,
       dateValue: cardCustomFieldValue.dateValue,
       booleanValue: cardCustomFieldValue.booleanValue,
-      optionName: customFieldOption.name
+      optionName: customFieldOption.name,
+      numberRangeValue: cardCustomFieldValue.numberRangeValue,
+      dateRangeValue: cardCustomFieldValue.dateRangeValue
     })
     .from(cardCustomFieldValue)
     .innerJoin(customField, eq(cardCustomFieldValue.fieldId, customField.id))
@@ -93,9 +114,9 @@ export async function listBoardCardFields(database: Pick<Database, 'select'>, pr
     ))
     .orderBy(asc(customField.position), asc(customField.id))
 
-  for (const { cardId, textValue, numberValue, dateValue, booleanValue, optionName, ...field } of rows) {
-    const stored = { textValue, numberValue, dateValue, booleanValue, optionId: optionName }[valueColumns[field.type]]!
-    const value = field.type === 'number' ? Number(stored) : stored as Value
+  for (const { cardId, textValue, numberValue, dateValue, booleanValue, optionName, numberRangeValue, dateRangeValue, ...field } of rows) {
+    const stored = { textValue, numberValue, dateValue, booleanValue, optionId: optionName, numberRangeValue, dateRangeValue }[valueColumn(field)]
+    const value = toValue(field, stored)
     byCard.set(cardId, [...byCard.get(cardId) ?? [], { ...field, value }])
   }
   return byCard
@@ -114,11 +135,30 @@ function normalizeAmount(amount: string, currency: string, fieldName: string) {
   return `${zero ? '' : sign}${integer}${decimals}`
 }
 
-async function parseValue(database: Writer, field: { id: string, name: string, type: CustomFieldType, currency: string | null }, raw: Value) {
+/** A range's ends checked against its data type, or null when both are open. */
+function parseRange({ name, rangeOf, currency }: { name: string, rangeOf: CustomFieldRangeType, currency: string | null }, range: RangeValue): RangeValue | null {
+  const end = (raw: string | number | null) => {
+    if (raw === null) return null
+    const parsed = customFieldValueSchemas[rangeOf].safeParse(raw)
+    if (!parsed.success) throw new CustomFieldValueError(`${name}: ${parsed.error.issues[0]?.message ?? 'Invalid value'}`)
+    return rangeOf === 'currency' ? normalizeAmount(parsed.data as string, currency!, name) : parsed.data
+  }
+  const from = end(range.from)
+  const to = end(range.to)
+  if (from === null && to === null) return null
+  // ISO dates order as text; numbers and amounts as numbers.
+  if (from !== null && to !== null && (rangeOf === 'date' ? from > to : Number(from) > Number(to))) {
+    throw new CustomFieldValueError(`${name}: From cannot be greater than to`)
+  }
+  return { from, to }
+}
+
+async function parseValue(database: Writer, field: { id: string, name: string, currency: string | null } & FieldKind, raw: Value) {
   const parsed = customFieldValueSchemas[field.type].safeParse(raw)
   if (!parsed.success) throw new CustomFieldValueError(`${field.name}: ${parsed.error.issues[0]?.message ?? 'Invalid value'}`)
   const value = parsed.data as Value
 
+  if (field.type === 'range') return parseRange({ ...field, rangeOf: field.rangeOf! }, value as RangeValue)
   if (field.type === 'text' && value === '') return null
   if (field.type === 'currency') return normalizeAmount(value as string, field.currency!, field.name)
   if (field.type === 'single_select') {
@@ -145,7 +185,7 @@ export async function setCardCustomFields(
   if (ids.length === 0) return false
 
   const fields = await database
-    .select({ id: customField.id, name: customField.name, type: customField.type, currency: customField.currency, archivedAt: customField.archivedAt })
+    .select({ id: customField.id, name: customField.name, type: customField.type, currency: customField.currency, rangeOf: customField.rangeOf, archivedAt: customField.archivedAt })
     .from(customField)
     .where(and(eq(customField.projectId, target.projectId), inArray(customField.id, ids)))
   const current = new Map((await listCardCustomFields(database, target.id, target.projectId)).map(value => [value.id, value.value]))
@@ -158,13 +198,14 @@ export async function setCardCustomFields(
 
     const value = raw === null ? null : await parseValue(database, field, raw)
     const previous = current.get(fieldId) ?? null
-    if (value === previous) continue
+    if (sameValue(value, previous)) continue
 
     const where = and(eq(cardCustomFieldValue.cardId, target.id), eq(cardCustomFieldValue.fieldId, fieldId))
     if (value === null) {
       await database.delete(cardCustomFieldValue).where(where)
     } else {
-      const row = { ...emptyRow, [valueColumns[field.type]]: typeof value === 'number' ? String(value) : value }
+      const stored = typeof value === 'object' ? toRangeLiteral(value) : typeof value === 'number' ? String(value) : value
+      const row = { ...emptyRow, [valueColumn(field)]: stored }
       await database.insert(cardCustomFieldValue)
         .values({ projectId: target.projectId, cardId: target.id, fieldId, ...row })
         .onConflictDoUpdate({ target: [cardCustomFieldValue.cardId, cardCustomFieldValue.fieldId], set: row })

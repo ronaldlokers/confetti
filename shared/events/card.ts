@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { rangeValueSchema } from '../contracts/custom-field'
 import { cardResponseSchema } from '../contracts/card'
 
 export const cardCreatedEventSchema = z.strictObject({
@@ -147,7 +148,7 @@ export const cardRestoredEventSchema = cardLabelAddedEventSchema.extend({
 })
 
 // One per changed field; null is no value. Identifiers only: the field's name and option names may change later.
-const customFieldEventValueSchema = z.union([z.string(), z.number(), z.boolean()]).nullable()
+const customFieldEventValueSchema = z.union([z.string(), z.number(), z.boolean(), rangeValueSchema]).nullable()
 export const cardCustomFieldChangedEventSchema = cardLabelAddedEventSchema.extend({
   type: z.literal('card.custom_field.changed'),
   payload: z.strictObject({

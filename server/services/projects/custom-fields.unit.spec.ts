@@ -42,14 +42,14 @@ test('creates each kind of field at the end of the order, lists them back and wr
     const offer = await createCustomField(transaction as never, ownerId, projectId, { name: 'Offer', type: 'currency', currency: 'EUR' })
     const stage = await createCustomField(transaction as never, ownerId, projectId, { name: 'Stage', type: 'single_select', options: [{ name: 'Applied' }, { name: 'Interview' }] })
 
-    expect(notes).toEqual({ id: expect.any(String), name: 'Notes', type: 'text', currency: null, archived: false, showOnCard: false, options: [] })
+    expect(notes).toEqual({ id: expect.any(String), name: 'Notes', type: 'text', currency: null, rangeOf: null, archived: false, showOnCard: false, options: [] })
     expect(offer).toMatchObject({ type: 'currency', currency: 'EUR', options: [] })
     expect(stage!.options.map(option => option.name)).toEqual(['Applied', 'Interview'])
     expect(await listCustomFields(transaction, projectId, ownerId)).toEqual([notes, offer, stage])
     expect(await events(transaction, projectId)).toEqual([
-      { type: 'custom_field.created', aggregateId: notes!.id, payload: { name: 'Notes', type: 'text', currency: null, options: [] } },
-      { type: 'custom_field.created', aggregateId: offer!.id, payload: { name: 'Offer', type: 'currency', currency: 'EUR', options: [] } },
-      { type: 'custom_field.created', aggregateId: stage!.id, payload: { name: 'Stage', type: 'single_select', currency: null, options: stage!.options } }
+      { type: 'custom_field.created', aggregateId: notes!.id, payload: { name: 'Notes', type: 'text', currency: null, rangeOf: null, options: [] } },
+      { type: 'custom_field.created', aggregateId: offer!.id, payload: { name: 'Offer', type: 'currency', currency: 'EUR', rangeOf: null, options: [] } },
+      { type: 'custom_field.created', aggregateId: stage!.id, payload: { name: 'Stage', type: 'single_select', currency: null, rangeOf: null, options: stage!.options } }
     ])
   })
 })
@@ -312,5 +312,20 @@ test('keeps archiving and reordering to the project\'s owner and the field\'s pr
     await expect(reorderCustomFields(transaction as never, ownerId, secondProjectId, [notes!.id])).rejects.toBeInstanceOf(CustomFieldInputError)
     expect(await listCustomFields(transaction, projectId, ownerId)).toEqual([notes])
     expect(await listCustomFields(transaction, projectId, otherId, true)).toBeUndefined()
+  })
+})
+
+test('a range field has a data type, and a currency only when that is currency', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId } = await seed(transaction)
+    const budget = await createCustomField(transaction as never, ownerId, projectId, { name: 'Budget', type: 'range', rangeOf: 'currency', currency: 'EUR' })
+    const period = await createCustomField(transaction as never, ownerId, projectId, { name: 'Period', type: 'range', rangeOf: 'date' })
+
+    expect(budget).toMatchObject({ type: 'range', rangeOf: 'currency', currency: 'EUR' })
+    expect(period).toMatchObject({ type: 'range', rangeOf: 'date', currency: null })
+    expect(await updateCustomField(transaction as never, ownerId, projectId, budget!.id, { currency: 'USD' })).toMatchObject({ currency: 'USD', rangeOf: 'currency' })
+    await expect(updateCustomField(transaction as never, ownerId, projectId, period!.id, { currency: 'USD' })).rejects.toBeInstanceOf(CustomFieldInputError)
+    await expect(createCustomField(transaction as never, ownerId, projectId, { name: 'Bare', type: 'range', rangeOf: 'currency' })).rejects.toThrow()
+    await expect(createCustomField(transaction as never, ownerId, projectId, { name: 'Extra', type: 'range', rangeOf: 'number', currency: 'EUR' })).rejects.toThrow()
   })
 })

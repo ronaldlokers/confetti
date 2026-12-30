@@ -22,7 +22,7 @@ async function customFieldDescriber(database: Pick<Database, 'select'>, projectI
   const fieldIds = [...new Set(payloads.map(payload => String(payload.fieldId)))]
   if (!fieldIds.length) return (payload: CustomFieldPayload) => payload
   const fields = new Map((await database
-    .select({ id: customField.id, name: customField.name, type: customField.type, currency: customField.currency, archived: sql<boolean>`${customField.archivedAt} is not null` })
+    .select({ id: customField.id, name: customField.name, type: customField.type, currency: customField.currency, rangeOf: customField.rangeOf, archived: sql<boolean>`${customField.archivedAt} is not null` })
     .from(customField)
     .where(and(eq(customField.projectId, projectId), inArray(customField.id, fieldIds)))
   ).map(({ id, ...field }) => [id, field]))
