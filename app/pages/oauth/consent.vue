@@ -51,6 +51,7 @@ async function answer(accept: boolean) {
 }
 
 async function logOut() {
+  await turnOffPush()
   await authClient.signOut()
   await reloadNuxtApp()
 }
