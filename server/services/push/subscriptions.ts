@@ -3,7 +3,7 @@ import { generateVAPIDKeys } from 'web-push'
 
 import type { Database } from '#server/database'
 import { pushKey, pushSubscription } from '#server/database/schema/push'
-import type { PushDevice, PushSubscriptionInput } from '#shared/contracts/push'
+import { deviceName, type PushDevice, type PushSubscriptionInput } from '#shared/contracts/push'
 
 /** The server's key pair, made the first time it is asked for. */
 export async function vapidKeys(database: Pick<Database, 'select' | 'insert'>) {
@@ -14,13 +14,6 @@ export async function vapidKeys(database: Pick<Database, 'select' | 'insert'>) {
   await database.insert(pushKey).values(generateVAPIDKeys()).onConflictDoNothing()
   const [made] = await read()
   return made!
-}
-
-export function deviceName(userAgent: string) {
-  const find = (names: [RegExp, string][]) => names.find(([pattern]) => pattern.test(userAgent))?.[1]
-  const browser = find([[/Edg(e|A|iOS)?\//, 'Edge'], [/OPR\//, 'Opera'], [/Firefox|FxiOS/, 'Firefox'], [/Chrome|CriOS/, 'Chrome'], [/Safari/, 'Safari']]) ?? 'Browser'
-  const system = find([[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android'], [/Windows/, 'Windows'], [/Mac OS X/, 'macOS'], [/CrOS/, 'ChromeOS'], [/Linux/, 'Linux']])
-  return system ? `${browser} on ${system}` : browser
 }
 
 /** A browser has one subscription: turning it on as another person moves it to that person. */

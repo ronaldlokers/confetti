@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { expect, test } from 'vitest'
 
 import { user } from '#server/database/schema/auth'
-import { pushSubscriptionSchema } from '#shared/contracts/push'
+import { deviceName, pushSubscriptionSchema } from '#shared/contracts/push'
 import { inRollbackTransaction, type DatabaseTransaction } from '~~/test/helpers/database'
-import { deviceName, listSubscriptions, removeSubscription, saveSubscription, vapidKeys } from './subscriptions'
+import { listSubscriptions, removeSubscription, saveSubscription, vapidKeys } from './subscriptions'
 
 const keys = { p256dh: 'p256dh', auth: 'auth' }
 const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0'
@@ -54,7 +54,7 @@ test('a push service endpoint is accepted', () => {
 test.each([
   [firefox, 'Firefox on Linux'],
   ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0 Safari/537.36 Edg/140.0', 'Edge on Windows'],
-  ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148', 'Browser on iPhone'],
+  ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148', 'Confetti app on iPhone'],
   ['Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36', 'Chrome on Android'],
   ['', 'Browser']
 ])('names %s %s', (userAgent, name) => {

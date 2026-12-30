@@ -1,6 +1,4 @@
 import { and, eq, exists, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm'
-import { env } from 'node:process'
-import { sendNotification, WebPushError } from 'web-push'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
@@ -10,6 +8,7 @@ import { projectMember } from '#server/database/schema/project-member'
 import { pushDelivery, pushSubscription } from '#server/database/schema/push'
 import { remindsPerson } from '#server/services/cards/card-reminders'
 import { vapidKeys } from './subscriptions'
+import { webPushSend } from './web-push-send'
 
 export type PushPayload = { title: string, body: string, url: string, tag: string }
 
@@ -23,23 +22,6 @@ const GIVE_UP_AFTER = 24 * 60 * 60_000
 const BODY_LENGTH = 200
 // Each send holds a database connection, so only a few at once.
 const AT_ONCE = 5
-
-const webPushSend: PushSend = async ({ endpoint, p256dh, auth }, payload, keys) => {
-  // Push services want a way to reach the sender; without an https address there is only a placeholder.
-  const subject = env.CONFETTI_URL?.startsWith('https:') ? env.CONFETTI_URL : 'mailto:confetti@localhost'
-  try {
-    await sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify(payload), {
-      vapidDetails: { subject, ...keys },
-      TTL: GIVE_UP_AFTER / 1000,
-      timeout: 10_000
-    })
-    return 'sent'
-  } catch (error) {
-    if (error instanceof WebPushError && (error.statusCode === 404 || error.statusCode === 410)) return 'gone'
-    console.warn(`Push notification failed, trying again in a minute: ${error instanceof Error ? error.message : error}`)
-    return 'failed'
-  }
-}
 
 // The reminder's card, for the person a subscription belongs to, when the reminder still reaches them.
 const reachable = and(
