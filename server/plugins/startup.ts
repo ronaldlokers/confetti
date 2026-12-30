@@ -5,6 +5,7 @@ import { ConfigError, loadConfig } from '#server/config'
 import { useDatabase } from '#server/database'
 import { runMigrations } from '#server/database/migrate'
 import { queueSync } from '#server/services/connectors/sync'
+import { sendDueReminders } from '#server/services/push/send-reminders'
 import { useLiveUpdates } from '#server/services/live-updates'
 import { AdminError, makeAdminByEmail } from '#server/services/admin/administrators'
 
@@ -80,6 +81,21 @@ export default defineNitroPlugin((nitroApp) => {
   void migrated.then(sync)
   const hourly = setInterval(sync, 60 * 60_000).unref()
 
+  // Due reminders as push notifications. A run that is still busy is left to finish first.
+  let pushing = false
+  const push = async () => {
+    if (pushing) return
+    pushing = true
+    try {
+      await sendDueReminders(useDatabase())
+    } catch (error) {
+      console.error('Sending due reminders failed:', error)
+    } finally {
+      pushing = false
+    }
+  }
+  const everyMinute = setInterval(() => void migrated.then(push), 60_000).unref()
+
   // Nitro waits for open connections before it stops, and live updates never finish by themselves. Only next to Nitro's
   // own handler: a signal with a handler no longer stops the process.
   if (!import.meta.dev && !env.NITRO_SHUTDOWN_DISABLED) {
@@ -91,6 +107,7 @@ export default defineNitroPlugin((nitroApp) => {
   // Runs after Nitro's SIGTERM handling has let running requests finish.
   nitroApp.hooks.hook('close', async () => {
     clearInterval(hourly)
+    clearInterval(everyMinute)
     await useDatabase().$client.end()
   })
 })

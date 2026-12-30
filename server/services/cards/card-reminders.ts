@@ -1,5 +1,6 @@
 import { fromAbsolute } from '@internationalized/date'
 import { and, asc, eq, exists, inArray, isNotNull, isNull, not, or, sql } from 'drizzle-orm'
+import { QueryBuilder, type AnyPgColumn } from 'drizzle-orm/pg-core'
 
 import type { Database } from '#server/database'
 import { user } from '#server/database/schema/auth'
@@ -105,20 +106,29 @@ export async function listReminders(database: Pick<Database, 'select'>, actorId:
 }
 
 /**
- * The reminders that go to this person, across their projects, soonest first: those of the cards they are assigned to,
- * and of the cards they created that have no assignee. `readable` and `writable` narrow it to what a token may reach.
+ * Whether a card's reminders go to this person: it is assigned to them, or they created it and it has no assignee.
+ * Takes a user id or a column of the query it is used in.
  */
-export async function listMyReminders(database: Pick<Database, 'select'>, actorId: string, readable?: string[], writable?: string[]): Promise<MyReminderResponse[]> {
-  const assignees = database.select({ one: sql`1` }).from(cardAssignee).where(eq(cardAssignee.cardId, card.id))
-  const assigned = database.select({ one: sql`1` }).from(cardAssignee)
-    .where(and(eq(cardAssignee.cardId, card.id), eq(cardAssignee.userId, actorId)))
-  const created = database.select({ one: sql`1` }).from(domainEvent).where(and(
+export function remindsPerson(userId: string | AnyPgColumn) {
+  const query = new QueryBuilder()
+  const assignees = query.select({ one: sql`1` }).from(cardAssignee).where(eq(cardAssignee.cardId, card.id))
+  const assigned = query.select({ one: sql`1` }).from(cardAssignee)
+    .where(and(eq(cardAssignee.cardId, card.id), eq(cardAssignee.userId, userId)))
+  const created = query.select({ one: sql`1` }).from(domainEvent).where(and(
     eq(domainEvent.projectId, card.projectId),
     eq(domainEvent.aggregateType, 'card'),
     eq(domainEvent.aggregateId, sql`${card.id}::text`),
     eq(domainEvent.type, 'card.created'),
-    eq(domainEvent.actorId, actorId)
+    eq(domainEvent.actorId, userId)
   ))
+  return or(exists(assigned), and(not(exists(assignees)), exists(created)))
+}
+
+/**
+ * The reminders that go to this person, across their projects, soonest first: those of the cards they are assigned to,
+ * and of the cards they created that have no assignee. `readable` and `writable` narrow it to what a token may reach.
+ */
+export async function listMyReminders(database: Pick<Database, 'select'>, actorId: string, readable?: string[], writable?: string[]): Promise<MyReminderResponse[]> {
   // ponytail: everything in one answer. Page it when someone has hundreds of open reminders.
   const rows = await database
     .select({
@@ -140,7 +150,7 @@ export async function listMyReminders(database: Pick<Database, 'select'>, actorI
       isNull(card.archivedAt),
       isNull(project.archivedAt),
       readable && inArray(project.id, readable),
-      or(exists(assigned), and(not(exists(assignees)), exists(created)))
+      remindsPerson(actorId)
     ))
     .orderBy(asc(cardReminder.dueAt), asc(cardReminder.id))
   return rows.map(({ reminder, role, projectId, projectName, prefix, number, title }) => ({
