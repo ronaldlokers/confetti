@@ -160,3 +160,17 @@ test('rejects a cursor that is broken or from another sort', async () => {
     }
   })
 })
+
+test('narrows by text in the key or title and by issue kind', async () => {
+  await withTable(async ({ transaction, ids, page }) => {
+    await transaction.update(card).set({ issueKind: 'bug' }).where(eq(card.id, ids[0]!))
+    await transaction.update(card).set({ issueKind: 'story' }).where(eq(card.id, ids[1]!))
+
+    expect((await page({ q: ' ALPH ' })).keys).toEqual([2, 4])
+    expect((await page({ q: 'cf-3' })).keys).toEqual([3])
+    // Text, not a pattern.
+    expect((await page({ q: '%' })).keys).toEqual([])
+    expect((await page({ kind: 'bug' })).keys).toEqual([1])
+    expect((await page({ kind: ['story', 'unspecified'] })).keys).toEqual([2, 3, 4, 5])
+  })
+})

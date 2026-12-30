@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { z } from 'zod'
 
@@ -105,6 +105,9 @@ export async function listTableCards(database: Pick<Database, 'select'>, project
     .leftJoin(epic, and(eq(epic.id, card.epicId), eq(epic.projectId, card.projectId), eq(epic.type, 'epic')))
     .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), isNull(card.archivedAt),
       cardFilters(query, ownedProject.prefix, epic.number, ownerId), fieldFilters,
+      query.kind.length ? inArray(sql`coalesce(card.issue_kind::text, 'unspecified')`, query.kind) : undefined,
+      // ponytail: case is ignored but accents are not (the backlog search folds them); needs the unaccent extension.
+      query.q ? sql`strpos(lower(${`${ownedProject.prefix}-`}::text || card.number || ' ' || card.title), lower(${query.q})) > 0` : undefined,
       after && (after.value === null
         ? sql`(${key} is null and card.number > ${after.number})`
         : sql`(${key} ${later} ${cursorValue} or (${key} = ${cursorValue} and card.number > ${after.number}) or ${key} is null)`)

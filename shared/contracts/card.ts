@@ -228,6 +228,8 @@ export const TABLE_CARDS_MAX_LIMIT = 100
 
 /** Query of GET /cards/table: the backlog filters, one sort column and a page. */
 export const tableCardsQuerySchema = cardListQuerySchema.omit({ archived: true }).extend({
+  q: z.string().trim().max(200).refine(value => !value.includes('\0')).optional().describe('Text in the key or title, ignoring case.'),
+  kind: repeatable(z.enum(['story', 'bug', 'unspecified'])).describe('Issue kinds (`unspecified`: none set); repeat for any of them.'),
   sort: z.union([z.enum(TABLE_CARD_SORTS), z.uuid()]).default('key').describe('A column, or the id of a custom field.'),
   direction: z.enum(['asc', 'desc']).default('asc').describe('Issues without a value come last in both directions.'),
   limit: z.coerce.number().int().min(1).max(TABLE_CARDS_MAX_LIMIT).default(50),
