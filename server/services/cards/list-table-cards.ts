@@ -38,6 +38,7 @@ const columns: Record<string, SortColumn> = {
   key: { value: sql`card.number`, kind: 'integer' },
   title: { value: sql`lower(card.title)`, kind: 'text' },
   status: { value: sql`(select ps.position from project_status ps where ps.id = card.status_id)`, kind: 'integer' },
+  section: { value: sql`(select s.position from section s where s.project_id = card.project_id and s.key = card.backlog_section)`, kind: 'integer' },
   priority: { value: sql`array_position(array['low', 'medium', 'high', 'urgent'], card.priority::text)`, kind: 'integer' },
   estimate: { value: sql`card.estimate`, kind: 'integer' },
   dueDate: { value: sql`card.due_date`, kind: 'date' }
@@ -106,6 +107,7 @@ export async function listTableCards(database: Pick<Database, 'select'>, project
     .where(and(eq(card.projectId, projectId), eq(card.type, 'issue'), isNull(card.archivedAt),
       cardFilters(query, ownedProject.prefix, epic.number, ownerId), fieldFilters,
       query.kind.length ? inArray(sql`coalesce(card.issue_kind::text, 'unspecified')`, query.kind) : undefined,
+      query.section.length ? inArray(card.backlogSection, query.section) : undefined,
       // ponytail: case is ignored but accents are not (the backlog search folds them); needs the unaccent extension.
       query.q ? sql`strpos(lower(${`${ownedProject.prefix}-`}::text || card.number || ' ' || card.title), lower(${query.q})) > 0` : undefined,
       after && (after.value === null

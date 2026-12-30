@@ -174,3 +174,15 @@ test('narrows by text in the key or title and by issue kind', async () => {
     expect((await page({ kind: ['story', 'unspecified'] })).keys).toEqual([2, 3, 4, 5])
   })
 })
+
+test('narrows by section and sorts in backlog order', async () => {
+  await withTable(async ({ transaction, ids, page }) => {
+    await transaction.update(card).set({ backlogSection: 'inbox' }).where(eq(card.id, ids[2]!))
+    await transaction.update(card).set({ backlogSection: 'refined' }).where(eq(card.id, ids[0]!))
+
+    expect((await page({ section: 'inbox' })).keys).toEqual([3])
+    expect((await page({ section: ['inbox', 'refined'] })).keys).toEqual([1, 3])
+    // Ready, Refined, Inbox is the order of a new project's sections.
+    expect((await page({ sort: 'section' })).keys).toEqual([2, 4, 5, 1, 3])
+  })
+})
