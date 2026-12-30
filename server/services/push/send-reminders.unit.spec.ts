@@ -183,9 +183,12 @@ test('two copies running at once send one notification', () => withCommittedRows
 test('a reminder completed during a run reaches no further device', () => withCommittedRows(async ({ owner, key, reminderId }) => {
   // Five are sent at once, so the sixth waits for them.
   for (let extra = 0; extra < 5; extra++) await saveSubscription(database, owner, { endpoint: `https://push.example.com/${owner}/${extra}`, keys }, '')
-  let completed: Promise<unknown> | undefined
+  // Complete only once all five are sending: one that had not read its row yet would rightly be skipped.
+  let allSending = () => {}
+  const completed = new Promise<void>(resolve => allSending = resolve)
+    .then(() => database.transaction(tx => completeReminder(tx, owner, key, reminderId, due.toISOString())))
   const send = vi.fn<PushSend>(async () => {
-    completed ??= database.transaction(tx => completeReminder(tx, owner, key, reminderId, due.toISOString()))
+    if (send.mock.calls.length === 5) allSending()
     await completed
     await slow()
     return 'sent'
