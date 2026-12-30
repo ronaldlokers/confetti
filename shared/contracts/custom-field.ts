@@ -5,6 +5,7 @@ import {
   CUSTOM_FIELD_MAX_OPTIONS,
   CUSTOM_FIELD_NAME_MAX_LENGTH,
   CUSTOM_FIELD_OPTION_NAME_MAX_LENGTH,
+  CUSTOM_FIELD_RANGE_TYPES,
   CUSTOM_FIELD_TYPES
 } from '../constants/project'
 
@@ -21,8 +22,10 @@ export const customFieldResponseSchema = z.object({
   id: z.uuid(),
   name: customFieldNameSchema,
   type: z.enum(CUSTOM_FIELD_TYPES),
-  // Set for currency fields only.
+  // Set for currency fields and currency ranges only.
   currency: currencyCodeSchema.nullable(),
+  // What both ends of a range field are; null for other types.
+  rangeOf: z.enum(CUSTOM_FIELD_RANGE_TYPES).nullable(),
   archived: z.boolean(),
   // Shown on board cards; never set on an archived field.
   showOnCard: z.boolean(),
@@ -52,17 +55,19 @@ export const customFieldOptionsInputSchema = z
     return new Set(ids).size === ids.length
   }, { message: 'Option ids must be unique' })
 
-const plainTypes = CUSTOM_FIELD_TYPES.filter(type => type !== 'currency' && type !== 'single_select') as Exclude<(typeof CUSTOM_FIELD_TYPES)[number], 'currency' | 'single_select'>[]
+const plainTypes = CUSTOM_FIELD_TYPES.filter(type => type !== 'currency' && type !== 'single_select' && type !== 'range') as Exclude<(typeof CUSTOM_FIELD_TYPES)[number], 'currency' | 'single_select' | 'range'>[]
 
-/** Body of POST /custom-fields: currency fields need a currency, single selects their options. */
+/** Body of POST /custom-fields: currency fields and currency ranges need a currency, single selects their options, ranges their data type. */
 export const customFieldCreateInputSchema = z.discriminatedUnion('type', [
   z.strictObject({ name: customFieldNameSchema, type: z.enum(plainTypes) }),
   z.strictObject({ name: customFieldNameSchema, type: z.literal('currency'), currency: currencyCodeSchema }),
-  z.strictObject({ name: customFieldNameSchema, type: z.literal('single_select'), options: customFieldOptionsInputSchema })
+  z.strictObject({ name: customFieldNameSchema, type: z.literal('single_select'), options: customFieldOptionsInputSchema }),
+  z.strictObject({ name: customFieldNameSchema, type: z.literal('range'), rangeOf: z.enum(CUSTOM_FIELD_RANGE_TYPES), currency: currencyCodeSchema.optional() })
+    .refine(input => (input.rangeOf === 'currency') === (input.currency !== undefined), { message: 'A currency range, and only that, takes a currency', path: ['currency'] })
 ])
 
 /**
- * Body of PATCH /custom-fields/:fieldId. The type never changes. A currency only fits a currency field and options
+ * Body of PATCH /custom-fields/:fieldId. The type never changes. A currency only fits a currency field or range and options
  * only a single select; options replace the whole list, so a left-out option is deleted. `archived` archives or
  * restores the field; archived fields stay editable. `showOnCard` shows the field on board cards, for at most
  * CUSTOM_FIELD_MAX_ON_CARD active fields; archiving turns it off.
@@ -81,6 +86,12 @@ export const CUSTOM_FIELD_URL_MAX_LENGTH = 2048
 /** A currency amount as a decimal string, so it never meets float rounding; the currency caps its decimals. */
 export const currencyAmountSchema = z.string().regex(/^-?\d{1,13}(\.\d+)?$/, { message: 'Expected an amount such as 4250.50' })
 
+const rangeEndSchema = z.union([z.string(), z.number()]).nullable()
+/** A range value: numbers for a number range, decimal strings for a currency range, ISO dates for a date range. */
+export const rangeValueSchema = z.strictObject({ from: rangeEndSchema.default(null), to: rangeEndSchema.default(null) })
+export type RangeValue = z.output<typeof rangeValueSchema>
+export type CustomFieldValue = string | number | boolean | RangeValue
+
 /** A value as an issue's custom field holds it, per field type: what PATCH takes and the card detail returns. */
 export const customFieldValueSchemas = {
   // Blank text is no value: the service clears it.
@@ -91,12 +102,14 @@ export const customFieldValueSchemas = {
   date: z.iso.date().refine(value => !value.startsWith('0000')),
   checkbox: z.boolean(),
   // The id of one of the field's options.
-  single_select: z.uuid()
+  single_select: z.uuid(),
+  // Either end may be open; the service checks each end against the range's data type.
+  range: rangeValueSchema
 } satisfies Record<(typeof CUSTOM_FIELD_TYPES)[number], z.ZodType>
 
 /** The customFields of PATCH /cards/:key, by field id: a value sets it, null clears it. */
 export const customFieldValuesInputSchema = z
-  .record(z.uuid(), z.union([z.string(), z.number(), z.boolean()]).nullable())
+  .record(z.uuid(), z.union([z.string(), z.number(), z.boolean(), rangeValueSchema]).nullable())
   .refine(values => Object.keys(values).length <= CUSTOM_FIELD_MAX_FIELDS, { message: 'Too many custom fields' })
 
 /** A value on the card detail, in project field order; archived fields keep their values but take no writes. */
@@ -105,8 +118,9 @@ export const cardCustomFieldValueResponseSchema = z.object({
   name: customFieldNameSchema,
   type: z.enum(CUSTOM_FIELD_TYPES),
   currency: currencyCodeSchema.nullable(),
+  rangeOf: z.enum(CUSTOM_FIELD_RANGE_TYPES).nullable(),
   archived: z.boolean(),
-  value: z.union([z.string(), z.number(), z.boolean()])
+  value: z.union([z.string(), z.number(), z.boolean(), rangeValueSchema])
 })
 
 /**

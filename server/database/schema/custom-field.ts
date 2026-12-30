@@ -5,14 +5,17 @@ import {
   CURRENCY_CODE_REGEX,
   CUSTOM_FIELD_NAME_MAX_LENGTH,
   CUSTOM_FIELD_OPTION_NAME_MAX_LENGTH,
+  CUSTOM_FIELD_RANGE_TYPES,
   CUSTOM_FIELD_TYPES,
+  type CustomFieldRangeType,
   type CustomFieldType
 } from '../../../shared/constants/project'
 import { project } from './project'
 
 /**
  * A project's own field for its issues, shown in position order. Archived (archived_at set) instead of deleted,
- * so issues keep their values. The type never changes; currency fields, and only those, carry a currency code.
+ * so issues keep their values. The type and a range's
+ * data type never change; currency fields and currency ranges, and only those, carry a currency code.
  */
 export const customField = pgTable(
   'custom_field',
@@ -24,6 +27,7 @@ export const customField = pgTable(
     name: varchar('name', { length: CUSTOM_FIELD_NAME_MAX_LENGTH }).notNull(),
     type: varchar('type', { length: 13 }).$type<CustomFieldType>().notNull(),
     currency: varchar('currency', { length: 3 }),
+    rangeOf: varchar('range_of', { length: 8 }).$type<CustomFieldRangeType>(),
     position: integer('position').notNull(),
     // Shown on board cards; the services keep it off for archived fields and cap it per project.
     showOnCard: boolean('show_on_card').notNull().default(false),
@@ -42,7 +46,9 @@ export const customField = pgTable(
     check('custom_field_name_not_blank', sql`length(trim(${table.name})) > 0`),
     check('custom_field_type_valid', sql`${table.type} in (${sql.raw(CUSTOM_FIELD_TYPES.map(type => `'${type}'`).join(', '))})`),
     check('custom_field_position_positive', sql`${table.position} > 0`),
-    check('custom_field_currency_only_for_currency', sql`(${table.type} = 'currency') = (${table.currency} is not null)`),
+    check('custom_field_currency_only_for_currency', sql`(${table.type} = 'currency' or ${table.rangeOf} is not distinct from 'currency') = (${table.currency} is not null)`),
+    check('custom_field_range_of_only_for_range', sql`(${table.type} = 'range') = (${table.rangeOf} is not null)`),
+    check('custom_field_range_of_valid', sql`${table.rangeOf} in (${sql.raw(CUSTOM_FIELD_RANGE_TYPES.map(type => `'${type}'`).join(', '))})`),
     check('custom_field_currency_format', sql`${table.currency} ~ ${sql.raw(`'${CURRENCY_CODE_REGEX.source}'`)}`)
   ]
 )

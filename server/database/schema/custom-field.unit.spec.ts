@@ -71,17 +71,19 @@ test('stores every field type in position order, with a currency only on currenc
       name: type,
       type,
       currency: type === 'currency' ? 'JPY' : null,
+      rangeOf: type === 'range' ? 'date' as const : null,
       position: index + 1
     }))
   )
 
   const stored = await database
-    .select({ type: customField.type, currency: customField.currency, archivedAt: customField.archivedAt })
+    .select({ type: customField.type, currency: customField.currency, rangeOf: customField.rangeOf, archivedAt: customField.archivedAt })
     .from(customField)
     .where(eq(customField.projectId, projectId))
     .orderBy(asc(customField.position))
   expect(stored).toEqual(
-    CUSTOM_FIELD_TYPES.map(type => ({ type, currency: type === 'currency' ? 'JPY' : null, archivedAt: null }))
+    CUSTOM_FIELD_TYPES.map(type => ({ type, currency: type === 'currency' ? 'JPY' : null,
+      rangeOf: type === 'range' ? 'date' as const : null, archivedAt: null }))
   )
 })
 
@@ -103,7 +105,7 @@ test.each([
 test('keeps field names unique within a project, ignoring case, archived fields included', async () => {
   const projectId = await createProject()
   const otherProjectId = await createProject()
-  await createField(projectId, { name: 'Offer', type: 'currency', currency: 'EUR', archivedAt: new Date() })
+  await createField(projectId, { name: 'Offer', type: 'currency', currency: 'EUR', rangeOf: null, archivedAt: new Date() })
 
   await expect(createField(projectId, { name: 'oFFER', position: 2 })).rejects.toThrow()
   await expect(createField(otherProjectId, { name: 'offer' })).resolves.toBeDefined()

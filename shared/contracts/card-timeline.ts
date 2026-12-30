@@ -1,10 +1,12 @@
 import { z } from 'zod'
 
+import { rangeValueSchema } from './custom-field'
+
 import { REMINDER_RECURRENCES } from '../constants/card'
-import { CUSTOM_FIELD_TYPES } from '../constants/project'
+import { CUSTOM_FIELD_RANGE_TYPES, CUSTOM_FIELD_TYPES } from '../constants/project'
 import { cardResponseSchema, relationshipSchema } from './card'
 
-const customFieldValueSchema = z.union([z.string(), z.number(), z.boolean()]).nullable()
+const customFieldValueSchema = z.union([z.string(), z.number(), z.boolean(), rangeValueSchema]).nullable()
 
 const eventFields = {
   id: z.uuid(),
@@ -92,7 +94,7 @@ export const cardTimelineEventSchema = z.discriminatedUnion('type', [
     // The field as it is now (name, type, archived), and the current names of the options the values point at.
     payload: cardResponseSchema.pick({ key: true }).extend({
       fieldId: z.uuid(),
-      field: z.object({ name: z.string(), type: z.enum(CUSTOM_FIELD_TYPES), currency: z.string().nullable(), archived: z.boolean() }),
+      field: z.object({ name: z.string(), type: z.enum(CUSTOM_FIELD_TYPES), currency: z.string().nullable(), rangeOf: z.enum(CUSTOM_FIELD_RANGE_TYPES).nullable(), archived: z.boolean() }),
       previous: customFieldValueSchema,
       value: customFieldValueSchema,
       options: z.record(z.string(), z.string())

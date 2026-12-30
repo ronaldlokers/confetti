@@ -19,7 +19,7 @@ registerCleanup(() => {
   return taken
 })
 
-type Seed = { name: string, type: typeof customField.$inferInsert.type, currency?: string, archived?: boolean, options?: string[] }
+type Seed = { name: string, type: typeof customField.$inferInsert.type, currency?: string, rangeOf?: 'date' | 'number' | 'currency', archived?: boolean, options?: string[] }
 
 // Fields in the given order, on a project with one issue, and the issue's page open.
 // Empty fields wait behind one button.
@@ -40,7 +40,7 @@ async function seed(fields: Seed[], { timezoneId, path = '/cards/{key}', archive
   const ids: Record<string, string> = {}
   for (const [index, field] of fields.entries()) {
     const [created] = await database.insert(customField).values({
-      projectId, name: field.name, type: field.type, currency: field.currency, position: index + 1, archivedAt: field.archived ? new Date() : undefined
+      projectId, name: field.name, type: field.type, currency: field.currency, rangeOf: field.rangeOf, position: index + 1, archivedAt: field.archived ? new Date() : undefined
     }).returning({ id: customField.id })
     ids[field.name] = created!.id
     if (field.options) {
@@ -212,6 +212,39 @@ describe('custom field values on an issue', async () => {
     await visible(page.getByRole('button', { name: 'Set Offer' }))
     await reload(page)
     await visible(page.getByRole('button', { name: 'Set Offer' }))
+    expect(await stored(page, key)).toEqual({})
+  })
+
+  test('a date range saves both ends together, refuses a reversed one and takes an open end', { timeout: 90_000 }, async () => {
+    const { page, key, visit } = await seed([{ name: 'Notice', type: 'range', rangeOf: 'date' }])
+    await visit()
+    const from = page.getByLabel('Notice, from', { exact: true })
+    const to = page.getByLabel('Notice, to', { exact: true })
+    await page.getByRole('button', { name: 'Set Notice' }).click()
+    await from.fill('2031-03-05')
+    // Moving on to To keeps the editor open with From unsaved.
+    await to.focus()
+    await to.fill('2031-03-01')
+    await to.press('Enter')
+    await visible(page.getByRole('alert').filter({ hasText: 'From cannot be greater than to.' }))
+    expect(await stored(page, key)).toEqual({})
+    await to.fill('2031-04-07')
+    await to.press('Enter')
+    await visible(page.getByRole('button', { name: 'Notice: Mar 5, 2031 – Apr 7, 2031' }))
+    await reload(page)
+    await page.getByRole('button', { name: 'Notice: Mar 5, 2031 – Apr 7, 2031' }).click()
+    expect(await from.inputValue()).toBe('2031-03-05')
+    expect(await to.inputValue()).toBe('2031-04-07')
+    expect((await stored(page, key)).Notice).toEqual({ from: '2031-03-05', to: '2031-04-07' })
+
+    await from.fill('')
+    await from.press('Enter')
+    await visible(page.getByRole('button', { name: 'Notice: Until Apr 7, 2031' }))
+    await visible(page.getByText('to Until Apr 7, 2031'))
+    await page.getByRole('button', { name: 'Notice: Until Apr 7, 2031' }).click()
+    await page.getByRole('button', { name: 'Clear notice' }).click()
+    await visible(page.getByRole('button', { name: 'Set Notice' }))
+    await reload(page)
     expect(await stored(page, key)).toEqual({})
   })
 

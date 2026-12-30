@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CARD_STATUSES } from '#shared/constants/card'
 import type { CardResponse, CardSummaryResponse, UpdateCardInput } from '#shared/contracts/card'
-import type { CustomFieldListResponse, CustomFieldResponse } from '#shared/contracts/custom-field'
+import type { CustomFieldListResponse, CustomFieldResponse, CustomFieldValue } from '#shared/contracts/custom-field'
 import type { SectionListResponse } from '#shared/contracts/section'
 import { useProjectStore } from '~/stores/project'
 
@@ -162,11 +162,11 @@ async function update(key: string, column: string, input: Omit<UpdateCardInput, 
     saving.value = undefined
   }
 }
-function savedField(key: string, field: CustomFieldResponse, value: string | number | boolean | null) {
+function savedField(key: string, field: CustomFieldResponse, value: CustomFieldValue | null) {
   patchRow(key, (row) => {
     const others = (row.customFields ?? []).filter(item => item.id !== field.id)
-    const { id, name, type, currency } = field
-    return { customFields: value === null ? others : [...others, { id, name, type, currency, archived: false, value }] }
+    const { id, name, type, currency, rangeOf } = field
+    return { customFields: value === null ? others : [...others, { id, name, type, currency, rangeOf, archived: false, value }] }
   })
 }
 async function toggle(card: CardSummaryResponse, field: CustomFieldResponse, input: HTMLInputElement) {
@@ -576,12 +576,12 @@ const columnsOpen = ref(false)
                   rel="noopener noreferrer"
                   tabindex="-1"
                   class="text-primary hover:underline"
-                >{{ fieldValueText(valueOf(card, column.id)!, locale) }}</a>
+                >{{ fieldValueText(valueOf(card, column.id)!, locale, t) }}</a>
                 <span
                   v-else
                   class="inline-block max-w-60 truncate align-middle"
                   :title="String(valueOf(card, column.id)!.value)"
-                >{{ fieldValueText(valueOf(card, column.id)!, locale) }}</span>
+                >{{ fieldValueText(valueOf(card, column.id)!, locale, t) }}</span>
               </template>
               <span
                 v-else

@@ -112,7 +112,7 @@ export const cardListQuerySchema = z.strictObject({
   epic: repeatable(cardKeySchema).describe('Epic keys; repeat for cards in any of them.'),
   status: repeatable(cardStatusSchema).describe('Status categories; repeat for cards in any of them.'),
   assignee: repeatable(z.string().min(1).max(100)).describe('User ids, `me` for the caller or `unassigned` for cards with nobody assigned; repeat for any of them.'),
-  field: repeatable(customFieldFilterSchema).describe('Custom field filters, `<field id>:<operator>:<value>`. Text takes `contains`; number, currency and date `gte` and `lte`; checkbox `is:true` or `is:false` (which includes no value); single select `is:<option id>`, repeated for any of them. URL fields cannot be filtered. A filter on an archived or unknown field is ignored.'),
+  field: repeatable(customFieldFilterSchema).describe('Custom field filters, `<field id>:<operator>:<value>`. Text takes `contains`; number, currency and date `gte` and `lte`; range `gte` and `lte` too, matching ranges that overlap from there up or up to there; checkbox `is:true` or `is:false` (which includes no value); single select `is:<option id>`, repeated for any of them. URL fields cannot be filtered. A filter on an archived or unknown field is ignored.'),
   archived: z.stringbool().default(false).describe('`true` for the archived issues instead, done ones included, most recently archived first.')
 })
 

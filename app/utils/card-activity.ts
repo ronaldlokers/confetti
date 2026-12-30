@@ -115,8 +115,8 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
   if (entry.type === 'card.custom_field.changed') {
     const { field, previous, value, options } = entry.payload
     // Raw values: the view formats them by valueType. A deleted option becomes '' (option names are never blank).
-    const raw = (item: typeof value) => item === null ? undefined : field.type === 'single_select' ? options[String(item)] ?? '' : String(item)
-    const params = { field: field.name, fieldArchived: field.archived ? 'true' : undefined, valueType: field.type, currency: field.currency ?? undefined, fromValue: raw(previous), toValue: raw(value) }
+    const raw = (item: typeof value) => item === null ? undefined : field.type === 'single_select' ? options[String(item)] ?? '' : typeof item === 'object' ? JSON.stringify(item) : String(item)
+    const params = { field: field.name, fieldArchived: field.archived ? 'true' : undefined, valueType: field.type, rangeOf: field.rangeOf ?? undefined, currency: field.currency ?? undefined, fromValue: raw(previous), toValue: raw(value) }
     if (value === null) return [{ key: 'customFieldCleared', icon: 'i-tabler-x', params }]
     if (previous === null) return [{ key: 'customFieldSet', icon: 'i-tabler-plus', params }]
     return [{ key: 'customFieldChanged', icon: 'i-tabler-pencil', params }]

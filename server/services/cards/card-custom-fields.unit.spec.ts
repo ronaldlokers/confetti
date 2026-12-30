@@ -76,14 +76,14 @@ test('round-trips every field type, keeps zero and false, and lists values in fi
 
     const detail = (await getCard(transaction, key, ownerId))!
     expect(detail.customFields).toEqual([
-      { id: fields.notes.id, name: 'Notes', type: 'text', currency: null, archived: false, value: 'Recruiter: Sam' },
-      { id: fields.rounds.id, name: 'Rounds', type: 'number', currency: null, archived: false, value: 0 },
-      { id: fields.link.id, name: 'Link', type: 'url', currency: null, archived: false, value: 'https://jobs.example.com/42' },
-      { id: fields.offer.id, name: 'Offer', type: 'currency', currency: 'EUR', archived: false, value: '4250.50' },
-      { id: fields.bonus.id, name: 'Bonus', type: 'currency', currency: 'JPY', archived: false, value: '7' },
-      { id: fields.followUp.id, name: 'Follow up', type: 'date', currency: null, archived: false, value: '2027-01-15' },
-      { id: fields.remote.id, name: 'Remote', type: 'checkbox', currency: null, archived: false, value: false },
-      { id: fields.stage.id, name: 'Stage', type: 'single_select', currency: null, archived: false, value: interview }
+      { id: fields.notes.id, name: 'Notes', type: 'text', currency: null, rangeOf: null, archived: false, value: 'Recruiter: Sam' },
+      { id: fields.rounds.id, name: 'Rounds', type: 'number', currency: null, rangeOf: null, archived: false, value: 0 },
+      { id: fields.link.id, name: 'Link', type: 'url', currency: null, rangeOf: null, archived: false, value: 'https://jobs.example.com/42' },
+      { id: fields.offer.id, name: 'Offer', type: 'currency', currency: 'EUR', rangeOf: null, archived: false, value: '4250.50' },
+      { id: fields.bonus.id, name: 'Bonus', type: 'currency', currency: 'JPY', rangeOf: null, archived: false, value: '7' },
+      { id: fields.followUp.id, name: 'Follow up', type: 'date', currency: null, rangeOf: null, archived: false, value: '2027-01-15' },
+      { id: fields.remote.id, name: 'Remote', type: 'checkbox', currency: null, rangeOf: null, archived: false, value: false },
+      { id: fields.stage.id, name: 'Stage', type: 'single_select', currency: null, rangeOf: null, archived: false, value: interview }
     ])
 
     await updateCard(transaction, ownerId, key, { customFields: { [fields.rounds.id]: -2.5, [fields.remote.id]: true, [fields.offer.id]: '-0.00' } })
@@ -198,9 +198,9 @@ test('lists value changes in the timeline with the field and option names they h
     await updateCustomField(transaction as never, ownerId, projectId, fields.offer.id, { archived: true })
 
     const events = (await listCardEvents(transaction, key, ownerId))!.filter(event => event.type === 'card.custom_field.changed')
-    const offer = { name: 'Offer', type: 'currency', currency: 'EUR', archived: true }
-    const stage = { name: 'Phase', type: 'single_select', currency: null, archived: false }
-    const remote = { name: 'Remote', type: 'checkbox', currency: null, archived: false }
+    const offer = { name: 'Offer', type: 'currency', currency: 'EUR', rangeOf: null, archived: true }
+    const stage = { name: 'Phase', type: 'single_select', currency: null, rangeOf: null, archived: false }
+    const remote = { name: 'Remote', type: 'checkbox', currency: null, rangeOf: null, archived: false }
     // Newest first; within one write the order is not fixed, so compare as sets per write.
     expect(events.map(event => event.payload)).toEqual(expect.arrayContaining([
       { key, fieldId: fields.offer.id, field: offer, previous: '62000.00', value: null, options: {} },
@@ -213,5 +213,43 @@ test('lists value changes in the timeline with the field and option names they h
     ]))
     expect(events).toHaveLength(7)
     expect(events[0]!.payload).toMatchObject({ fieldId: fields.offer.id, value: null })
+  })
+})
+
+test('stores a range with open ends, clears it when both are open, and writes no event for an unchanged one', async () => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId, key } = await seed(transaction)
+    const db = transaction as never
+    const period = (await createCustomField(db, ownerId, projectId, { name: 'Period', type: 'range', rangeOf: 'date' }))!
+    const budget = (await createCustomField(db, ownerId, projectId, { name: 'Budget', type: 'range', rangeOf: 'currency', currency: 'EUR' }))!
+    const size = (await createCustomField(db, ownerId, projectId, { name: 'Size', type: 'range', rangeOf: 'number' }))!
+    const set = (customFields: Record<string, unknown>) => updateCard(db, ownerId, key, { customFields } as never)
+
+    await set({ [period.id]: { from: '2027-05-01', to: '2027-05-31' }, [budget.id]: { to: '500.5' }, [size.id]: { from: 3, to: 3 } })
+    expect(await values(transaction, key, ownerId)).toEqual({
+      Period: { from: '2027-05-01', to: '2027-05-31' }, Budget: { from: null, to: '500.50' }, Size: { from: 3, to: 3 }
+    })
+
+    const written = (await valueEvents(transaction, projectId)).length
+    await set({ [period.id]: { from: '2027-05-01', to: '2027-05-31' }, [budget.id]: { from: null, to: '500.50' } })
+    expect(await valueEvents(transaction, projectId)).toHaveLength(written)
+
+    await set({ [size.id]: { from: null, to: null }, [budget.id]: {} })
+    expect(Object.keys(await values(transaction, key, ownerId))).toEqual(['Period'])
+  })
+})
+
+test.each([
+  { case: 'a date after its end', rangeOf: 'date' as const, value: { from: '2027-05-02', to: '2027-05-01' } },
+  { case: 'a number above its end', rangeOf: 'number' as const, value: { from: 10, to: 9 } },
+  { case: 'an end of the wrong type', rangeOf: 'number' as const, value: { from: '1' } },
+  { case: 'a scalar', rangeOf: 'number' as const, value: 4 }
+])('refuses $case', async ({ rangeOf, value }) => {
+  await inRollbackTransaction(async (transaction) => {
+    const { ownerId, projectId, key } = await seed(transaction)
+    const db = transaction as never
+    const field = (await createCustomField(db, ownerId, projectId, { name: 'Range', type: 'range', rangeOf }))!
+
+    await expect(updateCard(db, ownerId, key, { customFields: { [field.id]: value } } as never)).rejects.toThrow(CustomFieldValueError)
   })
 })

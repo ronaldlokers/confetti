@@ -51,6 +51,7 @@ async function selectFields(database: Reader, projectId: string, where: SQL | un
       name: customField.name,
       type: customField.type,
       currency: customField.currency,
+      rangeOf: customField.rangeOf,
       archived: sql<boolean>`${customField.archivedAt} is not null`,
       showOnCard: customField.showOnCard
     })
@@ -119,7 +120,8 @@ async function rethrowConflict<T>(write: Promise<T>) {
  */
 export async function createCustomField(database: Pick<Database, 'transaction'>, actorId: string, projectId: string, input: CustomFieldCreateInput): Promise<CustomFieldResponse | undefined> {
   const parsed = customFieldCreateInputSchema.parse(input)
-  const currency = parsed.type === 'currency' ? parsed.currency : null
+  const currency = parsed.type === 'currency' || parsed.type === 'range' ? parsed.currency ?? null : null
+  const rangeOf = parsed.type === 'range' ? parsed.rangeOf : null
 
   return database.transaction(async (transaction) => {
     if (!await requireProjectRole(transaction, actorId, { id: projectId }, 'owner')) return undefined
@@ -130,7 +132,7 @@ export async function createCustomField(database: Pick<Database, 'transaction'>,
     assertRoomForOneMore(stats)
 
     const [created] = await rethrowConflict(transaction.insert(customField)
-      .values({ projectId, name: parsed.name, type: parsed.type, currency, position: stats.last + 1 })
+      .values({ projectId, name: parsed.name, type: parsed.type, currency, rangeOf, position: stats.last + 1 })
       .returning({ id: customField.id }))
     const options: Option[] = parsed.type === 'single_select'
       ? await transaction.insert(customFieldOption)
@@ -138,7 +140,7 @@ export async function createCustomField(database: Pick<Database, 'transaction'>,
           .returning({ id: customFieldOption.id, name: customFieldOption.name })
       : []
 
-    const payload = { name: parsed.name, type: parsed.type, currency, options }
+    const payload = { name: parsed.name, type: parsed.type, currency, rangeOf, options }
     await transaction.insert(domainEvent).values(customFieldCreatedEventSchema.parse({
       id: randomUUID(),
       type: 'custom_field.created',
@@ -203,7 +205,7 @@ export async function updateCustomField(database: Pick<Database, 'transaction'>,
       .where(and(eq(customField.projectId, projectId), eq(customField.id, fieldId)))
       .for('update')
     if (!existing) return undefined
-    if (currency !== undefined && existing.type !== 'currency') throw new CustomFieldInputError('Only currency fields have a currency')
+    if (currency !== undefined && existing.type !== 'currency' && existing.rangeOf !== 'currency') throw new CustomFieldInputError('Only currency fields and currency ranges have a currency')
     if (options !== undefined && existing.type !== 'single_select') throw new CustomFieldInputError('Only single-select fields have options')
 
     const changes: { name?: string, currency?: string, options?: Option[], showOnCard?: boolean } = {}

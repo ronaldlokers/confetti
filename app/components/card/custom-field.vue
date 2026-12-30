@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { DropdownMenu } from 'reka-ui/namespaced'
 
-import { customFieldValueSchemas, type CustomFieldResponse } from '#shared/contracts/custom-field'
+import { customFieldValueSchemas, type CustomFieldResponse, type CustomFieldValue as Value, type RangeValue } from '#shared/contracts/custom-field'
 import { useProjectStore } from '~/stores/project'
-
-type Value = string | number | boolean
 
 // `cell` drops the label, for the table; `onSaved` and `onDone` are props so they also run after the cell is gone.
 const props = defineProps<{ cardKey: string, field: CustomFieldResponse, value?: Value, readOnly: boolean, cell?: boolean, onSaved?: (value: Value | null) => void, onDone?: () => void }>()
@@ -13,20 +11,25 @@ const toast = useToast()
 const projectStore = useProjectStore()
 const errorId = useId()
 const trigger = useTemplateRef<HTMLButtonElement>('trigger')
-const input = useTemplateRef<HTMLInputElement>('input')
+const input = shallowRef<HTMLInputElement | null>(null)
 const editing = ref(false)
 const saving = ref(false)
 const menuOpen = ref(false)
+// A range edits two drafts: `draft` is its from, `draftTo` its to.
 const draft = ref('')
+const draftTo = ref('')
 const badInput = ref(false)
+const badInputTo = ref(false)
 // What a save in flight writes, shown disabled until the store has it.
 const pending = ref<Value | null>(null)
 
 const type = computed(() => props.field.type)
+const kind = computed(() => fieldKind(props.field))
 const lowerName = computed(() => props.field.name.toLocaleLowerCase(locale.value))
 const hasValue = computed(() => props.value !== undefined)
 
 function display(value: Value) {
+  if (type.value === 'range') return rangeText(value as RangeValue, props.field, locale.value, t)
   switch (type.value) {
     case 'url': return String(value).replace(/^https?:\/\//, '').replace(/\/$/, '')
     case 'currency': return formatCurrency(String(value), locale.value, props.field.currency!)
@@ -40,35 +43,53 @@ const label = computed(() => hasValue.value
   ? t(type.value === 'url' ? 'cards.customFields.edit' : 'cards.customFields.current', { name: props.field.name, value: shown.value })
   : t('cards.customFields.set', { name: props.field.name }))
 
-/** The draft as a value to save (null clears it), or undefined when it is not a valid value. */
-const parsed = computed<{ value: string | number | null } | undefined>(() => {
-  if (badInput.value) return undefined
-  const text = draft.value.trim()
+/** One typed input as a value to save (null clears it), or undefined when it is not a valid value. */
+function parse(typed: string, bad: boolean): { value: string | number | null } | undefined {
+  if (bad) return undefined
+  const text = typed.trim()
   if (!text) return { value: null }
-  if (type.value === 'number') return Number.isFinite(Number(text)) ? { value: Number(text) } : undefined
-  if (type.value === 'currency') {
+  if (kind.value === 'number') return Number.isFinite(Number(text)) ? { value: Number(text) } : undefined
+  if (kind.value === 'currency') {
     const amount = parseCurrencyInput(text, locale.value, props.field.currency!)
     return amount === null ? undefined : { value: amount }
   }
-  const schema = type.value === 'text' ? customFieldValueSchemas.text : type.value === 'url' ? customFieldValueSchemas.url : customFieldValueSchemas.date
+  const schema = kind.value === 'text' ? customFieldValueSchemas.text : kind.value === 'url' ? customFieldValueSchemas.url : customFieldValueSchemas.date
   return schema.safeParse(text).success ? { value: text } : undefined
+}
+const reversed = (from: string | number, to: string | number) => kind.value === 'date' ? from > to : Number(from) > Number(to)
+/** The drafts as a value to save, or why they are not one (the key of the message). */
+const parsed = computed<{ value: Value | null } | { error: string }>(() => {
+  const from = parse(draft.value, badInput.value)
+  if (type.value !== 'range') return from ?? { error: kind.value }
+  const to = parse(draftTo.value, badInputTo.value)
+  if (!from || !to) return { error: kind.value }
+  if (from.value === null && to.value === null) return { value: null }
+  if (from.value !== null && to.value !== null && reversed(from.value, to.value)) return { error: 'rangeOrder' }
+  return { value: { from: from.value, to: to.value } }
 })
-const invalid = computed(() => editing.value && !parsed.value)
+const invalid = computed(() => editing.value && 'error' in parsed.value)
+const error = computed(() => 'error' in parsed.value ? parsed.value.error : '')
 const inputClass = 'h-8 w-full rounded-lg border border-default bg-default px-2 text-[13px] text-highlighted outline-none focus:ring-3 aria-invalid:border-error aria-invalid:ring-error/10 focus:aria-invalid:border-error focus:aria-invalid:ring-error/10 focus:aria-[invalid=false]:border-primary focus:aria-[invalid=false]:ring-primary/10'
 
 async function edit() {
   const value = props.value
-  draft.value = draftBefore = value === undefined ? '' : type.value === 'currency' ? currencyInputValue(String(value), locale.value) : String(value)
-  badInput.value = false
+  const asDraft = (end: unknown) => end === undefined || end === null ? '' : kind.value === 'currency' ? currencyInputValue(String(end), locale.value) : String(end)
+  const range = type.value === 'range' ? value as RangeValue | undefined : undefined
+  draft.value = draftBefore = asDraft(type.value === 'range' ? range?.from : value)
+  draftTo.value = draftToBefore = asDraft(range?.to)
+  badInput.value = badInputTo.value = false
   editing.value = true
   await nextTick()
   input.value?.focus()
   input.value?.select()
 }
 
+const same = (a: Value | null, b: Value | null) =>
+  a === b || (typeof a === 'object' && typeof b === 'object' && !!a && !!b && a.from === b.from && a.to === b.to)
+
 async function save(value: Value | null, restoreFocus = true) {
   if (saving.value) return
-  if (value === (props.value ?? null)) {
+  if (same(value, props.value ?? null)) {
     editing.value = false
     return
   }
@@ -89,9 +110,10 @@ async function save(value: Value | null, restoreFocus = true) {
 
 // An untouched draft saves nothing: someone else may have changed the value meanwhile.
 let draftBefore = ''
+let draftToBefore = ''
 async function saveDraft(restoreFocus = true) {
-  if (!parsed.value) return
-  if (draft.value === draftBefore) editing.value = false
+  if ('error' in parsed.value) return
+  if (draft.value === draftBefore && draftTo.value === draftToBefore) editing.value = false
   else await save(parsed.value.value, restoreFocus)
 }
 
@@ -100,11 +122,19 @@ function cancel() {
   void nextTick(() => trigger.value?.focus())
 }
 
-function onInput(event: Event) {
+function onInput(event: Event, end: 'from' | 'to' = 'from') {
   const element = event.target as HTMLInputElement
-  draft.value = element.value
-  badInput.value = element.validity.badInput
+  ;(end === 'from' ? draft : draftTo).value = element.value
+  ;(end === 'from' ? badInput : badInputTo).value = element.validity.badInput
 }
+// The from input is the one focused on opening.
+function setInput(element: unknown) {
+  input.value = element as HTMLInputElement | null
+}
+const ends = computed(() => [
+  { end: 'from' as const, label: 'cards.filters.fieldFrom', name: 'cards.customFields.rangeFrom', draft: draft.value },
+  { end: 'to' as const, label: 'cards.filters.fieldTo', name: 'cards.customFields.rangeTo', draft: draftTo.value }
+])
 
 function onFocusOut(event: FocusEvent) {
   if (!editing.value || saving.value || (event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) return
@@ -301,11 +331,48 @@ const editHint = computed(() => ['↵', t('cards.customFields.save'), 'Esc', t('
       @keydown.esc.stop.prevent="cancel"
     >
       <div
-        v-if="type === 'date'"
+        v-if="type === 'range'"
+        class="flex w-full flex-col items-start gap-1.5"
+      >
+        <label
+          v-for="{ end, label: endLabel, name, draft: text } in ends"
+          :key="end"
+          class="flex w-full items-center gap-2 text-xs text-muted"
+        >
+          <span class="w-20 shrink-0">{{ field.currency ? $t('cards.filters.fieldCurrency', { label: $t(endLabel), currency: field.currency }) : $t(endLabel) }}</span>
+          <input
+            :ref="element => end === 'from' && setInput(element)"
+            :type="kind === 'currency' ? 'text' : kind"
+            :inputmode="kind === 'currency' ? 'decimal' : undefined"
+            :step="kind === 'number' ? 'any' : undefined"
+            :value="text"
+            :aria-label="$t(name, { name: field.name })"
+            :aria-invalid="invalid"
+            :aria-describedby="invalid ? errorId : undefined"
+            :class="inputClass"
+            @input="onInput($event, end)"
+            @keydown.enter.stop.prevent="saveDraft()"
+          >
+        </label>
+        <UButton
+          color="neutral"
+          variant="ghost"
+          size="xs"
+          icon="i-tabler-x"
+          data-inline-clear
+          :aria-label="$t('cards.customFields.clear', { name: lowerName })"
+          @mousedown.prevent
+          @click="save(null)"
+        >
+          {{ $t('cards.customFields.clearShort') }}
+        </UButton>
+      </div>
+      <div
+        v-else-if="type === 'date'"
         class="flex items-center gap-1.5"
       >
         <input
-          ref="input"
+          :ref="setInput"
           type="date"
           :value="draft"
           :aria-label="field.name"
@@ -338,7 +405,7 @@ const editHint = computed(() => ['↵', t('cards.customFields.save'), 'Esc', t('
           aria-hidden="true"
         >{{ currencySymbol }}</span>
         <input
-          ref="input"
+          :ref="setInput"
           type="text"
           inputmode="decimal"
           :value="draft"
@@ -352,7 +419,7 @@ const editHint = computed(() => ['↵', t('cards.customFields.save'), 'Esc', t('
       </span>
       <input
         v-else
-        ref="input"
+        :ref="setInput"
         :type="type === 'number' ? 'number' : type === 'url' ? 'url' : 'text'"
         :step="type === 'number' ? 'any' : undefined"
         :value="draft"
@@ -373,7 +440,7 @@ const editHint = computed(() => ['↵', t('cards.customFields.save'), 'Esc', t('
           name="i-tabler-alert-square-filled"
           class="mt-0.5 size-[13px] shrink-0"
         />
-        {{ $t(`cards.customFields.invalid.${type}`) }}
+        {{ $t(`cards.customFields.invalid.${error}`) }}
       </p>
       <span
         v-else
@@ -401,7 +468,7 @@ const editHint = computed(() => ['↵', t('cards.customFields.save'), 'Esc', t('
           class="size-3.5 shrink-0"
         />
         <UIcon
-          v-else-if="type === 'date'"
+          v-else-if="kind === 'date'"
           name="i-tabler-calendar"
           class="size-3.5 shrink-0 text-dimmed"
         />

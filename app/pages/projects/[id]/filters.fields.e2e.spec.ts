@@ -55,7 +55,7 @@ async function seed(withFields = true) {
     await page.goto(new URL(`/projects/${projectId}/${path}`, page.url()).href, { waitUntil: 'hydration' })
     await waitForIdle(page)
   }
-  return { page, open, interview, remoteId }
+  return { page, projectId, open, interview, remoteId }
 }
 
 const keys = (numbers: number[]) => numbers.map(number => `${prefix}-${number}`)
@@ -142,5 +142,29 @@ describe('filter cards by custom fields', { timeout: 90_000 }, async () => {
     await page.locator('[data-kind-filter]').waitFor()
     await waitForIdle(page)
     expect(await page.locator('[data-field-filters]').count()).toBe(0)
+  })
+
+  test('a range field filters by overlap', async () => {
+    const { page, projectId, open } = await seed(false)
+    const [field] = await database.insert(customField).values({ projectId, name: 'Band', type: 'range', rangeOf: 'number', position: 1 }).returning({ id: customField.id })
+    const cards = await database.select({ id: card.id, number: card.number }).from(card).where(eq(card.projectId, projectId))
+    const idOf = (number: number) => cards.find(item => item.number === number)!.id
+    await database.insert(cardCustomFieldValue).values([
+      { projectId, cardId: idOf(1), fieldId: field!.id, numberRangeValue: '[10,20]' },
+      { projectId, cardId: idOf(2), fieldId: field!.id, numberRangeValue: '[30,)' }
+    ])
+    await open('backlog')
+
+    await page.locator('[data-label-filter]').click()
+    await page.locator('[data-field-filter="Band"]').click()
+    const from = page.locator('[data-field-filter-input="gte"]')
+    await from.fill('25')
+    await from.press('Enter')
+    await expect.poll(() => backlogKeys(page)).toEqual(keys([2]))
+    await from.fill('15')
+    await from.press('Enter')
+    await expect.poll(() => backlogKeys(page)).toEqual(keys([1, 2]))
+    await reloadPage(page)
+    await expect.poll(() => chips(page)).toEqual(['Band ≥ 15'])
   })
 })

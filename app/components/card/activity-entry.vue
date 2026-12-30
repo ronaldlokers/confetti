@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { CustomFieldRangeType } from '#shared/constants/project'
+import type { RangeValue } from '#shared/contracts/custom-field'
 import type { CardStatus } from '#shared/constants/card'
 import { useProjectStore } from '~/stores/project'
 
@@ -31,7 +33,8 @@ onMounted(() => {
 
 const statuses = ['fromStatus', 'toStatus'] as const
 
-function customFieldText(value: string, type: string, currency?: string) {
+function customFieldText(value: string, type: string, currency?: string, rangeOf?: CustomFieldRangeType) {
+  if (type === 'range') return rangeText(JSON.parse(value) as RangeValue, { rangeOf: rangeOf!, currency: currency ?? null }, locale.value, t)
   if (type === 'currency' && currency) return formatCurrency(value, locale.value, currency)
   if (type === 'date') return formatDate(value, locale.value, 'UTC')
   if (type === 'checkbox') return t(value === 'true' ? 'cards.customFields.yes' : 'cards.customFields.no')
@@ -41,12 +44,12 @@ function customFieldText(value: string, type: string, currency?: string) {
 
 // Status names render as pills in the template; everything else is translated to plain text here.
 const plain = computed(() => {
-  const { fromStatus: _from, toStatus: _to, fromStatusName: _fromName, toStatusName: _toName, createdStatus: _status, createdStatusName: _statusName, createdPoints: _points, valueType, currency, fieldArchived, ...rest } = props.params
+  const { fromStatus: _from, toStatus: _to, fromStatusName: _fromName, toStatusName: _toName, createdStatus: _status, createdStatusName: _statusName, createdPoints: _points, valueType, rangeOf, currency, fieldArchived, ...rest } = props.params
   const named: Record<string, string | number | undefined> = { ...rest, count: props.count ?? 1 }
   if (fieldArchived) named.field = `${props.params.field} (${t('cards.labels.archived')})`
   for (const key of ['fromValue', 'toValue']) {
     const value = props.params[key]
-    if (typeof value === 'string') named[key] = customFieldText(value, String(valueType), currency as string | undefined)
+    if (typeof value === 'string') named[key] = customFieldText(value, String(valueType), currency as string | undefined, rangeOf as CustomFieldRangeType | undefined)
   }
   for (const key of ['fromKind', 'toKind']) {
     if (props.params[key]) named[key] = t(`cards.kind.${props.params[key]}`)
