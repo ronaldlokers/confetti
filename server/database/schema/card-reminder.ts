@@ -31,6 +31,8 @@ export const cardReminder = pgTable(
     offsetDays: integer('offset_days'),
     timeOfDay: text('time_of_day'),
     completedAt: timestamp('completed_at', { withTimezone: true }),
+    // The `due_at` that was last handed to push notifications: a snooze or the next occurrence differs, so it is sent.
+    pushedFor: timestamp('pushed_for', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
   },
   table => [

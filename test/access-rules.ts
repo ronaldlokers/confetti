@@ -71,6 +71,9 @@ export const accessRules: Record<string, AccessRule> = {
 
   'oauth/consent.get.ts': { access: 'browser', request: () => ({ method: 'GET', path: 'oauth/consent' }) },
   'oauth/consent.post.ts': { access: 'browser', request: () => ({ method: 'POST', path: 'oauth/consent', body: { query: '', accept: false } }) },
+  'push/index.get.ts': { access: 'browser', request: () => ({ method: 'GET', path: 'push' }) },
+  'push/index.post.ts': { access: 'browser', request: () => ({ method: 'POST', path: 'push', body: { endpoint: 'https://push.example.com/access', keys: { p256dh: 'p256dh', auth: 'auth' } } }) },
+  'push/subscriptions/[id].delete.ts': { access: 'browser', request: () => ({ method: 'DELETE', path: 'push/subscriptions/00000000-0000-4000-8000-000000000000' }) },
   'oauth/apps/index.get.ts': { access: 'browser', request: () => ({ method: 'GET', path: 'oauth/apps' }) },
   'oauth/apps/[id].delete.ts': { access: 'browser', request: () => ({ method: 'DELETE', path: 'oauth/apps/00000000-0000-4000-8000-000000000000' }) },
 

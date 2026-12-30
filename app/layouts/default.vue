@@ -74,6 +74,7 @@ const initials = computed(() => userName.value
   .split(/\s+/).map(word => word[0]).slice(0, 2).join('').toUpperCase())
 
 async function logout() {
+  await turnOffPush()
   await authClient.signOut()
   clearNuxtData(['sidebar-projects', 'account-tokens', NOTIFICATIONS_KEY, MY_REMINDERS_KEY])
   await navigateTo('/login')

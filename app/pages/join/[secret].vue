@@ -31,6 +31,7 @@ async function join() {
 }
 
 async function logOut() {
+  await turnOffPush()
   await authClient.signOut()
   await reloadNuxtApp()
 }
