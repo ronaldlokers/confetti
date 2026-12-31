@@ -2,6 +2,7 @@ import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
 
+import { resolveMainTypeId } from '#server/services/cards/card-type'
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
 import { statusIdOf } from '~~/test/helpers/status'
@@ -50,7 +51,7 @@ describe('backlog drag and drop', async () => {
       .returning()
     if (!epic) throw new Error('Epic was not returned')
     await database.insert(card).values([
-      { projectId, number: 1, rank: 1, title: 'With epic', issueKind: 'story', backlogSection: 'ready', epicId: epic.id },
+      { projectId, number: 1, rank: 1, title: 'With epic', typeId: await resolveMainTypeId(database, projectId, { kind: 'story' }), backlogSection: 'ready', epicId: epic.id },
       { projectId, number: 2, rank: 2, title: 'Without epic', backlogSection: 'ready', statusId: await statusIdOf(database, projectId, 'in_progress') },
       { projectId, number: 3, rank: 3, title: 'Refined one', backlogSection: 'refined' },
       { projectId, number: 4, rank: 4, title: 'Refined two', backlogSection: 'refined' },
@@ -99,7 +100,7 @@ describe('backlog drag and drop', async () => {
     expect(Math.round(rowBox.x + rowBox.width - (pillBox.x + pillBox.width))).toBe(10)
     const titleBox = (await withEpic.locator('a[data-card-key]').boundingBox())!
     const keyBox = (await withEpic.locator('[data-key-prefix]').locator('xpath=..').boundingBox())!
-    const kindBox = (await withEpic.locator('[data-card-kind-icon]').boundingBox())!
+    const kindBox = (await withEpic.locator('[data-card-type-icon]').boundingBox())!
     expect(Math.round(kindBox.x - (keyBox.x + keyBox.width))).toBe(10)
     expect(Math.round(titleBox.x - (kindBox.x + kindBox.width))).toBe(10)
     const sectionBox = (await backlog.locator('[data-backlog-section="ready"]').boundingBox())!

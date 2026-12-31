@@ -3,15 +3,16 @@ import { DropdownMenu } from 'reka-ui/namespaced'
 
 const open = defineModel<boolean>('open', { default: false })
 const selection = defineModel<T | null>({ required: true })
-const props = defineProps<{ field: string, empty: string, values: readonly (T | null)[], disabled?: boolean, compact?: boolean }>()
+const props = withDefaults(defineProps<{ field: string, empty: string, values: readonly (T | null)[], disabled?: boolean, compact?: boolean, labelFor?: (value: T | null) => string, clearable?: boolean }>(), { clearable: true })
 const { t } = useI18n()
-const label = computed(() => t(`cards.${props.field}.${selection.value ?? props.empty}`))
+const nameOf = (value: T | null) => props.labelFor?.(value) ?? t(`cards.${props.field}.${value ?? props.empty}`)
+const label = computed(() => nameOf(selection.value))
 </script>
 
 <template>
   <span
     class="inline-flex items-center gap-1.5"
-    :class="compact && selection && 'rounded-full border border-primary bg-primary/10 pe-1'"
+    :class="compact && selection && ['rounded-full border border-primary bg-primary/10', clearable ? 'pe-1' : 'pe-2']"
   >
     <DropdownMenu.Root
       v-model:open="open"
@@ -50,7 +51,7 @@ const label = computed(() => t(`cards.${props.field}.${selection.value ?? props.
               @select="selection = value"
             >
               <slot :value="value" />
-              {{ $t(`cards.${props.field}.${value ?? empty}`) }}
+              {{ nameOf(value) }}
               <DropdownMenu.ItemIndicator class="ms-auto flex">
                 <UIcon
                   name="i-tabler-check"
@@ -63,7 +64,7 @@ const label = computed(() => t(`cards.${props.field}.${selection.value ?? props.
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
     <button
-      v-if="compact && selection"
+      v-if="compact && selection && clearable"
       type="button"
       :aria-label="$t(`cards.${field}.clear`)"
       :disabled="disabled"

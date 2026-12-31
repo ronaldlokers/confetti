@@ -10,7 +10,7 @@ import { card } from '~~/server/database/schema/card'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
-import { openPage, reloadPage } from '~~/test/helpers/page'
+import { openPage, reloadPage, waitForIdle } from '~~/test/helpers/page'
 import { uniquePrefix } from '~~/test/helpers/prefix'
 import { syncProjectOwners } from '~~/test/helpers/project-owners'
 
@@ -52,12 +52,12 @@ async function openProject(path: 'backlog' | 'board' | 'epics') {
 
 type TestPage = Awaited<ReturnType<typeof openProject>>
 
-async function chooseKind(page: TestPage, kind: string) {
-  const trigger = page.getByRole('button', { name: /^Kind(?:$|:)/ })
-  await trigger.locator('[data-card-kind-icon]').waitFor()
+async function chooseType(page: TestPage, type: string) {
+  const trigger = page.getByRole('button', { name: /^Type: / })
+  await trigger.locator('[data-card-type-icon]').waitFor()
   await trigger.click()
-  await page.getByRole('menuitemradio', { name: 'Unspecified' }).locator('[data-card-kind-icon]').waitFor()
-  const item = page.getByRole('menuitemradio', { name: kind })
+  await page.getByRole('menuitemradio', { name: 'Issue' }).locator('[data-card-type-icon]').waitFor()
+  const item = page.getByRole('menuitemradio', { name: type })
   await item.click()
   await item.waitFor({ state: 'detached' })
 }
@@ -117,10 +117,10 @@ describe('new issue button and shortcut', async () => {
     await page.getByRole('dialog', { name: 'Create a card' }).waitFor()
   })
 
-  test('inline creation keeps the chosen kind when focus moves to the title', { timeout: 60_000 }, async () => {
+  test('inline creation keeps the chosen type when focus moves to the title', { timeout: 60_000 }, async () => {
     const page = await openProject('backlog')
     await page.getByRole('button', { name: 'Add issue to Inbox' }).click()
-    await chooseKind(page, 'Bug')
+    await chooseType(page, 'Bug')
     await choosePriority(page, 'High')
     await page.getByRole('button', { name: 'Due date', exact: true }).click()
     await choosePastDate(page)
@@ -172,26 +172,19 @@ describe('new issue button and shortcut', async () => {
     expect(await link.locator('[data-card-priority-icon]').count()).toBe(0)
   })
 
-  test('an existing issue can change kind and records both values', { timeout: 60_000 }, async () => {
+  test('a card keeps the type it was created with: shown on the card, not editable', { timeout: 60_000 }, async () => {
     const page = await openProject('board')
     await page.setViewportSize({ width: 1700, height: 900 })
-    const link = page.locator(`[data-board-card="${prefix}-1"]`)
-    await link.waitFor()
-    expect(await link.locator('[data-card-kind-icon]').count()).toBe(0)
-    await link.click()
-    await chooseKind(page, 'Bug')
-    await link.getByRole('img', { name: 'Bug' }).waitFor()
-    await reloadPage(page)
-    await link.getByRole('img', { name: 'Bug' }).waitFor()
-    if (!await page.locator('[data-card-panel-docked]').isVisible()) await link.click()
-    await page.locator('[data-timeline-view="activity"]').click()
-    await page.getByText(/from Unspecified to Bug/).waitFor()
-    await chooseKind(page, 'Unspecified')
-    await page.getByText(/from Bug to Unspecified/).waitFor()
-    await link.waitFor()
-    expect(await link.locator('[data-card-kind-icon]').count()).toBe(0)
-    const cleared = page.getByRole('button', { name: 'Kind: Unspecified' })
-    await cleared.locator('[data-card-kind-icon]').waitFor()
+    await page.keyboard.press('c')
+    const dialog = page.getByRole('dialog', { name: 'Create a card' })
+    await dialog.getByRole('textbox', { name: 'Title' }).fill('A bug from the form')
+    await chooseType(page, 'Bug')
+    await page.getByRole('button', { name: 'Create card' }).click()
+    await expectClosed(page)
+    await page.goto(new URL(`/cards/${prefix}-2`, page.url()).href, { waitUntil: 'hydration' })
+    await waitForIdle(page)
+    await expect.poll(() => page.locator('[data-card-type]').textContent()).toBe('Bug')
+    expect(await page.getByRole('button', { name: /^Type/ }).count()).toBe(0)
   })
 
   test('closing a docked issue returns focus to the board card', async () => {
@@ -266,7 +259,7 @@ describe('new issue button and shortcut', async () => {
     })
     await page.keyboard.press('c')
     await page.getByRole('dialog').getByRole('textbox', { name: 'Title' }).fill('From the backlog')
-    await chooseKind(page, 'Story')
+    await chooseType(page, 'Story')
     await choosePriority(page, 'Low')
     await page.getByRole('button', { name: 'Estimate', exact: true }).click()
     const points = page.getByRole('spinbutton', { name: 'Estimate in points', exact: true })

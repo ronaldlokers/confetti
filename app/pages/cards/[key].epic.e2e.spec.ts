@@ -3,6 +3,7 @@ import type { Locator } from 'playwright-core'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
 
+import { resolveMainTypeId } from '#server/services/cards/card-type'
 import { card } from '~~/server/database/schema/card'
 import { statusIdOf } from '~~/test/helpers/status'
 import { domainEvent } from '~~/server/database/schema/domain-event'
@@ -124,7 +125,7 @@ describe('card details epic', async () => {
     await issues.getByRole('button', { name: `Add issue to ${prefix}-1` }).click()
     const field = menu.getByRole('combobox')
     expect(await menu.getByRole('option', { name: /^Create issue/ }).count()).toBe(0)
-    await menu.getByRole('button', { name: 'Kind' }).click()
+    await menu.getByRole('button', { name: 'Type: Issue' }).click()
     await page.getByRole('menuitemradio', { name: 'Bug' }).click()
     await page.getByRole('menuitemradio').first().waitFor({ state: 'detached' })
     await menu.getByRole('button', { name: 'Priority' }).click()
@@ -136,9 +137,9 @@ describe('card details epic', async () => {
     await expect.poll(() => issues.getByRole('link', { name: `${prefix}-7 Brand new issue, To do` }).isVisible()).toBe(true)
     await expect.poll(() => issues.getByText('1 of 3', { exact: true }).isVisible()).toBe(true)
     expect(await field.inputValue()).toBe('')
-    const created = await database.select({ priority: card.priority, issueKind: card.issueKind, epicId: card.epicId, backlogSection: card.backlogSection, type: card.type })
+    const created = await database.select({ priority: card.priority, typeId: card.typeId, epicId: card.epicId, backlogSection: card.backlogSection, type: card.type })
       .from(card).where(and(eq(card.projectId, id), eq(card.number, 7)))
-    expect(created).toEqual([{ priority: 'high', issueKind: 'bug', epicId, backlogSection: 'inbox', type: 'issue' }])
+    expect(created).toEqual([{ priority: 'high', typeId: await resolveMainTypeId(database, id, { kind: 'bug' }), epicId, backlogSection: 'inbox', type: 'issue' }])
 
     await reloadPage(page)
     await expect.poll(() => issues.getByRole('link', { name: `${prefix}-7 Brand new issue, To do` }).isVisible()).toBe(true)

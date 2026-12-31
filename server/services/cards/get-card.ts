@@ -13,6 +13,7 @@ import { isProjectMember } from '#server/services/projects/project-access'
 import { statusEvents } from '../projects/status-events'
 import { listCardLabels } from './card-filter-sql'
 import { cardColumns, cardStatusColumns } from './card-status'
+import { cardTypeColumns } from './card-type'
 
 type CardDatabase = Pick<Database, 'select' | 'execute'>
 
@@ -37,7 +38,7 @@ export async function getCard(
       estimate: card.estimate,
       dueDate: card.dueDate,
       priority: card.priority,
-      issueKind: card.issueKind,
+      ...cardTypeColumns,
       title: card.title,
       description: card.description,
       backlogSection: card.backlogSection,

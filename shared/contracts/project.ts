@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { CARD_TYPES } from '../constants/card'
+import { cardTypeReferenceSchema } from './card'
 import { PROJECT_MEMBER_ROLES, PROJECT_MODES, PROJECT_PREFIX_REGEX } from '../constants/project'
 
 const projectNameSchema = z.string().trim().min(1).max(100)
@@ -23,7 +25,7 @@ export const projectResponseSchema = z.object({
 
 const count = z.number().int().nonnegative()
 
-export const projectDetailResponseSchema = projectResponseSchema.extend({
+const projectDetailBaseSchema = projectResponseSchema.extend({
   // The key of the backlog section that feeds the board.
   boardSectionKey: z.string().min(1).max(36),
   // Kanban (the default) or sprints.
@@ -37,7 +39,16 @@ export const projectDetailResponseSchema = projectResponseSchema.extend({
   doneIssues: count
 })
 
-export const projectSummaryResponseSchema = projectDetailResponseSchema.extend({
+export const projectDetailResponseSchema = projectDetailBaseSchema.extend({
+  // The project's card types, in the order menus show them.
+  cardTypes: z.array(cardTypeReferenceSchema.extend({
+    level: z.enum(CARD_TYPES).describe('`epic` (Collections), `issue` (Main) or `task` (Steps).'),
+    pluralName: z.string(),
+    description: z.string()
+  }))
+})
+
+export const projectSummaryResponseSchema = projectDetailBaseSchema.extend({
   // The project's owner, shown as "shared by" on projects shared with the signed-in person.
   owner: z.object({ name: z.string() }),
   epics: count,

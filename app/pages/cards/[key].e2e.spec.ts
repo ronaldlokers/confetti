@@ -222,7 +222,7 @@ describe('card details', async () => {
 
     await page.goto(new URL(`/cards/${prefix}-1`, page.url()).href, { waitUntil: 'hydration' })
     await page.locator('[data-card-fields]').waitFor()
-    expect((await labels()).map(label => label.trim())).toEqual(['Status', 'Assignees', 'Kind', 'Priority', 'Due date', 'Estimate', 'Backlog section', 'Epic', 'Labels', 'Created', 'Updated'])
+    expect((await labels()).map(label => label.trim())).toEqual(['Status', 'Assignees', 'Priority', 'Due date', 'Estimate', 'Backlog section', 'Epic', 'Labels', 'Created', 'Updated'])
     await expect.poll(() => page.locator('[data-card-type]').textContent()).toBe('Issue')
     await expect.poll(() => page.locator('[data-card-fields] time').count()).toBe(2)
     expect(await page.locator('select').count()).toBe(0)

@@ -51,6 +51,7 @@ export default defineEventHandler(async (event) => {
       dueDate: card.dueDate,
       priority: card.priority,
       issueKind: card.issueKind,
+      cardType: card.cardType,
       title: card.title,
       backlogSection: card.backlogSection,
       status: card.status,

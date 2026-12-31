@@ -7,6 +7,7 @@ import { project } from '#server/database/schema/project'
 import { isProjectMember } from '#server/services/projects/project-access'
 import { cardKeySchema } from '#shared/contracts/card'
 import { cardCategory, cardStatusName } from './card-status'
+import { cardTypeColumns } from './card-type'
 
 type Query = Pick<Database, 'select'>
 
@@ -17,7 +18,7 @@ function selectReferences(database: Query, links = false, projectId?: string) {
   return database.select({
     key,
     type: card.type,
-    ...(links && { issueKind: card.issueKind }),
+    ...(links && cardTypeColumns),
     ...(projectId && { project: sql<string | undefined>`case when ${project.id} <> ${projectId} then ${project.name} end` }),
     title: card.title,
     status: cardCategory,

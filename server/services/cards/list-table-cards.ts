@@ -13,6 +13,7 @@ import { listBoardCardFields } from './card-custom-fields'
 import { cardFilters, cardLabels, customFieldFilters } from './card-filter-sql'
 import { blockersFor } from './card-links'
 import { cardColumns } from './card-status'
+import { cardTypeColumns } from './card-type'
 
 export class TableCursorError extends Error {
   constructor() {
@@ -118,7 +119,8 @@ export async function listTableCards(database: Pick<Database, 'select'>, project
   const epicOfCard = and(eq(epic.id, card.epicId), eq(epic.projectId, card.projectId), eq(epic.type, 'epic'))
   const filters = and(
     cardFilters(query, ownedProject.prefix, epic.number, ownerId), fieldFilters,
-    query.kind.length ? inArray(sql`coalesce(card.issue_kind::text, 'unspecified')`, query.kind) : undefined,
+    query.kind.length ? inArray(sql`coalesce(${cardTypeColumns.issueKind}, 'unspecified')`, query.kind) : undefined,
+    query.cardType.length ? inArray(card.typeId, query.cardType) : undefined,
     query.section.length ? inArray(card.backlogSection, query.section) : undefined,
     // ponytail: case is ignored but accents are not (the backlog search folds them); needs the unaccent extension.
     query.q ? sql`strpos(lower(${`${ownedProject.prefix}-`}::text || card.number || ' ' || card.title), lower(${query.q})) > 0` : undefined

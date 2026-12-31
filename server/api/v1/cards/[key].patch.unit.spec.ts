@@ -61,6 +61,7 @@ test('preserves the epic type when updating a card', async () => {
     dueDate: null,
     priority: null,
     issueKind: null,
+    cardType: { id: '0f6d1c2e-0000-4000-8000-000000000002', name: 'Bug', icon: 'bug', color: 'red' }, typeId: '0f6d1c2e-0000-4000-8000-000000000002',
     parentCardId: null,
     epicId: null,
     archivedAt: null,
@@ -138,6 +139,7 @@ test('passes assigneeIds on, returns the card\'s assignees, and refuses people w
   vi.mocked(updateCard).mockResolvedValue({
     id: cardId, projectId: '1a8c4cb2-bcaa-45e9-930b-81a46cc86319', type: 'issue', estimate: null, dueDate: null, priority: null,
     issueKind: null, parentCardId: null, epicId: null, archivedAt: null, number: 1, rank: 2, key: 'CF-1', title: 'Card',
+    cardType: { id: '0f6d1c2e-0000-4000-8000-000000000002', name: 'Bug', icon: 'bug', color: 'red' }, typeId: '0f6d1c2e-0000-4000-8000-000000000002',
     description: null, backlogSection: 'ready', status: 'todo', statusId: '0f6d1c2e-0000-4000-8000-000000000001',
     statusName: 'To Do', createdAt: new Date(), updatedAt: new Date()
   })

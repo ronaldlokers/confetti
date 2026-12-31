@@ -36,7 +36,7 @@ test('renames the project and answers its detail', async () => {
   vi.mocked(getProject).mockResolvedValue({
     id: projectId, ownerId: authenticatedUser.id, role: 'owner', name: 'Sprinkles', prefix: 'CF', boardSectionKey: 'ready', mode: 'kanban',
     createdAt: new Date('2026-12-03T10:00:00.000Z'), updatedAt: new Date('2026-12-04T10:00:00.000Z'),
-    openIssues: 2, inProgressIssues: 1, doneIssues: 3
+    openIssues: 2, inProgressIssues: 1, doneIssues: 3, cardTypes: []
   } as never)
 
   const result = await handler(createEvent({ name: ' Sprinkles ' }))
@@ -47,7 +47,7 @@ test('renames the project and answers its detail', async () => {
     archivedAt: null,
     role: 'owner',
     createdAt: '2026-12-03T10:00:00.000Z', updatedAt: '2026-12-04T10:00:00.000Z',
-    openIssues: 2, inProgressIssues: 1, doneIssues: 3
+    openIssues: 2, inProgressIssues: 1, doneIssues: 3, cardTypes: []
   })
 })
 

@@ -19,6 +19,10 @@ export const prioritySchema = z.enum(CARD_PRIORITIES).nullable()
 export const estimateSchema = z.int32().positive().nullable()
 export const issueKindSchema = z.enum(ISSUE_KINDS).nullable()
 export const cardTypeSchema = z.enum(CARD_TYPES)
+/** One of the project's card types, as a card carries it. `color` is a label colour, `icon` a Tabler icon name. */
+export const cardTypeReferenceSchema = z.object({ id: z.uuid(), name: z.string(), icon: z.string(), color: z.string() })
+const issueKindInputSchema = issueKindSchema.optional()
+  .describe('Deprecated, use the card type: `story` and `bug` are those Main types, null is Issue.')
 export const cardKeySchema = z.string().refine((value) => {
   const separator = value.lastIndexOf('-')
 
@@ -67,7 +71,8 @@ export const createEpicSchema = z.strictObject({
 export const createCardSchema = createEpicSchema.extend({
   priority: prioritySchema.optional(),
   estimate: estimateSchema.optional(),
-  issueKind: issueKindSchema.optional(),
+  issueKind: issueKindInputSchema,
+  cardTypeId: z.uuid().optional().describe('A Main card type of the project (see the project\'s cardTypes). Wins over issueKind. Left out, the card is an Issue.'),
   backlogSection: cardBacklogSectionSchema.default('inbox'),
   epicKey: cardKeySchema.nullable().optional(),
   assigneeIds: assigneeIdsSchema.optional(),
@@ -132,7 +137,7 @@ export const updateCardSchema = z.strictObject({
   dueDate: dueDateSchema.optional(),
   priority: prioritySchema.optional(),
   estimate: estimateSchema.optional(),
-  issueKind: issueKindSchema.optional(),
+  issueKind: issueKindInputSchema,
   title: cardTitleSchema.optional(),
   description: z.preprocess(
     value => value === '' ? null : value,
@@ -158,6 +163,7 @@ export const cardResponseSchema = z.object({
   priority: prioritySchema.optional(),
   estimate: estimateSchema.optional(),
   issueKind: issueKindSchema.optional(),
+  cardType: cardTypeReferenceSchema.optional(),
   parentCardId: z.uuid().nullable().default(null),
   parentCardKey: cardKeySchema.nullable().default(null),
   title: cardTitleSchema,
@@ -230,6 +236,7 @@ export const TABLE_CARDS_MAX_LIMIT = 100
 export const tableCardsQuerySchema = cardListQuerySchema.omit({ archived: true }).extend({
   q: z.string().trim().max(200).refine(value => !value.includes('\0')).optional().describe('Text in the key or title, ignoring case.'),
   kind: repeatable(z.enum(['story', 'bug', 'unspecified'])).describe('Issue kinds (`unspecified`: none set); repeat for any of them.'),
+  cardType: repeatable(z.uuid()).describe('Main card type ids; repeat for any of them.'),
   section: repeatable(z.string().min(1).max(36).refine(value => !value.includes('\0'))).describe('Backlog section keys; repeat for issues in any of them.'),
   sort: z.union([z.enum(TABLE_CARD_SORTS), z.uuid()]).default('key').describe('A column, or the id of a custom field.'),
   direction: z.enum(['asc', 'desc']).default('asc').describe('Issues without a value come last in both directions.'),
@@ -290,6 +297,7 @@ export const cardSearchQuerySchema = z.strictObject({
 export const cardReferenceResponseSchema = cardResponseSchema.pick({ key: true, type: true, title: true, status: true, statusName: true }).extend({
   epic: epicReferenceSchema,
   issueKind: issueKindSchema.optional(),
+  cardType: cardTypeReferenceSchema.optional(),
   /** The project's name, when the link picker finds a card in another project. */
   project: z.string().optional(),
   taskCount: z.int().nonnegative(),

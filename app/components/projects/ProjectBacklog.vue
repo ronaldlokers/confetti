@@ -423,7 +423,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
         <p class="font-semibold text-highlighted">
           {{ $t('cards.filters.noMatchTitle') }}
         </p>
-        <p v-if="!query && (cardFilter.epicKeys.value.length || cardFilter.statuses.value.length || cardFilter.kinds.value.length || cardFilter.fieldFilters.value.length)">
+        <p v-if="!query && (cardFilter.epicKeys.value.length || cardFilter.statuses.value.length || cardFilter.types.value.length || cardFilter.fieldFilters.value.length)">
           {{ $t('cards.filters.noMatchFilters') }}
         </p>
         <p v-else-if="!query">
@@ -779,10 +779,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideE
                               />
                             </span>
                             <span class="size-4">
-                              <CardKindIcon
-                                v-if="row.original.issueKind"
-                                :kind="row.original.issueKind"
-                                named
+                              <CardTypeIcon
+                                :type="row.original.type"
+                                :card-type="row.original.cardType"
+                                :label="row.original.cardType?.name"
+                                class="size-3.5"
                               />
                             </span>
                           </span>

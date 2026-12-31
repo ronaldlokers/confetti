@@ -2,13 +2,14 @@ import { and, eq, getTableColumns } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
+import { listCardTypes } from '#server/services/cards/card-type'
 import { project } from '#server/database/schema/project'
 import { projectMember } from '#server/database/schema/project-member'
 import { issueCounts } from './list-projects'
 
 type ProjectDatabase = Pick<Database, 'select'>
 
-/** A project the person is a member of, with their role and its issue counts, from one grouped query. */
+/** A project the person is a member of, with their role, its issue counts and its card types. */
 export async function getProject(
   database: ProjectDatabase,
   projectId: string,
@@ -23,5 +24,5 @@ export async function getProject(
     .groupBy(project.id, projectMember.role)
     .limit(1)
 
-  return result
+  return result && { ...result, cardTypes: await listCardTypes(database, projectId) }
 }

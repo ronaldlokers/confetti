@@ -139,7 +139,7 @@ describe('filter cards by custom fields', { timeout: 90_000 }, async () => {
     const { page, open } = await seed(false)
     await open('backlog')
     await page.locator('[data-label-filter]').click()
-    await page.locator('[data-kind-filter]').waitFor()
+    await page.locator('[data-type-filter]').waitFor()
     await waitForIdle(page)
     expect(await page.locator('[data-field-filters]').count()).toBe(0)
   })

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CardPriority, IssueKind } from '#shared/constants/card'
+import type { CardPriority } from '#shared/constants/card'
 import type { CardSummaryResponse } from '#shared/contracts/card'
 import { useProjectStore } from '~/stores/project'
 
@@ -30,7 +30,7 @@ const active = ref(-1)
 const estimate = ref<number | null>(null)
 const dueDate = ref<string | null>(null)
 const priority = ref<CardPriority>(null)
-const issueKind = ref<IssueKind>(null)
+const cardTypeId = ref<string | null>(null)
 const pending = ref(false)
 const input = ref<HTMLInputElement>()
 const addButton = ref<{ $el: HTMLElement }>()
@@ -54,7 +54,7 @@ watch(query, () => {
 // The candidates are only loaded once the dropdown opens; closing resets the field.
 watch(adding, async (open) => {
   if (!open) {
-    issueKind.value = null
+    cardTypeId.value = null
     estimate.value = null
     dueDate.value = null
     priority.value = null
@@ -120,12 +120,12 @@ async function create() {
       title: title.value,
       backlogSection: 'inbox',
       epicKey: props.epicKey,
-      issueKind: issueKind.value,
+      ...(cardTypeId.value && { cardTypeId: cardTypeId.value }),
       estimate: estimate.value,
       dueDate: dueDate.value,
       priority: priority.value
     })
-    issueKind.value = null
+    cardTypeId.value = null
     estimate.value = null
     dueDate.value = null
     priority.value = null
@@ -246,8 +246,9 @@ function onKeydown(event: KeyboardEvent) {
             </div>
             <div class="flex flex-wrap items-center gap-2 px-2 py-1 text-xs text-muted">
               {{ $t('cards.kind.newIssue') }}
-              <CardKindPicker
-                v-model="issueKind"
+              <CardTypePicker
+                v-model="cardTypeId"
+                :project-id="props.projectId"
                 compact
                 :disabled="pending"
               />

@@ -2,8 +2,10 @@ import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
+import { cardType } from '#server/database/schema/card-type'
 import { projectStatus } from '#server/database/schema/project-status'
 import type { CardStatus } from '#shared/constants/card'
+import { cardTypeColumns } from './card-type'
 
 type StatusDatabase = Pick<Database, 'select'>
 
@@ -15,8 +17,8 @@ export const cardStatusName = sql<string>`(select ps.name from project_status ps
 /** The same lookup for a card table aliased in raw SQL, such as `c`. */
 export const categoryOf = (alias: string) => sql.raw(`(select ps.category from project_status ps where ps.id = ${alias}.status_id)`)
 
-/** Every card column plus `status` (the category), `statusName`; what `select().from(card)` returned before statuses were per project. */
-export const cardColumns = { ...getTableColumns(card), status: cardCategory, statusName: cardStatusName }
+/** Every card column plus `status` (the category), `statusName` and the card's type. */
+export const cardColumns = { ...getTableColumns(card), status: cardCategory, statusName: cardStatusName, ...cardTypeColumns }
 
 /** The columns an API card carries for its status. */
 export const cardStatusColumns = { status: cardCategory, statusId: card.statusId, statusName: cardStatusName }
@@ -48,10 +50,13 @@ export async function resolveStatus(db: StatusDatabase, projectId: string, value
   return found
 }
 
-/** Rows of `card` with the status columns attached; for rows from insert or update returning. */
-export async function withStatus<Row extends { statusId: string }>(db: StatusDatabase, row: Row) {
+/** Rows of `card` with the status and type columns attached; for rows from insert or update returning. */
+export async function withStatus<Row extends { statusId: string, typeId: string }>(db: StatusDatabase, row: Row) {
   const [found] = await db.select({ status: projectStatus.category, statusName: projectStatus.name })
     .from(projectStatus).where(eq(projectStatus.id, row.statusId))
   if (!found) throw new StatusNotFoundError()
-  return { ...row, ...found }
+  const [type] = await db.select({ issueKind: cardType.legacyKind, id: cardType.id, name: cardType.name, icon: cardType.icon, color: cardType.color })
+    .from(cardType).where(eq(cardType.id, row.typeId))
+  const { issueKind, ...reference } = type!
+  return { ...row, ...found, issueKind, cardType: reference }
 }

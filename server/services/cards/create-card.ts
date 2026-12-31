@@ -11,6 +11,7 @@ import { cardCreatedEventSchema } from '#shared/events/card'
 import { listCardLabels } from './card-filter-sql'
 import { applyLabel } from './card-labels'
 import { defaultStatusId, resolveStatus, withStatus } from './card-status'
+import { resolveMainTypeId } from './card-type'
 import { allocateCardNumberAndRank } from './allocate-card-number-and-rank'
 import { sectionPositions } from '../projects/sections'
 import { resolveEpicId } from './update-card-epic'
@@ -32,8 +33,8 @@ export async function createCard(
   projectId: string,
   input: CreateCardInput
 ) {
-  const { epicKey, assigneeIds, labelIds, status, ...values } = createCardSchema.parse(input)
-  return createProjectCard(database, actorId, projectId, 'issue', values, { epicKey, assigneeIds, labelIds, status })
+  const { epicKey, assigneeIds, labelIds, status, issueKind, cardTypeId, ...values } = createCardSchema.parse(input)
+  return createProjectCard(database, actorId, projectId, 'issue', values, { epicKey, assigneeIds, labelIds, status, issueKind, cardTypeId })
 }
 
 export async function createEpic(database: TransactionalDatabase, actorId: string, projectId: string, input: CreateEpicInput) {
@@ -41,7 +42,7 @@ export async function createEpic(database: TransactionalDatabase, actorId: strin
 }
 
 // The input that is not a plain column of the card.
-type IssueOnly = 'epicKey' | 'assigneeIds' | 'labelIds' | 'status'
+type IssueOnly = 'epicKey' | 'assigneeIds' | 'labelIds' | 'status' | 'issueKind' | 'cardTypeId'
 
 async function createProjectCard(
   database: TransactionalDatabase,
@@ -49,7 +50,7 @@ async function createProjectCard(
   projectId: string,
   type: 'issue' | 'epic',
   values: Omit<CreateCardInput, IssueOnly> | CreateEpicInput,
-  { epicKey, assigneeIds = [], labelIds = [], status }: Pick<CreateCardInput, IssueOnly> = {}
+  { epicKey, assigneeIds = [], labelIds = [], status, issueKind, cardTypeId }: Pick<CreateCardInput, IssueOnly> = {}
 ) {
   return database.transaction(async (transaction) => {
     const ownedProject = await requireProjectRole(transaction, actorId, { id: projectId }, 'member')
@@ -60,6 +61,9 @@ async function createProjectCard(
     await assertProjectNotArchived(transaction, projectId)
 
     const epicId = epicKey ? await resolveEpicId(transaction, projectId, ownedProject.prefix, epicKey) : undefined
+    // Neither given: the trigger takes the first type of this level.
+    const typeWanted = cardTypeId ? { id: cardTypeId } : issueKind !== undefined ? { kind: issueKind } : undefined
+    const typeId = typeWanted ? await resolveMainTypeId(transaction, projectId, typeWanted) : undefined
     const allocation = await allocateCardNumberAndRank(transaction, projectId)
     if ('backlogSection' in values) await sectionPositions(transaction, projectId, values.backlogSection)
 
@@ -68,7 +72,7 @@ async function createProjectCard(
 
     const [createdRow] = await transaction
       .insert(card)
-      .values({ projectId, type, ...values, ...allocation, ...(epicId ? { epicId } : {}), ...(statusId ? { statusId } : {}) })
+      .values({ projectId, type, ...values, ...allocation, ...(epicId ? { epicId } : {}), ...(statusId ? { statusId } : {}), ...(typeId ? { typeId } : {}) })
       .returning()
 
     if (!createdRow) {

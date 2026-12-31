@@ -456,6 +456,13 @@
       "when": 1798652623646,
       "tag": "0064_card_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1798721853963,
+      "tag": "0065_card_types",
+      "breakpoints": true
     }
   ]
 }
