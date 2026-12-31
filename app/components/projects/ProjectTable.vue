@@ -60,9 +60,9 @@ const searchInput = ref<HTMLInputElement>()
 const shortcuts = useCharacterShortcut('/', () => searchInput.value?.focus())
 
 const params = computed(() => {
-  const { label, epic, status, kind, assignee, section } = route.query
+  const { label, epic, status, cardType, assignee, section } = route.query
   return {
-    label, epic, status, kind, assignee, section,
+    label, epic, status, cardType, assignee, section,
     field: cardFilter.fieldFilters.value.map(fieldFilterEntry),
     q: query.value || undefined,
     sort: view.value.sort,

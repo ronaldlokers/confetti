@@ -49,7 +49,8 @@ The filter menu on the backlog and board has a row per active field (URL fields 
 `GET /api/v1/projects/{id}/cards/table` lists every issue that is not archived, done ones too, with the values of every active field. It takes the filters above (not `archived`), plus:
 
 - `q`: text to find in the key or title, ignoring case.
-- `kind`: `story`, `bug` or `unspecified`, repeatable.
+- `cardType`: the id of a Main card type (from the project's `cardTypes`), repeatable.
+- `kind`: deprecated, `story`, `bug` or `unspecified`, repeatable.
 - `section`: a backlog section key, repeatable.
 - `sort`: `key` (default), `title`, `status`, `section` (backlog order), `priority`, `estimate`, `dueDate` or a field id. Status sorts in project status order, priority from low to urgent, a single select in option order, text ignoring case, a range by its from and then its to.
 - `direction`: `asc` (default) or `desc`. Issues without a value come last either way; a checkbox without a value counts as unchecked. Equal values are in key order.

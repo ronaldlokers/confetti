@@ -36,9 +36,8 @@ const archive = useCardArchive()
 const detailsOpen = ref(false)
 watch(() => props.card.key, () => (detailsOpen.value = false))
 const detailsSummary = computed(() => {
-  const { issueKind, priority, dueDate, estimate } = currentCard.value
+  const { priority, dueDate, estimate } = currentCard.value
   return [
-    issueKind && t(`cards.kind.${issueKind}`),
     priority && t(`cards.priority.${priority}`),
     dueDate && formatDate(dueDate, locale.value, 'UTC'),
     estimate && t('cards.activity.createdPoints', { points: estimate }, estimate)
@@ -238,15 +237,16 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
         <!-- "Issue" is the default type: on a phone its name makes room for the actions. -->
         <span
           class="flex items-center gap-1 text-xs text-dimmed"
-          :class="currentCard.type === 'issue' && 'max-md:sr-only'"
+          :class="currentCard.type === 'issue' && !currentCard.issueKind && 'max-md:sr-only'"
           data-card-type
         >
           <CardTypeIcon
-            v-if="currentCard.type !== 'issue'"
+            v-if="currentCard.type !== 'issue' || currentCard.cardType"
             :type="currentCard.type"
+            :card-type="currentCard.cardType"
             class="size-3.5"
           />
-          <span>{{ $t(`cards.detail.type.${currentCard.type}`) }}</span>
+          <span>{{ currentCard.cardType?.name ?? $t(`cards.detail.type.${currentCard.type}`) }}</span>
         </span>
         <span class="flex-1" />
         <ProjectsViewerTag v-if="viewer" />
@@ -472,18 +472,6 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
             data-card-more-fields
           >
             <dl :class="listClass">
-              <template v-if="currentCard.type === 'issue'">
-                <dt class="text-dimmed">
-                  {{ $t('cards.kind.label') }}
-                </dt>
-                <dd>
-                  <CardKindPicker
-                    :model-value="currentCard.issueKind ?? null"
-                    :disabled="archived || updating"
-                    @update:model-value="updateCard({ issueKind: $event })"
-                  />
-                </dd>
-              </template>
               <template v-if="currentCard.type !== 'epic'">
                 <dt class="text-dimmed">
                   {{ $t('cards.priority.label') }}

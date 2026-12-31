@@ -2,7 +2,7 @@
 import type { Form, FormSubmitEvent } from '@nuxt/ui'
 import { z } from 'zod'
 
-import { estimateSchema, dueDateSchema, issueKindSchema, prioritySchema } from '#shared/contracts/card'
+import { estimateSchema, dueDateSchema, prioritySchema } from '#shared/contracts/card'
 import type { CardResponse } from '#shared/contracts/card'
 
 const props = defineProps<{
@@ -22,7 +22,7 @@ const schema = z.object({
   estimate: estimateSchema,
   dueDate: dueDateSchema,
   priority: prioritySchema,
-  issueKind: issueKindSchema,
+  cardTypeId: z.uuid().nullable(),
   title: z
     .string()
     .trim()
@@ -39,7 +39,7 @@ const state = reactive<Schema>({
   estimate: null,
   dueDate: null,
   priority: null,
-  issueKind: null,
+  cardTypeId: null,
   title: '',
   description: ''
 })
@@ -48,13 +48,13 @@ const form = useTemplateRef<Form<typeof schema>>('form')
 const discardOpen = ref(false)
 const pending = ref(false)
 const error = ref('')
-const dirty = computed(() => state.estimate !== null || state.dueDate !== null || state.priority !== null || state.issueKind !== null || state.title.length > 0 || state.description.length > 0)
+const dirty = computed(() => state.estimate !== null || state.dueDate !== null || state.priority !== null || state.cardTypeId !== null || state.title.length > 0 || state.description.length > 0)
 
 function resetForm() {
   state.estimate = null
   state.dueDate = null
   state.priority = null
-  state.issueKind = null
+  state.cardTypeId = null
   state.title = ''
   state.description = ''
   error.value = ''
@@ -106,8 +106,11 @@ async function createCard(event: FormSubmitEvent<Schema>) {
   error.value = ''
 
   try {
+    // No type chosen: the server gives the project's first one.
+    const { cardTypeId, ...data } = event.data
     const card = await postOnce<CardResponse>(`/api/v1/projects/${props.projectId}/cards`, {
-      ...event.data,
+      ...data,
+      ...(cardTypeId && { cardTypeId }),
       backlogSection: 'inbox'
     })
 
@@ -165,9 +168,10 @@ async function createCard(event: FormSubmitEvent<Schema>) {
         </UFormField>
 
         <div class="flex flex-wrap gap-5">
-          <UFormField :label="$t('cards.kind.label')">
-            <CardKindPicker
-              v-model="state.issueKind"
+          <UFormField :label="$t('cards.type.label')">
+            <CardTypePicker
+              v-model="state.cardTypeId"
+              :project-id="props.projectId"
               :disabled="pending"
             />
           </UFormField>

@@ -1,21 +1,19 @@
 <script setup lang="ts">
 import type { CardStatus } from '#shared/constants/card'
 import type { CardAssignee } from '#shared/contracts/card'
-import type { KindFilter } from '~/composables/useCardFilters'
 
 // `statuses`: the status filter, on the backlog only (it holds no done cards; the board's columns are statuses).
 // `sections`: the section filter, on the table only.
 // `assignees`: the people on the loaded cards, the assignee filter's list for Viewers (who cannot load the assignable ones).
 const props = defineProps<{ projectId: string, statuses?: CardStatus[], assignees?: CardAssignee[], noArchived?: boolean, sections?: { key: string, name: string }[] }>()
 const {
-  ids, epicKeys, statuses: selectedStatuses, kinds, assignees: selectedAssignees, sections: selectedSections, me, archived, count, labels, epics, status, people,
-  refresh, toggle, toggleEpic, toggleStatus, toggleKind, toggleAssignee, toggleSection, toggleArchived
+  ids, epicKeys, statuses: selectedStatuses, types, mainTypes, assignees: selectedAssignees, sections: selectedSections, me, archived, count, labels, epics, status, people,
+  refresh, toggle, toggleEpic, toggleStatus, toggleType, toggleAssignee, toggleSection, toggleArchived
 } = useCardFilters(props.projectId)
 const { t } = useI18n()
 // Archived labels only while still assigned (or selected): an unused one filters nothing.
 const options = computed(() => labels.value.filter(label => !label.archived || label.cardCount > 0 || ids.value.includes(label.id)))
 const open = ref(false)
-const kindValues: KindFilter[] = ['story', 'bug', 'unspecified']
 // One group's popover open at a time; all close with the menu.
 const group = ref<string>()
 const groupOpen = (name: string) => computed({
@@ -26,7 +24,7 @@ const groupOpen = (name: string) => computed({
 })
 const assigneeOpen = groupOpen('assignee')
 const epicOpen = groupOpen('epic')
-const kindOpen = groupOpen('kind')
+const typeOpen = groupOpen('type')
 const statusOpen = groupOpen('status')
 const sectionOpen = groupOpen('section')
 const search = ref('')
@@ -221,26 +219,29 @@ const any = (values: unknown[]) => values.length ? String(values.length) : t('ca
           </label>
         </ProjectsProjectFilterGroup>
         <ProjectsProjectFilterGroup
-          v-model:open="kindOpen"
-          :label="$t('cards.filters.kind')"
-          :summary="any(kinds)"
-          :active="kinds.length > 0"
-          data-kind-filter
+          v-model:open="typeOpen"
+          :label="$t('cards.filters.type')"
+          :summary="any(types)"
+          :active="types.length > 0"
+          data-type-filter
         >
           <label
-            v-for="value in kindValues"
-            :key="value"
+            v-for="type in mainTypes"
+            :key="type.id"
             class="flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-2 text-[13px] text-highlighted hover:bg-tint has-focus-visible:outline-2 has-focus-visible:outline-primary"
-            :data-kind-filter-option="value"
+            :data-type-filter-option="type.name"
           >
             <input
               type="checkbox"
               class="size-3.5 accent-(--ui-primary)"
-              :checked="kinds.includes(value)"
-              @change="toggleKind(value)"
+              :checked="types.includes(type.id)"
+              @change="toggleType(type.id)"
             >
-            <CardKindIcon :kind="value === 'unspecified' ? null : value" />
-            <span class="min-w-0 flex-1 truncate">{{ $t(`cards.kind.${value}`) }}</span>
+            <CardTypeIcon
+              type="issue"
+              :card-type="type"
+            />
+            <span class="min-w-0 flex-1 truncate">{{ type.name }}</span>
           </label>
         </ProjectsProjectFilterGroup>
         <ProjectsProjectFilterGroup

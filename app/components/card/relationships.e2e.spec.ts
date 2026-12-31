@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
+import { resolveMainTypeId } from '#server/services/cards/card-type'
 import { card } from '~~/server/database/schema/card'
 import { project } from '~~/server/database/schema/project'
 import { createDefaultSections } from '~~/server/services/projects/sections'
@@ -28,7 +29,7 @@ describe('card relationships', async () => {
     await createDefaultSections(database, other!.id)
     await database.insert(card).values([
       { projectId, number: 1, rank: 1, title: 'Source', backlogSection: 'ready' },
-      { projectId: other!.id, number: 1, rank: 1, title: 'Target', issueKind: 'story', backlogSection: 'ready' }
+      { projectId: other!.id, number: 1, rank: 1, title: 'Target', typeId: await resolveMainTypeId(database, other!.id, { kind: 'story' }), backlogSection: 'ready' }
     ])
     const visit = (path: string) => page.goto(new URL(path, page.url()).href, { waitUntil: 'hydration' })
     await visit(`/cards/${prefix}-1`)

@@ -6,8 +6,8 @@ import type { CardAssignee } from '#shared/contracts/card'
 // narrow the cards. `assignees`: the people on the loaded cards, for the assignee chips.
 const props = defineProps<{ projectId: string, shown?: number, total?: number, assignees?: CardAssignee[], sections?: { key: string, name: string }[] }>()
 const {
-  selected, selectedEpics, statuses, kinds, assignees: selectedAssignees, sections: selectedSections, me, archived, people,
-  toggle, toggleEpic, toggleStatus, toggleKind, toggleAssignee, toggleSection, toggleArchived, clear,
+  selected, selectedEpics, statuses, types, mainTypes, assignees: selectedAssignees, sections: selectedSections, me, archived, people,
+  toggle, toggleEpic, toggleStatus, toggleType, toggleAssignee, toggleSection, toggleArchived, clear,
   customFields, fieldFilters, fieldError, setField
 } = useCardFilters(props.projectId)
 const { t } = useI18n()
@@ -24,7 +24,7 @@ const assigneeChips = computed(() => {
 const chips = computed(() => [
   ...archived.value ? [{ key: 'archived', name: t('cards.filters.archivedCards'), remove: () => toggleArchived() }] : [],
   ...selectedEpics.value.map(epic => ({ key: `epic-${epic.key}`, name: t('cards.filters.epicChip', { title: epic.title }), remove: () => toggleEpic(epic.key) })),
-  ...kinds.value.map(value => ({ key: `kind-${value}`, name: t('cards.filters.kindChip', { kind: t(`cards.kind.${value}`) }), remove: () => toggleKind(value) })),
+  ...types.value.map(id => ({ key: `type-${id}`, name: t('cards.filters.typeChip', { type: mainTypes.value.find(type => type.id === id)?.name ?? '…' }), remove: () => toggleType(id) })),
   ...statuses.value.map(value => ({
     key: `status-${value}`,
     name: t('cards.filters.statusChip', { status: t(`cards.detail.status.${value}`) }),

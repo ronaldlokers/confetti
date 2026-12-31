@@ -1186,15 +1186,11 @@
       "invalid": "Use a whole number of points, 1 or more."
     },
     "kind": {
-      "label": "Kind",
-      "clear": "Clear kind",
-      "current": "Kind: {selection}",
-      "change": "Kind: {selection}, change",
       "optional": "Optional fields",
       "defaults": "Optional. Enter creates the card with the defaults.",
       "chosen": "Enter creates the card with these fields.",
       "newIssue": "New issue",
-      "unspecified": "Unspecified",
+      "unspecified": "Issue",
       "story": "Story",
       "bug": "Bug"
     },
@@ -1640,8 +1636,8 @@
       "noEpics": "This project has no epics yet.",
       "epicChip": "Epic: {title}",
       "statusChip": "Status: {status}",
-      "kind": "Kind",
-      "kindChip": "Kind: {kind}",
+      "type": "Type",
+      "typeChip": "Type: {type}",
       "fields": "Fields",
       "fieldFrom": "From",
       "fieldTo": "To",
@@ -1750,6 +1746,12 @@
       "who": "{names} reacted with {emoji}",
       "others": "{count} other | {count} others",
       "error": "The reaction could not be saved."
+    },
+    "type": {
+      "label": "Type",
+      "current": "Type: {selection}",
+      "change": "Type: {selection}, change",
+      "none": "Type"
     }
   },
   "join": {

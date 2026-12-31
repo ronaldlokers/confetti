@@ -255,14 +255,10 @@ async function change(item?: CardLink) {
             @click="choose(index)"
           >
             <CardKey :card-key="item.key" />
-            <CardKindIcon
-              v-if="item.type === 'issue'"
-              :kind="item.issueKind"
-              named
-            />
             <CardTypeIcon
-              v-else
               :type="item.type"
+              :card-type="item.cardType"
+              :label="item.cardType?.name"
             />
             <span
               v-if="mobile"

@@ -503,10 +503,11 @@ void store.loadBoard(props.projectId).catch(() => undefined)
                 data-card-key
               >
                 <CardKey :card-key="card.key" />
-                <CardKindIcon
-                  v-if="card.issueKind"
-                  :kind="card.issueKind"
-                  named
+                <CardTypeIcon
+                  :type="card.type"
+                  :card-type="card.cardType"
+                  :label="card.cardType?.name"
+                  class="size-3.5"
                 />
                 <CardBlocked
                   :card="card"

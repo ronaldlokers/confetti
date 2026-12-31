@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CardPriority, IssueKind } from '#shared/constants/card'
+import type { CardPriority } from '#shared/constants/card'
 import type { CardResponse } from '#shared/contracts/card'
 import { useProjectStore } from '~/stores/project'
 
@@ -17,12 +17,12 @@ const title = ref('')
 const open = ref(false)
 const dueOpen = ref(false)
 const priorityOpen = ref(false)
-const kindOpen = ref(false)
+const typeOpen = ref(false)
 const estimateOpen = ref(false)
 const estimate = ref<number | null>(null)
 const dueDate = ref<string | null>(null)
 const priority = ref<CardPriority>(null)
-const issueKind = ref<IssueKind>(null)
+const cardTypeId = ref<string | null>(null)
 const pending = ref(false)
 const error = ref('')
 
@@ -36,7 +36,7 @@ async function begin() {
 }
 
 function cancel() {
-  issueKind.value = null
+  cardTypeId.value = null
   estimate.value = null
   dueDate.value = null
   priority.value = null
@@ -47,7 +47,7 @@ function cancel() {
 
 function onFocusOut(event: FocusEvent) {
   // The menus and calendar are portalled outside the form.
-  if (estimateOpen.value || estimate.value || dueOpen.value || kindOpen.value || priorityOpen.value || title.value.trim() || issueKind.value || priority.value || dueDate.value) return
+  if (estimateOpen.value || estimate.value || dueOpen.value || typeOpen.value || priorityOpen.value || title.value.trim() || cardTypeId.value || priority.value || dueDate.value) return
   if (event.relatedTarget instanceof Node && (event.currentTarget as HTMLElement).contains(event.relatedTarget)) return
   cancel()
 }
@@ -69,7 +69,7 @@ async function create() {
     const card = await projectStore.createCard(props.projectId, {
       title: value,
       backlogSection: props.backlogSection,
-      issueKind: issueKind.value,
+      ...(cardTypeId.value && { cardTypeId: cardTypeId.value }),
       estimate: estimate.value,
       dueDate: dueDate.value,
       priority: priority.value
@@ -124,9 +124,10 @@ async function create() {
         :aria-label="$t('cards.kind.optional')"
         class="flex flex-wrap items-center gap-1.5 md:ps-[46px]"
       >
-        <CardKindPicker
-          v-model="issueKind"
-          v-model:open="kindOpen"
+        <CardTypePicker
+          v-model="cardTypeId"
+          v-model:open="typeOpen"
+          :project-id="props.projectId"
           compact
           :disabled="pending"
         />
@@ -147,7 +148,7 @@ async function create() {
           v-model:open="dueOpen"
           :disabled="pending"
         />
-        <span class="ms-1 hidden text-xs text-dimmed md:inline">{{ $t(issueKind || priority || dueDate || estimate ? 'cards.kind.chosen' : 'cards.kind.defaults') }}</span>
+        <span class="ms-1 hidden text-xs text-dimmed md:inline">{{ $t(cardTypeId || priority || dueDate || estimate ? 'cards.kind.chosen' : 'cards.kind.defaults') }}</span>
       </div>
       <p
         v-if="error"

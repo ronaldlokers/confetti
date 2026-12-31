@@ -2,6 +2,7 @@ import { setupE2e } from '~~/test/e2e'
 import { eq } from 'drizzle-orm'
 import { describe, expect, test } from 'vitest'
 
+import { resolveMainTypeId } from '#server/services/cards/card-type'
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
 import { statusIdOf } from '~~/test/helpers/status'
@@ -77,7 +78,7 @@ describe('backlog panel', async () => {
     await expect.poll(() => icon.count()).toBe(0)
   })
 
-  test('aligns titles with different key lengths and hides the icon for unspecified issues', { timeout: 60_000 }, async () => {
+  test('aligns titles with different key lengths and shows the type icon between them', { timeout: 60_000 }, async () => {
     const page = await openPage('/login')
     const account = await createTestAccount()
     email = account.email
@@ -94,7 +95,7 @@ describe('backlog panel', async () => {
     await createDefaultSections(database, projectId)
     await database.insert(card).values([
       { projectId, number: 1, rank: 1, title: 'Short key', backlogSection: 'ready' },
-      { projectId, number: 1234, rank: 2, title: 'Long key', issueKind: 'bug', backlogSection: 'inbox' }
+      { projectId, number: 1234, rank: 2, title: 'Long key', typeId: await resolveMainTypeId(database, projectId, { kind: 'bug' }), backlogSection: 'inbox' }
     ])
 
     await page.goto(new URL(`/projects/${projectId}/backlog`, page.url()).href, { waitUntil: 'hydration' })
@@ -103,13 +104,13 @@ describe('backlog panel', async () => {
     await long.waitFor()
     const row = page.locator(`[data-card-row="${prefix}-1"]`)
     await row.waitFor()
-    expect(await row.locator('[data-card-kind-icon]').count()).toBe(0)
+    expect(await row.locator('[data-card-type-icon]').getAttribute('aria-label')).toBe('Issue')
     // In different sections too, titles start at the same place, after the longest key.
     const [shortBox, longBox] = [await short.boundingBox(), await long.boundingBox()]
     expect(shortBox!.x).toBe(longBox!.x)
     const longKey = page.locator(`[data-card-row="${prefix}-1234"] [data-key-prefix]`)
     const keyBox = (await longKey.locator('xpath=..').boundingBox())!
-    const icon = (await page.locator(`[data-card-row="${prefix}-1234"] [data-card-kind-icon]`).boundingBox())!
+    const icon = (await page.locator(`[data-card-row="${prefix}-1234"] [data-card-type-icon]`).boundingBox())!
     expect(keyBox.x + keyBox.width).toBeLessThanOrEqual(icon.x)
     expect(icon.x + icon.width).toBeLessThanOrEqual(longBox!.x)
   })
