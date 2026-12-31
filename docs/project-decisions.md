@@ -73,6 +73,7 @@ Members shipped in v1.5.0. The rules below describe what was built.
 - The workflow stays fast, visual and uncluttered.
 - Useful defaults take priority over configuration.
 - Features address real user needs.
+- Confetti is a project-management tool. New functionality is generic and set up per project: a use case such as a job search is a project template, not a feature of its own.
 - The public API is part of the product from the start.
 - Authentication and authorization are enforced on the server.
 - Changes are delivered as small vertical slices, normally achievable in one to four hours.
