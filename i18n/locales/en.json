@@ -500,6 +500,17 @@
       "more": "More for {name}",
       "archived": "Archived",
       "archivedHint": "Cards keep an archived type, but new cards can't use it. You can delete a type once no card uses it.",
+      "parent": {
+        "title": "Parent",
+        "hint": {
+          "issue": "A main card sits under one of these types. All collection types are allowed unless you choose.",
+          "task": "A step sits under one of these types. All main types are allowed unless you choose."
+        },
+        "allowed": "Allowed parent types",
+        "required": "Parent required",
+        "requiredHint": "A {name} card can't be created without a parent.",
+        "none": "Allow at least one parent type, or turn off Parent required."
+      },
       "details": "Details",
       "name": "Name",
       "pluralName": "Plural name",
@@ -1506,6 +1517,7 @@
         "label": "Control or Command plus Enter to create",
         "action": "to create"
       },
+      "epicRequired": "Choose an epic.",
       "titleRequired": "Enter a card title.",
       "titleTooLong": "Use no more than 200 characters.",
       "descriptionTooLong": "Use no more than 10,000 characters.",

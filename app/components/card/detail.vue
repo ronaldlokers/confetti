@@ -710,6 +710,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           v-if="currentCard.type === 'issue'"
           :project-id="currentCard.project.id"
           :parent-card-key="currentCard.key"
+          :parent-type-id="currentCard.cardType?.id"
           :tasks="currentCard.tasks"
           :read-only="archived"
         />
@@ -717,6 +718,7 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
           v-else-if="currentCard.type === 'epic'"
           :project-id="currentCard.project.id"
           :epic-key="currentCard.key"
+          :epic-type-id="currentCard.cardType?.id"
           :issues="currentCard.issues"
           :read-only="archived"
         />

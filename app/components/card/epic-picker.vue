@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 
+import { allowsParent } from '#shared/constants/card'
 import type { CardDetailResponse, CardSummaryResponse } from '#shared/contracts/card'
 import { useProjectStore } from '~/stores/project'
 
@@ -12,6 +13,8 @@ const endpoint = computed(() => `/api/v1/projects/${props.card.project.id}/epics
 const { data: epics, status, error } = useLazyFetch<CardSummaryResponse[]>(endpoint)
 const saving = ref(false)
 const failed = ref(false)
+const { types } = useMainCardTypes(props.card.project.id)
+const type = computed(() => types.value.find(item => item.id === props.card.cardType?.id))
 
 async function setEpic(key: string | null) {
   if (saving.value || key === (props.card.epic?.key ?? null)) return
@@ -28,13 +31,14 @@ async function setEpic(key: string | null) {
 
 const menuItems = computed<DropdownMenuItem[][]>(() => {
   const current = props.card.epic
-  const options = [...(epics.value ?? [])]
+  const options = (epics.value ?? []).filter(epic => !type.value || epic.key === current?.key || allowsParent(type.value, epic.cardType?.id))
   if (current && !options.some(epic => epic.key === current.key)) options.unshift({ key: current.key, title: current.title } as CardSummaryResponse)
 
   return [
     ...(current ? [[{ label: t('projects.epics.open', { key: current.key }), icon: 'i-tabler-arrow-up-right', to: epicLink(current.key) }]] : []),
     [
-      { label: t('projects.epics.none'), type: 'checkbox' as const, checked: !current, onSelect: () => setEpic(null) },
+      // A type that needs an epic cannot lose it.
+      ...(type.value?.parentRequired ? [] : [{ label: t('projects.epics.none'), type: 'checkbox' as const, checked: !current, onSelect: () => setEpic(null) }]),
       ...options.map(epic => ({
         label: `${epic.key} ${epic.title}`,
         type: 'checkbox' as const,

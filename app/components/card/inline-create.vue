@@ -28,6 +28,16 @@ const error = ref('')
 
 const input = useTemplateRef<HTMLInputElement>('input')
 
+const { types } = useMainCardTypes(props.projectId)
+// The full dialog takes over for a type that needs an epic: the inline field has no place for one.
+const handoff = ref(false)
+const initial = computed(() => ({ title: title.value.trim(), backlogSection: props.backlogSection, cardTypeId: cardTypeId.value, estimate: estimate.value, dueDate: dueDate.value, priority: priority.value }))
+
+function created(card: CardResponse) {
+  emit('created', card)
+  cancel()
+}
+
 async function begin() {
   open.value = true
   error.value = ''
@@ -47,7 +57,7 @@ function cancel() {
 
 function onFocusOut(event: FocusEvent) {
   // The menus and calendar are portalled outside the form.
-  if (estimateOpen.value || estimate.value || dueOpen.value || typeOpen.value || priorityOpen.value || title.value.trim() || cardTypeId.value || priority.value || dueDate.value) return
+  if (handoff.value || estimateOpen.value || estimate.value || dueOpen.value || typeOpen.value || priorityOpen.value || title.value.trim() || cardTypeId.value || priority.value || dueDate.value) return
   if (event.relatedTarget instanceof Node && (event.currentTarget as HTMLElement).contains(event.relatedTarget)) return
   cancel()
 }
@@ -59,6 +69,12 @@ async function create() {
   const value = title.value.trim()
   if (!value || value.length > 200) {
     error.value = value ? t('cards.create.titleTooLong') : t('cards.create.titleRequired')
+    return
+  }
+
+  const type = types.value.find(item => item.id === cardTypeId.value) ?? types.value.find(item => !item.archived)
+  if (type?.parentRequired) {
+    handoff.value = true
     return
   }
 
@@ -172,5 +188,12 @@ async function create() {
       />
       {{ $t('cards.create.inlineCreate.label') }}
     </button>
+    <CardCreateModal
+      v-if="handoff"
+      v-model:open="handoff"
+      :project-id="props.projectId"
+      :initial="initial"
+      @created="created"
+    />
   </div>
 </template>

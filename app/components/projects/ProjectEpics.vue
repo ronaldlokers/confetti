@@ -202,6 +202,7 @@ const panelId = (epic: EpicSummaryResponse) => `${uid}-${epic.id}-panel`
             <CardEpicIssues
               :project-id="projectId"
               :epic-key="epic.key"
+              :epic-type-id="epic.cardType?.id"
               :issues="store.details[epic.key]!.issues"
               embedded
               :read-only="Boolean(epic.archivedAt) || !canEdit"

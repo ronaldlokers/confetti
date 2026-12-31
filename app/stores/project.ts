@@ -665,7 +665,7 @@ export const useProjectStore = defineStore('project', () => {
 
   async function createCard(
     nextProjectId: string,
-    input: Pick<CreateCardInput, 'title' | 'backlogSection' | 'epicKey' | 'estimate' | 'cardTypeId' | 'priority' | 'dueDate'>
+    input: Pick<CreateCardInput, 'title' | 'backlogSection' | 'epicKey' | 'estimate' | 'cardTypeId' | 'priority' | 'dueDate'> & Partial<Pick<CreateCardInput, 'description'>>
   ) {
     const { epicKey } = input
     cancelRequest()
