@@ -58,7 +58,8 @@ test('returns an owned project', async () => {
     updatedAt,
     openIssues: 5,
     inProgressIssues: 2,
-    doneIssues: 3
+    doneIssues: 3,
+    cardTypes: []
   })
 
   await expect(handler(createEvent())).resolves.toEqual({
@@ -73,7 +74,8 @@ test('returns an owned project', async () => {
     updatedAt: updatedAt.toISOString(),
     openIssues: 5,
     inProgressIssues: 2,
-    doneIssues: 3
+    doneIssues: 3,
+    cardTypes: []
   })
   expect(getProject).toHaveBeenCalledWith(database, projectId, authenticatedUser.id)
 })

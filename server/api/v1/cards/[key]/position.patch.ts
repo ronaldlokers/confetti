@@ -56,6 +56,7 @@ export default defineEventHandler(async (event) => {
     dueDate: moved.dueDate,
     priority: moved.priority,
     issueKind: moved.issueKind,
+    cardType: moved.cardType,
     title: moved.title,
     description: moved.description,
     backlogSection: moved.backlogSection,

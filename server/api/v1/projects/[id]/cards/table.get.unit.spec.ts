@@ -49,7 +49,7 @@ test('passes the sort, page and filters on and returns the rows with the next cu
     nextCursor: 'next', matching: 1, total: 2, items: [{ key: 'CF-1', blockers: [{ key: 'CF-3', active: true }], createdAt: now.toISOString() }]
   })
   expect(listTableCards).toHaveBeenCalledWith(database, projectId, 'user-id', {
-    label: [], epic: [], assignee: ['me'], status: [], field: [], kind: [], section: [], sort: 'title', direction: 'desc', limit: 10, cursor: 'abc'
+    label: [], epic: [], assignee: ['me'], cardType: [], status: [], field: [], kind: [], section: [], sort: 'title', direction: 'desc', limit: 10, cursor: 'abc'
   })
 })
 

@@ -175,6 +175,8 @@ export async function moveBacklogCards(
       ...updatedById.get(previous.id)!,
       status: previous.status,
       statusName: previous.statusName,
+      issueKind: previous.issueKind,
+      cardType: previous.cardType,
       key: keyFor(previous)
     }))
   })

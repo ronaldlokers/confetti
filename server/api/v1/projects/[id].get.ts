@@ -35,6 +35,7 @@ export default defineEventHandler(async (event) => {
     updatedAt: project.updatedAt.toISOString(),
     openIssues: project.openIssues,
     inProgressIssues: project.inProgressIssues,
-    doneIssues: project.doneIssues
+    doneIssues: project.doneIssues,
+    cardTypes: project.cardTypes
   })
 })

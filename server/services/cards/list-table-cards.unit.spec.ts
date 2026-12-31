@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { eq, inArray } from 'drizzle-orm'
 import { expect, test } from 'vitest'
 
+import { listCardTypes, resolveMainTypeId } from '#server/services/cards/card-type'
 import { user } from '#server/database/schema/auth'
 import { card } from '#server/database/schema/card'
 import { cardCustomFieldValue } from '#server/database/schema/card-custom-field-value'
@@ -135,7 +136,7 @@ test('lists every unarchived issue of a member, with the filters and every activ
   await withTable(async ({ transaction, projectId, ownerId, ids, field, page }) => {
     const hours = await field({ name: 'Hours', type: 'number' }, () => [{ numberValue: '1' }, { numberValue: '2' }])
     await transaction.update(card).set({ archivedAt: new Date() }).where(eq(card.id, ids[2]!))
-    await transaction.update(card).set({ type: 'epic', estimate: null, priority: null, dueDate: null }).where(eq(card.id, ids[4]!))
+    await transaction.update(card).set({ type: 'epic', typeId: (await listCardTypes(transaction, projectId))[0]!.id, estimate: null, priority: null, dueDate: null }).where(eq(card.id, ids[4]!))
 
     expect((await page({})).keys).toEqual([1, 2, 4])
     expect((await page({ field: `${hours}:gte:2` })).keys).toEqual([2])
@@ -162,9 +163,9 @@ test('rejects a cursor that is broken or from another sort', async () => {
 })
 
 test('narrows by text in the key or title and by issue kind', async () => {
-  await withTable(async ({ transaction, ids, page }) => {
-    await transaction.update(card).set({ issueKind: 'bug' }).where(eq(card.id, ids[0]!))
-    await transaction.update(card).set({ issueKind: 'story' }).where(eq(card.id, ids[1]!))
+  await withTable(async ({ transaction, projectId, ids, page }) => {
+    await transaction.update(card).set({ typeId: await resolveMainTypeId(transaction, projectId, { kind: 'bug' }) }).where(eq(card.id, ids[0]!))
+    await transaction.update(card).set({ typeId: await resolveMainTypeId(transaction, projectId, { kind: 'story' }) }).where(eq(card.id, ids[1]!))
 
     expect((await page({ q: ' ALPH ' })).keys).toEqual([2, 4])
     expect((await page({ q: 'cf-3' })).keys).toEqual([3])

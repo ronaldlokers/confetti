@@ -74,6 +74,7 @@ test('creates a card in an owned project', async () => {
     dueDate: '2028-02-29',
     priority: 'high',
     issueKind: 'bug',
+    cardType: { id: '0f6d1c2e-0000-4000-8000-000000000002', name: 'Bug', icon: 'bug', color: 'red' }, typeId: '0f6d1c2e-0000-4000-8000-000000000002',
     parentCardId: null,
     number: 1,
     epicId: null,
@@ -101,6 +102,7 @@ test('creates a card in an owned project', async () => {
     dueDate: '2028-02-29',
     priority: 'high',
     issueKind: 'bug',
+    cardType: { id: '0f6d1c2e-0000-4000-8000-000000000002', name: 'Bug', icon: 'bug', color: 'red' },
     parentCardId: null,
     parentCardKey: null,
     title: 'Create a card',
@@ -131,6 +133,7 @@ test('creates the card with assignees and returns them, or answers 422 for someo
   const person = { id: 'user-1', name: 'Ada', image: null, agent: false }
   vi.mocked(createCard).mockResolvedValue({
     id: cardId, projectId, type: 'issue', estimate: null, dueDate: null, priority: null, issueKind: null, parentCardId: null,
+    cardType: { id: '0f6d1c2e-0000-4000-8000-000000000002', name: 'Bug', icon: 'bug', color: 'red' }, typeId: '0f6d1c2e-0000-4000-8000-000000000002',
     number: 1, epicId: null, archivedAt: null, rank: 1, key: 'CF-1', title: 'Assigned', description: null, backlogSection: 'inbox',
     status: 'todo', statusId: '0f6d1c2e-0000-4000-8000-000000000001', statusName: 'To Do', createdAt: new Date(), updatedAt: new Date(), labels: []
   })

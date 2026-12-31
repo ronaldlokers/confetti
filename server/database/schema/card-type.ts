@@ -1,0 +1,31 @@
+import { sql } from 'drizzle-orm'
+import { check, integer, pgTable, text, unique, uuid, varchar } from 'drizzle-orm/pg-core'
+
+import { CARD_TYPES, type CardType, type IssueKind } from '../../../shared/constants/card'
+import { project } from './project'
+
+export const cardType = pgTable(
+  'card_type',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    // Which of the three kinds: epic (Collections), issue (Main) or task (Steps). Same values as card.type.
+    level: varchar('level', { length: 20 }).$type<CardType>().notNull(),
+    name: varchar('name', { length: 40 }).notNull(),
+    pluralName: varchar('plural_name', { length: 40 }).notNull(),
+    // A Tabler icon name without the i-tabler- prefix, and a label swatch name.
+    icon: varchar('icon', { length: 40 }).notNull(),
+    color: varchar('color', { length: 20 }).notNull(),
+    description: text('description').notNull(),
+    position: integer('position').notNull(),
+    // What the deprecated `issueKind` of the API calls this type.
+    legacyKind: varchar('legacy_kind', { length: 20 }).$type<NonNullable<IssueKind>>()
+  },
+  table => [
+    unique('card_type_project_id_level_id_unique').on(table.projectId, table.level, table.id),
+    unique('card_type_project_id_legacy_kind_unique').on(table.projectId, table.legacyKind),
+    check('card_type_level_valid', sql`${table.level} in (${sql.raw(CARD_TYPES.map(value => `'${value}'`).join(', '))})`)
+  ]
+)

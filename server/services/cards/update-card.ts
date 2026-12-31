@@ -20,6 +20,7 @@ import type { UpdateCardInput } from '#shared/contracts/card'
 import { updateCardSchema } from '#shared/contracts/card'
 import { cardUpdatedEventSchema } from '#shared/events/card'
 import { cardColumns, resolveStatus, withStatus } from './card-status'
+import { resolveMainTypeId } from './card-type'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -117,6 +118,7 @@ export async function updateCard(
     const fields = (['estimate', 'dueDate', 'priority', 'issueKind', 'title', 'description'] as const)
       .filter(field => values[field] !== undefined && values[field] !== existing[field])
     const statusChanged = status !== undefined && status.id !== existing.statusId
+    const typeId = fields.includes('issueKind') ? await resolveMainTypeId(transaction, existing.projectId, { kind: values.issueKind! }) : undefined
     const now = new Date()
     const assigneeEvents = values.assigneeIds
       ? await replaceCardAssignees(transaction, actorId, { id: existing.id, projectId: existing.projectId, key }, values.assigneeIds)
@@ -131,7 +133,8 @@ export async function updateCard(
     const [updatedRow] = await transaction
       .update(card)
       .set({
-        ...Object.fromEntries(fields.map(field => [field, values[field]])),
+        ...Object.fromEntries(fields.filter(field => field !== 'issueKind').map(field => [field, values[field]])),
+        ...(typeId ? { typeId } : {}),
         ...(statusChanged ? { statusId: status.id } : {}),
         updatedAt: now
       })
