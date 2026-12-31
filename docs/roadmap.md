@@ -40,7 +40,11 @@ Colour themes. Everyone can pick a light and a dark theme on their account, amon
 
 ## Available in v1.11.0
 
-Reminders and Today. Set reminders on issues, at a fixed time, repeating daily, weekly or monthly, or relative to a date field, then complete or snooze them. A browser or phone can get a notification when one is due, even when Confetti is closed. A personal Today page shows what is due across all your projects, with a count in the navigation. Sign-in rate limits follow the visitor's address [behind a reverse proxy](../README.md#behind-a-reverse-proxy-with-https).
+Reminders and Today. Set reminders on issues, at a fixed time, repeating daily, weekly or monthly, or relative to a date field, then complete or snooze them. A personal Today page shows what is due across all your projects, with a count in the navigation. Sign-in rate limits follow the visitor's address [behind a reverse proxy](../README.md#behind-a-reverse-proxy-with-https).
+
+## Available in v1.12.0
+
+A browser or phone can get a notification when a reminder is due, even when Confetti is closed. A project table lists its issues with their custom fields and edits values in place, and the backlog and board filter by those fields. A range field type holds dates, numbers or amounts from and to. Issues, tasks and epics take file attachments. Phones and the card page got design fixes.
 
 ## After V1 — Organize expansion
 
@@ -50,7 +54,7 @@ Track job applications using existing issues. The [scope and design decisions](c
 
 ### Follow-up work
 
-Prioritise custom field filtering and a table view. Later work includes custom card types, custom relationship types, multiple saved boards, calendar and timeline views and reusable project templates. Explore dashboards, automations, calculated fields and custom terminology separately.
+Custom field filtering and a table view shipped in v1.12.0. Later work includes custom card types, custom relationship types, multiple saved boards, calendar and timeline views and reusable project templates. Explore dashboards, automations, calculated fields and custom terminology separately.
 
 This expansion also brings cross-project transfers with historical key aliases and a broader REST API. Self-hosting hardening, MFA and recovery follow when their operational cost is justified.
 
