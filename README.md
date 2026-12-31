@@ -20,6 +20,7 @@ Confetti is an open source project-management application for small teams and so
 - **Planning details.** Mark an issue as a story or a bug, set a priority, a due date with an overdue flag, and a point estimate. Backlog sections sum their estimates.
 - **Attachments.** Add files of any type, up to 10 MB each, to issues, tasks and epics. Viewers can download them; Owners and Members can also upload and delete. They are stored in PostgreSQL, so a database backup covers them.
 - **Custom fields.** Add text, number, URL, currency, date, checkbox, single-select and range (of dates, numbers or amounts) fields to a project, fill them in on issues, and choose which show on board cards. Changes appear in the timeline.
+- **A table view.** See a project's issues with their custom fields as columns, edit values in place, and filter the table, backlog and board by them.
 - **Reminders and Today.** Set a reminder on an issue, once, repeating or relative to a date field, then complete or snooze it. The Today page lists the reminders on the cards assigned to you, and on cards you created that nobody is assigned to, across all your projects.
 - **Card links.** Mark that a card blocks, duplicates or relates to another, also across your projects. An unfinished blocker keeps a card from starting.
 - **Editor shortcuts.** Type `#` in a description or comment to link an issue or epic. Type `:` followed by a name to find an emoji.
@@ -38,12 +39,15 @@ Confetti is an open source project-management application for small teams and so
 - **Administrators.** See who has an account, hand out the administrator role and set up integrations for the whole installation. See [Administrators](#administrators).
 - **Easy to run.** One image for amd64 and arm64, migrations on start, a health endpoint, and backups with the standard PostgreSQL tools.
 
-Confetti is young: it covers a team's projects, with fixed roles and notifications inside the app only. See [Known limitations](#known-limitations) for what it does not do yet, and [the roadmap](docs/roadmap.md) and [the project decisions](docs/project-decisions.md) for what is planned.
+Confetti is young: it covers a team's projects, with fixed roles and no email. See [Known limitations](#known-limitations) for what it does not do yet, and [the roadmap](docs/roadmap.md) and [the project decisions](docs/project-decisions.md) for what is planned.
 
 <table>
   <tr>
-    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/board-dark.png"><img alt="The board with To Do, In Progress and Done columns, with labels, estimates and assignees on the cards" src="docs/screenshots/board-light.png"></picture></td>
-    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/card-dark.png"><img alt="A card with its description, a linked pull request, tasks, assignees and labels" src="docs/screenshots/card-light.png"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/board-dark.png"><img alt="The board with To Do, In Progress and Done columns, with labels, a custom field, estimates and assignees on the cards" src="docs/screenshots/board-light.png"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/card-dark.png"><img alt="A card with its description, attached files, assignees and custom field values" src="docs/screenshots/card-light.png"></picture></td>
+  </tr>
+  <tr>
+    <td colspan="2"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/table-dark.png"><img alt="The table view of a project, listing its issues with status, section, priority, estimate and custom fields" src="docs/screenshots/table-light.png"></picture></td>
   </tr>
 </table>
 
@@ -55,7 +59,7 @@ See the [roadmap](docs/roadmap.md) for planned improvements.
 
 - **GitHub only.** There are no connectors for other services yet. GitHub needs a public `https://` address to reach Confetti, and only pull requests are linked, not commits or issues.
 - **Fixed project roles.** Owner, Member and Viewer are the only roles. There are no groups or per-project permission settings.
-- **Notifications stay in Confetti.** Mentions, assignments and changes on watched cards show up under the bell and in the inbox. Confetti sends no email, so people find out they were added to a project when they open Confetti. Reminders do not notify anyone either: a due one shows on the Today page and in the count in the navigation.
+- **No email.** Mentions, assignments and changes on watched cards show up under the bell and in the inbox, so people find out they were added to a project when they open Confetti. Only due reminders reach a browser or phone outside Confetti, as push notifications.
 - **No password reset or change.** Confetti sends no email. Someone who forgets their password cannot reset it, and a signed-in person cannot change it; sign in with OpenID Connect if your team needs recovery through its identity provider.
 - **Little administration.** An [administrator](#administrators) can see who has an account and hand out the role. There is no way to add, deactivate or remove an account from the web UI, and registration is opened or closed through `CONFETTI_ALLOW_REGISTRATION`.
 - **Deleting is permanent.** Only archiving offers Undo. Recovering a deleted issue or epic requires a [backup](#back-up-and-restore). Projects cannot be deleted.
@@ -148,6 +152,8 @@ docker compose run --rm app node .output/server/index.mjs --make-admin you@examp
 ```
 
 ### Upgrade
+
+For v1.12.0, set `CONFETTI_VERSION=1.12.0`. The upgrade from v1.11.0 adds push notifications for reminders, a project table view with custom field filters, range fields and file attachments. It requires no new configuration, and its migrations add tables and columns and widen the custom field checks. Browsers only allow push notifications when Confetti is served over `https://`, and Confetti needs outgoing HTTPS access to the browser's push service. Attachments are up to 10 MB and stored in PostgreSQL, so backups grow with them; behind nginx, set `client_max_body_size 11m;` (see [Behind a reverse proxy](#behind-a-reverse-proxy-with-https)).
 
 For v1.10.0, set `CONFETTI_VERSION=1.10.0`. The upgrade from v1.9.0 adds colour themes: everyone can pick a light and a dark theme on their account, and an [administrator](#administrators) chooses the default ones. It requires no new configuration, and its migrations only add a table and columns. Confetti Light and Confetti Dark stay the default.
 
