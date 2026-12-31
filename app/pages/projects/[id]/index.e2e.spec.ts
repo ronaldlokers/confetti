@@ -22,12 +22,14 @@ registerCleanup(() => {
 })
 
 const zone = 'Asia/Tokyo'
-// Whole days back from today, so the dates never need a year.
+// Whole days back from today.
 const at = (daysAgo: number, hour: number, minute = 0) => {
   const now = new Date()
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - daysAgo, hour, minute))
 }
-const dayHeading = (date: Date) => new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: zone }).format(date)
+const yearIn = (date: Date) => new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: zone }).format(date)
+// The app adds the year to a day in an earlier year, which these are in the first weeks of January.
+const dayHeading = (date: Date) => new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: yearIn(date) === yearIn(new Date()) ? undefined : 'numeric', timeZone: zone }).format(date)
 const created = { description: null, backlogSection: 'inbox', status: 'todo', rank: 1 }
 
 type Base = { actorId: string, projectId: string, aggregateType: 'card', version: 1 }
