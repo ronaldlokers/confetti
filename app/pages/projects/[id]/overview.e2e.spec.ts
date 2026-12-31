@@ -336,7 +336,12 @@ describe('project overview', { timeout: 90000 }, async () => {
       ])
       await open(page, projectId)
 
-      const label = (daysAgo: number) => new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone }).format(new Date(Date.now() - daysAgo * DAY))
+      // Like the app, the year shows when it is not the current one in that zone.
+      const year = (date: Date) => new Intl.DateTimeFormat('en', { year: 'numeric', timeZone }).format(date)
+      const label = (daysAgo: number) => {
+        const date = new Date(Date.now() - daysAgo * DAY)
+        return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: year(date) === year(new Date()) ? undefined : 'numeric', timeZone }).format(date)
+      }
       const rows = page.locator('[data-overview-done-card]')
       await expect.poll(() => rows.count()).toBe(5)
       expect(await rows.evaluateAll(items => items.map(item => (item as HTMLElement).innerText.replace(/\s+/g, ' ').trim()))).toEqual([
