@@ -62,6 +62,7 @@ const tabs = computed(() => [
   { value: 'general', label: t('projects.settings.general'), minimum: 'owner' },
   { value: 'board', label: t('projects.settings.board'), minimum: 'owner' },
   { value: 'statuses', label: t('projects.settings.statuses'), minimum: 'owner' },
+  { value: 'types', label: t('projects.settings.types'), minimum: 'owner' },
   { value: 'fields', label: t('projects.settings.fields'), minimum: 'owner' },
   { value: 'labels', label: t('projects.settings.labels'), minimum: 'member' },
   { value: 'members', label: t('projects.settings.members'), minimum: 'viewer' },
@@ -194,6 +195,10 @@ useSeoMeta({ title: () => `${t('projects.detail.settings')} · ${currentProject.
           </div>
           <ProjectsProjectStatusSettings :project-id="currentProject.id" />
         </template>
+        <ProjectsProjectCardTypeSettings
+          v-else-if="tab === 'types'"
+          :project-id="currentProject.id"
+        />
         <template v-else-if="tab === 'fields'">
           <div class="flex flex-col gap-1">
             <h1 class="text-[22px] font-semibold">
