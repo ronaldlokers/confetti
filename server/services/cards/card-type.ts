@@ -25,6 +25,7 @@ export async function resolveMainTypeId(db: TypeDatabase, projectId: string, wan
     .where(and(
       eq(cardType.projectId, projectId),
       eq(cardType.level, 'issue'),
+      isNull(cardType.archivedAt),
       'id' in wanted
         ? eq(cardType.id, wanted.id)
         : wanted.kind === null ? isNull(cardType.legacyKind) : eq(cardType.legacyKind, wanted.kind)
@@ -45,6 +46,7 @@ export function listCardTypes(db: TypeDatabase, projectId: string) {
     pluralName: cardType.pluralName,
     icon: cardType.icon,
     color: cardType.color,
-    description: cardType.description
+    description: cardType.description,
+    archived: sql<boolean>`${cardType.archivedAt} is not null`
   }).from(cardType).where(eq(cardType.projectId, projectId)).orderBy(asc(cardType.position))
 }

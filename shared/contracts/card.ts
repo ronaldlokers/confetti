@@ -72,7 +72,7 @@ export const createCardSchema = createEpicSchema.extend({
   priority: prioritySchema.optional(),
   estimate: estimateSchema.optional(),
   issueKind: issueKindInputSchema,
-  cardTypeId: z.uuid().optional().describe('A Main card type of the project (see the project\'s cardTypes). Wins over issueKind. Left out, the card is an Issue.'),
+  cardTypeId: z.uuid().optional().describe('A Main card type of the project (see the project\'s cardTypes). Wins over issueKind. An archived type is refused. Left out, the card gets the first active Main type.'),
   backlogSection: cardBacklogSectionSchema.default('inbox'),
   epicKey: cardKeySchema.nullable().optional(),
   assigneeIds: assigneeIdsSchema.optional(),

@@ -99,6 +99,6 @@ test('exactly the create operations of a project and in a project take an Idempo
     .filter(operation => operation.parameters.some(parameter => parameter.in === 'header' && parameter.name === 'Idempotency-Key'))
     .map(operation => operation.operationId)
   expect(retryable.sort()).toEqual([
-    'createCard', 'createComment', 'createCustomField', 'createEpic', 'createLabel', 'createProject', 'createReminder', 'createSection', 'createStatus', 'createTask'
+    'createCard', 'createCardType', 'createComment', 'createCustomField', 'createEpic', 'createLabel', 'createProject', 'createReminder', 'createSection', 'createStatus', 'createTask'
   ])
 })

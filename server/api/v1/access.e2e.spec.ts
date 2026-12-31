@@ -101,6 +101,10 @@ const fixture = (): AccessFixture => {
     label: async () => (await asOwner('POST', `v1/projects/${projectId}/labels`, { name: unique() })).id,
     field: async () => (await asOwner('POST', `v1/projects/${projectId}/custom-fields`, { name: unique(), type: 'text' })).id,
     status: async () => (await asOwner('POST', `v1/projects/${projectId}/statuses`, { name: unique(), category: 'todo' })).id,
+    cardType: async () => {
+      const name = unique().slice(0, 40)
+      return (await asOwner('POST', `v1/projects/${projectId}/card-types`, { level: 'issue', name, pluralName: name, icon: 'star', color: 'blue' })).id
+    },
     section: async () => (await asOwner('POST', `v1/projects/${projectId}/sections`, { name: unique() })).key,
     // Only a connector connects one, after the person signed in at its service.
     repository: async () => {
@@ -126,7 +130,8 @@ const fixture = (): AccessFixture => {
     },
     stranger: strangerId,
     fieldIds: async () => (await asOwner('GET', `v1/projects/${projectId}/custom-fields`)).items.map(item => item.id),
-    statusIds: async () => (await asOwner('GET', `v1/projects/${projectId}/statuses`)).items.map(item => item.id)
+    statusIds: async () => (await asOwner('GET', `v1/projects/${projectId}/statuses`)).items.map(item => item.id),
+    cardTypeIds: async () => (await asOwner('GET', `v1/projects/${projectId}/card-types?archived=true`)).items.map(item => item.id)
   }
 }
 

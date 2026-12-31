@@ -4,7 +4,8 @@ const open = defineModel<boolean>('open', { default: false })
 /** The chosen Main type; null is the project's first one. */
 const chosen = defineModel<string | null>({ required: true })
 
-const { types } = useMainCardTypes(props.projectId)
+const { types: all } = useMainCardTypes(props.projectId)
+const types = computed(() => all.value.filter(type => !type.archived))
 const find = (id: string | null) => types.value.find(type => type.id === id)
 const selection = computed({
   get: () => chosen.value ?? types.value[0]?.id ?? null,

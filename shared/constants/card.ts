@@ -11,6 +11,15 @@ export type IssueKind = (typeof ISSUE_KINDS)[number] | null
 export const CARD_TYPES = ['issue', 'task', 'epic'] as const
 export type CardType = (typeof CARD_TYPES)[number]
 
+// Tabler icon names a card type may use. All of them are in the client bundle (nuxt.config.ts).
+export const CARD_TYPE_ICON_NAMES = [
+  'bolt', 'circle-dot', 'bookmark', 'bug', 'square-rounded-check', 'star', 'flag', 'target', 'rocket', 'bulb',
+  'tool', 'flask', 'shield', 'alert-triangle', 'message', 'phone', 'mail', 'user', 'users', 'building',
+  'briefcase', 'calendar', 'file-text', 'book', 'package', 'shopping-cart', 'receipt', 'heart', 'map-pin', 'puzzle'
+] as const
+export type CardTypeIconName = (typeof CARD_TYPE_ICON_NAMES)[number]
+export const CARD_TYPE_NAME_MAX_LENGTH = 40
+
 // The section that feeds the board until the owner picks another (project.board_section_key).
 export const DEFAULT_BOARD_SECTION_KEY = 'ready'
 

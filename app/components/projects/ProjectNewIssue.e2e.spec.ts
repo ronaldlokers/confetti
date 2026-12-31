@@ -7,6 +7,7 @@ import { describe, expect, test } from 'vitest'
 import { database, registerCleanup } from '~~/test/e2e-cleanup'
 import { user } from '~~/server/database/schema/auth'
 import { card } from '~~/server/database/schema/card'
+import { cardType } from '~~/server/database/schema/card-type'
 import { project } from '~~/server/database/schema/project'
 import { createTestAccount, loginTestAccount } from '~~/test/fixtures/auth'
 import { createDefaultSections } from '#server/services/projects/sections'
@@ -185,6 +186,18 @@ describe('new issue button and shortcut', async () => {
     await waitForIdle(page)
     await expect.poll(() => page.locator('[data-card-type]').textContent()).toBe('Bug')
     expect(await page.getByRole('button', { name: /^Type/ }).count()).toBe(0)
+  })
+
+  test('an archived type is not offered for a new card', { timeout: 60_000 }, async () => {
+    const page = await openProject('board')
+    await database.update(cardType).set({ archivedAt: new Date() }).where(and(eq(cardType.projectId, projectId!), eq(cardType.name, 'Bug')))
+    await reloadPage(page)
+    await page.keyboard.press('c')
+    const trigger = page.getByRole('dialog', { name: 'Create a card' }).getByRole('button', { name: /^Type: / })
+    await trigger.locator('[data-card-type-icon]').waitFor()
+    await trigger.click()
+    await page.getByRole('menuitemradio', { name: 'Story' }).waitFor()
+    expect(await page.getByRole('menuitemradio', { name: 'Bug' }).count()).toBe(0)
   })
 
   test('closing a docked issue returns focus to the board card', async () => {

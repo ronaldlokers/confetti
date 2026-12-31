@@ -49,6 +49,7 @@ const pathParameters: Record<string, Pick<Parameter, 'schema' | 'description'>> 
   'reactions/{emoji}': { schema: { type: 'string' }, description: 'One emoji, percent-encoded.' },
   'sections/{key}': { schema: jsonSchema(sectionResponseSchema.shape.key, 'input'), description: 'The section key: `inbox`, `refined`, `ready` or a UUID.' },
   'statuses/{statusId}': { schema: uuid },
+  'card-types/{typeId}': { schema: uuid },
   'repositories/{repositoryId}': { schema: uuid },
   'custom-fields/{fieldId}': { schema: uuid },
   'members/{userId}': userId,
