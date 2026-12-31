@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
 
-import { asc, count, eq, sql } from 'drizzle-orm'
+import { and, asc, count, eq, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
 import { card } from '#server/database/schema/card'
 import { cardType } from '#server/database/schema/card-type'
 import { domainEvent } from '#server/database/schema/domain-event'
+import { parentColumns } from '#server/services/cards/card-type'
 import { assertProjectNotArchived } from '#server/services/projects/archive-project'
 import { requireProjectRole } from '#server/services/projects/project-access'
 import {
@@ -48,7 +49,8 @@ async function selectCardTypes(database: Pick<Database, 'select'>, projectId: st
       color: cardType.color,
       description: cardType.description,
       archived: sql<boolean>`${cardType.archivedAt} is not null`,
-      cardCount: count(card.id)
+      cardCount: count(card.id),
+      ...parentColumns
     })
     .from(cardType)
     .leftJoin(card, eq(card.typeId, cardType.id))
@@ -92,6 +94,28 @@ function assertNotLastOfLevel(types: TypeRow[], type: TypeRow) {
   throw new CardTypeRuleError(`A project needs at least one ${LEVEL_NAMES[type.level]} card type.`)
 }
 
+const PARENT_LEVELS = { issue: 'epic', task: 'issue' } as const
+
+/** The parent rules as they are stored: menu order, and null once every type of the level above is allowed. */
+function parentValues(types: TypeRow[], type: TypeRow, input: Pick<CardTypeUpdateInput, 'parentTypeIds' | 'parentRequired'>) {
+  if (input.parentTypeIds === undefined && input.parentRequired === undefined) return {}
+  if (type.level === 'epic') throw new CardTypeRuleError('Collections types have no parent.')
+  if (type.level === 'task' && input.parentRequired === false) throw new CardTypeRuleError('A step always needs a parent.')
+
+  let parentTypeIds = input.parentTypeIds
+  if (parentTypeIds) {
+    const above = types.filter(other => other.level === PARENT_LEVELS[type.level as 'issue' | 'task']).map(other => other.id)
+    if (!parentTypeIds.every(id => above.includes(id))) throw new CardTypeRuleError('A parent type must be a card type of the level above.')
+    const allowed = above.filter(id => parentTypeIds!.includes(id))
+    parentTypeIds = allowed.length === above.length ? null : allowed
+  }
+  // A step's is not stored: it is always required.
+  const parentRequired = type.level === 'issue' ? input.parentRequired : undefined
+  const list = parentTypeIds === undefined ? type.parentTypeIds : parentTypeIds
+  if ((parentRequired ?? type.parentRequired) && list?.length === 0) throw new CardTypeRuleError('A required parent needs at least one allowed type.')
+  return { parentTypeIds, parentRequired }
+}
+
 const eventFields = (actorId: string, projectId: string, aggregateId: string, aggregateType = 'card_type') =>
   ({ id: randomUUID(), version: 1, actorId, projectId, aggregateType, aggregateId, occurredAt: new Date() })
 
@@ -106,7 +130,7 @@ export async function createCardType(database: Pick<Database, 'transaction'>, ac
     await transaction.insert(domainEvent).values(cardTypeCreatedEventSchema.parse({
       ...eventFields(actorId, projectId, created!.id), type: 'card_type.created', payload: { level, ...values }
     }))
-    return { id: created!.id, level, ...values, archived: false, cardCount: 0 }
+    return { id: created!.id, level, ...values, archived: false, cardCount: 0, parentTypeIds: null, parentRequired: level === 'task' }
   })
 }
 
@@ -115,14 +139,15 @@ export async function createCardType(database: Pick<Database, 'transaction'>, ac
  * Undefined when the project is not the owner's or has no such type.
  */
 export async function updateCardType(database: Pick<Database, 'transaction'>, actorId: string, projectId: string, typeId: string, input: CardTypeUpdateInput) {
-  const { archived, ...values } = cardTypeUpdateInputSchema.parse(input)
+  const { archived, parentTypeIds, parentRequired, ...fields } = cardTypeUpdateInputSchema.parse(input)
   return database.transaction(async (transaction) => {
     const types = await begin(transaction, actorId, projectId)
     const existing = types?.find(type => type.id === typeId)
     if (!types || !existing) return undefined
 
+    const values = { ...fields, ...parentValues(types, existing, { parentTypeIds, parentRequired }) }
     const changed = (Object.keys(values) as (keyof typeof values)[])
-      .filter(field => values[field] !== undefined && values[field] !== existing[field])
+      .filter(field => values[field] !== undefined && JSON.stringify(values[field]) !== JSON.stringify(existing[field]))
     const changes = Object.fromEntries(changed.map(field => [field, values[field]]))
     const toggle = archived === undefined || archived === (existing.archivedAt !== null) ? undefined : archived
     if (toggle) assertNotLastOfLevel(types, existing)
@@ -162,6 +187,10 @@ export async function deleteCardType(database: Pick<Database, 'transaction'>, ac
     assertNotLastOfLevel(types, existing)
 
     await transaction.delete(cardType).where(eq(cardType.id, typeId))
+    // A list that named only this type allows them all again, rather than none.
+    await transaction.update(cardType)
+      .set({ parentTypeIds: sql`nullif(array_remove(${cardType.parentTypeIds}, ${typeId}::uuid), '{}')` })
+      .where(and(eq(cardType.projectId, projectId), sql`${typeId}::uuid = any(${cardType.parentTypeIds})`))
     await transaction.insert(domainEvent).values(cardTypeDeletedEventSchema.parse({
       ...eventFields(actorId, projectId, typeId), type: 'card_type.deleted', payload: { name: existing.name }
     }))

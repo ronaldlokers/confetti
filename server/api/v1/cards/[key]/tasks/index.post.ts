@@ -1,6 +1,7 @@
 import { defineEventHandler, getRouterParam, readValidatedBody, setResponseStatus } from 'nuxt/server'
 
 import { ArchivedCardError } from '#server/services/cards/archive-card'
+import { CardParentError } from '#server/services/cards/card-type'
 import { createTask, TaskParentNotFoundError } from '#server/services/cards/create-task'
 import { apiError } from '#server/utils/api-error'
 import { createOnce } from '#server/utils/create-once'
@@ -40,6 +41,7 @@ export default defineEventHandler(async (event) => {
     if (error instanceof TaskParentNotFoundError) {
       throw apiError(404, error.message)
     }
+    if (error instanceof CardParentError) throw apiError(422, error.message)
     if (error instanceof ArchivedCardError) throw apiError(409, error.message)
     throw error
   }

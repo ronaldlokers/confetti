@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, integer, pgTable, text, timestamp, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
+import { boolean, check, integer, pgTable, text, timestamp, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
 
 import { CARD_TYPES, type CardType, type IssueKind } from '../../../shared/constants/card'
 import { project } from './project'
@@ -20,6 +20,10 @@ export const cardType = pgTable(
     color: varchar('color', { length: 20 }).notNull(),
     description: text('description').notNull(),
     position: integer('position').notNull(),
+    // The types of the level above a card of this type may sit under; null allows them all.
+    parentTypeIds: uuid('parent_type_ids').array(),
+    // Main types only; a step always has a parent (card_type_parent_valid).
+    parentRequired: boolean('parent_required').notNull().default(false),
     // What the deprecated `issueKind` of the API calls this type.
     legacyKind: varchar('legacy_kind', { length: 20 }).$type<NonNullable<IssueKind>>(),
     // An archived type keeps its cards but takes no new ones.

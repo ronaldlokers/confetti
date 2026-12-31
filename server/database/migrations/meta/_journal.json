@@ -470,6 +470,13 @@
       "when": 1798725645543,
       "tag": "0066_card_type_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798756750283,
+      "tag": "0067_card_type_parents",
+      "breakpoints": true
     }
   ]
 }

@@ -9,6 +9,10 @@ export const cardTypeLevelSchema = z.enum(CARD_TYPES).describe('`epic` (Collecti
 export const cardTypeIconSchema = z.enum(CARD_TYPE_ICON_NAMES).describe('A Tabler icon name without the `i-tabler-` prefix.')
 export const cardTypeColorSchema = z.enum(LABEL_COLORS)
 const descriptionSchema = z.string().trim().max(500)
+export const parentTypeIdsSchema = z.array(z.uuid()).nullable()
+  .describe('The card types of the level above that a card of this type may sit under; null allows them all.')
+export const parentRequiredSchema = z.boolean()
+  .describe('Whether a new card of this type needs a parent. Always true for Steps, false for Collections.')
 
 export const cardTypeResponseSchema = z.object({
   id: z.uuid(),
@@ -19,6 +23,8 @@ export const cardTypeResponseSchema = z.object({
   color: cardTypeColorSchema,
   description: descriptionSchema,
   archived: z.boolean(),
+  parentTypeIds: parentTypeIdsSchema,
+  parentRequired: parentRequiredSchema,
   // How many cards have the type, archived or not.
   cardCount: z.int().nonnegative()
 })
@@ -46,7 +52,9 @@ export const cardTypeUpdateInputSchema = z.strictObject({
   icon: cardTypeIconSchema.optional(),
   color: cardTypeColorSchema.optional(),
   description: descriptionSchema.optional(),
-  archived: z.boolean().optional()
+  archived: z.boolean().optional(),
+  parentTypeIds: parentTypeIdsSchema.optional(),
+  parentRequired: parentRequiredSchema.optional()
 }).refine(input => Object.keys(input).length > 0, { message: 'Nothing to change' })
 
 /** Body of PUT /card-types/order: every card type id of the project, archived ones too, in the new menu order. */

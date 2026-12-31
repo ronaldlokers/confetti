@@ -11,7 +11,7 @@ import { cardCreatedEventSchema } from '#shared/events/card'
 import { listCardLabels } from './card-filter-sql'
 import { applyLabel } from './card-labels'
 import { defaultStatusId, resolveStatus, withStatus } from './card-status'
-import { resolveMainTypeId } from './card-type'
+import { assertEpicAllowed, resolveMainTypeId } from './card-type'
 import { allocateCardNumberAndRank } from './allocate-card-number-and-rank'
 import { sectionPositions } from '../projects/sections'
 import { resolveEpicId } from './update-card-epic'
@@ -64,6 +64,7 @@ async function createProjectCard(
     // Neither given: the trigger takes the first type of this level.
     const typeWanted = cardTypeId ? { id: cardTypeId } : issueKind !== undefined ? { kind: issueKind } : undefined
     const typeId = typeWanted ? await resolveMainTypeId(transaction, projectId, typeWanted) : undefined
+    if (type === 'issue') await assertEpicAllowed(transaction, projectId, typeId, epicId ?? null)
     const allocation = await allocateCardNumberAndRank(transaction, projectId)
     if ('backlogSection' in values) await sectionPositions(transaction, projectId, values.backlogSection)
 
