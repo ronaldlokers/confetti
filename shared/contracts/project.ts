@@ -44,7 +44,8 @@ export const projectDetailResponseSchema = projectDetailBaseSchema.extend({
   cardTypes: z.array(cardTypeReferenceSchema.extend({
     level: z.enum(CARD_TYPES).describe('`epic` (Collections), `issue` (Main) or `task` (Steps).'),
     pluralName: z.string(),
-    description: z.string()
+    description: z.string(),
+    archived: z.boolean().describe('Archived types keep their cards but take no new ones.')
   }))
 })
 
