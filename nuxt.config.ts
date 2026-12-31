@@ -1,3 +1,5 @@
+import { CARD_TYPE_ICON_NAMES } from './shared/constants/card'
+
 import { fileURLToPath } from 'node:url'
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
@@ -78,7 +80,8 @@ export default defineNuxtConfig({
   icon: {
     clientBundle: {
       icons: [
-        'tabler:circle-dashed', 'tabler:circle-dot', 'tabler:bolt', 'tabler:square-rounded-check', 'tabler:bookmark', 'tabler:bug', 'tabler:check',
+        ...CARD_TYPE_ICON_NAMES.map(name => `tabler:${name}`),
+        'tabler:circle-dashed', 'tabler:check',
         'tabler:minus', 'tabler:chevrons-down', 'tabler:chevron-down', 'tabler:chevron-up', 'tabler:chevrons-up'
       ]
     }

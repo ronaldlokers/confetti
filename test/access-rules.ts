@@ -11,6 +11,7 @@ export interface AccessFixture {
   label: () => Promise<string>
   field: () => Promise<string>
   status: () => Promise<string>
+  cardType: () => Promise<string>
   section: () => Promise<string>
   repository: () => Promise<string>
   invite: () => Promise<string>
@@ -28,6 +29,8 @@ export interface AccessFixture {
   fieldIds: () => Promise<string[]>
   /** Every status id of the project, in board order. */
   statusIds: () => Promise<string[]>
+  /** Every card type id of the project, in menu order. */
+  cardTypeIds: () => Promise<string[]>
 }
 
 export interface AccessRequest {
@@ -118,6 +121,7 @@ export const accessRules: Record<string, AccessRule> = {
   'v1/projects/[id]/labels/index.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/labels') })),
   'v1/projects/[id]/members/index.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/members') })),
   'v1/projects/[id]/sections.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/sections') })),
+  'v1/projects/[id]/card-types/index.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/card-types') })),
   'v1/projects/[id]/statuses.get.ts': viewer(f => ({ method: 'GET', path: project(f, '/statuses') })),
   'v1/cards/[key].get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}` })),
   'v1/cards/[key]/comments/index.get.ts': viewer(async f => ({ method: 'GET', path: `v1/cards/${await f.card()}/comments` })),
@@ -217,6 +221,13 @@ export const accessRules: Record<string, AccessRule> = {
     await f.field()
     return { method: 'PUT', path: project(f, '/custom-fields/order'), body: { ids: await f.fieldIds() } }
   }),
+  'v1/projects/[id]/card-types/index.post.ts': owner((f) => {
+    const name = `Made ${Math.random()}`.slice(0, 30)
+    return { method: 'POST', path: project(f, '/card-types'), body: { level: 'issue', name, pluralName: name, icon: 'star', color: 'blue' } }
+  }),
+  'v1/projects/[id]/card-types/[typeId].patch.ts': owner(async f => ({ method: 'PATCH', path: project(f, `/card-types/${await f.cardType()}`), body: { color: 'red' } })),
+  'v1/projects/[id]/card-types/[typeId].delete.ts': owner(async f => ({ method: 'DELETE', path: project(f, `/card-types/${await f.cardType()}`) })),
+  'v1/projects/[id]/card-types/order.put.ts': owner(async f => ({ method: 'PUT', path: project(f, '/card-types/order'), body: { ids: await f.cardTypeIds() } })),
   'v1/projects/[id]/statuses.post.ts': owner(f => ({ method: 'POST', path: project(f, '/statuses'), body: { name: `Made ${Math.random()}`.slice(0, 30), category: 'todo' } })),
   'v1/projects/[id]/statuses/[statusId].patch.ts': owner(async f => ({ method: 'PATCH', path: project(f, `/statuses/${await f.status()}`), body: { category: 'in_progress' } })),
   'v1/projects/[id]/statuses/[statusId].delete.ts': owner(async f => ({ method: 'DELETE', path: project(f, `/statuses/${await f.status()}`) })),

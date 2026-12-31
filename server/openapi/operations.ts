@@ -21,6 +21,7 @@ import {
   customFieldCreateInputSchema, customFieldListQuerySchema, customFieldListResponseSchema, customFieldOrderInputSchema,
   customFieldResponseSchema, customFieldUpdateInputSchema
 } from '#shared/contracts/custom-field'
+import { cardTypeCreateInputSchema, cardTypeListQuerySchema, cardTypeListResponseSchema, cardTypeOrderInputSchema, cardTypeResponseSchema, cardTypeUpdateInputSchema } from '#shared/contracts/card-type'
 import { inviteCreateInputSchema, inviteJoinResponseSchema, inviteListResponseSchema, invitePreviewSchema, inviteResponseSchema } from '#shared/contracts/invite'
 import { labelCreateInputSchema, labelListQuerySchema, labelListResponseSchema, labelResponseSchema, labelUpdateInputSchema } from '#shared/contracts/label'
 import {
@@ -78,6 +79,8 @@ export const responseSchemas = {
   CardLinkChange: cardLinkChangeResponseSchema,
   CardPullRequestList: cardPullRequestListResponseSchema,
   CardPullRequestChange: cardPullRequestChangeResponseSchema,
+  CardTypeDefinition: cardTypeResponseSchema,
+  CardTypeList: cardTypeListResponseSchema,
   Label: labelResponseSchema,
   LabelList: labelListResponseSchema,
   Project: projectResponseSchema,
@@ -140,6 +143,9 @@ export const requestSchemas = {
   CompleteReminder: completeReminderSchema,
   LinkPullRequest: linkPullRequestSchema,
   CreateEpic: createEpicSchema,
+  CreateCardType: cardTypeCreateInputSchema,
+  UpdateCardType: cardTypeUpdateInputSchema,
+  OrderCardTypes: cardTypeOrderInputSchema,
   CreateLabel: labelCreateInputSchema,
   UpdateLabel: labelUpdateInputSchema,
   CreateProject: createProjectSchema,
@@ -170,7 +176,7 @@ export const requestSchemas = {
 
 export interface Operation {
   id: string
-  tag: 'Projects' | 'Cards' | 'Tasks' | 'Comments' | 'Attachments' | 'Links' | 'Reminders' | 'Labels' | 'Epics' | 'Sections' | 'Statuses' | 'Custom fields' | 'Repositories' | 'Members' | 'Invites' | 'Agents' | 'Notifications' | 'Tokens' | 'Administration' | 'API'
+  tag: 'Projects' | 'Cards' | 'Tasks' | 'Comments' | 'Attachments' | 'Links' | 'Reminders' | 'Labels' | 'Card types' | 'Epics' | 'Sections' | 'Statuses' | 'Custom fields' | 'Repositories' | 'Members' | 'Invites' | 'Agents' | 'Notifications' | 'Tokens' | 'Administration' | 'API'
   summary: string
   description?: string
   query?: z.ZodObject
@@ -266,6 +272,12 @@ export const operations: Record<string, Operation> = {
   'v1/projects/[id]/labels/index.get.ts': { id: 'listLabels', tag: 'Labels', summary: 'List the labels of a project', query: labelListQuerySchema, response: 'LabelList' },
   'v1/projects/[id]/labels/index.post.ts': { id: 'createLabel', tag: 'Labels', summary: 'Create a label', body: 'CreateLabel', response: 'Label', status: 201, retryable: true },
   'v1/projects/[id]/labels/[labelId].patch.ts': { id: 'updateLabel', tag: 'Labels', summary: 'Rename, recolour, archive or restore a label', body: 'UpdateLabel', response: 'Label' },
+
+  'v1/projects/[id]/card-types/index.get.ts': { id: 'listCardTypes', tag: 'Card types', summary: 'List the card types of a project, in menu order', query: cardTypeListQuerySchema, response: 'CardTypeList' },
+  'v1/projects/[id]/card-types/index.post.ts': { id: 'createCardType', tag: 'Card types', summary: 'Create a card type', body: 'CreateCardType', response: 'CardTypeDefinition', status: 201, retryable: true },
+  'v1/projects/[id]/card-types/[typeId].patch.ts': { id: 'updateCardType', tag: 'Card types', summary: 'Edit, archive or restore a card type', description: 'An archived type keeps its cards but takes no new ones. Returns 422 for the last active type of a level.', body: 'UpdateCardType', response: 'CardTypeDefinition', errors: [422] },
+  'v1/projects/[id]/card-types/[typeId].delete.ts': { id: 'deleteCardType', tag: 'Card types', summary: 'Delete a card type no card has', description: 'Returns 422 while cards have the type, archived ones included, and for the last active type of a level.', errors: [422] },
+  'v1/projects/[id]/card-types/order.put.ts': { id: 'orderCardTypes', tag: 'Card types', summary: 'Reorder the card types', description: 'List every card type, archived ones too.', body: 'OrderCardTypes', response: 'CardTypeList', errors: [422] },
 
   'v1/projects/[id]/epics/index.get.ts': { id: 'listEpics', tag: 'Epics', summary: 'List the epics of a project', query: epicListQuerySchema, response: 'EpicList' },
   'v1/projects/[id]/epics/index.post.ts': { id: 'createEpic', tag: 'Epics', summary: 'Create an epic', body: 'CreateEpic', response: 'Card', status: 201, retryable: true },

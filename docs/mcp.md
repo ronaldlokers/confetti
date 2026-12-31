@@ -41,7 +41,7 @@ Each tool is an operation of the REST API with the same name, filters and JSON r
 | `getProject`, `getProjectOverview`, `listProjectEvents` | One project, its throughput and recent work, and its history |
 | `listSections` | The backlog sections and sprints of a project |
 | `getProjectEstimates` | The estimate totals per backlog section |
-| `listStatuses`, `listLabels`, `listCustomFields`, `listEpics`, `listMembers` | What the cards of a project refer to, and the people and agents in it |
+| `listStatuses`, `listCardTypes`, `listLabels`, `listCustomFields`, `listEpics`, `listMembers` | What the cards of a project refer to, and the people and agents in it |
 | `listRepositories` | The repositories connected to a project |
 | `listPastSprints` | The completed sprints with their cards |
 | `listBacklogCards`, `listBoardCards` | The backlog and the board, with the same filters as in Confetti |
@@ -75,6 +75,7 @@ A client only gets these tools when it may write to at least one project or crea
 | `startSprint`, `completeSprint` | Starts a planned sprint, or completes the active one |
 | `createStatus`, `updateStatus`, `orderStatuses`, `deleteStatus` | The statuses of the board |
 | `createCustomField`, `updateCustomField`, `orderCustomFields` | The custom fields, archiving and restoring included |
+| `createCardType`, `updateCardType`, `orderCardTypes`, `deleteCardType` | The card types of a project, archiving and restoring included |
 | `createLabel`, `updateLabel` | The labels of a project, archiving and restoring included |
 | `setProjectMode`, `setBoardSection` | Kanban or sprints, and the section that feeds a kanban board |
 | `disconnectRepository` | Disconnects a repository from a project. Connecting one happens in the project settings |
@@ -87,7 +88,7 @@ A tool needs the same role as its REST call, so many of the project tools only w
 
 The history of a card shows each change under the name of the token's person or agent.
 
-The tools that create something (a project, card, epic, task, reminder, comment, section, status, label or custom field) require an `idempotencyKey`: a new unique value for each item, up to 255 ASCII characters without spaces. If an answer gets lost, the client repeats the call with the same value within 24 hours, gets the first answer and creates nothing twice.
+The tools that create something (a project, card, epic, task, reminder, comment, section, status, label, card type or custom field) require an `idempotencyKey`: a new unique value for each item, up to 255 ASCII characters without spaces. If an answer gets lost, the client repeats the call with the same value within 24 hours, gets the first answer and creates nothing twice.
 
 `project` takes a project prefix such as `CF`, or the project ID. `key` takes a card key such as `CF-42`.
 
