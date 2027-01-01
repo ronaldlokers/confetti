@@ -1376,6 +1376,27 @@
         "description": "We couldn't update this card. Try again."
       }
     },
+    "typeChange": {
+      "label": "Type",
+      "button": "Type: {type}",
+      "title": "Change {key} to {type}?",
+      "description": "The key, fields and history stay the same.",
+      "parent": "New parent",
+      "choose": "Choose a card",
+      "needsIssue": "A {type} card needs an issue as its parent.",
+      "epicReplaced": "The epic {epic} is replaced.",
+      "hasTasks": "Move or delete its task first. | Move or delete its {count} tasks first.",
+      "hasIssues": "Move or delete its issue first. | Move or delete its {count} issues first.",
+      "clears": {
+        "intro": "This clears:",
+        "estimate": "the estimate ({points} pt) | the estimate ({points} pts)",
+        "priority": "the priority ({priority})",
+        "status": "the status ({status})"
+      },
+      "cancel": "Cancel",
+      "submit": "Change type",
+      "failed": "We couldn't change the type. Try again."
+    },
     "detail": {
       "descriptionPlaceholder": "Add a description… Markdown supported",
       "editDescription": "Edit",
@@ -1581,6 +1602,9 @@
       "priorityChanged": "changed the priority of {subject} from {fromPriority} to {toPriority}",
       "taskPriorityChanged": "changed the priority of task {task} from {fromPriority} to {toPriority}",
       "kindChanged": "changed the kind of {subject} from {fromKind} to {toKind}",
+      "typeChanged": "changed the type of {subject} from {fromType} to {toType}",
+      "parentSet": "put {subject} under {parent}",
+      "parentRemoved": "took {subject} out of {parent}",
       "descriptionChanged": "changed the description of {subject}",
       "completed": "completed {subject}",
       "reopened": "reopened {subject}",

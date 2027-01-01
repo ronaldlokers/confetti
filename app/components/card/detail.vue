@@ -450,6 +450,11 @@ const backlogSectionItems = computed(() => [projectStore.sections.map(({ key: ba
               :card="currentCard"
               :read-only="archived"
             />
+            <CardTypeChange
+              :key="currentCard.id"
+              :card="currentCard"
+              :disabled="archived"
+            />
           </dl>
           <button
             type="button"

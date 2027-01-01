@@ -142,6 +142,13 @@ export function draftsFor(event: ActivityInput, subject: ActivitySubject): Draft
   if (entry.type === 'card.updated') {
     const { changes, previous } = entry.payload
     const drafts: Draft[] = []
+    if (changes.cardTypeName !== undefined) {
+      drafts.push({ key: 'typeChanged', icon: 'i-tabler-replace', params: { subject, fromType: previous?.cardTypeName, toType: changes.cardTypeName } })
+    }
+    if (changes.parentKey !== undefined) {
+      const to = changes.parentKey
+      drafts.push({ key: to ? 'parentSet' : 'parentRemoved', icon: 'i-tabler-subtask', params: { subject, parent: to ?? previous?.parentKey ?? '' } })
+    }
     if (changes.estimate !== undefined) {
       const from = previous?.estimate ?? undefined
       const points = changes.estimate ?? undefined
