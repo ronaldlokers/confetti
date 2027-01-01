@@ -173,7 +173,7 @@ describe('new issue button and shortcut', async () => {
     expect(await link.locator('[data-card-priority-icon]').count()).toBe(0)
   })
 
-  test('a card keeps the type it was created with: shown on the card, not editable', { timeout: 60_000 }, async () => {
+  test('a card keeps the type it was created with, and shows it on the card', { timeout: 60_000 }, async () => {
     const page = await openProject('board')
     await page.setViewportSize({ width: 1700, height: 900 })
     await page.keyboard.press('c')
@@ -185,7 +185,7 @@ describe('new issue button and shortcut', async () => {
     await page.goto(new URL(`/cards/${prefix}-2`, page.url()).href, { waitUntil: 'hydration' })
     await waitForIdle(page)
     await expect.poll(() => page.locator('[data-card-type]').textContent()).toBe('Bug')
-    expect(await page.getByRole('button', { name: /^Type/ }).count()).toBe(0)
+    await page.getByRole('button', { name: 'Type: Bug' }).waitFor()
   })
 
   test('an archived type is not offered for a new card', { timeout: 60_000 }, async () => {
