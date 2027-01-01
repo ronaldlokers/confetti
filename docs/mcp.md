@@ -58,7 +58,7 @@ A client only gets these tools when it may write to at least one project or crea
 | Tool | Changes |
 | --- | --- |
 | `createCard`, `createEpic`, `createTask` | Adds an issue, an epic, or a task on an issue |
-| `updateCard` | The title, description, status, assignees, custom fields and other fields of a card |
+| `updateCard` | The title, description, status, assignees, custom fields and other fields of a card, or its type (`cardTypeId`) |
 | `moveCard`, `moveBacklogCards` | Puts one issue in a section at a given place, or moves several cards to another section |
 | `setCardEpic` | Puts an issue in an epic, or takes it out |
 | `addCardLabel`, `removeCardLabel` | The labels of a card |

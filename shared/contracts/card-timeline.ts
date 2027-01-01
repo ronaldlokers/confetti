@@ -16,7 +16,7 @@ const eventFields = {
 }
 
 const changesSchema = cardResponseSchema.pick({ estimate: true, dueDate: true, priority: true, issueKind: true, title: true, description: true, status: true, statusName: true })
-  .extend({ epicKey: cardResponseSchema.shape.key.nullable() }).partial()
+  .extend({ epicKey: cardResponseSchema.shape.key.nullable(), cardTypeName: z.string(), parentKey: cardResponseSchema.shape.key.nullable() }).partial()
 
 // The assignee as they are now: name and whether they are an AI agent.
 const assigneePayloadSchema = cardResponseSchema.pick({ key: true }).extend({

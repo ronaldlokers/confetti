@@ -20,6 +20,7 @@ import type { UpdateCardInput } from '#shared/contracts/card'
 import { updateCardSchema } from '#shared/contracts/card'
 import { cardUpdatedEventSchema } from '#shared/events/card'
 import { cardColumns, resolveStatus, withStatus } from './card-status'
+import { changeCardType } from './change-card-type'
 import { resolveMainTypeId } from './card-type'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
@@ -92,6 +93,10 @@ export async function updateCard(
 
     assertNotArchived(existing)
     await assertProjectNotArchived(transaction, existing.projectId)
+
+    if (values.cardTypeId !== undefined) {
+      return changeCardType(transaction, actorId, existing, key, { cardTypeId: values.cardTypeId, parentKey: values.parentKey })
+    }
 
     if (existing.type === 'epic' && values.status !== undefined) {
       throw new EpicStatusUpdateError()

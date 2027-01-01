@@ -64,7 +64,10 @@ const cardUpdatedChangesSchema = z.strictObject({
   status: cardResponseSchema.shape.status.optional(),
   statusId: cardResponseSchema.shape.statusId.optional(),
   statusName: cardResponseSchema.shape.statusName.optional(),
-  epicKey: cardResponseSchema.shape.key.nullable().optional()
+  epicKey: cardResponseSchema.shape.key.nullable().optional(),
+  cardTypeName: z.string().optional(),
+  // A step's parent, when a type change gives or takes one.
+  parentKey: cardResponseSchema.shape.key.nullable().optional()
 })
 
 export const cardUpdatedEventSchema = z.strictObject({
