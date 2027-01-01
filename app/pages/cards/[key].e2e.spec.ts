@@ -346,17 +346,17 @@ describe('card details', async () => {
 
     test('shows when a done card was completed and keeps it through a title edit', { timeout: 60_000 }, async () => {
       const page = await seedCard('done', '2026-12-09T12:00:00Z')
-      await expect.poll(() => bannerText(page)).toBe('Completed Dec 9 · Nice one.')
+      await expect.poll(() => bannerText(page)).toBe('Completed Dec 9, 2026 · Nice one.')
 
       await page.getByRole('heading', { name: 'Ship it', level: 1 }).click()
       await page.locator('[data-card-detail] header').getByRole('textbox').fill('Shipped it')
       await page.getByRole('button', { name: 'Confirm title' }).click()
       await expect.poll(() => page.getByRole('heading', { name: 'Shipped it', level: 1 }).isVisible()).toBe(true)
-      expect(await bannerText(page)).toBe('Completed Dec 9 · Nice one.')
+      expect(await bannerText(page)).toBe('Completed Dec 9, 2026 · Nice one.')
       // The title change is now the latest event: a reload must still derive the move to done.
       await reloadPage(page)
       await expect.poll(() => page.getByRole('heading', { name: 'Shipped it', level: 1 }).isVisible()).toBe(true)
-      await expect.poll(() => bannerText(page)).toBe('Completed Dec 9 · Nice one.')
+      await expect.poll(() => bannerText(page)).toBe('Completed Dec 9, 2026 · Nice one.')
     })
 
     test('completing a card shows today without a reload', { timeout: 60_000 }, async () => {
