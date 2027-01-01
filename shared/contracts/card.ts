@@ -145,8 +145,13 @@ export const updateCardSchema = z.strictObject({
   ),
   status: cardStatusInputSchema.optional(),
   customFields: customFieldValuesInputSchema.optional().describe('Issues only: by field id, a value sets it and null clears it.'),
-  assigneeIds: assigneeIdsSchema.optional().describe('Replaces the assignees of the card: a person missing from the list is unassigned, `[]` clears.')
+  assigneeIds: assigneeIdsSchema.optional().describe('Replaces the assignees of the card: a person missing from the list is unassigned, `[]` clears.'),
+  cardTypeId: z.uuid().optional().describe('Another card type, of any level. Send it alone or with `parentKey`. Estimate, priority and status that the new level cannot hold are cleared.'),
+  parentKey: cardKeySchema.nullable().optional().describe('With `cardTypeId`: the epic (Main types) or issue (Steps) the card goes under. Left out, a card that stays on its level keeps its parent.')
 }).refine(value => Object.values(value).some(value => value !== undefined), 'At least one card field is required')
+  .refine(({ cardTypeId, parentKey, ...rest }) => cardTypeId === undefined
+    ? parentKey === undefined
+    : Object.values(rest).every(value => value === undefined), '`cardTypeId` changes the type only, with `parentKey` for a new parent')
 
 export const moveBacklogCardsSchema = z.strictObject({
   fromSection: cardBacklogSectionSchema,

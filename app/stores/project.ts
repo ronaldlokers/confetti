@@ -618,6 +618,13 @@ export const useProjectStore = defineStore('project', () => {
     }
   }
 
+  /** A new type can move the card to another level, so everything shown is read again rather than patched. */
+  async function changeCardType(key: string, changedProjectId: string, input: Pick<UpdateCardInput, 'cardTypeId' | 'parentKey'>) {
+    await apiFetch(`/api/v1/cards/${encodeURIComponent(key)}`, { method: 'PATCH', body: input })
+    activityVersion.value++
+    sync(changedProjectId)
+  }
+
   /**
    * Adds or removes a label on the cached card detail at once, then saves it; a failed save undoes the change and
    * rethrows. The response is not applied, so a slow answer cannot undo a later toggle of another label.
@@ -1161,6 +1168,7 @@ export const useProjectStore = defineStore('project', () => {
     updateCard,
     updateCardCustomField,
     assignEpic,
+    changeCardType,
     setCardLabel,
     setWatching,
     refreshWatchers,

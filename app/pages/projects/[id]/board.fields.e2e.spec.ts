@@ -64,7 +64,7 @@ describe('custom fields on board cards', { timeout: 90_000 }, async () => {
     const { page } = await seed()
     expect(await chips(page, 1)).toEqual([
       ['Stage', 'Stage|Applied', 'Stage: Applied'],
-      ['Follow-up', 'Follow-up|Dec 28', 'Follow-up: Dec 28'],
+      ['Follow-up', 'Follow-up|Dec 28, 2026', 'Follow-up: Dec 28, 2026'],
       ['Remote', 'Remote|: yes', 'Remote: Yes'],
       ['Website', 'Website|example.com', 'Website: https://www.example.com/careers/1234']
     ])
