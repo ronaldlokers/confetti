@@ -20,7 +20,7 @@ registerCleanup(() => {
 })
 
 // 23:30 on Dec 10 in Los Angeles (UTC-8) is already Dec 11 in UTC.
-const lateEvening = new Date('2026-12-11T07:30:00Z')
+const lateEvening = new Date('2020-12-11T07:30:00Z')
 const zone = 'America/Los_Angeles'
 
 async function seed() {
@@ -47,32 +47,32 @@ describe('dates in the browser time zone', { timeout: 60000 }, async () => {
     await clearZoneCookie(page)
 
     await page.goto(url('/'), { waitUntil: 'hydration' })
-    await expect.poll(() => page.getByText('updated Dec 10').count()).toBe(1)
+    await expect.poll(() => page.getByText('updated Dec 10, 2020').count()).toBe(1)
     expect(hydrationWarnings).toEqual([])
     await expect.poll(async () => decodeURIComponent((await page.context().cookies()).find(cookie => cookie.name === 'tz')?.value ?? '')).toBe(zone)
 
     await clearZoneCookie(page)
     await page.goto(url(`/cards/${prefix}-1`), { waitUntil: 'hydration' })
-    await expect.poll(() => createdDate(page)).toBe('Dec 10')
+    await expect.poll(() => createdDate(page)).toBe('Dec 10, 2020')
     expect(hydrationWarnings).toEqual([])
   })
 
   test('with the cookie the server renders the local day directly', async () => {
     const { page } = await seed()
     await page.goto(url(`/cards/${prefix}-1`), { waitUntil: 'hydration' })
-    await expect.poll(() => createdDate(page)).toBe('Dec 10')
+    await expect.poll(() => createdDate(page)).toBe('Dec 10, 2020')
 
     // The HTML as the server sent it, before any script runs.
     const card = await (await page.request.get(url(`/cards/${prefix}-1`))).text()
-    expect(card).toMatch(/<time[^>]*>Dec 10<\/time>/)
+    expect(card).toMatch(/<time[^>]*>Dec 10, 2020<\/time>/)
     const home = await (await page.request.get(url('/'))).text()
-    expect(home).toContain('updated Dec 10')
+    expect(home).toContain('updated Dec 10, 2020')
 
     // Without the cookie, or with a junk one, the server falls back to UTC.
     const without = await page.request.get(url(`/cards/${prefix}-1`), { headers: { cookie: (await page.context().cookies()).filter(c => c.name !== 'tz').map(c => `${c.name}=${c.value}`).join('; ') } })
-    expect(await without.text()).toMatch(/<time[^>]*>Dec 11<\/time>/)
+    expect(await without.text()).toMatch(/<time[^>]*>Dec 11, 2020<\/time>/)
     const junk = await page.request.get(url(`/cards/${prefix}-1`), { headers: { cookie: `${(await page.context().cookies()).filter(c => c.name !== 'tz').map(c => `${c.name}=${c.value}`).join('; ')}; tz=%3Cscript%3E` } })
     expect(junk.status()).toBe(200)
-    expect(await junk.text()).toMatch(/<time[^>]*>Dec 11<\/time>/)
+    expect(await junk.text()).toMatch(/<time[^>]*>Dec 11, 2020<\/time>/)
   })
 })
