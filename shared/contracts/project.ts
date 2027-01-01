@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { CARD_TYPES } from '../constants/card'
 import { cardTypeReferenceSchema } from './card'
+import { parentRequiredSchema, parentTypeIdsSchema } from './card-type'
 import { PROJECT_MEMBER_ROLES, PROJECT_MODES, PROJECT_PREFIX_REGEX } from '../constants/project'
 
 const projectNameSchema = z.string().trim().min(1).max(100)
@@ -45,7 +46,9 @@ export const projectDetailResponseSchema = projectDetailBaseSchema.extend({
     level: z.enum(CARD_TYPES).describe('`epic` (Collections), `issue` (Main) or `task` (Steps).'),
     pluralName: z.string(),
     description: z.string(),
-    archived: z.boolean().describe('Archived types keep their cards but take no new ones.')
+    archived: z.boolean().describe('Archived types keep their cards but take no new ones.'),
+    parentTypeIds: parentTypeIdsSchema,
+    parentRequired: parentRequiredSchema
   }))
 })
 

@@ -6,7 +6,8 @@ export function useMainCardTypes(projectId: string) {
     key: `card-types-${projectId}`,
     server: false
   })
-  const types = computed(() => data.value?.cardTypes?.filter(type => type.level === 'issue') ?? [])
+  const all = computed(() => data.value?.cardTypes ?? [])
+  const types = computed(() => all.value.filter(type => type.level === 'issue'))
 
-  return { types, refresh }
+  return { all, types, refresh }
 }

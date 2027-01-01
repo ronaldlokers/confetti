@@ -14,6 +14,7 @@ import { cardCreatedEventSchema } from '#shared/events/card'
 import { withStatus } from './card-status'
 import { allocateCardNumberAndRank } from './allocate-card-number-and-rank'
 import { assertNotArchived } from './archive-card'
+import { resolveTaskTypeId } from './card-type'
 
 type TransactionalDatabase = Pick<Database, 'transaction'>
 
@@ -52,6 +53,7 @@ export async function createTask(
     assertNotArchived(parent.card)
     await assertProjectNotArchived(transaction, parent.card.projectId)
 
+    const typeId = await resolveTaskTypeId(transaction, parent.card.projectId, parent.card.typeId)
     const allocation = await allocateCardNumberAndRank(transaction, parent.card.projectId)
 
     const [createdRow] = await transaction
@@ -59,6 +61,7 @@ export async function createTask(
       .values({
         projectId: parent.card.projectId,
         type: 'task',
+        typeId,
         parentCardId: parent.card.id,
         title: values.title,
         dueDate: values.dueDate,

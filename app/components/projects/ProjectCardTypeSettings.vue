@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CardType } from '#shared/constants/card'
+import { allowsParent, type CardType } from '#shared/constants/card'
 import { cardTypeNameSchema, type CardTypeResponse, type CardTypeUpdateInput } from '#shared/contracts/card-type'
 import type { CardTypeForm } from './ProjectCardTypeFields.vue'
 
@@ -114,17 +114,31 @@ async function create() {
 // The edit view lives in `?type=`, so Back and a reload keep working.
 const editing = computed(() => items.value.find(item => item.id === route.query.type))
 const draft = ref(blank())
+// The parent rules of the type being edited; a collection has none.
+const parents = ref<Pick<CardTypeResponse, 'parentTypeIds' | 'parentRequired'>>({ parentTypeIds: null, parentRequired: false })
+const parentLevel = computed(() => editing.value && ({ epic: undefined, issue: 'epic', task: 'issue' } as const)[editing.value.level])
+const parentChoices = computed(() => parentLevel.value ? active(parentLevel.value) : [])
+function toggleParent(id: string, allowed: boolean) {
+  // Archived types keep their place in the list: their cards may still take children.
+  const every = items.value.filter(item => item.level === parentLevel.value).map(item => item.id)
+  const ids = every.filter(other => other === id ? allowed : allowsParent(parents.value, other))
+  parents.value.parentTypeIds = ids.length === every.length ? null : ids
+}
+const parentError = computed(() => parents.value.parentRequired && parents.value.parentTypeIds?.length === 0)
 watch(() => editing.value?.id, () => {
   const item = editing.value
   if (!item) return
   draft.value = { name: item.name, pluralName: item.pluralName, icon: item.icon, color: item.color, description: item.description }
+  parents.value = { parentTypeIds: item.parentTypeIds, parentRequired: item.parentRequired }
   clearErrors()
 }, { immediate: true })
 const listLink = { query: { tab: 'types' } }
 const close = () => navigateTo(listLink)
 async function saveEdit() {
   const item = editing.value!
-  if (await save(draft.value, () => $fetch<CardTypeResponse>(`${base}/${item.id}`, { method: 'PATCH', body: draft.value }))) await close()
+  if (parentError.value) return
+  const body = { ...draft.value, ...(item.level === 'epic' ? {} : parents.value) }
+  if (await save(draft.value, () => $fetch<CardTypeResponse>(`${base}/${item.id}`, { method: 'PATCH', body }))) await close()
 }
 
 const deleting = ref<CardTypeResponse>()
@@ -216,6 +230,74 @@ const menu = (item: CardTypeResponse) => [
           <span class="text-xs text-dimmed">{{ $t('projects.cardTypes.usedForFixed') }}</span>
         </div>
       </ProjectsProjectCardTypeFields>
+    </section>
+    <section
+      v-if="parentLevel"
+      aria-labelledby="card-type-parent"
+      class="flex flex-col gap-3 rounded-xl border border-default bg-elevated p-4"
+      data-card-type-parent
+    >
+      <div>
+        <h2
+          id="card-type-parent"
+          class="text-sm font-semibold"
+        >
+          {{ $t('projects.cardTypes.parent.title') }}
+        </h2>
+        <p class="text-xs text-dimmed">
+          {{ $t(`projects.cardTypes.parent.hint.${editing.level}`) }}
+        </p>
+      </div>
+      <div
+        v-if="parentChoices.length"
+        role="group"
+        :aria-label="$t('projects.cardTypes.parent.allowed')"
+        class="divide-y divide-default rounded-lg border border-default"
+      >
+        <label
+          v-for="choice in parentChoices"
+          :key="choice.id"
+          class="flex min-h-10 cursor-pointer items-center gap-2.5 px-3 text-sm max-sm:min-h-11"
+        >
+          <input
+            type="checkbox"
+            class="accent-(--ui-primary)"
+            :checked="allowsParent(parents, choice.id)"
+            @change="toggleParent(choice.id, ($event.target as HTMLInputElement).checked)"
+          >
+          <UIcon
+            :name="`i-tabler-${choice.icon}`"
+            class="size-4 flex-none"
+            :style="{ color: `var(--swatch-${choice.color})` }"
+          />
+          {{ choice.name }}
+        </label>
+      </div>
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <p
+            id="card-type-parent-required"
+            class="text-[13px] font-medium"
+          >
+            {{ $t('projects.cardTypes.parent.required') }}
+          </p>
+          <p class="text-xs text-dimmed">
+            {{ $t('projects.cardTypes.parent.requiredHint', { name: editing.name }) }}
+          </p>
+        </div>
+        <USwitch
+          v-model="parents.parentRequired"
+          :disabled="editing.level === 'task'"
+          aria-labelledby="card-type-parent-required"
+        />
+      </div>
+      <p
+        v-if="parentError"
+        class="text-sm text-error"
+        role="alert"
+      >
+        {{ $t('projects.cardTypes.parent.none') }}
+      </p>
     </section>
     <div class="flex justify-end gap-2">
       <UButton

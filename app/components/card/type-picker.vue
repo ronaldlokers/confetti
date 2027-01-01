@@ -1,11 +1,14 @@
 <script setup lang="ts">
-const props = defineProps<{ projectId: string, disabled?: boolean, compact?: boolean }>()
+import { allowsParent } from '#shared/constants/card'
+
+// parentTypeId offers only the types that may sit under that collection type.
+const props = defineProps<{ projectId: string, disabled?: boolean, compact?: boolean, parentTypeId?: string }>()
 const open = defineModel<boolean>('open', { default: false })
 /** The chosen Main type; null is the project's first one. */
 const chosen = defineModel<string | null>({ required: true })
 
 const { types: all } = useMainCardTypes(props.projectId)
-const types = computed(() => all.value.filter(type => !type.archived))
+const types = computed(() => all.value.filter(type => !type.archived && (!props.parentTypeId || allowsParent(type, props.parentTypeId))))
 const find = (id: string | null) => types.value.find(type => type.id === id)
 const selection = computed({
   get: () => chosen.value ?? types.value[0]?.id ?? null,

@@ -2,13 +2,17 @@
 import type { Form, FormSubmitEvent } from '@nuxt/ui'
 import { z } from 'zod'
 
+import { allowsParent, type CardPriority } from '#shared/constants/card'
 import { estimateSchema, dueDateSchema, prioritySchema } from '#shared/contracts/card'
-import type { CardResponse } from '#shared/contracts/card'
+import type { CardResponse, EpicSummaryResponse } from '#shared/contracts/card'
+import { useProjectStore } from '~/stores/project'
 
 const props = defineProps<{
   projectId: string
   // The success toast links to the new card (for pages where it is not already on screen).
   linkToast?: boolean
+  // What inline create had filled in when it handed over; the card then goes through the store into that section.
+  initial?: { title: string, backlogSection: string, cardTypeId: string | null, estimate: number | null, dueDate: string | null, priority: CardPriority }
 }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{
@@ -17,12 +21,14 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const toast = useToast()
+const projectStore = useProjectStore()
 
 const schema = z.object({
   estimate: estimateSchema,
   dueDate: dueDateSchema,
   priority: prioritySchema,
   cardTypeId: z.uuid().nullable(),
+  epicKey: z.string().nullable(),
   title: z
     .string()
     .trim()
@@ -40,6 +46,7 @@ const state = reactive<Schema>({
   dueDate: null,
   priority: null,
   cardTypeId: null,
+  epicKey: null,
   title: '',
   description: ''
 })
@@ -48,13 +55,46 @@ const form = useTemplateRef<Form<typeof schema>>('form')
 const discardOpen = ref(false)
 const pending = ref(false)
 const error = ref('')
-const dirty = computed(() => state.estimate !== null || state.dueDate !== null || state.priority !== null || state.cardTypeId !== null || state.title.length > 0 || state.description.length > 0)
+const dirty = computed(() => state.estimate !== null || state.dueDate !== null || state.priority !== null || state.cardTypeId !== null || state.epicKey !== null || state.title.length > 0 || state.description.length > 0)
+
+const { types, refresh: refreshTypes } = useMainCardTypes(props.projectId)
+const { data: epics, refresh: refreshEpics } = useLazyFetch<EpicSummaryResponse[]>(`/api/v1/projects/${props.projectId}/epics`, {
+  key: `create-epics-${props.projectId}`,
+  server: false,
+  immediate: false
+})
+const type = computed(() => types.value.find(item => item.id === state.cardTypeId) ?? types.value.find(item => !item.archived))
+const epicOptions = computed(() => (epics.value ?? [])
+  .filter(epic => type.value && allowsParent(type.value, epic.cardType?.id))
+  .map(epic => ({ label: `${epic.key} ${epic.title}`, value: epic.key })))
+const showEpic = computed(() => type.value?.parentRequired || epicOptions.value.length > 0)
+const epicItems = computed(() => type.value?.parentRequired
+  ? epicOptions.value
+  : [{ label: t('projects.epics.none'), value: null }, ...epicOptions.value])
+const epicMissing = ref(false)
+watch(() => state.epicKey, () => (epicMissing.value = false))
+// Another type may not allow the chosen epic.
+watch(() => type.value?.id, () => {
+  if (state.epicKey && !epicOptions.value.some(option => option.value === state.epicKey)) state.epicKey = null
+})
+
+watch(open, (value) => {
+  if (!value) return
+  void refreshTypes()
+  void refreshEpics()
+  if (props.initial) {
+    const { backlogSection: _, ...filled } = props.initial
+    Object.assign(state, filled)
+  }
+}, { immediate: true })
 
 function resetForm() {
   state.estimate = null
   state.dueDate = null
   state.priority = null
   state.cardTypeId = null
+  state.epicKey = null
+  epicMissing.value = false
   state.title = ''
   state.description = ''
   error.value = ''
@@ -102,17 +142,25 @@ const estimatePicker = useTemplateRef('estimatePicker')
 
 async function createCard(event: FormSubmitEvent<Schema>) {
   if (estimatePicker.value?.invalid) return
+  if (type.value?.parentRequired && !state.epicKey) {
+    epicMissing.value = true
+    return
+  }
   pending.value = true
   error.value = ''
 
   try {
     // No type chosen: the server gives the project's first one.
-    const { cardTypeId, ...data } = event.data
-    const card = await postOnce<CardResponse>(`/api/v1/projects/${props.projectId}/cards`, {
+    const { cardTypeId, epicKey, ...data } = event.data
+    const input = {
       ...data,
       ...(cardTypeId && { cardTypeId }),
-      backlogSection: 'inbox'
-    })
+      ...(epicKey && { epicKey }),
+      backlogSection: props.initial?.backlogSection ?? 'inbox'
+    }
+    const card = props.initial
+      ? await projectStore.createCard(props.projectId, input)
+      : await postOnce<CardResponse>(`/api/v1/projects/${props.projectId}/cards`, input)
 
     toast.add({
       title: t('cards.create.success.title'),
@@ -196,6 +244,23 @@ async function createCard(event: FormSubmitEvent<Schema>) {
             />
           </UFormField>
         </div>
+
+        <UFormField
+          v-if="showEpic"
+          name="epicKey"
+          :label="$t('projects.epics.epic')"
+          :required="type?.parentRequired"
+          :error="epicMissing && $t('cards.create.epicRequired')"
+        >
+          <USelectMenu
+            v-model="state.epicKey"
+            :items="epicItems"
+            value-key="value"
+            :placeholder="$t('projects.epics.none')"
+            class="w-full"
+            data-create-epic
+          />
+        </UFormField>
 
         <UFormField name="description">
           <template #label>

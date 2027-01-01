@@ -12,6 +12,7 @@ import { cardUpdatedEventSchema } from '#shared/events/card'
 import { getCard } from './get-card'
 import { CardNotFoundError } from './update-card'
 import { assertNotArchived } from './archive-card'
+import { assertEpicAllowed } from './card-type'
 
 export class CardEpicValidationError extends Error {
   constructor(message: string) {
@@ -72,6 +73,7 @@ export async function updateCardEpic(database: Pick<Database, 'transaction'>, ac
     const epicId = epicKey === null ? null : await resolveEpicId(transaction, existing.projectId, prefix, epicKey, existing.epicId)
 
     if (existing.epicId !== epicId) {
+      await assertEpicAllowed(transaction, existing.projectId, existing.typeId, epicId)
       let previousEpicKey = null
       if (existing.epicId) {
         const [previousEpic] = await transaction.select({ number: card.number }).from(card)

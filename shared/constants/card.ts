@@ -34,3 +34,7 @@ export type ReminderRecurrence = typeof REMINDER_RECURRENCES[number]
 export const REMINDER_NOTE_MAX_LENGTH = 500
 /** How many days before or after its date a relative reminder can be. */
 export const REMINDER_MAX_OFFSET_DAYS = 365
+
+/** Whether a card of this type may sit under a card of `parentTypeId`. */
+export const allowsParent = (type: { parentTypeIds: string[] | null }, parentTypeId: string | undefined) =>
+  type.parentTypeIds === null || (parentTypeId !== undefined && type.parentTypeIds.includes(parentTypeId))

@@ -1,8 +1,9 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, isNull, or, sql } from 'drizzle-orm'
 
 import type { Database } from '#server/database'
+import { card } from '#server/database/schema/card'
 import { cardType } from '#server/database/schema/card-type'
-import type { IssueKind } from '#shared/constants/card'
+import { allowsParent, type IssueKind } from '#shared/constants/card'
 
 type TypeDatabase = Pick<Database, 'select'>
 
@@ -37,6 +38,58 @@ export async function resolveMainTypeId(db: TypeDatabase, projectId: string, wan
   return found.id
 }
 
+/** What a type says about its parent, as responses give it: a step always needs one. */
+export const parentColumns = {
+  parentTypeIds: cardType.parentTypeIds,
+  parentRequired: sql<boolean>`${cardType.level} = 'task' or ${cardType.parentRequired}`
+}
+
+/** A parent the card's type does not allow, or a required one left out. */
+export class CardParentError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'CardParentError'
+  }
+}
+
+/**
+ * Checks a Main card's epic against the rules of its type; without a type id it is the one a new card gets.
+ * Only for a new card or a changed epic: cards from before a rule changed stay as they are.
+ */
+export async function assertEpicAllowed(db: TypeDatabase, projectId: string, typeId: string | undefined, epicId: string | null) {
+  const [type] = await db.select().from(cardType)
+    .where(and(eq(cardType.projectId, projectId), typeId
+      ? eq(cardType.id, typeId)
+      : and(eq(cardType.level, 'issue'), isNull(cardType.archivedAt))))
+    .orderBy(asc(cardType.position))
+    .limit(1)
+  if (!type) throw new CardTypeNotFoundError()
+
+  if (!epicId) {
+    if (type.parentRequired) throw new CardParentError(`A ${type.name} card needs an epic.`)
+    return
+  }
+  if (!type.parentTypeIds) return
+  const [epic] = await db.select({ typeId: card.typeId }).from(card).where(eq(card.id, epicId)).limit(1)
+  if (!allowsParent(type, epic?.typeId)) throw new CardParentError(`A ${type.name} card cannot be under this epic's type.`)
+}
+
+/** The first Steps type that may sit under a card of `parentTypeId`. */
+export async function resolveTaskTypeId(db: TypeDatabase, projectId: string, parentTypeId: string) {
+  const [found] = await db.select({ id: cardType.id }).from(cardType)
+    .where(and(
+      eq(cardType.projectId, projectId),
+      eq(cardType.level, 'task'),
+      isNull(cardType.archivedAt),
+      or(isNull(cardType.parentTypeIds), sql`${parentTypeId}::uuid = any(${cardType.parentTypeIds})`)
+    ))
+    .orderBy(asc(cardType.position))
+    .limit(1)
+
+  if (!found) throw new CardParentError('No step type may sit under this card\'s type.')
+  return found.id
+}
+
 /** A project's card types, in the order menus show them. */
 export function listCardTypes(db: TypeDatabase, projectId: string) {
   return db.select({
@@ -47,6 +100,7 @@ export function listCardTypes(db: TypeDatabase, projectId: string) {
     icon: cardType.icon,
     color: cardType.color,
     description: cardType.description,
-    archived: sql<boolean>`${cardType.archivedAt} is not null`
+    archived: sql<boolean>`${cardType.archivedAt} is not null`,
+    ...parentColumns
   }).from(cardType).where(eq(cardType.projectId, projectId)).orderBy(asc(cardType.position))
 }

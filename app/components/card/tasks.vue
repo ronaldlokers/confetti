@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { CardSummaryResponse } from '#shared/contracts/card'
-import type { CardPriority } from '#shared/constants/card'
+import { allowsParent, type CardPriority } from '#shared/constants/card'
 import { useProjectStore } from '~/stores/project'
 
 const props = defineProps<{
   projectId: string
   parentCardKey: string
+  parentTypeId?: string
   tasks: CardSummaryResponse[]
   // An archived card: no dragging; its fieldset disables the rest.
   readOnly?: boolean
@@ -28,6 +29,10 @@ const moving = ref(false)
 const draggedTaskKey = ref<string>()
 const dropTarget = ref<{ key: string, edge: 'top' | 'bottom' }>()
 useLiveHold(() => !!draggedTaskKey.value || moving.value)
+const { all: cardTypes } = useMainCardTypes(props.projectId)
+// No Steps type allows this card's type: nothing to add (shown until the types have loaded).
+const canAdd = computed(() => !cardTypes.value.length
+  || cardTypes.value.some(type => type.level === 'task' && !type.archived && allowsParent(type, props.parentTypeId)))
 const completedCount = computed(() => props.tasks.filter(task => task.status === 'done').length)
 const completion = computed(() => props.tasks.length ? completedCount.value / props.tasks.length * 100 : 0)
 
@@ -217,6 +222,7 @@ async function remove(task: CardSummaryResponse) {
         </span>
       </template>
       <UButton
+        v-if="canAdd"
         icon="i-tabler-plus"
         color="neutral"
         variant="ghost"

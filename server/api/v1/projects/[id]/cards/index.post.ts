@@ -13,7 +13,7 @@ import {
 import { listCardAssignees, NotAssignableError } from '#server/services/cards/card-assignees'
 import { ArchivedLabelError, LabelNotFoundError } from '#server/services/cards/card-labels'
 import { StatusNotFoundError } from '#server/services/cards/card-status'
-import { CardTypeNotFoundError } from '#server/services/cards/card-type'
+import { CardParentError, CardTypeNotFoundError } from '#server/services/cards/card-type'
 import { CardEpicValidationError } from '#server/services/cards/update-card-epic'
 import { SectionNotFoundError } from '#server/services/projects/sections'
 import { apiError } from '#server/utils/api-error'
@@ -68,7 +68,7 @@ export default defineEventHandler(async (event) => {
       throw apiError(422, error.message)
     }
 
-    if (error instanceof CardEpicValidationError || error instanceof NotAssignableError || error instanceof StatusNotFoundError || error instanceof CardTypeNotFoundError || error instanceof LabelNotFoundError || error instanceof ArchivedLabelError) {
+    if (error instanceof CardEpicValidationError || error instanceof CardParentError || error instanceof NotAssignableError || error instanceof StatusNotFoundError || error instanceof CardTypeNotFoundError || error instanceof LabelNotFoundError || error instanceof ArchivedLabelError) {
       throw apiError(422, error.message)
     }
 

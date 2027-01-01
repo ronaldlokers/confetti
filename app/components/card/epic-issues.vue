@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import type { CardPriority } from '#shared/constants/card'
+import { allowsParent, type CardPriority } from '#shared/constants/card'
 import type { CardSummaryResponse } from '#shared/contracts/card'
 import { useProjectStore } from '~/stores/project'
 
 const props = defineProps<{
   projectId: string
   epicKey: string
+  /** The epic's card type: only Main types that allow it are offered. */
+  epicTypeId?: string
   issues: CardSummaryResponse[]
   /** Inside an expanded epic row of the epics page: no heading or progress, the add control becomes a labelled button below the list. */
   embedded?: boolean
@@ -21,6 +23,9 @@ const issueLink = useContextualCardLink()
 const uid = useId()
 const listboxId = `${uid}-listbox`
 const optionId = (index: number) => `${uid}-option-${index}`
+const { types } = useMainCardTypes(props.projectId)
+const allowed = computed(() => types.value.filter(type => !type.archived && (!props.epicTypeId || allowsParent(type, props.epicTypeId))))
+const typeOf = (issue: CardSummaryResponse) => types.value.find(type => type.id === issue.cardType?.id)
 const completed = computed(() => props.issues.filter(issue => issue.status === 'done').length)
 const completion = computed(() => props.issues.length ? completed.value / props.issues.length * 100 : 0)
 
@@ -41,6 +46,7 @@ const candidates = computed(() => {
   const linked = new Set(props.issues.map(issue => issue.id))
   return store.cards
     .filter(item => item.type === 'issue' && !linked.has(item.id))
+    .filter(item => !props.epicTypeId || !typeOf(item) || allowsParent(typeOf(item)!, props.epicTypeId))
     .filter(item => !needle || item.title.toLowerCase().includes(needle) || item.key.toLowerCase().includes(needle))
     .slice(0, MAX_OPTIONS)
 })
@@ -120,7 +126,8 @@ async function create() {
       title: title.value,
       backlogSection: 'inbox',
       epicKey: props.epicKey,
-      ...(cardTypeId.value && { cardTypeId: cardTypeId.value }),
+      // The server's default is the first Main type, which may not allow this epic.
+      ...((cardTypeId.value ?? allowed.value[0]?.id) && { cardTypeId: cardTypeId.value ?? allowed.value[0]!.id }),
       estimate: estimate.value,
       dueDate: dueDate.value,
       priority: priority.value
@@ -248,6 +255,7 @@ function onKeydown(event: KeyboardEvent) {
               {{ $t('cards.kind.newIssue') }}
               <CardTypePicker
                 v-model="cardTypeId"
+                :parent-type-id="epicTypeId"
                 :project-id="props.projectId"
                 compact
                 :disabled="pending"

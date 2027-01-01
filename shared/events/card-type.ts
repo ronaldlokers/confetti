@@ -20,6 +20,8 @@ const fields = z.strictObject({
   description: z.string()
 })
 
+const updatable = fields.extend({ parentTypeIds: z.array(z.uuid()).nullable(), parentRequired: z.boolean() })
+
 export const cardTypeCreatedEventSchema = z.strictObject({
   ...eventFields,
   type: z.literal('card_type.created'),
@@ -30,7 +32,7 @@ export const cardTypeCreatedEventSchema = z.strictObject({
 export const cardTypeUpdatedEventSchema = z.strictObject({
   ...eventFields,
   type: z.literal('card_type.updated'),
-  payload: z.strictObject({ name: cardTypeNameSchema, changes: fields.partial(), previous: fields.partial() })
+  payload: z.strictObject({ name: cardTypeNameSchema, changes: updatable.partial(), previous: updatable.partial() })
 })
 
 export const cardTypeArchivedEventSchema = z.strictObject({
